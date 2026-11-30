@@ -5,7 +5,7 @@
 ## Before the day
 
 - [ ] On the presentation laptop: `make setup setup-py cli py`, then `... web_mcp_demo.py --check` ends with `ALL CHECKS PASSED`.
-- [ ] Rehearse the four recorded scripts with Wi-Fi off. The adder adds about two minutes: decide whether it replaces the GHZ compile and run.
+- [ ] Rehearse the five recorded scripts with Wi-Fi off. The adder and Shor each add about two minutes: all of them do not fit in 10. Suggested: GHZ for the AI fixing its mistake, then **either** the adder (compiler work) **or** Shor (the algorithm people have heard of).
 - [ ] Decide whether to show a live model. If so, rehearse with that exact model: tool calling quality varies a lot, and none has been tested with this page yet.
 - [ ] Decide whether to show real hardware. If so, run one job end to end days before, and note the queue time. Keep that job id.
 
@@ -29,6 +29,13 @@ Browser zoom 125-150 %, theme button for the projector, one terminal with the se
 | 8 | Scroll to **Result explanation** | The page compares the run with the ideal circuit: how far apart they are, and whether chance alone could explain it. These are computed numbers. *Explain with AI* adds a model's reading of them: say which is which. |
 | 8-9 | Same circuit on the trapped-ion emulator | Compare the wrong outcomes. These are noise models, not measurements of real machines: do not rank vendors with them. |
 | 9-10 | Select **Remote service** | The AI has no tool for this button. Remote runs are off unless the server was started to allow them, and need the backend name typed. |
+
+## Optional: Shor (about 3 minutes)
+
+1. **Recorded demo → Shor's algorithm** → *Generate*. Say: factoring becomes finding how often a pattern repeats. The quantum computer finds a hint about that period; a normal computer turns it into factors.
+2. Show the table: two of the four values give 3 × 5, two fail. Failing is normal; you repeat.
+3. Compile for heavy-hex, then run on `fake_torino`. Scroll to **Shor: the factors of 15 from this run**: read the share of shots that succeed and compare it with 50% (perfect) and 12.5% (random).
+4. Say clearly: 15 is a teaching size, the multiplication circuit is built for 15, and this does not threaten any real encryption.
 
 ## Optional: real hardware
 

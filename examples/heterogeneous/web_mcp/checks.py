@@ -21,6 +21,7 @@ from mcp_client import McpClient
 from optimize import METHODS, for_simulation, same_distribution, score
 from scenarios import ADDER, GHZ, SCENARIOS, TELEPORT, draper_adder
 from server import Demo, make_server
+from shor import RANDOM_SHARE, SHOR, multiply, read_outcome, success_share
 
 
 def _scripted(demo: Demo, name: str) -> tuple[str, list[dict]]:
@@ -143,6 +144,31 @@ def run_checks(qumo: Path) -> int:
         counts = demo.hardware.execute(ADDER, target["id"], 1024, submit=True)["counts"]
         log.check(f"{target['id']} still reads 25 most often under noise", max(counts, key=counts.get) == "11001",
                   f"{counts.get('11001', 0)}/1024")
+
+    wrong_products = []
+    for a in (4, 7):
+        for y in range(1, 15):
+            for on in (False, True):
+                lines = ["qubit[1] k;", "qubit[4] w;", "bit[4] c;"] + (["x k[0];"] if on else [])
+                lines += [f"x w[{i}];" for i in range(4) if y >> i & 1] + multiply(a, "k[0]") + ["c = measure w;"]
+                source = 'OPENQASM 3.0;\ninclude "stdgates.inc";\n' + "\n".join(lines)
+                got = mcp.call_tool("qumo_run_qasm", {"qasm": source, "shots": 8})["structuredContent"]["counts"]
+                if got != {format(a * y % 15 if on else y, "04b"): 8}:
+                    wrong_products.append((a, y, on, got))
+    log.check("Shor's multipliers by 4 and 7 mod 15 are right on every input", not wrong_products,
+              f"56 cases, wrong={wrong_products[:2]}")
+    _, events = _scripted(demo, "shor")
+    counts = _counts(events)
+    log.check("Shor measures only 0, 4, 8 and 12", set(counts) == {"0000", "0100", "1000", "1100"}, str(counts))
+    for value, share in sorted(counts.items()):
+        log.within(f"Shor outcome {value} near a quarter", share / 1024, 0.18, 0.32)
+    log.check("the classical step gives 3 and 5 from 4 and 12 and nothing from 0 and 8",
+              [read_outcome(m)["factors"] for m in (0, 4, 8, 12)] == [None, [3, 5], None, [3, 5]])
+    log.within("about half the ideal shots give the factors", success_share(counts), 0.43, 0.57)
+    for target in OFFLINE_TARGETS:
+        noisy = demo.hardware.execute(SHOR, target["id"], 1024, submit=True)["counts"]
+        log.check(f"{target['id']} Shor run beats random numbers", success_share(noisy) > RANDOM_SHARE + 0.15,
+                  f"success={success_share(noisy):.3f} random={RANDOM_SHARE:.3f}")
 
     for target in OFFLINE_TARGETS:
         planned = demo.hardware.execute(GHZ, target["id"], 1000)
@@ -295,6 +321,16 @@ def run_checks(qumo: Path) -> int:
                                                    "target_name": "ibm / fake_torino"}, good)
     log.check("the explanation is served without any model",
               status == 200 and "Difference from the ideal" in json.loads(body)["markdown"])
+    status, body = _status(base + "/api/explain", {"qasm": SHOR, "counts": {"0100": 600, "0000": 400},
+                                                   "target_name": "t"}, good)
+    text = json.loads(body)["markdown"]
+    log.check("the explanation of a Shor run works out the factors", "60.0% of the shots" in text
+              and "15 = 3 × 5" in text, text[:60])
+    status, body = _status(base + "/api/transpile", {"qasm": SHOR, "target": "heavy_hex:3/rz,sx,x,cz",
+                                                     "method": "search"}, good)
+    data = json.loads(body)
+    log.check("the compiled Shor circuit keeps its output", data["ok"] and data["check"]["checked"]
+              and data["check"]["same"], f"gates {data['result']['gates_before']} to {data['result']['gates_after']}")
     status, body = _status(base + "/api/narrate", {"qasm": GHZ, "counts": {"000": 1}, "mode": "scripted"}, good)
     log.check("an AI explanation needs a live model", status == 400, body.decode())
     status, body = _status(base + "/api/transpile", {"qasm": GHZ, "target": "heavy_hex:3/rz,sx,x,cz"}, good)

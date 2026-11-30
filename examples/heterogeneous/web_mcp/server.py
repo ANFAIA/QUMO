@@ -20,6 +20,7 @@ from hardware import MAX_SHOTS, OFFLINE_TARGETS, DemoError, Hardware
 from mcp_client import McpClient, McpError
 from optimize import CHECK_SHOTS, METHODS, Failed, compile_best, same_distribution
 from scenarios import SCENARIOS
+from shor import SHOR, run_report
 from stages import gate_counts, native_stage
 
 PAGE = Path(__file__).with_name("index.html")
@@ -119,7 +120,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._agent(body)
             if self.path == "/api/explain":
                 facts, context = self._facts(body)
-                return self._json(200, {"facts": facts, "markdown": report(facts, **context)})
+                text = report(facts, **context)
+                if str(body.get("qasm", "")).strip() == SHOR.strip():  # only for the circuit it was derived from
+                    text = run_report(clean_counts(body.get("counts"))) + "\n\n## Compared with the ideal circuit\n\n" + text
+                return self._json(200, {"facts": facts, "markdown": text})
             if self.path == "/api/narrate":
                 return self._narrate(body)
             if self.path == "/api/transpile":

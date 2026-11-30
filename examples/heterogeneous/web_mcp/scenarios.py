@@ -4,6 +4,8 @@ The GHZ scenario starts with a deliberate mistake (`hadamard` instead of `h`, an
 audience sees a stable QM-E code with a hint come back through MCP and the fix that follows.
 """
 
+from shor import SHOR, table
+
 HEAD = 'OPENQASM 3.0;\ninclude "stdgates.inc";\n'
 
 GHZ = HEAD + """qubit[3] q;
@@ -70,6 +72,10 @@ def draper_adder(n: int, a: int, b: int) -> str:
 ADDER = draper_adder(5, 11, 14)
 
 
+# Built with the same function that reads real counts, for the four values theory predicts.
+_SHOR_TABLE = table([(format(m, "04b"), "≈ 25%") for m in (0, 4, 8, 12)])
+
+
 def _run(qasm: str, say: str) -> dict:
     return {"say": say, "tool": "qumo_run_qasm", "arguments": {"qasm": qasm, "shots": 1024, "seed": 1234}}
 
@@ -126,6 +132,27 @@ SCENARIOS = {
                        "is a good compiler test:** the phases link qubits that are not neighbours on a real chip.\n\n"
                        "Now compile it in **step 2** and compare chips. Then run it with noise in **step 3** and "
                        "see how often 25 is still the answer."},
+        ],
+    },
+    "shor": {
+        "title": "Shor's algorithm: factor 15",
+        "prompt": "Factor 15 with Shor's algorithm, using a = 7, and explain how the factors come out.",
+        "steps": [
+            {"say": "Shor turns factoring into finding the order r of 7 modulo 15. The quantum circuit uses 4 "
+                    "counting qubits and 4 work qubits: controlled multiplications by 7 and 4 (the powers "
+                    "7^1 and 7^2 mod 15; the higher ones equal 1), then an inverse Fourier transform. These "
+                    "multiplication gates are built by hand for 15. I validate the circuit.",
+             "tool": "qumo_validate_qasm", "arguments": {"qasm": SHOR}},
+            {"say": "I check its size.", "tool": "qumo_circuit_info", "arguments": {"qasm": SHOR}},
+            _run(SHOR, "I run it 1024 times on the ideal simulator."),
+            {"answer": "## 15 = 3 × 5\n\nThe counting register gives only four values, about equally often. A "
+                       "normal computer then reads each one as a fraction whose denominator is a candidate "
+                       "for the order:\n\n" + _SHOR_TABLE + "\n\nSo about **half the shots** give the factors "
+                       "directly, and any answer is checked by multiplying: 3 × 5 = 15.\n\n### What this is "
+                       "not\n- 15 is a teaching size: your laptop factors it instantly.\n- The multiplication "
+                       "gates are specific to 15. Breaking real encryption needs far larger arithmetic "
+                       "circuits and error-corrected machines.\n\nCompile it in **step 2**, then run it with "
+                       "noise in **step 3**: the page works out the factors from that run's counts."},
         ],
     },
 }

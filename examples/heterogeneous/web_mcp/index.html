@@ -887,7 +887,7 @@ async function start() {
   for (const [provider, live] of Object.entries(config.live)) $("mode").append(new Option(names[provider] + (live.ready ? "" : " · not set up"), provider));
   $("mode").append(new Option("Recorded demo (no network)", "scripted"));
   $("mode").value = Object.keys(config.live).find(p => config.live[p].ready) || "scripted";
-  for (const [label, text] of [["Quantum adder", "Add 11 and 14 with a Draper (Fourier transform) adder using 5 qubits per number, run it and explain the result."], ["W state", "Build a 3-qubit W state and show that exactly one qubit is 1 in every shot."], ["Deutsch-Jozsa", "Write a 3-qubit Deutsch-Jozsa circuit with a balanced oracle and explain the counts."], ["Bell test", "Create a Bell pair, measure it, and explain why the two bits always agree."]]) {
+  for (const [label, text] of [["Shor: factor 15", "Factor 15 with Shor's algorithm using a = 7, with 4 counting qubits and 4 work qubits. Run it and show how the measured values give the factors."], ["Quantum adder", "Add 11 and 14 with a Draper (Fourier transform) adder using 5 qubits per number, run it and explain the result."], ["W state", "Build a 3-qubit W state and show that exactly one qubit is 1 in every shot."], ["Deutsch-Jozsa", "Write a 3-qubit Deutsch-Jozsa circuit with a balanced oracle and explain the counts."], ["Bell test", "Create a Bell pair, measure it, and explain why the two bits always agree."]]) {
     const chip = el("button", label);
     chip.type = "button";
     chip.onclick = () => { $("prompt").value = text; $("prompt").focus(); };

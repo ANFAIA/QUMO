@@ -27,9 +27,11 @@ Write a prompt in step 1 and a live model turns it into OpenQASM, using QUMO's t
 |---|---|---|
 | My prompt → OpenRouter | `OPENROUTER_API_KEY` exported before starting | Default model `anthropic/claude-opus-5.5`; type any other id with tool calling in the page (or `--openrouter-model`). Your prompt, the tool descriptions and the tool results are sent to OpenRouter. Each request costs money; nothing is sent until you press *Generate*. |
 | My prompt → local model | a running Ollama with a tool-calling model (`ollama pull <model>`) | Stays on your machine. `--ollama-url` points to another OpenAI-compatible server. |
-| Recorded demo | nothing | Four scripts: GHZ (with a mistake and its fix), Grover, teleportation, and a **quantum adder** (11 + 14 on 10 qubits) that gives the compiler a large circuit. The model's choices are written down in `scenarios.py`; MCP calls and results are real. The page labels every such line. It cannot answer your own prompt. |
+| Recorded demo | nothing | Five scripts: GHZ (with a mistake and its fix), Grover, teleportation, a **quantum adder** (11 + 14 on 10 qubits) that gives the compiler a large circuit, and **Shor's algorithm** factoring 15 (a = 7, 8 qubits). The model's choices are written down in `scenarios.py`; MCP calls and results are real. The page labels every such line. It cannot answer your own prompt. |
 
 Model replies are rendered from Markdown (headings, lists, tables, emphasis, code). The renderer only creates elements and text, so HTML or links in a reply stay as visible text.
+
+**Shor.** `shor.py` builds the order-finding circuit and does the classical step (continued fractions, then gcd). The page's result explanation applies that step to the counts of whatever target ran it: the share of shots that give 3 × 5 on their own, against about 50% on a perfect machine and 12.5% for random values. The multiplications mod 15 are hand-built (the self-test checks them on every input): this shows how the algorithm works and is no step towards breaking encryption.
 
 **Clear buttons.** The traffic panel and each section have their own. Clearing section 1 also removes the compile and run results, since they belong to that circuit. A queued remote job survives edits and other clears; clearing section 3 asks for a second click first, and never cancels the job at the provider.
 
@@ -80,6 +82,7 @@ It drives the real MCP server and HTTP server with offline targets: the three sc
 | `mcp_client.py` | MCP over stdio, standard library only |
 | `agent.py`, `scenarios.py` | the tool-calling loop and the recorded decisions |
 | `hardware.py` | plan, human gate, run, in an isolated process |
+| `shor.py` | Shor for N = 15: circuit and classical post-processing |
 | `optimize.py` | compilation methods, the multi-seed search and the output check |
 | `stages.py` | the hardware-native intermediate circuit and gate counts |
 | `explain.py` | the result explanation: computed comparison, and the prompt for the AI one |
