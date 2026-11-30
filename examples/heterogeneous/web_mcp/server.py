@@ -28,9 +28,9 @@ CSP = ("default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}
 class Demo:
     """What the handlers share: the MCP process, the model settings and the hardware gate."""
 
-    def __init__(self, mcp: McpClient, hardware: Hardware, models: dict[str, str], base_urls: dict[str, str]):
+    def __init__(self, mcp: McpClient, hardware: Hardware, live: dict[str, dict], base_urls: dict[str, str]):
         self.mcp, self.hardware = mcp, hardware
-        self.models, self.base_urls = models, base_urls
+        self.live, self.base_urls = live, base_urls
         self.token = secrets.token_urlsafe(32)
 
     def config(self) -> dict:
@@ -39,19 +39,22 @@ class Demo:
             "tools": [t["name"] for t in self.mcp.tools],
             "handshake": [{"direction": d, "message": m} for d, m in self.mcp.handshake],
             "scenarios": [{"id": k, "title": v["title"], "prompt": v["prompt"]} for k, v in SCENARIOS.items()],
-            "models": self.models,
+            "live": self.live,
             "targets": OFFLINE_TARGETS,
             "allow_hardware": self.hardware.allow_remote,
             "max_cost": self.hardware.max_cost,
             "max_shots": MAX_SHOTS,
         }
 
-    def model(self, mode: str, scenario: str):
+    def model(self, mode: str, scenario: str, model_id: str = ""):
         if mode == "scripted":
             if scenario not in SCENARIOS:
                 raise DemoError("unknown scenario")
             return ScriptedModel(SCENARIOS[scenario]["steps"]), SCENARIOS[scenario]["prompt"]
-        return ChatModel(mode, self.models.get(mode, ""), self.base_urls.get(mode)), None
+        known = self.live.get(mode, {})
+        if not known.get("ready"):
+            raise DemoError(known.get("reason") or "this kind of model is not available")
+        return ChatModel(mode, model_id or known["model"], self.base_urls.get(mode)), None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -136,7 +139,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _agent(self, body: dict) -> None:
         mode = str(body.get("mode", "scripted"))
-        model, recorded_prompt = self.demo.model(mode, str(body.get("scenario", "")))
+        model, recorded_prompt = self.demo.model(mode, str(body.get("scenario", "")),
+                                                 str(body.get("model", "")).strip())
         prompt = recorded_prompt or str(body.get("prompt", "")).strip()
         if not prompt or len(prompt) > 2000:
             raise DemoError("write a request of at most 2000 characters")

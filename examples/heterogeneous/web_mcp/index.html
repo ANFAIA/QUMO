@@ -13,6 +13,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-app
 header{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--card)}
 h1{font-size:1.35rem;margin:0}
 h2{font-size:1.1rem;margin:0 0 10px}
+h3{font-size:1rem;margin:20px 0 0;padding-top:14px;border-top:1px solid var(--line)}
 .sub{color:var(--soft);font-size:.9rem}
 main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;padding:18px 22px;align-items:start}
 @media (max-width:960px){main{grid-template-columns:minmax(0,1fr);padding:16px}}
@@ -30,6 +31,8 @@ button:disabled{opacity:.45;cursor:default}
 .row>*{flex:1 1 160px}
 .row>button{flex:0 0 auto}
 .actions{margin-top:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chips button{font-size:.85rem;padding:4px 12px;border-radius:99px}
 pre{border-radius:8px;padding:11px;overflow:auto;white-space:pre;margin:8px 0 0}
 pre:empty{display:none}
 #planInfo pre{white-space:pre-wrap}
@@ -61,20 +64,19 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
 <main>
 <div>
   <section>
-    <h2>1 · Ask the AI for a circuit</h2>
+    <h2>1 · Ask the AI for a circuit and simulate it</h2>
     <div class="row">
-      <div><label for="mode">Who decides</label><select id="mode"></select></div>
+      <div><label for="mode">Who writes the code</label><select id="mode"></select></div>
       <div id="scenarioBox"><label for="scenario">Script</label><select id="scenario"></select></div>
+      <div id="modelBox"><label for="model">Model id</label><input id="model" type="text" list="modelList" spellcheck="false" autocomplete="off"><datalist id="modelList"></datalist></div>
     </div>
     <label for="prompt">Request</label>
-    <textarea id="prompt" rows="2"></textarea>
+    <textarea id="prompt" rows="3" maxlength="2000" placeholder="Write a prompt to create a circuit, for example: Build a 4-qubit W state and show that exactly one qubit is 1 in every shot."></textarea>
+    <div id="examples" class="chips"></div>
     <p id="modeNote" class="sub"></p>
     <button class="primary" id="ask" type="button">Generate with AI + MCP</button>
     <div id="log" aria-live="polite"></div>
-  </section>
-
-  <section>
-    <h2>2 · Circuit and simulation</h2>
+    <h3>Circuit and simulation</h3>
     <label for="qasm">OpenQASM 3 (editable)</label>
     <textarea id="qasm" class="code" rows="11" spellcheck="false"></textarea>
     <pre id="drawing"></pre>
@@ -82,7 +84,7 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
   </section>
 
   <section>
-    <h2>3 · Compile for a chip</h2>
+    <h2>2 · Compile for a chip</h2>
     <div class="row">
       <div><label for="chip">Topology and native gates</label>
         <select id="chip">
@@ -98,7 +100,7 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
   </section>
 
   <section>
-    <h2>4 · Run on a service</h2>
+    <h2>3 · Run on a service</h2>
     <p class="sub">The AI has no tool for this step. A person decides.</p>
     <div class="row">
       <div><label for="target">Target</label><select id="target"></select></div>
@@ -187,7 +189,10 @@ function onEvent(event) {
   else if (event.type === "thought") logLine(event.text, "", event.scripted ? "script" : "AI");
   else if (event.type === "mcp") traffic(event.direction, event.message);
   else if (event.type === "circuit") { $("qasm").value = event.qasm; resetPlan(); }
-  else if (event.type === "answer") logLine(event.text, "answer", event.scripted ? "script" : "AI");
+  else if (event.type === "answer") {
+    logLine(event.text, "answer", event.scripted ? "script" : "AI");
+    if (!event.has_circuit) logLine("No circuit passed QUMO's checks, so there is no code below. Rephrase the request or try another model.", "bad", "note");
+  }
   else if (event.type === "refused") logLine(event.reason, "bad", "blocked");
   else if (event.type === "error") logLine(event.text, "bad", "error");
   else if (event.type === "tool") {
@@ -203,10 +208,11 @@ function onEvent(event) {
   }
 }
 async function ask() {
+  if (!$("prompt").value.trim()) { $("prompt").focus(); return; }
   $("ask").disabled = true;
   $("log").replaceChildren(); $("drawing").textContent = ""; $("simCounts").replaceChildren(); $("qasm").value = ""; resetPlan();
   try {
-    const response = await post("/api/agent", {mode: $("mode").value, scenario: $("scenario").value, prompt: $("prompt").value});
+    const response = await post("/api/agent", {mode: $("mode").value, scenario: $("scenario").value, model: $("model").value.trim(), prompt: $("prompt").value});
     if (!response.ok) throw new Error((await response.json()).error);
     const reader = response.body.getReader(), decoder = new TextDecoder();
     let pending = "";
@@ -219,7 +225,7 @@ async function ask() {
       for (const line of lines) if (line) { onEvent(JSON.parse(line)); await new Promise(r => setTimeout(r, config.pace)); }
     }
   } catch (error) { logLine(error.message, "bad", "error"); }
-  $("ask").disabled = false;
+  $("ask").disabled = $("mode").value !== "scripted" && !config.live[$("mode").value].ready;
 }
 async function transpile() {
   $("transpileInfo").replaceChildren(); $("compiled").textContent = "";
@@ -283,11 +289,20 @@ async function poll() {
 function modeChanged() {
   const mode = $("mode").value, scripted = mode === "scripted";
   $("scenarioBox").hidden = !scripted;
-  $("prompt").readOnly = scripted;
+  $("modelBox").hidden = scripted;
+  $("examples").hidden = scripted;
+  const live = config.live[mode];
+  $("ask").disabled = !scripted && !live.ready;
+  if (!scripted) {
+    $("model").value = live.model;
+    $("modelList").replaceChildren(...live.models.map(m => new Option(m, m)));
+  }
   if (scripted) $("prompt").value = config.scenarios.find(s => s.id === $("scenario").value).prompt;
   $("modeNote").textContent = scripted
     ? "Recorded script: the decisions are written in advance. The MCP calls and the results are real."
-    : `The model ${config.models[mode]} decides which tools to call. Your request is sent to ${mode}.`;
+    : !live.ready ? `Not available: ${live.reason}.`
+    : mode === "openrouter" ? "A live model writes the code. Your prompt, the tool descriptions and the tool results are sent to OpenRouter, and each request costs money."
+    : "A model on this computer writes the code.";
 }
 async function start() {
   $("theme").onclick = () => {
@@ -298,12 +313,29 @@ async function start() {
   config.pace = 350;
   $("server").textContent = `MCP server "${config.server.name}" ${config.server.version} · ${config.tools.length} tools` + (config.allow_hardware ? " · REMOTE SUBMISSION ON" : " · remote submission off");
   for (const item of config.handshake) traffic(item.direction, item.message);
-  $("mode").append(new Option("Recorded script (no network)", "scripted"));
-  for (const [provider, model] of Object.entries(config.models)) if (model) $("mode").append(new Option(`${provider}: ${model}`, provider));
+  const names = {openrouter: "My prompt → OpenRouter (live AI)", ollama: "My prompt → local model (live AI)"};
+  for (const [provider, live] of Object.entries(config.live)) $("mode").append(new Option(names[provider] + (live.ready ? "" : " · not set up"), provider));
+  $("mode").append(new Option("Recorded demo (no network)", "scripted"));
+  $("mode").value = Object.keys(config.live).find(p => config.live[p].ready) || "scripted";
+  for (const [label, text] of [["W state", "Build a 3-qubit W state and show that exactly one qubit is 1 in every shot."], ["Deutsch-Jozsa", "Write a 3-qubit Deutsch-Jozsa circuit with a balanced oracle and explain the counts."], ["Bell test", "Create a Bell pair, measure it, and explain why the two bits always agree."]]) {
+    const chip = el("button", label);
+    chip.type = "button";
+    chip.onclick = () => { $("prompt").value = text; $("prompt").focus(); };
+    $("examples").append(chip);
+  }
   for (const s of config.scenarios) $("scenario").append(new Option(s.title, s.id));
   for (const t of config.targets) $("target").append(new Option(t.label, t.id));
   $("target").append(new Option("Remote service (IBM or another, your account)", "remote"));
-  $("mode").onchange = modeChanged; $("scenario").onchange = modeChanged;
+  // Leaving the recorded demo must not leave its prompt behind as if the person had typed it.
+  $("mode").onchange = () => { $("prompt").value = ""; modeChanged(); }; $("scenario").onchange = modeChanged;
+  // Typing over a recorded prompt means "I want my own": switch to a live model, keeping the text.
+  $("prompt").addEventListener("input", () => {
+    if ($("mode").value !== "scripted") return;
+    const ready = Object.keys(config.live).find(p => config.live[p].ready);
+    $("mode").value = ready || "openrouter";
+    modeChanged();
+  });
+  $("prompt").addEventListener("keydown", event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !$("ask").disabled) ask(); });
   $("target").onchange = () => { $("remoteBox").hidden = $("target").value !== "remote"; resetPlan(); };
   for (const id of ["qasm", "shots", "provider", "backend"]) $(id).addEventListener("input", resetPlan);
   $("ask").onclick = ask; $("transpile").onclick = transpile; $("planBtn").onclick = plan; $("runBtn").onclick = run; $("poll").onclick = poll;

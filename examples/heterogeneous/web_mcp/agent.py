@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from typing import Callable
@@ -25,13 +26,17 @@ ALLOWED_TOOLS = ("qumo_validate_qasm", "qumo_run_qasm", "qumo_draw", "qumo_state
 PROVING_TOOLS = ("qumo_run_qasm", "qumo_validate_qasm")
 MAX_STEPS = 12
 MAX_TOOL_TEXT = 6000
+DEFAULT_OPENROUTER_MODEL = "anthropic/claude-opus-5.5"
+_MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/\-]{0,99}\Z")
+HTTP_HINTS = {401: "the API key was rejected", 402: "the account has no credit",
+              404: "no such model, or it does not support tool calling", 429: "rate limited: wait and try again"}
 
 SYSTEM_PROMPT = """You help a person write a small quantum circuit with the QUMO tools.
 Rules:
 1. Write OpenQASM 3.0 with at most 10 qubits, ending in measurements into a bit register. Do not use `if` on
    measurement results: write corrections as controlled gates (deferred measurement) so hardware export works.
 2. Check the circuit with qumo_validate_qasm. If it fails, read the QM-E code and hint, fix, check again.
-3. Run it with qumo_run_qasm and compare the counts with what the theory predicts.
+3. Always send the code through these tools, never only in your answer. Run it with qumo_run_qasm and compare the counts with what the theory predicts.
 4. Finish with a short explanation in the person's language: what the circuit does and what the counts show.
 You cannot send jobs to hardware; the person decides that in the web page."""
 
@@ -43,6 +48,28 @@ PROVIDERS = {
 
 class AgentError(RuntimeError):
     pass
+
+
+def live_modes(openrouter_model: str = "", ollama_model: str = "", ollama_url: str | None = None) -> dict:
+    """What a typed prompt can be sent to. Reads whether a key exists, never shows it, and asks only
+    the local server which models it has."""
+    key = bool(os.environ.get(PROVIDERS["openrouter"]["key_env"]))
+    base = (ollama_url or PROVIDERS["ollama"]["base_url"]).rstrip("/")
+    try:
+        with urllib.request.urlopen(f"{base}/models", timeout=2) as response:
+            local = [str(m["id"]) for m in json.load(response).get("data") or []]
+        local_reason = "" if local else "the local server has no models: `ollama pull <a model with tool calling>`"
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        local, local_reason = [], f"no local model server at {base}"
+    if ollama_model:
+        local = [ollama_model] + [m for m in local if m != ollama_model]
+        local_reason = ""
+    return {
+        "openrouter": {"ready": key, "model": openrouter_model or DEFAULT_OPENROUTER_MODEL, "models": [],
+                       "reason": "" if key else "export OPENROUTER_API_KEY and restart the server"},
+        "ollama": {"ready": bool(local), "model": local[0] if local else "", "models": local,
+                   "reason": local_reason},
+    }
 
 
 def llm_tools(mcp_tools: list[dict]) -> list[dict]:
@@ -67,8 +94,8 @@ class ChatModel:
         self._key = os.environ.get(preset["key_env"]) if preset["key_env"] else None
         if preset["key_env"] and not self._key:
             raise AgentError(f"set {preset['key_env']} in the environment of the server")
-        if not model:
-            raise AgentError(f"choose a model for {provider} (--model)")
+        if not _MODEL_ID.match(model or ""):
+            raise AgentError(f"write a model id for {provider} (letters, digits, _ . : / -)")
 
     def complete(self, messages: list[dict], tools: list[dict]) -> dict:
         body = json.dumps({"model": self.model, "messages": messages, "tools": tools, "temperature": 0}).encode()
@@ -81,7 +108,8 @@ class ChatModel:
                 data = json.load(response)
             return data["choices"][0]["message"]
         except urllib.error.HTTPError as exc:
-            raise AgentError(f"{self.provider} answered HTTP {exc.code}") from None
+            hint = HTTP_HINTS.get(exc.code)
+            raise AgentError(f"{self.provider} answered HTTP {exc.code}" + (f": {hint}" if hint else "")) from None
         except (urllib.error.URLError, TimeoutError, OSError):
             raise AgentError(f"cannot reach {self.provider} at {self.base_url}") from None
         except (KeyError, IndexError, ValueError):
@@ -121,7 +149,7 @@ def run_agent(prompt: str, model, mcp, emit: Callable[[dict], None]) -> str:
         text = reply.get("content") or ""
         messages.append({"role": "assistant", "content": text, **({"tool_calls": calls} if calls else {})})
         if not calls:
-            emit({"type": "answer", "text": text, "scripted": model.scripted})
+            emit({"type": "answer", "text": text, "scripted": model.scripted, "has_circuit": bool(circuit)})
             return circuit
         if text:
             emit({"type": "thought", "text": text, "scripted": model.scripted})

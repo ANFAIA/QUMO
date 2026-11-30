@@ -17,7 +17,8 @@ Browser zoom 125-150 %, theme button for the projector, one terminal with the se
 |---|---|---|
 | 0-1 | Show the header: server name, 24 tools | MCP is a standard way to give a model tools. QUMO ships its own server: `qumo mcp`. |
 | 1-2 | Open `tools/list` in the traffic panel | This is all the model learns about QUMO: names, descriptions, argument schemas. The page offers it seven read-only ones. |
-| 2-4 | Script **GHZ** → *Generate* | Watch the red line: QUMO answers `QM-E510` with a hint. Errors are data the model can act on. Then it fixes the gate and runs. |
+| 2-4 | **Recorded demo**, script **GHZ** → *Generate* | Watch the red line: QUMO answers `QM-E510` with a hint. Errors are data the model can act on. Then it fixes the gate and runs. |
+| 4 | Optional: switch to **My prompt**, type a request from the audience → *Generate* | This one is live: the model has not seen it before. |
 | 4-5 | Show circuit and counts; open one `tools/call` | Only 000 and 111. The page shows exactly what crossed the protocol. |
 | 5-6 | Compile for heavy-hex, then trapped ions | Same circuit, different native gates and connectivity. No vendor is the default. For a visible SWAP, use the teleport script on heavy-hex, then on ions. |
 | 6-8 | Target **fake_torino** → *Review plan* → *Run* | First a plan with the cost, then execution. Now there is noise. This is a snapshot of an IBM chip running on this laptop. |
@@ -40,9 +41,9 @@ Then ask in the client: "Use the qumo tools to build a Bell pair and show me the
 
 | Problem | Fallback |
 |---|---|
-| No network, or the live model is slow | Switch **Who decides** to *Recorded script*. Say that it is recorded. |
+| No network, or the live model is slow | Switch **Who writes the code** to *Recorded demo*. Say that it is recorded. |
 | Remote queue or credential error | Switch to `fake_torino`. |
-| `QM-E954` at step 4 | The circuit uses `if` on a measured bit. Use the teleport script's deferred form. |
+| `QM-E954` at step 3 | The circuit uses `if` on a measured bit. Use the teleport script's deferred form. |
 | Port in use | `--port 8818` |
 
 ## Likely questions

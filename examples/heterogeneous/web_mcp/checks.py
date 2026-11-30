@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from _checks import CheckLog
-from agent import ChatModel, llm_tools, run_agent
+from agent import ChatModel, live_modes, llm_tools, run_agent
 from hardware import OFFLINE_TARGETS, DemoError, Hardware, IsolatedHardware
 from mcp_client import McpClient
 from scenarios import GHZ, SCENARIOS, TELEPORT
@@ -124,6 +124,33 @@ def run_checks(qumo: Path) -> int:
     fake.shutdown()
 
     demo.hardware = IsolatedHardware()  # what the web server uses
+    # A typed prompt, over HTTP, to a stand-in local model: the text must reach the model unchanged.
+    typed = ThreadingHTTPServer(("127.0.0.1", 0), _FakeLlm)
+    url = _serve(typed) + "/v1"
+    _FakeLlm.requests.clear()
+    demo.live, demo.base_urls = live_modes(ollama_model="fake", ollama_url=url), {"ollama": url}
+    typed_server = make_server(demo, 0)
+    headers = {"Content-Type": "application/json", "X-Demo-Token": demo.token}
+    prompt = "my own request: three entangled qubits"
+    status, body = _status(_serve(typed_server) + "/api/agent",
+                           {"mode": "ollama", "model": "fake", "prompt": prompt}, headers)
+    events = [json.loads(line) for line in body.splitlines()]
+    log.check("a typed prompt reaches the model and yields code",
+              status == 200 and _FakeLlm.requests[0]["messages"][1]["content"] == prompt
+              and any(e["type"] == "circuit" and e["qasm"] == GHZ for e in events))
+    status, body = _status(f"http://127.0.0.1:{typed_server.server_address[1]}/api/agent",
+                           {"mode": "ollama", "model": "bad model!", "prompt": prompt}, headers)
+    log.check("a malformed model id is refused", status == 400, body.decode())
+    typed_server.shutdown()
+    typed_server.server_close()
+    typed.shutdown()
+    key = os.environ.pop("OPENROUTER_API_KEY", None)
+    demo.live = live_modes(ollama_url="http://127.0.0.1:9/v1")
+    if key is not None:
+        os.environ["OPENROUTER_API_KEY"] = key
+    log.check("without a key or a local server both live modes say why",
+              all(not m["ready"] and m["reason"] for m in demo.live.values()))
+
     server = make_server(demo, 0)
     base = _serve(server)
     good = {"Content-Type": "application/json", "X-Demo-Token": demo.token}

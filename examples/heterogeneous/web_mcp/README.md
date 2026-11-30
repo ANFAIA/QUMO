@@ -2,10 +2,9 @@
 
 A page that goes from one sentence to an executed circuit:
 
-1. **Ask.** A language model writes the circuit by calling QUMO's MCP tools. Every JSON-RPC message is shown live, including the coded error (`QM-E510`) that lets the model fix its own mistake.
-2. **Simulate.** The drawing and the counts come back from `build/qumo mcp`.
-3. **Compile.** `qumo_transpile` maps the circuit to heavy-hex, a grid, trapped ions or neutral atoms.
-4. **Run on a service.** The `qumo_hardware` plugin plans, shows the cost, and runs only when a person says so.
+1. **Ask and simulate.** A language model writes the circuit by calling QUMO's MCP tools; the code, the drawing and the counts from `build/qumo mcp` appear in the same section. Every JSON-RPC message is shown live, including the coded error (`QM-E510`) that lets the model fix its own mistake.
+2. **Compile.** `qumo_transpile` maps the circuit to heavy-hex, a grid, trapped ions or neutral atoms.
+3. **Run on a service.** The `qumo_hardware` plugin plans, shows the cost, and runs only when a person says so.
 
 The talk script is in [PRESENTER.md](PRESENTER.md).
 
@@ -20,13 +19,17 @@ bench/.venv/bin/python examples/heterogeneous/web_mcp/web_mcp_demo.py
 
 Open <http://127.0.0.1:8808/> (`--port` changes it). The default mode needs no network and no account.
 
-## Who decides
+## Who writes the code
 
-| Mode | Start the server with | What happens |
+Write a prompt in step 1 and a live model turns it into OpenQASM, using QUMO's tools. The code appears below, in the same section, where you can edit it. The server detects at start what is available and prints it.
+
+| Mode | Needs | What happens |
 |---|---|---|
-| Recorded script | nothing | The model's choices are written down in `scenarios.py`; MCP calls and results are real. The page labels every such line. |
-| OpenRouter | `--openrouter-model <model id>`, with `OPENROUTER_API_KEY` exported | A live model that supports tool calling. Your request, the tool descriptions and the tool results are sent to OpenRouter. It costs money. |
-| Local model | `--ollama-model <model>` (pull it first) | A live model on your machine. `--ollama-url` points to another OpenAI-compatible server. |
+| My prompt → OpenRouter | `OPENROUTER_API_KEY` exported before starting | Default model `anthropic/claude-opus-5.5`; type any other id with tool calling in the page (or `--openrouter-model`). Your prompt, the tool descriptions and the tool results are sent to OpenRouter. Each request costs money; nothing is sent until you press *Generate*. |
+| My prompt → local model | a running Ollama with a tool-calling model (`ollama pull <model>`) | Stays on your machine. `--ollama-url` points to another OpenAI-compatible server. |
+| Recorded demo | nothing | The model's choices are written down in `scenarios.py`; MCP calls and results are real. The page labels every such line. It cannot answer your own prompt. |
+
+The page preselects a live mode when one is available. The key stays in the server process and never reaches the browser.
 
 ## Where it runs
 
@@ -56,7 +59,7 @@ It drives the real MCP server and HTTP server with offline targets: the three sc
 
 ## Limitations
 
-* The hardware plugins export through OpenQASM 2, which cannot express a condition on one bit of a wider register. QUMO simulates mid-circuit measurement with `if`, but such a circuit fails at step 4 with `QM-E954`. The teleportation script therefore uses deferred measurement, and the model is told to do the same.
+* The hardware plugins export through OpenQASM 2, which cannot express a condition on one bit of a wider register. QUMO simulates mid-circuit measurement with `if`, but such a circuit fails at step 3 with `QM-E954`. The teleportation script therefore uses deferred measurement, and the model is told to do the same.
 * Calling the compiler extension (`qumo_py`) from successive threads crashes Python. Each plan or run therefore happens in its own process.
 * `fake_torino` is a stored calibration snapshot, not today's chip.
 
