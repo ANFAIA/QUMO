@@ -3,7 +3,7 @@
 A page that goes from one sentence to an executed circuit:
 
 1. **Ask and simulate.** A language model writes the circuit by calling QUMO's MCP tools; the code, the drawing and the counts from `build/qumo mcp` appear in the same section. Every JSON-RPC message is shown live, including the coded error (`QM-E510`) that lets the model fix its own mistake.
-2. **Compile.** `qumo_transpile` maps the circuit to heavy-hex, a grid, trapped ions or neutral atoms.
+2. **Compile.** `qumo_transpile` maps the circuit to heavy-hex, a grid, trapped ions or neutral atoms. A chart shows depth and 2-qubit gates for the original circuit and after every compiler pass (from the tool's `report.passes`); hover or focus a row for the pass note.
 3. **Run on a service.** The `qumo_hardware` plugin plans, shows the cost, and runs only when a person says so.
 
 The talk script is in [PRESENTER.md](PRESENTER.md).

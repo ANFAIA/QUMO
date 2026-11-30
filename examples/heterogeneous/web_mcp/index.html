@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QUMO + MCP</title>
 <style nonce="__NONCE__">
-:root{--bg:#f5f6f8;--card:#fff;--ink:#14171f;--soft:#5a6273;--line:#d9dce4;--accent:#4338ca;--accent-ink:#fff;--ok:#0f7b46;--bad:#b42318;--code:#eef0f5}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1016;--card:#171a23;--ink:#eceef4;--soft:#a2abbd;--line:#2c3140;--accent:#8b83ff;--accent-ink:#0e1016;--ok:#46d28a;--bad:#ff8a7a;--code:#10131b}}
-:root[data-theme=dark]{--bg:#0e1016;--card:#171a23;--ink:#eceef4;--soft:#a2abbd;--line:#2c3140;--accent:#8b83ff;--accent-ink:#0e1016;--ok:#46d28a;--bad:#ff8a7a;--code:#10131b}
+:root{--depth:#2a78d6;--twoq:#eb6834;--bg:#f5f6f8;--card:#fff;--ink:#14171f;--soft:#5a6273;--line:#d9dce4;--accent:#4338ca;--accent-ink:#fff;--ok:#0f7b46;--bad:#b42318;--code:#eef0f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--depth:#3987e5;--twoq:#d95926;--bg:#0e1016;--card:#171a23;--ink:#eceef4;--soft:#a2abbd;--line:#2c3140;--accent:#8b83ff;--accent-ink:#0e1016;--ok:#46d28a;--bad:#ff8a7a;--code:#10131b}}
+:root[data-theme=dark]{--depth:#3987e5;--twoq:#d95926;--bg:#0e1016;--card:#171a23;--ink:#eceef4;--soft:#a2abbd;--line:#2c3140;--accent:#8b83ff;--accent-ink:#0e1016;--ok:#46d28a;--bad:#ff8a7a;--code:#10131b}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 header{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--card)}
@@ -31,6 +31,25 @@ button:disabled{opacity:.45;cursor:default}
 .row>*{flex:1 1 160px}
 .row>button{flex:0 0 auto}
 .actions{margin-top:12px}
+.evolution{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.9rem;margin-top:10px}
+.evolution caption{text-align:left;color:var(--soft);font-size:.85rem;padding-bottom:8px}
+.evolution th{text-align:left;font-weight:600;padding:4px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:bottom}
+.evolution th:first-child{width:34%}
+.evolution td{padding:5px 8px 5px 0;border-bottom:1px solid var(--line);vertical-align:middle}
+.evolution tbody tr:hover,.evolution tbody tr:focus{background:var(--code)}
+.evolution .same td:first-child{color:var(--soft)}
+.evolution .edge td{font-weight:600}
+.metric{display:flex;align-items:center;gap:6px}
+.metric .track{flex:1 1 auto;min-width:0}
+.metric i{display:block;height:14px;border-radius:0 4px 4px 0;min-width:2px}
+.metric.depth i{background:var(--depth)}
+.metric.twoq i{background:var(--twoq)}
+.metric .value{flex:0 0 5.5ch;font-variant-numeric:tabular-nums;white-space:nowrap}
+.metric .delta{color:var(--soft);font-size:.75rem;margin-left:3px}
+.key{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.key.depth{background:var(--depth)}
+.key.twoq{background:var(--twoq)}
+#tip{position:fixed;z-index:9;max-width:340px;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:.85rem;white-space:pre-line;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .chips button{font-size:.85rem;padding:4px 12px;border-radius:99px}
 pre{border-radius:8px;padding:11px;overflow:auto;white-space:pre;margin:8px 0 0}
@@ -95,7 +114,9 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
         </select></div>
       <button id="transpile" type="button">Transpile (MCP)</button>
     </div>
-    <div id="transpileInfo"></div>
+    <div id="transpileInfo" aria-live="polite"></div>
+    <div id="evolution"></div>
+    <div id="tip" role="tooltip" hidden></div>
     <pre id="compiled"></pre>
   </section>
 
@@ -188,7 +209,7 @@ function onEvent(event) {
   if (event.type === "start") logLine(`${event.provider} · ${event.model} · MCP tools: ${event.tools.length}`, "", event.scripted ? "RECORDED SCRIPT" : "MODEL");
   else if (event.type === "thought") logLine(event.text, "", event.scripted ? "script" : "AI");
   else if (event.type === "mcp") traffic(event.direction, event.message);
-  else if (event.type === "circuit") { $("qasm").value = event.qasm; resetPlan(); }
+  else if (event.type === "circuit") { $("qasm").value = event.qasm; resetPlan(); resetCompile(); }
   else if (event.type === "answer") {
     logLine(event.text, "answer", event.scripted ? "script" : "AI");
     if (!event.has_circuit) logLine("No circuit passed QUMO's checks, so there is no code below. Rephrase the request or try another model.", "bad", "note");
@@ -210,7 +231,7 @@ function onEvent(event) {
 async function ask() {
   if (!$("prompt").value.trim()) { $("prompt").focus(); return; }
   $("ask").disabled = true;
-  $("log").replaceChildren(); $("drawing").textContent = ""; $("simCounts").replaceChildren(); $("qasm").value = ""; resetPlan();
+  $("log").replaceChildren(); $("drawing").textContent = ""; $("simCounts").replaceChildren(); $("qasm").value = ""; resetPlan(); resetCompile();
   try {
     const response = await post("/api/agent", {mode: $("mode").value, scenario: $("scenario").value, model: $("model").value.trim(), prompt: $("prompt").value});
     if (!response.ok) throw new Error((await response.json()).error);
@@ -227,14 +248,76 @@ async function ask() {
   } catch (error) { logLine(error.message, "bad", "error"); }
   $("ask").disabled = $("mode").value !== "scripted" && !config.live[$("mode").value].ready;
 }
+const STEP_NAMES = {remove_identities: "Remove identity gates", elide_swaps: "Elide SWAP gates", pauli_simp: "Simplify Pauli rotations",
+  fixpoint: "Cancel, commute, fuse (repeated)", unroll3q: "Unroll 3-qubit gates", route: "Route onto the chip", kak: "Resynthesize 2-qubit blocks",
+  basis: "Translate to native gates", cancel: "Cancel gate pairs", commute: "Merge by commuting", fuse1q: "Fuse 1-qubit gates", check: "Check against the chip"};
+function steps(report) {
+  const first = report.passes[0];
+  const rows = [{label: "Original circuit", pass: "", gates: first.gates[0], twoq: first["2q"][0], depth: first.depth[0], note: "as written, before any pass"}];
+  for (const p of report.passes) {
+    const base = p.pass.split("(")[0];
+    rows.push({label: STEP_NAMES[base] || base, pass: p.pass, gates: p.gates[1], twoq: p["2q"][1], depth: p.depth[1], note: p.note});
+  }
+  return rows;
+}
+function metric(kind, value, previous, max) {
+  const cell = el("td"), box = el("div", undefined, "metric " + kind), track = el("span", undefined, "track"), bar = el("i");
+  bar.style.width = (max ? 100 * value / max : 0) + "%";
+  if (!value) bar.style.minWidth = "0";
+  track.append(bar);
+  const number = el("span", String(value), "value");
+  if (previous !== undefined && value !== previous) number.append(el("span", (value > previous ? "▲" : "▼") + Math.abs(value - previous), "delta"));
+  box.append(track, number);
+  cell.append(box);
+  return cell;
+}
+function showTip(text, x, y) {
+  const tip = $("tip");
+  tip.textContent = text;
+  tip.hidden = false;
+  tip.style.left = Math.max(8, Math.min(x + 14, innerWidth - tip.offsetWidth - 8)) + "px";
+  tip.style.top = Math.max(8, Math.min(y + 14, innerHeight - tip.offsetHeight - 8)) + "px";
+}
+function evolution(report) {
+  const rows = steps(report);
+  const maxDepth = Math.max(...rows.map(r => r.depth)), maxTwoq = Math.max(...rows.map(r => r.twoq));
+  const table = el("table", undefined, "evolution"), head = el("tr"), body = el("tbody"), thead = el("thead");
+  table.append(el("caption", `Circuit after each compiler step (native gates: ${report.basis}). Each column has its own scale. Depth can rise when the circuit is routed and translated for the chip; later steps try to win it back.`));
+  head.append(el("th", "Step"));
+  for (const [kind, title] of [["depth", "Depth"], ["twoq", "2-qubit gates (CX or native)"]]) {
+    const th = el("th");
+    th.append(el("span", undefined, "key " + kind), document.createTextNode(title));
+    head.append(th);
+  }
+  thead.append(head);
+  rows.forEach((row, i) => {
+    const before = i ? rows[i - 1] : undefined;
+    const same = before && row.depth === before.depth && row.twoq === before.twoq && row.gates === before.gates;
+    const tr = el("tr", undefined, i === 0 || i === rows.length - 1 ? "edge" : same ? "same" : "");
+    tr.tabIndex = 0;
+    const name = i === rows.length - 1 ? row.label + " (final circuit)" : row.label;
+    tr.append(el("td", name), metric("depth", row.depth, before && before.depth, maxDepth), metric("twoq", row.twoq, before && before.twoq, maxTwoq));
+    const detail = `${name}${row.pass ? "\nPass: " + row.pass : ""}\n${row.note}\nDepth ${row.depth} · 2-qubit gates ${row.twoq} · all gates ${row.gates}`;
+    tr.addEventListener("mousemove", event => showTip(detail, event.clientX, event.clientY));
+    tr.addEventListener("focus", () => { const box = tr.getBoundingClientRect(); showTip(detail, box.left, box.bottom - 10); });
+    for (const off of ["mouseleave", "blur"]) tr.addEventListener(off, () => { $("tip").hidden = true; });
+    body.append(tr);
+  });
+  table.append(thead, body);
+  return table;
+}
+function resetCompile() {
+  $("transpileInfo").replaceChildren(); $("evolution").replaceChildren(); $("compiled").textContent = ""; $("tip").hidden = true;
+}
 async function transpile() {
-  $("transpileInfo").replaceChildren(); $("compiled").textContent = "";
+  resetCompile();
   try {
     const data = await call("/api/transpile", {qasm: $("qasm").value, target: $("chip").value});
     for (const item of data.mcp) traffic(item.direction, item.message);
     const r = data.result;
     if (!data.ok) throw new Error(r.error ? `${r.error.code} ${r.error.message}` : "transpilation failed");
     $("transpileInfo").append(el("p", `Gates ${r.gates_before} → ${r.gates_after} · 2-qubit gates ${r.two_qubit_before} → ${r.two_qubit_after} · depth ${r.depth_before} → ${r.depth_after} · SWAPs ${r.swaps}`));
+    if (r.report && r.report.passes && r.report.passes.length) $("evolution").append(evolution(r.report));
     $("compiled").textContent = r.qasm || "";
   } catch (error) { $("transpileInfo").append(el("p", error.message, "warn")); }
 }
@@ -338,6 +421,8 @@ async function start() {
   $("prompt").addEventListener("keydown", event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !$("ask").disabled) ask(); });
   $("target").onchange = () => { $("remoteBox").hidden = $("target").value !== "remote"; resetPlan(); };
   for (const id of ["qasm", "shots", "provider", "backend"]) $(id).addEventListener("input", resetPlan);
+  $("qasm").addEventListener("input", resetCompile);
+  $("chip").addEventListener("change", resetCompile);
   $("ask").onclick = ask; $("transpile").onclick = transpile; $("planBtn").onclick = plan; $("runBtn").onclick = run; $("poll").onclick = poll;
   modeChanged();
 }

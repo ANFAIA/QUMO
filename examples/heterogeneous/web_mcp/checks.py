@@ -167,6 +167,14 @@ def run_checks(qumo: Path) -> int:
               f"{len(kinds)} events, {len(SCENARIOS)} scenarios")
     status, body = _status(base + "/api/transpile", {"qasm": GHZ, "target": "heavy_hex:3/rz,sx,x,cz"}, good)
     log.check("transpile through MCP over HTTP", status == 200 and json.loads(body)["ok"] is True)
+    # The chart in step 2 reads the per-pass report: it must be an unbroken chain from input to output.
+    result = json.loads(body)["result"]
+    passes = result["report"]["passes"]
+    chained = all(a[key][1] == b[key][0] for a, b in zip(passes, passes[1:]) for key in ("depth", "2q", "gates"))
+    log.check("the per-pass report chains from the original to the final circuit", len(passes) > 3 and chained
+              and passes[0]["depth"][0] == result["depth_before"] and passes[0]["2q"][0] == result["two_qubit_before"]
+              and passes[-1]["2q"][1] == result["two_qubit_after"],
+              f"{len(passes)} passes, last depth {passes[-1]['depth'][1]}, depth_after {result['depth_after']}")
     # Three requests, three server threads: the sequence that crashed before execution was isolated.
     for submit in (False, True, True):
         status, body = _status(base + "/api/execute", {"qasm": GHZ, "target": "ibm-fake-torino", "shots": 100,

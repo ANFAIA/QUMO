@@ -20,7 +20,7 @@ Browser zoom 125-150 %, theme button for the projector, one terminal with the se
 | 2-4 | **Recorded demo**, script **GHZ** → *Generate* | Watch the red line: QUMO answers `QM-E510` with a hint. Errors are data the model can act on. Then it fixes the gate and runs. |
 | 4 | Optional: switch to **My prompt**, type a request from the audience → *Generate* | This one is live: the model has not seen it before. |
 | 4-5 | Show circuit and counts; open one `tools/call` | Only 000 and 111. The page shows exactly what crossed the protocol. |
-| 5-6 | Compile for heavy-hex, then trapped ions | Same circuit, different native gates and connectivity. No vendor is the default. For a visible SWAP, use the teleport script on heavy-hex, then on ions. |
+| 5-6 | Compile for heavy-hex, then trapped ions; hover the rows of the chart | Same circuit, different native gates and connectivity. No vendor is the default. Follow the chart: routing and native translation add cost, later passes remove some. Do not promise the final circuit is smaller than the original. For a visible SWAP, use the teleport script on heavy-hex, then on ions. |
 | 6-8 | Target **fake_torino** → *Review plan* → *Run* | First a plan with the cost, then execution. Now there is noise. This is a snapshot of an IBM chip running on this laptop. |
 | 8-9 | Same circuit on the trapped-ion emulator | Compare the wrong outcomes. These are noise models, not measurements of real machines: do not rank vendors with them. |
 | 9-10 | Select **Remote service** | The AI has no tool for this button. Remote runs are off unless the server was started to allow them, and need the backend name typed. |
