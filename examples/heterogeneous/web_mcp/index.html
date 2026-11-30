@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QUMO + MCP</title>
+<style nonce="__NONCE__">
+:root{--bg:#f5f6f8;--card:#fff;--ink:#14171f;--soft:#5a6273;--line:#d9dce4;--accent:#4338ca;--accent-ink:#fff;--ok:#0f7b46;--bad:#b42318;--code:#eef0f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1016;--card:#171a23;--ink:#eceef4;--soft:#a2abbd;--line:#2c3140;--accent:#8b83ff;--accent-ink:#0e1016;--ok:#46d28a;--bad:#ff8a7a;--code:#10131b}}
+:root[data-theme=dark]{--bg:#0e1016;--card:#171a23;--ink:#eceef4;--soft:#a2abbd;--line:#2c3140;--accent:#8b83ff;--accent-ink:#0e1016;--ok:#46d28a;--bad:#ff8a7a;--code:#10131b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--card)}
+h1{font-size:1.35rem;margin:0}
+h2{font-size:1.1rem;margin:0 0 10px}
+.sub{color:var(--soft);font-size:.9rem}
+main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;padding:18px 22px;align-items:start}
+@media (max-width:960px){main{grid-template-columns:minmax(0,1fr);padding:16px}}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
+label{display:block;font-size:.85rem;color:var(--soft);margin:10px 0 4px}
+select,input,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+select,input[type=text],textarea{width:100%}
+textarea{resize:vertical}
+textarea.code,pre{font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code)}
+button{cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1 1 160px}
+.row>button{flex:0 0 auto}
+.actions{margin-top:12px}
+pre{border-radius:8px;padding:11px;overflow:auto;white-space:pre;margin:8px 0 0}
+pre:empty{display:none}
+#planInfo pre{white-space:pre-wrap}
+.event{border-left:3px solid var(--line);padding:4px 0 4px 12px;margin:10px 0}
+.event.ok{border-color:var(--ok)}
+.event.bad{border-color:var(--bad)}
+.event.answer{border-color:var(--accent);font-size:1.05rem}
+.tag{display:inline-block;font-size:.75rem;border:1px solid var(--line);border-radius:99px;padding:1px 9px;margin-right:6px;color:var(--soft)}
+.warn{color:var(--bad);font-weight:600}
+.bar{display:grid;grid-template-columns:minmax(0,12ch) minmax(0,1fr) 7ch;gap:10px;align-items:center;font:14px ui-monospace,Menlo,monospace;margin:5px 0}
+.bar span:first-child{overflow:hidden;text-overflow:ellipsis}
+.bar i{display:block;height:16px;background:var(--accent);border-radius:4px;min-width:2px}
+.bar b{font-weight:400;text-align:right;font-variant-numeric:tabular-nums}
+#traffic{max-height:calc(100vh - 200px);overflow:auto}
+@media (min-width:961px){aside{position:sticky;top:14px}}
+details{margin:6px 0;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>QUMO + MCP: from a sentence to an executed circuit</h1>
+    <div class="sub" id="server">Connecting to the MCP server…</div>
+  </div>
+  <button id="theme" type="button">Light / dark</button>
+</header>
+<main>
+<div>
+  <section>
+    <h2>1 · Ask the AI for a circuit</h2>
+    <div class="row">
+      <div><label for="mode">Who decides</label><select id="mode"></select></div>
+      <div id="scenarioBox"><label for="scenario">Script</label><select id="scenario"></select></div>
+    </div>
+    <label for="prompt">Request</label>
+    <textarea id="prompt" rows="2"></textarea>
+    <p id="modeNote" class="sub"></p>
+    <button class="primary" id="ask" type="button">Generate with AI + MCP</button>
+    <div id="log" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <h2>2 · Circuit and simulation</h2>
+    <label for="qasm">OpenQASM 3 (editable)</label>
+    <textarea id="qasm" class="code" rows="11" spellcheck="false"></textarea>
+    <pre id="drawing"></pre>
+    <div id="simCounts"></div>
+  </section>
+
+  <section>
+    <h2>3 · Compile for a chip</h2>
+    <div class="row">
+      <div><label for="chip">Topology and native gates</label>
+        <select id="chip">
+          <option value="heavy_hex:3/rz,sx,x,cz">Heavy-hex, rz sx x cz (IBM Heron style)</option>
+          <option value="grid:4x4/sc_cz">4x4 grid, superconducting</option>
+          <option value="trapped_ion:11">Trapped ions, 11 qubits</option>
+          <option value="neutral_atom:4x4">Neutral atoms 4x4</option>
+        </select></div>
+      <button id="transpile" type="button">Transpile (MCP)</button>
+    </div>
+    <div id="transpileInfo"></div>
+    <pre id="compiled"></pre>
+  </section>
+
+  <section>
+    <h2>4 · Run on a service</h2>
+    <p class="sub">The AI has no tool for this step. A person decides.</p>
+    <div class="row">
+      <div><label for="target">Target</label><select id="target"></select></div>
+      <div><label for="shots">Shots</label><input id="shots" type="text" inputmode="numeric" value="1024"></div>
+    </div>
+    <div class="row" id="remoteBox" hidden>
+      <div><label for="provider">Provider</label><input id="provider" type="text" value="ibm"></div>
+      <div><label for="backend">Backend</label><input id="backend" type="text" placeholder="a backend name from your account"></div>
+    </div>
+    <div class="row actions">
+      <button id="planBtn" type="button">Review plan (sends nothing)</button>
+      <button class="primary" id="runBtn" type="button" disabled>Run</button>
+    </div>
+    <div id="confirmBox" hidden>
+      <p class="warn" id="confirmText"></p>
+      <label for="confirm">Type the backend name to confirm</label>
+      <input id="confirm" type="text" autocomplete="off">
+    </div>
+    <div id="planInfo"></div>
+    <div id="runInfo" aria-live="polite"></div>
+    <button id="poll" type="button" hidden>Check the job result</button>
+  </section>
+</div>
+<aside>
+  <section>
+    <h2>Live MCP traffic</h2>
+    <p class="sub">JSON-RPC 2.0 between this page and <code>qumo mcp</code>.</p>
+    <div id="traffic"></div>
+  </section>
+</aside>
+</main>
+<script nonce="__NONCE__">
+const TOKEN = "__TOKEN__";
+const $ = id => document.getElementById(id);
+let config = null, planned = "", jobId = "";
+
+// Everything that comes from a model, a tool or a provider is set as text, never as markup.
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+async function post(path, body) {
+  return fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "X-Demo-Token": TOKEN}, body: JSON.stringify(body)});
+}
+async function call(path, body) {
+  const response = await post(path, body);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "error " + response.status);
+  return data;
+}
+function traffic(direction, message) {
+  const box = el("details");
+  const name = direction === "request"
+    ? "→ " + message.method + (message.params && message.params.name ? " " + message.params.name : "")
+    : "← response " + message.id + (message.result && message.result.isError ? " (tool error)" : "");
+  box.append(el("summary", name), el("pre", JSON.stringify(message, null, 2)));
+  $("traffic").append(box);
+  $("traffic").scrollTop = $("traffic").scrollHeight;
+}
+function bars(target, counts, caption) {
+  const entries = Object.entries(counts || {}).sort((a, b) => b[1] - a[1]);
+  const total = entries.reduce((s, e) => s + e[1], 0) || 1;
+  target.replaceChildren(el("p", caption, "sub"));
+  for (const [bits, n] of entries.slice(0, 8)) {
+    const row = el("div", undefined, "bar"), track = el("span"), fill = el("i");
+    fill.style.width = (100 * n / total) + "%";
+    track.append(fill);
+    row.append(el("span", bits), track, el("b", (100 * n / total).toFixed(1) + "%"));
+    target.append(row);
+  }
+  if (entries.length > 8) {
+    const rest = entries.slice(8).reduce((s, e) => s + e[1], 0);
+    target.append(el("p", `and ${entries.length - 8} more outcomes (${(100 * rest / total).toFixed(1)}%)`, "sub"));
+  }
+}
+function logLine(text, cls, tag) {
+  const line = el("div", undefined, "event " + (cls || ""));
+  if (tag) line.append(el("span", tag, "tag"));
+  line.append(document.createTextNode(text));
+  $("log").append(line);
+}
+function onEvent(event) {
+  if (event.type === "start") logLine(`${event.provider} · ${event.model} · MCP tools: ${event.tools.length}`, "", event.scripted ? "RECORDED SCRIPT" : "MODEL");
+  else if (event.type === "thought") logLine(event.text, "", event.scripted ? "script" : "AI");
+  else if (event.type === "mcp") traffic(event.direction, event.message);
+  else if (event.type === "circuit") { $("qasm").value = event.qasm; resetPlan(); }
+  else if (event.type === "answer") logLine(event.text, "answer", event.scripted ? "script" : "AI");
+  else if (event.type === "refused") logLine(event.reason, "bad", "blocked");
+  else if (event.type === "error") logLine(event.text, "bad", "error");
+  else if (event.type === "tool") {
+    const result = event.result || {};
+    let text = event.tool, cls = event.ok ? "ok" : "bad";
+    const problem = result.error || (result.errors && result.errors[0]);
+    if (problem) { text += `: ${problem.code} ${problem.message}` + (problem.hint ? ` · Hint: ${problem.hint}` : ""); cls = "bad"; }
+    else if (event.tool === "qumo_validate_qasm") text += ": valid circuit";
+    else text += ": ok";
+    logLine(text, cls, "MCP");
+    if (result.drawing) $("drawing").textContent = Array.isArray(result.drawing) ? result.drawing.join("\n") : result.drawing;
+    if (result.counts) bars($("simCounts"), result.counts, `QUMO ideal simulator, ${result.shots} shots`);
+  }
+}
+async function ask() {
+  $("ask").disabled = true;
+  $("log").replaceChildren(); $("drawing").textContent = ""; $("simCounts").replaceChildren(); $("qasm").value = ""; resetPlan();
+  try {
+    const response = await post("/api/agent", {mode: $("mode").value, scenario: $("scenario").value, prompt: $("prompt").value});
+    if (!response.ok) throw new Error((await response.json()).error);
+    const reader = response.body.getReader(), decoder = new TextDecoder();
+    let pending = "";
+    for (;;) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      pending += decoder.decode(value, {stream: true});
+      const lines = pending.split("\n");
+      pending = lines.pop();
+      for (const line of lines) if (line) { onEvent(JSON.parse(line)); await new Promise(r => setTimeout(r, config.pace)); }
+    }
+  } catch (error) { logLine(error.message, "bad", "error"); }
+  $("ask").disabled = false;
+}
+async function transpile() {
+  $("transpileInfo").replaceChildren(); $("compiled").textContent = "";
+  try {
+    const data = await call("/api/transpile", {qasm: $("qasm").value, target: $("chip").value});
+    for (const item of data.mcp) traffic(item.direction, item.message);
+    const r = data.result;
+    if (!data.ok) throw new Error(r.error ? `${r.error.code} ${r.error.message}` : "transpilation failed");
+    $("transpileInfo").append(el("p", `Gates ${r.gates_before} → ${r.gates_after} · 2-qubit gates ${r.two_qubit_before} → ${r.two_qubit_after} · depth ${r.depth_before} → ${r.depth_after} · SWAPs ${r.swaps}`));
+    $("compiled").textContent = r.qasm || "";
+  } catch (error) { $("transpileInfo").append(el("p", error.message, "warn")); }
+}
+function request(submit) {
+  return {qasm: $("qasm").value, target: $("target").value, shots: Number($("shots").value), submit,
+          provider: $("provider").value.trim(), backend: $("backend").value.trim(), confirm_text: $("confirm").value.trim()};
+}
+function resetPlan() {
+  planned = ""; jobId = "";
+  $("runBtn").disabled = true; $("poll").hidden = true; $("confirmBox").hidden = true; $("confirm").value = "";
+  $("planInfo").replaceChildren(); $("runInfo").replaceChildren();
+}
+function describe(out) {
+  const c = out.compiled;
+  return `${out.provider} / ${out.backend}\nCompiled by QUMO: ${c.num_physical} physical qubits, ${c.two_qubit_gates} 2-qubit gates, depth ${c.depth}\nEstimated cost: ${out.cost_summary}\n${out.requires_confirmation ? "REMOTE: leaves this computer" : "LOCAL: stays on this computer"}`;
+}
+async function plan() {
+  resetPlan();
+  $("planInfo").append(el("p", "Compiling and estimating the cost…", "sub"));
+  try {
+    const out = await call("/api/execute", request(false));
+    $("planInfo").replaceChildren(el("pre", describe(out)));
+    planned = JSON.stringify(request(false));
+    const remote = out.requires_confirmation;
+    if (remote && !config.allow_hardware) {
+      $("planInfo").append(el("p", "Remote submission is off. Restart with --allow-hardware to allow it.", "warn"));
+      return;
+    }
+    $("confirmBox").hidden = !remote;
+    if (remote) $("confirmText").textContent = `Submitting uses your ${out.provider} account and may use quota or cost money. Cap: ${config.max_cost}.`;
+    $("runBtn").disabled = false;
+  } catch (error) { $("planInfo").replaceChildren(el("p", error.message, "warn")); }
+}
+async function run() {
+  if (JSON.stringify(request(false)) !== planned) { resetPlan(); $("planInfo").append(el("p", "Something changed: review the plan again.", "warn")); return; }
+  $("runBtn").disabled = true;
+  $("runInfo").replaceChildren(el("p", "Running…", "sub"));
+  try {
+    show(await call("/api/execute", request(true)));
+  } catch (error) { $("runInfo").replaceChildren(el("p", error.message, "warn")); $("runBtn").disabled = false; }
+}
+function show(out) {
+  jobId = out.job_id;
+  if (out.counts) { bars($("runInfo"), out.counts, `Job ${out.job_id} on ${out.backend}`); $("poll").hidden = true; }
+  else { $("runInfo").replaceChildren(el("p", `Job ${out.job_id}: ${out.status}`)); $("poll").hidden = false; }
+  if (out.warning) $("runInfo").append(el("p", out.warning, "warn"));
+}
+async function poll() {
+  try { show(await call("/api/result", {job_id: jobId})); }
+  catch (error) { $("runInfo").append(el("p", error.message, "warn")); }
+}
+function modeChanged() {
+  const mode = $("mode").value, scripted = mode === "scripted";
+  $("scenarioBox").hidden = !scripted;
+  $("prompt").readOnly = scripted;
+  if (scripted) $("prompt").value = config.scenarios.find(s => s.id === $("scenario").value).prompt;
+  $("modeNote").textContent = scripted
+    ? "Recorded script: the decisions are written in advance. The MCP calls and the results are real."
+    : `The model ${config.models[mode]} decides which tools to call. Your request is sent to ${mode}.`;
+}
+async function start() {
+  $("theme").onclick = () => {
+    const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
+    document.documentElement.dataset.theme = dark ? "light" : "dark";
+  };
+  config = await call("/api/config", {});
+  config.pace = 350;
+  $("server").textContent = `MCP server "${config.server.name}" ${config.server.version} · ${config.tools.length} tools` + (config.allow_hardware ? " · REMOTE SUBMISSION ON" : " · remote submission off");
+  for (const item of config.handshake) traffic(item.direction, item.message);
+  $("mode").append(new Option("Recorded script (no network)", "scripted"));
+  for (const [provider, model] of Object.entries(config.models)) if (model) $("mode").append(new Option(`${provider}: ${model}`, provider));
+  for (const s of config.scenarios) $("scenario").append(new Option(s.title, s.id));
+  for (const t of config.targets) $("target").append(new Option(t.label, t.id));
+  $("target").append(new Option("Remote service (IBM or another, your account)", "remote"));
+  $("mode").onchange = modeChanged; $("scenario").onchange = modeChanged;
+  $("target").onchange = () => { $("remoteBox").hidden = $("target").value !== "remote"; resetPlan(); };
+  for (const id of ["qasm", "shots", "provider", "backend"]) $(id).addEventListener("input", resetPlan);
+  $("ask").onclick = ask; $("transpile").onclick = transpile; $("planBtn").onclick = plan; $("runBtn").onclick = run; $("poll").onclick = poll;
+  modeChanged();
+}
+start().catch(error => { $("server").textContent = error.message; });
+</script>
+</body>
+</html>

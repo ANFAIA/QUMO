@@ -6,6 +6,10 @@ QUMO is a research prototype. Its version string is `0.4.0` (`build/qumo version
 
 ## [Unreleased]
 
+### Added
+
+- Example `examples/heterogeneous/web_mcp/`: a loopback web page in which a model (recorded script, OpenRouter or a local server) writes a circuit through `qumo mcp` with the protocol traffic on screen, the circuit is compiled for a chosen topology, and `qumo_hardware` runs it after a person confirms. Offline by default; remote submission needs `--allow-hardware` and a typed backend name. `--check` self-test; a talk script in `PRESENTER.md`.
+
 ### Fixed
 
 - Writing a deep classical expression to OpenQASM 3 (and drawing it) no longer recurses: `to_qasm` and `draw_program` walk the expression with an explicit stack. The old guard (QM-E552 beyond 16384 levels) sat above the real stack limit on Linux x86-64 with Mojo 1.2.0, where `tests/test_program_surfaces.mojo` segfaulted before the guard fired (#94). There is no depth limit on writing any more; the output is unchanged (byte-identical to the old emitter on 6000 random expressions, errors included).

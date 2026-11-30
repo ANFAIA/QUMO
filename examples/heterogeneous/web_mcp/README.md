@@ -1,0 +1,72 @@
+# QUMO over MCP, in a web page
+
+A page that goes from one sentence to an executed circuit:
+
+1. **Ask.** A language model writes the circuit by calling QUMO's MCP tools. Every JSON-RPC message is shown live, including the coded error (`QM-E510`) that lets the model fix its own mistake.
+2. **Simulate.** The drawing and the counts come back from `build/qumo mcp`.
+3. **Compile.** `qumo_transpile` maps the circuit to heavy-hex, a grid, trapped ions or neutral atoms.
+4. **Run on a service.** The `qumo_hardware` plugin plans, shows the cost, and runs only when a person says so.
+
+The talk script is in [PRESENTER.md](PRESENTER.md).
+
+## Run it
+
+From the repository root:
+
+```bash
+make setup setup-py cli py
+bench/.venv/bin/python examples/heterogeneous/web_mcp/web_mcp_demo.py
+```
+
+Open <http://127.0.0.1:8808/> (`--port` changes it). The default mode needs no network and no account.
+
+## Who decides
+
+| Mode | Start the server with | What happens |
+|---|---|---|
+| Recorded script | nothing | The model's choices are written down in `scenarios.py`; MCP calls and results are real. The page labels every such line. |
+| OpenRouter | `--openrouter-model <model id>`, with `OPENROUTER_API_KEY` exported | A live model that supports tool calling. Your request, the tool descriptions and the tool results are sent to OpenRouter. It costs money. |
+| Local model | `--ollama-model <model>` (pull it first) | A live model on your machine. `--ollama-url` points to another OpenAI-compatible server. |
+
+## Where it runs
+
+| Target | Leaves the computer | Cost |
+|---|---|---|
+| `ibm` / `fake_torino` | no: snapshot of the chip, Aer noise | free |
+| QUMO noisy emulators (grid, trapped ions) | no | free |
+| Remote service | yes | your provider's quota or price |
+
+For a remote service, set up the account yourself before the talk, as described in [docs/HARDWARE_PLUGINS.md](../../../docs/HARDWARE_PLUGINS.md) (the page never asks for a credential), then start the server with `--allow-hardware`. `--max-cost` caps each job (IBM: QPU seconds, default 30). The page submits only after you review the plan and type the backend name. It does not wait in the queue: use **Check the job result**.
+
+Provider and backend are free text, so any provider of the plugin (`ibm`, `ionq`, `quantinuum`, `qbraid`, ...) can be chosen. Install that provider's extra first; some need `--client python` features that this page does not expose.
+
+## Safety
+
+* The model gets seven tools, each marked read-only by the server (`ALLOWED_TOOLS` in `agent.py`). A call to anything else is refused and shown. No MCP tool submits jobs.
+* The server listens on `127.0.0.1` only. It refuses a foreign `Host` or `Origin`, needs a per-run token, and sends a Content-Security-Policy. Model and provider text is shown as text, never as HTML.
+* Do not expose the port to a network or through a tunnel: there is no user authentication.
+
+## Check it
+
+```bash
+bench/.venv/bin/python examples/heterogeneous/web_mcp/web_mcp_demo.py --check
+```
+
+It drives the real MCP server and HTTP server with offline targets: the three scripts, noisy runs, the refusals, and the live-model loop against a stand-in endpoint on loopback. It does **not** call a real language model or a remote service.
+
+## Limitations
+
+* The hardware plugins export through OpenQASM 2, which cannot express a condition on one bit of a wider register. QUMO simulates mid-circuit measurement with `if`, but such a circuit fails at step 4 with `QM-E954`. The teleportation script therefore uses deferred measurement, and the model is told to do the same.
+* Calling the compiler extension (`qumo_py`) from successive threads crashes Python. Each plan or run therefore happens in its own process.
+* `fake_torino` is a stored calibration snapshot, not today's chip.
+
+## Files
+
+| File | Role |
+|---|---|
+| `web_mcp_demo.py` | entry point and options |
+| `server.py`, `index.html` | loopback web server and page |
+| `mcp_client.py` | MCP over stdio, standard library only |
+| `agent.py`, `scenarios.py` | the tool-calling loop and the recorded decisions |
+| `hardware.py` | plan, human gate, run, in an isolated process |
+| `checks.py` | the `--check` self-test |

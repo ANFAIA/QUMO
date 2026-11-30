@@ -1,0 +1,162 @@
+"""The web server: loopback only, standard library only.
+
+A page that can start billable jobs must not be drivable by another web page, so every request is
+checked: the `Host` header must name this loopback server (DNS rebinding), every API call carries a
+per-run token that only the served page knows, an `Origin` other than our own is refused, and
+bodies are small JSON. Replies that take time are streamed as one JSON event per line.
+"""
+
+from __future__ import annotations
+
+import hmac
+import json
+import secrets
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from agent import AgentError, ChatModel, ScriptedModel, run_agent
+from hardware import MAX_SHOTS, OFFLINE_TARGETS, DemoError, Hardware
+from mcp_client import McpClient, McpError
+from scenarios import SCENARIOS
+
+PAGE = Path(__file__).with_name("index.html")
+MAX_BODY = 20_000
+CSP = ("default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; connect-src 'self'; "
+       "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+
+class Demo:
+    """What the handlers share: the MCP process, the model settings and the hardware gate."""
+
+    def __init__(self, mcp: McpClient, hardware: Hardware, models: dict[str, str], base_urls: dict[str, str]):
+        self.mcp, self.hardware = mcp, hardware
+        self.models, self.base_urls = models, base_urls
+        self.token = secrets.token_urlsafe(32)
+
+    def config(self) -> dict:
+        return {
+            "server": self.mcp.server_info,
+            "tools": [t["name"] for t in self.mcp.tools],
+            "handshake": [{"direction": d, "message": m} for d, m in self.mcp.handshake],
+            "scenarios": [{"id": k, "title": v["title"], "prompt": v["prompt"]} for k, v in SCENARIOS.items()],
+            "models": self.models,
+            "targets": OFFLINE_TARGETS,
+            "allow_hardware": self.hardware.allow_remote,
+            "max_cost": self.hardware.max_cost,
+            "max_shots": MAX_SHOTS,
+        }
+
+    def model(self, mode: str, scenario: str):
+        if mode == "scripted":
+            if scenario not in SCENARIOS:
+                raise DemoError("unknown scenario")
+            return ScriptedModel(SCENARIOS[scenario]["steps"]), SCENARIOS[scenario]["prompt"]
+        return ChatModel(mode, self.models.get(mode, ""), self.base_urls.get(mode)), None
+
+
+class Handler(BaseHTTPRequestHandler):
+    demo: Demo  # set by make_server
+
+    def log_message(self, *args):  # quiet on stage
+        pass
+
+    def _host_ok(self) -> bool:
+        port = self.server.server_address[1]
+        return self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}")
+
+    def _send(self, status: int, body: bytes, content_type: str, extra: dict | None = None) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        for key, value in (extra or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, status: int, value: dict) -> None:
+        self._send(status, json.dumps(value).encode(), "application/json")
+
+    def do_GET(self):
+        if not self._host_ok():
+            return self._json(403, {"error": "forbidden host"})
+        if self.path != "/":
+            return self._json(404, {"error": "not found"})
+        nonce = secrets.token_urlsafe(16)
+        page = PAGE.read_text(encoding="utf-8").replace("__TOKEN__", self.demo.token).replace("__NONCE__", nonce)
+        self._send(200, page.encode(), "text/html; charset=utf-8",
+                   {"Content-Security-Policy": CSP.format(nonce=nonce)})
+
+    def _body(self) -> dict:
+        if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
+            raise DemoError("expected application/json")
+        length = int(self.headers.get("Content-Length") or 0)
+        if not 0 <= length <= MAX_BODY:
+            raise DemoError("request too large")
+        value = json.loads(self.rfile.read(length) or b"{}")
+        if not isinstance(value, dict):
+            raise DemoError("expected a JSON object")
+        return value
+
+    def do_POST(self):
+        origin = self.headers.get("Origin")
+        if not self._host_ok() or (origin and origin != f"http://{self.headers.get('Host')}"):
+            return self._json(403, {"error": "forbidden origin"})
+        if not hmac.compare_digest(self.headers.get("X-Demo-Token", "").encode(), self.demo.token.encode()):
+            return self._json(403, {"error": "missing or wrong token: reload the page"})
+        try:
+            body = self._body()
+            if self.path == "/api/config":
+                return self._json(200, self.demo.config())
+            if self.path == "/api/agent":
+                return self._agent(body)
+            if self.path == "/api/transpile":
+                return self._transpile(body)
+            if self.path == "/api/execute":
+                return self._json(200, self.demo.hardware.execute(
+                    str(body.get("qasm", "")), str(body.get("target", "")), int(body.get("shots", 1024)),
+                    submit=body.get("submit") is True, confirm_text=str(body.get("confirm_text", "")),
+                    provider=str(body.get("provider", "")), backend=str(body.get("backend", ""))))
+            if self.path == "/api/result":
+                return self._json(200, self.demo.hardware.result(str(body.get("job_id", ""))))
+            return self._json(404, {"error": "not found"})
+        except (DemoError, McpError, AgentError) as exc:
+            return self._json(400, {"error": str(exc)})
+        except (ValueError, TypeError):
+            return self._json(400, {"error": "malformed request"})
+
+    def _transpile(self, body: dict) -> None:
+        messages: list[dict] = []
+        result = self.demo.mcp.call_tool(
+            "qumo_transpile", {"qasm": str(body.get("qasm", "")), "target": str(body.get("target", "")), "level": 2},
+            lambda direction, message: messages.append({"direction": direction, "message": message}))
+        self._json(200, {"ok": not result.get("isError"), "result": result.get("structuredContent", {}),
+                         "mcp": messages})
+
+    def _agent(self, body: dict) -> None:
+        mode = str(body.get("mode", "scripted"))
+        model, recorded_prompt = self.demo.model(mode, str(body.get("scenario", "")))
+        prompt = recorded_prompt or str(body.get("prompt", "")).strip()
+        if not prompt or len(prompt) > 2000:
+            raise DemoError("write a request of at most 2000 characters")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()  # HTTP/1.0: the stream ends when the connection closes
+
+        def emit(event: dict) -> None:
+            self.wfile.write((json.dumps(event) + "\n").encode())
+            self.wfile.flush()
+
+        try:
+            run_agent(prompt, model, self.demo.mcp, emit)
+        except (AgentError, McpError) as exc:
+            emit({"type": "error", "text": str(exc)})
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+
+def make_server(demo: Demo, port: int) -> ThreadingHTTPServer:
+    handler = type("BoundHandler", (Handler,), {"demo": demo})
+    return ThreadingHTTPServer(("127.0.0.1", port), handler)
