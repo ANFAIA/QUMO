@@ -3,7 +3,7 @@
 A page that goes from one sentence to an executed circuit:
 
 1. **Ask and simulate.** A language model writes the circuit by calling QUMO's MCP tools; the code, the drawing and the counts from `build/qumo mcp` appear in the same section. Every JSON-RPC message is shown live, including the coded error (`QM-E510`) that lets the model fix its own mistake.
-2. **Compile.** `qumo_transpile` maps the circuit to heavy-hex, a grid, trapped ions or neutral atoms. Summary cards and a chart show depth, CX layers (2-qubit depth) and 2-qubit gates for the original circuit and after every compiler pass (from the tool's `report.passes`); steps that change nothing are faded and can be hidden, and a row shows the pass note on hover or focus.
+2. **Compile.** `qumo_transpile` maps the circuit to heavy-hex, a grid, trapped ions or neutral atoms. Summary cards and a chart show depth, CX layers (2-qubit depth) and 2-qubit gates for the original circuit and after every compiler pass (from the tool's `report.passes`); steps that change nothing are faded and can be hidden, and a row shows the pass note on hover or focus. Three stages are marked: **original**, **hardware native gates** (just translated for the chip, before the clean-up passes) and **optimized**; you can read the circuit and its gate counts at each. For the middle one the page calls `qumo_transpile` again with the pipeline cut after `basis` (`stages.py`), and shows it only if its numbers equal that row of the full report.
 3. **Run on a service.** The `qumo_hardware` plugin plans, shows the cost, and runs only when a person says so.
 
 The talk script is in [PRESENTER.md](PRESENTER.md).
@@ -80,5 +80,6 @@ It drives the real MCP server and HTTP server with offline targets: the three sc
 | `mcp_client.py` | MCP over stdio, standard library only |
 | `agent.py`, `scenarios.py` | the tool-calling loop and the recorded decisions |
 | `hardware.py` | plan, human gate, run, in an isolated process |
+| `stages.py` | the hardware-native intermediate circuit and gate counts |
 | `explain.py` | the result explanation: computed comparison, and the prompt for the AI one |
 | `checks.py` | the `--check` self-test |

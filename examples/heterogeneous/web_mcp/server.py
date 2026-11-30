@@ -19,6 +19,7 @@ from explain import ExplainError, analyse, clean_counts, ideal_counts, narrate_m
 from hardware import MAX_SHOTS, OFFLINE_TARGETS, DemoError, Hardware
 from mcp_client import McpClient, McpError
 from scenarios import SCENARIOS
+from stages import gate_counts, native_stage
 
 PAGE = Path(__file__).with_name("index.html")
 MAX_BODY = 20_000
@@ -137,11 +138,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def _transpile(self, body: dict) -> None:
         messages: list[dict] = []
-        result = self.demo.mcp.call_tool(
-            "qumo_transpile", {"qasm": str(body.get("qasm", "")), "target": str(body.get("target", "")), "level": 2},
-            lambda direction, message: messages.append({"direction": direction, "message": message}))
-        self._json(200, {"ok": not result.get("isError"), "result": result.get("structuredContent", {}),
-                         "mcp": messages})
+        qasm, target = str(body.get("qasm", "")), str(body.get("target", ""))
+
+        def transpile(arguments: dict) -> dict:
+            return self.demo.mcp.call_tool("qumo_transpile", arguments,
+                                           lambda d, m: messages.append({"direction": d, "message": m}))
+
+        reply = transpile({"qasm": qasm, "target": target, "level": 2})
+        ok, result = not reply.get("isError"), reply.get("structuredContent", {})
+        stages = {}
+        if ok:
+            native = native_stage(transpile, qasm, target, result)
+            if native:
+                stages["native"] = native
+            stages["original"] = {"qasm": qasm, "gate_counts": gate_counts(qasm)}
+            stages["final"] = {"qasm": result.get("qasm", ""), "gate_counts": gate_counts(result.get("qasm", ""))}
+        self._json(200, {"ok": ok, "result": result, "stages": stages, "mcp": messages})
 
     def _facts(self, body: dict) -> tuple[dict, dict]:
         counts = clean_counts(body.get("counts"))

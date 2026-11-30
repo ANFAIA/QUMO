@@ -246,6 +246,13 @@ def run_checks(qumo: Path) -> int:
               and passes[0]["depth"][0] == result["depth_before"] and passes[0]["2q"][0] == result["two_qubit_before"]
               and passes[-1]["2q"][1] == result["two_qubit_after"],
               f"{len(passes)} passes, last depth {passes[-1]['depth'][1]}, depth_after {result['depth_after']}")
+    stages = json.loads(body)["stages"]
+    row = result["report"]["passes"][stages["native"]["pass_index"]]
+    native_gates = {g: n for g, n in stages["native"]["gate_counts"].items() if g != "measure"}
+    log.check("the hardware-native stage uses only the chip's gates and matches the chart",
+              row["pass"] == "basis" and set(native_gates) <= {"rz", "sx", "x", "cz"}
+              and sum(native_gates.values()) == row["gates"][1] and native_gates.get("cz") == row["2q"][1],
+              f"{native_gates}")
     # CX layers of the final circuit, recounted here from the compiled QASM text.
     level: dict[str, int] = {}
     for line in result["qasm"].splitlines():

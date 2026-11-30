@@ -56,7 +56,7 @@ button.clear{flex:0 0 auto;font-size:.82rem;padding:4px 12px;color:var(--soft)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spinner{animation-duration:3s}}
 #stream{max-height:230px;white-space:pre-wrap;overflow-wrap:anywhere}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin:12px 0}
 .tile{border:1px solid var(--line);border-top-width:4px;border-radius:10px;padding:10px 12px}
 .tile.depth{border-top-color:var(--depth)}
 .tile.layers{border-top-color:var(--layers)}
@@ -64,6 +64,7 @@ button.clear{flex:0 0 auto;font-size:.82rem;padding:4px 12px;color:var(--soft)}
 .tile .name{font-size:.85rem;color:var(--soft)}
 .tile .big{font-size:1.75rem;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums}
 .tile .big .from{color:var(--soft);font-weight:500}
+.tile .big .mid{color:var(--accent)}
 .tile .note{font-size:.82rem;color:var(--soft)}
 .toggle{display:flex;gap:8px;align-items:center;margin:10px 0 0;font-size:.9rem;color:var(--ink)}
 .chart-wrap{overflow-x:auto}
@@ -94,6 +95,15 @@ button.clear{flex:0 0 auto;font-size:.82rem;padding:4px 12px;color:var(--soft)}
 #tip{position:fixed;z-index:9;max-width:340px;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:.85rem;white-space:pre-line;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .chips button{font-size:.85rem;padding:4px 12px;border-radius:99px}
+#stageTabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.counts span{font:.85rem ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;padding:2px 9px;background:var(--code)}
+#compiled{max-height:340px}
+.evolution tr.native td{border-top:2px solid var(--accent);border-bottom:2px solid var(--accent);font-weight:700}
+.evolution tr.native td:first-child{box-shadow:inset 4px 0 0 var(--accent);padding-left:10px}
+.evolution tr.native .metric i{opacity:1}
+.evolution tr.native .metric .value{color:var(--ink);font-weight:700}
+.stage-tag{display:block;font-size:.75rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.03em}
+.flow{font-size:.85rem;color:var(--soft);margin:12px 0 0}
 pre{border-radius:8px;padding:11px;overflow:auto;white-space:pre;margin:8px 0 0}
 pre:empty{display:none}
 #planInfo pre{white-space:pre-wrap}
@@ -163,7 +173,12 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
     <div id="transpileInfo" aria-live="polite"></div>
     <div id="evolution"></div>
     <div id="tip" role="tooltip" hidden></div>
-    <pre id="compiled"></pre>
+    <div id="viewer" hidden>
+      <h3>The circuit at each stage</h3>
+      <div id="stageTabs" class="chips" role="group" aria-label="Compiler stage"></div>
+      <div id="gateCounts" class="chips counts" aria-live="polite"></div>
+      <pre id="compiled" tabindex="0"></pre>
+    </div>
   </section>
 
   <section>
@@ -491,14 +506,18 @@ function metric(kind, value, previous, max) {
   return cell;
 }
 // The answer first: where each measure started and ended, and how high it went on the way.
-function tiles(rows) {
+function tiles(rows, nativeRow) {
   const grid = el("div", undefined, "tiles");
   for (const [kind, title] of MEASURES) {
     const from = rows[0][kind], to = rows[rows.length - 1][kind], peak = Math.max(...rows.map(r => r[kind]));
     const tile = el("div", undefined, "tile " + kind), big = el("div", undefined, "big");
-    big.append(el("span", from + " → ", "from"), el("span", String(to)));
-    let note = to === from ? "same as the original" : `${to > from ? "▲" : "▼"} ${Math.abs(to - from)} ${to > from ? "more" : "fewer"} than the original`;
-    if (peak > Math.max(from, to)) note += ` · peak ${peak}`;
+    const mid = nativeRow ? rows[nativeRow][kind] : undefined;
+    big.append(el("span", from + " → ", "from"));
+    if (mid !== undefined) big.append(el("span", String(mid), "mid"), el("span", " → ", "from"));
+    big.append(el("span", String(to)));
+    const change = (a, b) => a === b ? "no change" : `${b > a ? "▲" : "▼"} ${Math.abs(b - a)}`;
+    let note = mid === undefined ? `${change(from, to)} from the original` : `Translation: ${change(from, mid)} · optimization after it: ${change(mid, to)}`;
+    if (peak > Math.max(from, to, mid ?? 0)) note += ` · peak ${peak}`;
     tile.append(el("div", title, "name"), big, el("div", note, "note"));
     grid.append(tile);
   }
@@ -511,8 +530,10 @@ function showTip(text, x, y) {
   tip.style.left = Math.max(8, Math.min(x + 14, innerWidth - tip.offsetWidth - 8)) + "px";
   tip.style.top = Math.max(8, Math.min(y + 14, innerHeight - tip.offsetHeight - 8)) + "px";
 }
-function evolution(report) {
+function evolution(report, nativePass) {
   const rows = steps(report), root = el("div");
+  // rows[0] is the original circuit, so the row of pass n is n + 1.
+  const found = report.passes.findIndex(p => p.pass === "basis"), nativeRow = found < 0 ? undefined : (nativePass ?? found) + 1;
   const max = Object.fromEntries(MEASURES.map(([kind]) => [kind, Math.max(...rows.map(r => r[kind]))]));
   const table = el("table", undefined, "evolution"), head = el("tr"), body = el("tbody"), thead = el("thead");
   head.append(el("th", "Compiler step"));
@@ -526,10 +547,14 @@ function evolution(report) {
     const before = i ? rows[i - 1] : undefined;
     const same = before && ["depth", "layers", "twoq", "gates"].every(k => row[k] === before[k]);
     const edge = i === 0 || i === rows.length - 1;
-    const tr = el("tr", undefined, edge ? "edge" : same ? "same" : "changed");
+    const tr = el("tr", undefined, i === nativeRow ? "native" : edge ? "edge" : same ? "same" : "changed");
     tr.tabIndex = 0;
-    const name = i === rows.length - 1 ? row.label + " (final circuit)" : row.label;
-    tr.append(el("td", name), ...MEASURES.map(([kind]) => metric(kind, row[kind], before && before[kind], max[kind])));
+    const name = i === rows.length - 1 ? row.label + " (final circuit)" : i === nativeRow ? "Hardware native gates" : row.label;
+    const first = el("td");
+    const tag = i === 0 ? "Stage 1" : i === nativeRow ? "Stage 2 · translated" : i === rows.length - 1 ? (nativeRow ? "Stage 3 · optimized" : "Final") : "";
+    if (tag) first.append(el("span", tag, "stage-tag"));
+    first.append(name);
+    tr.append(first, ...MEASURES.map(([kind]) => metric(kind, row[kind], before && before[kind], max[kind])));
     const detail = `${name}${row.pass ? "\nPass: " + row.pass : ""}\n${row.note}\nDepth ${row.depth} · CX layers ${row.layers} · 2-qubit gates ${row.twoq} · all gates ${row.gates}`;
     tr.addEventListener("mousemove", event => showTip(detail, event.clientX, event.clientY));
     tr.addEventListener("focus", () => { const box = tr.getBoundingClientRect(); showTip(detail, box.left, box.bottom - 10); });
@@ -542,13 +567,32 @@ function evolution(report) {
   only.onchange = () => table.classList.toggle("changes-only", only.checked);
   toggle.append(only, document.createTextNode("Show only the steps that change the circuit"));
   wrap.append(table);
-  root.append(tiles(rows), el("p", `CX layers is the depth counting only 2-qubit gates: CX before translation, then the chip's native gates (${report.basis}). Each column has its own scale. Routing and translation can raise the numbers; later steps try to win it back.`, "sub"), toggle, wrap);
+  if (nativeRow) root.append(el("p", "Original → hardware native gates → optimized. The middle value is the circuit just translated for the chip, before the clean-up passes.", "flow"));
+  root.append(tiles(rows, nativeRow), el("p", `CX layers is the depth counting only 2-qubit gates: CX before translation, then the chip's native gates (${report.basis}). Each column has its own scale. Routing and translation can raise the numbers; later steps try to win it back.`, "sub"), toggle, wrap);
   return root;
 }
 let compileRun = 0;
+const STAGES = [["original", "1 · Original"], ["native", "2 · Hardware native gates"], ["final", "3 · Optimized"]];
+function showStage(stages, key) {
+  for (const button of $("stageTabs").children) button.setAttribute("aria-pressed", String(button.dataset.stage === key));
+  $("compiled").textContent = stages[key].qasm.trim();
+  $("gateCounts").replaceChildren(...Object.entries(stages[key].gate_counts).map(([gate, n]) => el("span", `${gate} × ${n}`)));
+  $("compiled").scrollTop = 0;
+}
+function viewer(stages) {
+  $("stageTabs").replaceChildren(...STAGES.filter(([key]) => stages[key]).map(([key, label]) => {
+    const button = el("button", label);
+    button.type = "button"; button.dataset.stage = key;
+    button.onclick = () => showStage(stages, key);
+    return button;
+  }));
+  $("viewer").hidden = false;
+  showStage(stages, stages.native ? "native" : "final");
+}
 function resetCompile() {
   compileRun += 1;
-  $("transpileInfo").replaceChildren(); $("evolution").replaceChildren(); $("compiled").textContent = ""; $("tip").hidden = true;
+  $("transpileInfo").replaceChildren(); $("evolution").replaceChildren(); $("compiled").textContent = "";
+  $("viewer").hidden = true; $("stageTabs").replaceChildren(); $("gateCounts").replaceChildren(); $("tip").hidden = true;
 }
 async function transpile() {
   resetCompile();
@@ -559,9 +603,10 @@ async function transpile() {
     for (const item of data.mcp) traffic(item.direction, item.message);
     const r = data.result;
     if (!data.ok) throw new Error(r.error ? `${r.error.code} ${r.error.message}` : "transpilation failed");
-    $("transpileInfo").append(el("p", `Gates ${r.gates_before} → ${r.gates_after} · 2-qubit gates ${r.two_qubit_before} → ${r.two_qubit_after} · depth ${r.depth_before} → ${r.depth_after} · SWAPs ${r.swaps}`));
-    if (r.report && r.report.passes && r.report.passes.length) $("evolution").append(evolution(r.report));
-    $("compiled").textContent = r.qasm || "";
+    const nativeStageRow = data.stages.native && r.report.passes[data.stages.native.pass_index];
+    $("transpileInfo").append(el("p", `All gates ${[r.gates_before, nativeStageRow && nativeStageRow.gates[1], r.gates_after].filter(v => v !== undefined).join(" → ")} · SWAPs added by routing: ${r.swaps}`));
+    if (r.report && r.report.passes && r.report.passes.length) $("evolution").append(evolution(r.report, data.stages.native && data.stages.native.pass_index));
+    viewer(data.stages);
   } catch (error) { if (run === compileRun) $("transpileInfo").append(el("p", error.message, "warn")); }
 }
 function request(submit) {
