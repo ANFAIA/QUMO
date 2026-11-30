@@ -21,7 +21,11 @@ import urllib.request
 from typing import Callable
 
 ALLOWED_TOOLS = ("qumo_validate_qasm", "qumo_run_qasm", "qumo_draw", "qumo_statevector",
-                 "qumo_circuit_info", "qumo_transpile", "qumo_describe")
+                 "qumo_circuit_info", "qumo_transpile", "qumo_describe", "qumo_qec_memory",
+                 "qumo_estimate_resources")
+# Ceilings for a tool whose cost grows with its arguments: the MCP server has one thread, so one
+# oversized call would stall the page for everyone watching.
+LIMITS = {"qumo_qec_memory": {"distance": 11, "rounds": 25, "shots": 200_000}}
 # A circuit counts as the model's answer once one of these has accepted it.
 PROVING_TOOLS = ("qumo_run_qasm", "qumo_validate_qasm")
 MAX_STEPS = 12
@@ -32,13 +36,23 @@ _MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/\-]{0,99}\Z")
 HTTP_HINTS = {401: "the API key was rejected", 402: "the account has no credit",
               404: "no such model, or it does not support tool calling", 429: "rate limited: wait and try again"}
 
-SYSTEM_PROMPT = """You help a person write a small quantum circuit with the QUMO tools.
-Rules:
+SYSTEM_PROMPT = """You help a person explore quantum computing with the QUMO tools. Decide what the request is.
+
+A. A circuit or an algorithm:
 1. Write OpenQASM 3.0 with at most 10 qubits, ending in measurements into a bit register. Do not use `if` on
    measurement results: write corrections as controlled gates (deferred measurement) so hardware export works.
 2. Check the circuit with qumo_validate_qasm. If it fails, read the QM-E code and hint, fix, check again.
-3. Always send the code through these tools, never only in your answer. Run it with qumo_run_qasm and compare the counts with what the theory predicts.
-4. Finish with a short explanation in the person's language: what the circuit does and what the counts show.
+3. Always send the code through these tools, never only in your answer. Run it with qumo_run_qasm and compare
+   the counts with what the theory predicts.
+
+B. Error correction (logical error rates, surface or repetition codes, thresholds): do not write a circuit.
+Call qumo_qec_memory once per point, for example distances 3, 5 and 7 at one or two physical error rates p,
+with 20000 shots each. The page draws the chart.
+
+C. What a circuit would cost on error-corrected hardware: call qumo_estimate_resources on it.
+
+Finish with a short explanation in the person's language, in Markdown: what was done and what the numbers
+show. Use only numbers the tools returned.
 You cannot send jobs to hardware; the person decides that in the web page."""
 
 PROVIDERS = {
@@ -119,6 +133,15 @@ def live_modes(openrouter_model: str = "", ollama_model: str = "", ollama_url: s
         "ollama": {"ready": bool(local), "model": local[0] if local else "", "models": local,
                    "reason": local_reason},
     }
+
+
+def over_limit(name: str, arguments: dict) -> str:
+    """Why this call is too large for the demo, or "" when it is fine."""
+    for key, top in LIMITS.get(name, {}).items():
+        value = arguments.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value > top:
+            return f"this demo limits '{key}' of {name} to {top}"
+    return ""
 
 
 def llm_tools(mcp_tools: list[dict]) -> list[dict]:
@@ -222,6 +245,9 @@ def run_agent(prompt: str, model, mcp, emit: Callable[[dict], None]) -> str:
                 emit({"type": "refused", "tool": name, "reason": content})
             elif arguments is None:
                 content = "the arguments are not a JSON object"
+                emit({"type": "refused", "tool": name, "reason": content})
+            elif over_limit(name, arguments):
+                content = over_limit(name, arguments)
                 emit({"type": "refused", "tool": name, "reason": content})
             else:
                 emit({"type": "calling", "tool": name, "arguments": arguments})

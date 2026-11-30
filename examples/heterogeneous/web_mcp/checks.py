@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from _checks import CheckLog
-from agent import ChatModel, live_modes, llm_tools, run_agent
+from agent import LIMITS, ChatModel, ScriptedModel, live_modes, llm_tools, run_agent
 from explain import ExplainError, analyse, clean_counts, ideal_counts, report
 from hardware import OFFLINE_TARGETS, DemoError, Hardware, IsolatedHardware
 from mcp_client import McpClient
@@ -101,7 +101,7 @@ def run_checks(qumo: Path) -> int:
     mcp = McpClient(qumo)
     demo = Demo(mcp, Hardware(), {}, {})
     offered = [t["function"]["name"] for t in llm_tools(mcp.tools)]
-    log.check("MCP handshake lists the tools", len(mcp.tools) >= 20 and len(offered) == 7,
+    log.check("MCP handshake lists the tools", len(mcp.tools) >= 20 and len(offered) == 9,
               f"server={len(mcp.tools)} offered={len(offered)}")
 
     circuit, events = _scripted(demo, "ghz")
@@ -111,8 +111,23 @@ def run_checks(qumo: Path) -> int:
     counts = _counts(events)
     log.check("GHZ gives only 000 and 111", set(counts) == {"000", "111"}, str(counts))
     log.check("the proven circuit is the corrected one", circuit == GHZ)
-    _, events = _scripted(demo, "grover")
-    log.check("Grover finds 11 every time", _counts(events) == {"11": 1024}, str(_counts(events)))
+    _, events = _scripted(demo, "qec")
+    memory = [e for e in events if e["type"] == "tool" and e["tool"] == "qumo_qec_memory"]
+    rate = {(e["arguments"]["p"], e["arguments"]["distance"]): e["result"] for e in memory}
+    low = [rate[0.003, d]["logical_error_rate"] for d in (3, 5, 7)]
+    high = [rate[0.02, d]["logical_error_rate"] for d in (3, 5, 7)]
+    spread = 3 * math.hypot(rate[0.003, 3]["std_error"], rate[0.003, 7]["std_error"])
+    log.check("below threshold the logical error falls with distance, beyond its error bars",
+              low[0] > low[1] > low[2] and low[0] - low[2] > spread, str(low))
+    log.check("above threshold a bigger code is worse", high[0] < high[1] < high[2], str(high))
+    log.check("the error-correction script needs no circuit", events[-1]["type"] == "answer"
+              and not events[-1]["has_circuit"] and len(memory) == 6)
+    events = []
+    too_big = {"distance": LIMITS["qumo_qec_memory"]["distance"] + 2, "shots": 100}
+    run_agent("x", ScriptedModel([{"tool": "qumo_qec_memory", "arguments": too_big}, {"answer": "stopped"}]), mcp,
+              events.append)
+    log.check("an oversized experiment is refused before it runs", any(e["type"] == "refused" for e in events)
+              and not any(e["type"] == "tool" for e in events))
     _, events = _scripted(demo, "teleport")
     counts = _counts(events)
     p_one = sum(n for bits, n in counts.items() if bits.replace(" ", "")[0] == "1") / 1024
@@ -159,6 +174,11 @@ def run_checks(qumo: Path) -> int:
               f"56 cases, wrong={wrong_products[:2]}")
     _, events = _scripted(demo, "shor")
     counts = _counts(events)
+    estimate = next(e["result"] for e in events if e["type"] == "tool" and e["tool"] == "qumo_estimate_resources")
+    log.check("the Shor script ends with an error-corrected cost estimate",
+              estimate["fault_tolerant"]["logical_qubits"] >= 8
+              and estimate["fault_tolerant"]["physical_qubits_total"] > 100 * estimate["logical"]["num_qubits"],
+              f"{estimate['fault_tolerant']['physical_qubits_total']} physical qubits")
     log.check("Shor measures only 0, 4, 8 and 12", set(counts) == {"0000", "0100", "1000", "1100"}, str(counts))
     for value, share in sorted(counts.items()):
         log.within(f"Shor outcome {value} near a quarter", share / 1024, 0.18, 0.32)
@@ -298,6 +318,14 @@ def run_checks(qumo: Path) -> int:
     log.check("the search is never worse than any single method in 2-qubit gates",
               all(chosen["search"]["twoq"] <= chosen[m]["twoq"] for m in METHODS),
               str({m: v["twoq"] for m, v in chosen.items()}))
+    two_qubit = {}
+    for method in ("standard", "ai"):
+        status, body = _status(base + "/api/transpile",
+                               {"qasm": TELEPORT, "target": "heavy_hex:3/rz,sx,x,cz", "method": method}, good)
+        data = json.loads(body)
+        two_qubit[method] = data["result"]["two_qubit_after"]
+    log.check("AI hybrid is no worse than standard on the teleport circuit", two_qubit["ai"] <= two_qubit["standard"]
+              and data["check"]["same"], str(two_qubit))
     routed = mcp.call_tool("qumo_transpile", {"qasm": TELEPORT, "target": "heavy_hex:3/rz,sx,x,cz", "ai": True,
                                               "ai_level": 2})["structuredContent"]
     note = next(p["note"] for p in routed["report"]["passes"] if p["pass"].startswith("route"))

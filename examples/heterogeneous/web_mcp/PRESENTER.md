@@ -1,65 +1,93 @@
-# Talk script: December 8 (about 10 minutes)
+# Talk script: December 8 (10 minutes)
 
-**The one idea:** AI writes the circuit, QUMO checks and compiles it, a person decides where it runs.
+**The one idea:** QUMO is one tool an AI can drive end to end. The AI writes and checks, the compiler fits the circuit to any chip, error correction is built in, and a person decides what runs on hardware.
+
+Each act shows a different part of QUMO:
+
+| Act | Script | QUMO capability | Time |
+|---|---|---|---|
+| 1 | GHZ | AI-native: tools over MCP, errors a model can act on | 3 min |
+| 2 | Quantum adder | Hardware-neutral compiler; noisy runs with a human gate | 4 min |
+| 3 | Error correction | QEC built in: codes, noise, decoder | 2 min |
+
+Read numbers from the screen, not from this page: they can change with the QUMO version and the platform.
 
 ## Before the day
 
-- [ ] On the presentation laptop: `make setup setup-py cli py`, then `... web_mcp_demo.py --check` ends with `ALL CHECKS PASSED`.
-- [ ] Rehearse the five recorded scripts with Wi-Fi off. The adder and Shor each add about two minutes: all of them do not fit in 10. Suggested: GHZ for the AI fixing its mistake, then **either** the adder (compiler work) **or** Shor (the algorithm people have heard of).
-- [ ] Decide whether to show a live model. If so, rehearse with that exact model: tool calling quality varies a lot, and none has been tested with this page yet.
-- [ ] Decide whether to show real hardware. If so, run one job end to end days before, and note the queue time. Keep that job id.
+- [ ] On the presentation laptop: `make setup setup-py cli py`, then `bench/.venv/bin/python examples/heterogeneous/web_mcp/web_mcp_demo.py --check` ends with `ALL CHECKS PASSED`.
+- [ ] Rehearse acts 1 to 3 with Wi-Fi off, with a timer.
+- [ ] A live model is optional. If you use one, rehearse your exact prompt with that exact model, more than once. Each request costs money with OpenRouter.
+- [ ] Real hardware is optional. If you use it, run one job end to end days before and keep its job id. Check the page's note about qubits used again after measurement.
 
-## On the day
+## Setup on stage
 
-Browser zoom 125-150 %, theme button for the projector, one terminal with the server already running. Between rehearsals, use the **Clear** buttons (traffic and each section) to start from an empty page.
+Browser zoom 125 to 150 %, light or dark with the theme button, one terminal with the server running. **Who writes the code** set to *Recorded demo*. Use the **Clear** buttons between acts.
 
-| Min | Do | Say |
-|---|---|---|
-| 0-1 | Show the header: server name, 24 tools | MCP is a standard way to give a model tools. QUMO ships its own server: `qumo mcp`. |
-| 1-2 | Open `tools/list` in the traffic panel | This is all the model learns about QUMO: names, descriptions, argument schemas. The page offers it seven read-only ones. |
-| 2-4 | **Recorded demo**, script **GHZ** → *Generate* | Watch the red line: QUMO answers `QM-E510` with a hint. Errors are data the model can act on. Then it fixes the gate and runs. |
-| 4 | Optional: switch to **My prompt**, type a request from the audience → *Generate* | This one is live: the model has not seen it before. |
-| 4-5 | Show circuit and counts; open one `tools/call` | Only 000 and 111. The page shows exactly what crossed the protocol. |
-| 5-6 | Compile for heavy-hex, then trapped ions; hover the rows of the chart | Same circuit, different native gates and connectivity. No vendor is the default. Follow the three stages (original, **hardware native gates**, optimized) and open the circuit at each: routing and native translation add cost, later passes remove some. Do not promise the final circuit is smaller than the original. For a visible SWAP, use the teleport script on heavy-hex, then on ions. |
-| 5-6 | **The big one:** recorded script **Quantum adder** → *Generate*, then compile for heavy-hex, and again for trapped ions | 11 + 14: anyone can check the answer is 25. On heavy-hex the compiler turns about 50 gates into about 700 native gates and then brings them down to about 500, adding SWAPs to bring qubits together. On trapped ions every pair is connected: no SWAPs, about 100 gates. Read the exact numbers from the screen. |
-| 6 | Same adder, heavy-hex: choose **Maximum search** → *Transpile* | The compiler tries 19 ways, heuristic and AI, and keeps the cheapest in 2-qubit gates, the gates that add most noise. Read the percentages from the screen and name any trade-off the page shows. The green line is an output check on the simulator. |
-| 6 | Optional: teleport script, **AI hybrid** on heavy-hex | Here the learned router wins: fewer 2-qubit gates than the standard preset. On the big adder it does not, and the page says so. Say that the AI proposes and the compiler only keeps what is verified and cheaper. Do not call any result optimal. |
-| 6-8 | Then run it on **fake_torino** and on the ion emulator | Is 25 still the most common answer? It is, but much less often on the circuit with more gates. These are noise models, not vendor rankings. |
-| 6-8 | Target **fake_torino** → *Review plan* → *Run* | First a plan with the cost, then execution. Now there is noise. This is a snapshot of an IBM chip running on this laptop. |
-| 8 | Scroll to **Result explanation** | The page compares the run with the ideal circuit: how far apart they are, and whether chance alone could explain it. These are computed numbers. *Explain with AI* adds a model's reading of them: say which is which. |
-| 8-9 | Same circuit on the trapped-ion emulator | Compare the wrong outcomes. These are noise models, not measurements of real machines: do not rank vendors with them. |
-| 9-10 | Select **Remote service** | The AI has no tool for this button. Remote runs are off unless the server was started to allow them, and need the backend name typed. |
+## Act 1 · The AI fixes its own mistake (3 min)
 
-## Optional: Shor (about 3 minutes)
+| Do | Say |
+|---|---|
+| Point at the header and the traffic panel; open `tools/list` | MCP is a standard way to give an AI tools. QUMO ships its own server. This is everything the AI knows about QUMO. |
+| Script **1 · GHZ** → *Generate* | Watch the red line. The AI used a gate that does not exist. QUMO answers with a code and a hint, not a crash. |
+| Wait for the green lines | It reads the hint, fixes the gate and runs. Errors are data a model can act on. |
+| Show the circuit and the counts; open one `tools/call` | Three entangled qubits: only 000 and 111. Everything that crossed the protocol is on the right. |
 
-1. **Recorded demo → Shor's algorithm** → *Generate*. Say: factoring becomes finding how often a pattern repeats. The quantum computer finds a hint about that period; a normal computer turns it into factors.
-2. Show the table: two of the four values give 3 × 5, two fail. Failing is normal; you repeat.
-3. Compile for heavy-hex, then run on `fake_torino`. Scroll to **Shor: the factors of 15 from this run**: read the share of shots that succeed and compare it with 50% (perfect) and 12.5% (random).
-4. Say clearly: 15 is a teaching size, the multiplication circuit is built for 15, and this does not threaten any real encryption.
+## Act 2 · One circuit, any chip (4 min)
 
-## Optional: real hardware
+| Do | Say |
+|---|---|
+| *Clear*, script **2 · Quantum adder** → *Generate* | 11 + 14 on 10 qubits. You can check the answer yourselves: 25, every time on the ideal simulator. |
+| Step 2: heavy-hex, *Transpile* | Real chips connect only neighbours and have their own gates. Follow the three stages: original, hardware native gates, optimized. Translation makes it much bigger; optimization wins part back. |
+| Change the chip to trapped ions, *Transpile* | Same circuit, another kind of machine: every pair is connected, so no SWAPs and far fewer gates. No vendor is a default in QUMO. |
+| Back to heavy-hex, method **Maximum search**, *Transpile* | It tries 19 compilations, heuristic and AI, and keeps the one with the fewest 2-qubit gates. Name any trade-off the page shows. The green line is an output check on the simulator. |
+| Step 3: `fake_torino` → *Review plan* → *Run*; scroll to **Result explanation** | A plan first, then the run: the AI has no tool for this button. With noise, 25 is still the most common answer, but far from always. |
 
-Start with `--allow-hardware --max-cost 30`. Choose *Remote service*, enter your provider and backend, review the plan, type the backend name, run. Queues can take minutes or hours, so submit early in the talk and come back with *Check the job result*, or show the job you ran beforehand and say that it is from beforehand.
+## Act 3 · Error correction (2 min)
 
-## Optional: the same server in an AI client
+| Do | Say |
+|---|---|
+| *Clear*, script **3 · Error correction** → *Generate* | No circuit to write: the experiment is built into QUMO. The AI asks for six measurements. |
+| Point at the blue line | Good qubits: each bigger code makes fewer errors. Error correction is winning. |
+| Point at the orange line | Noisy qubits: a bigger code is worse. Between the two is the threshold. That is why hardware has to get below it before adding qubits pays off. |
+| Point at the table's time column | Each point is 20 000 simulated experiments, decoded, in a fraction of a second. |
+
+**Close (30 s):** one binary did all of this: AI interface, compiler for any chip, simulators, error correction. It is a research project, and you can try it today with the command on the README.
+
+## Swaps and extras
+
+| If | Then |
+|---|---|
+| General audience | Replace act 2's first row with **Optional · Shor**: it factors 15. Say that half the shots give 3 × 5, then show the cost card. Keep the compile and run rows. |
+| Someone asks about AI in the compiler | **Optional · Teleportation**, heavy-hex, *Standard* then *AI hybrid*: here the AI passes cut the 2-qubit gates. On the adder they do not, and the page says so. The compiler keeps an AI proposal only when it is verified and cheaper. |
+| You want a live model | Switch to *My prompt*, press an example button or type, *Generate*. Say that this one is live. |
+| You want real hardware | Start with `--allow-hardware --max-cost 30`. *Remote service*, review the plan, type the backend name. Submit early: queues take minutes to hours. Or show the job you ran beforehand and say so. |
+
+The same server works in an AI client:
 
 ```bash
 claude mcp add qumo -- /absolute/path/to/QUMO/build/qumo mcp
 ```
 
-Then ask in the client: "Use the qumo tools to build a Bell pair and show me the counts."
-
 ## If something fails
 
 | Problem | Fallback |
 |---|---|
-| No network, or the live model is slow | Switch **Who writes the code** to *Recorded demo*. Say that it is recorded. |
-| Remote queue or credential error | Switch to `fake_torino`. |
-| `QM-E954` at step 3 | The circuit uses `if` on a measured bit. Use the teleport script's deferred form. |
+| No network, or the live model is slow | *Recorded demo*. Say that it is recorded. |
+| Remote queue or credential error | `fake_torino`. |
+| `QM-E954` at step 3 | The circuit uses `if` on a measured bit: use a recorded script. |
 | Port in use | `--port 8818` |
+
+## What not to claim
+
+- **"Optimal" compilation.** Maximum search is the best of the 19 it tried.
+- **That AI beat the heuristics** unless the page says its proposal was kept.
+- **Vendor rankings.** The offline targets are noise models, not today's machines.
+- **Real error correction.** Act 3 is a simulation with a simple noise model.
+- **A threat to encryption** (Shor). 15 is a teaching size and its multiplication circuit is built by hand. A published estimate for RSA-2048 is under a million noisy qubits running for under a week (Gidney, 2025, [arXiv:2505.15917](https://arxiv.org/abs/2505.15917)).
 
 ## Likely questions
 
-- **Is the AI executing on quantum hardware?** No. It writes and checks circuits. A person submits.
-- **Was that a live model?** Answer from the label on screen.
-- **Why trust the circuit?** The parser and simulator check it, and you can read the QASM. That shows it is valid and what it does in simulation, not that it is what you meant.
+- **Is the AI running things on quantum hardware?** No. It writes, checks and runs simulations. A person submits.
+- **Was that a live model?** Answer from the label on screen: *RECORDED SCRIPT* or *MODEL*.
+- **Why trust the circuit?** The parser and simulator check it, the compiled version is compared with the original, and you can read the code. That shows what it does in simulation, not that it is what you meant.
+- **Which hardware does QUMO support?** IBM Quantum, Quantinuum, IonQ's simulator, qBraid and SpeQtrum through one plugin. Say that real submissions were tested offline only, unless you ran one yourself.

@@ -1,10 +1,22 @@
 # QUMO over MCP, in a web page
 
-A page that goes from one sentence to an executed circuit:
+A page in which an AI drives QUMO through its MCP server, in three steps:
 
-1. **Ask and simulate.** A language model writes the circuit by calling QUMO's MCP tools; the code, the drawing and the counts from `build/qumo mcp` appear in the same section. Every JSON-RPC message is shown live, including the coded error (`QM-E510`) that lets the model fix its own mistake.
-2. **Compile.** `qumo_transpile` maps the circuit to heavy-hex, a grid, trapped ions or neutral atoms, with a choice of method (`optimize.py`): standard heuristic (level 2), maximum heuristic (level 3), **AI hybrid** (AI level 3: learned routing and verified resynthesis, in a portfolio with level 3), or **maximum search**, which keeps the best of 19 level-3 and AI compilations over 8 seeds (fewest 2-qubit gates, then CX layers, depth, gates). The page compares the choice with the standard preset, says when something got worse, says whether the AI router's proposal was kept, and compares the compiled circuit's ideal output distribution with the original's (a sampling test of the measured outcomes, not a unitary proof; unused chip qubits are dropped and measurements deferred so it runs quickly). It also says when the output uses a qubit again after measuring it, which routing may do and which needs mid-circuit measurement on a device. The search is the best of what it tried, not an optimality proof, and the AI passes keep a proposal only when it is verified and cheaper, so on some circuits they change nothing. Summary cards and a chart show depth, CX layers (2-qubit depth) and 2-qubit gates for the original circuit and after every compiler pass (from the tool's `report.passes`); steps that change nothing are faded and can be hidden, and a row shows the pass note on hover or focus. Three stages are marked: **original**, **hardware native gates** (just translated for the chip, before the clean-up passes) and **optimized**; you can read the circuit and its gate counts at each. For the middle one the page calls `qumo_transpile` again with the pipeline cut after `basis` (`stages.py`), and shows it only if its numbers equal that row of the full report.
+1. **Ask and simulate.** A language model calls QUMO's MCP tools: it writes a circuit, checks it and runs it, or runs an error-correction experiment. Every JSON-RPC message is shown live, including the coded error (`QM-E510`) that lets the model fix its own mistake.
+2. **Compile.** `qumo_transpile` maps the circuit to heavy-hex, a grid, trapped ions or neutral atoms.
 3. **Run on a service.** The `qumo_hardware` plugin plans, shows the cost, and runs only when a person says so.
+
+## The demos
+
+The recorded scripts are in the order of the talk. Each shows a different part of QUMO:
+
+| Script | Shows |
+|---|---|
+| 1 · GHZ | The AI loop: a wrong gate comes back as `QM-E510` with a hint, and the script fixes it |
+| 2 · Quantum adder (11 + 14, 10 qubits) | The compiler on a large circuit: chips, stages, methods; then a noisy run |
+| 3 · Error correction | `qumo_qec_memory`: surface-code logical error against distance, below and above the threshold. No circuit, so steps 2 and 3 do not apply |
+| Optional · Shor (factor 15) | A known algorithm, its classical step, and `qumo_estimate_resources` for its error-corrected cost |
+| Optional · Teleportation | A small circuit where the AI compiler passes cut the 2-qubit gates |
 
 The talk script is in [PRESENTER.md](PRESENTER.md).
 
@@ -21,15 +33,31 @@ Open <http://127.0.0.1:8808/> (`--port` changes it). The default mode needs no n
 
 ## Who writes the code
 
-Write a prompt in step 1 and a live model turns it into OpenQASM, using QUMO's tools. The code appears below, in the same section, where you can edit it. The server detects at start what is available and prints it.
+Write a prompt in step 1 and a live model answers it with QUMO's tools: a circuit in OpenQASM, an error-correction experiment, or a cost estimate. The code appears below, in the same section, where you can edit it. The server detects at start what is available and prints it.
 
 | Mode | Needs | What happens |
 |---|---|---|
 | My prompt → OpenRouter | `OPENROUTER_API_KEY` exported before starting | Default model `anthropic/claude-opus-5.5`; type any other id with tool calling in the page (or `--openrouter-model`). Your prompt, the tool descriptions and the tool results are sent to OpenRouter. Each request costs money; nothing is sent until you press *Generate*. |
 | My prompt → local model | a running Ollama with a tool-calling model (`ollama pull <model>`) | Stays on your machine. `--ollama-url` points to another OpenAI-compatible server. |
-| Recorded demo | nothing | Five scripts: GHZ (with a mistake and its fix), Grover, teleportation, a **quantum adder** (11 + 14 on 10 qubits) that gives the compiler a large circuit, and **Shor's algorithm** factoring 15 (a = 7, 8 qubits). The model's choices are written down in `scenarios.py`; MCP calls and results are real. The page labels every such line. It cannot answer your own prompt. |
+| Recorded demo | nothing | The scripts above. The model's choices are written down in `scenarios.py`; MCP calls and results are real. The page labels every such line. It cannot answer your own prompt. |
 
 Model replies are rendered from Markdown (headings, lists, tables, emphasis, code). The renderer only creates elements and text, so HTML or links in a reply stay as visible text.
+
+## What each step shows
+
+**Step 1.** The code, the drawing and the counts appear under the request, with the simulation time on the log line. Two kinds of result get their own display:
+
+- **Error correction.** Each `qumo_qec_memory` result is added to a chart of logical error rate against code distance (log scale, Wilson intervals), one line per physical error rate, with a sentence per line that says whether it falls or rises beyond its statistical error, and a table. It works for a live model too. The page limits such a call to distance 11, 25 rounds and 200 000 shots (`LIMITS` in `agent.py`), because the MCP server has one thread.
+- **Cost estimate.** A `qumo_estimate_resources` result becomes a card: the circuit as written, on a noisy device, and error-corrected (logical and physical qubits, code distance, T factories, runtime). It is a model, not a measurement.
+
+**Step 2.** Compilation methods (`optimize.py`): standard heuristic (level 2), maximum heuristic (level 3), **AI hybrid** (AI level 3: learned routing and verified resynthesis, in a portfolio with level 3), or **maximum search**, which keeps the best of 19 level-3 and AI compilations over 8 seeds (fewest 2-qubit gates, then CX layers, depth, gates).
+
+- The page compares the choice with the standard preset, says when something got worse, and says whether the AI router's proposal was kept. The search is the best of what it tried, not an optimality proof. The AI passes keep a proposal only when it is verified and cheaper, so on some circuits they change nothing.
+- **Output check:** the compiled circuit's ideal output distribution is compared with the original's. It is a sampling test of the measured outcomes, not a unitary proof. Unused chip qubits are dropped and measurements deferred so it runs quickly. The page also says when the output uses a qubit again after measuring it, which routing may do and which needs mid-circuit measurement on a device.
+- **Chart:** summary cards and a chart show depth, CX layers (2-qubit depth) and 2-qubit gates for the original circuit and after every compiler pass (from the tool's `report.passes`). Steps that change nothing are faded and can be hidden; a row shows the pass note on hover or focus.
+- **Stages:** original, **hardware native gates** (just translated for the chip, before the clean-up passes) and optimized, each with its circuit and gate counts. For the middle one the page calls `qumo_transpile` again with the pipeline cut after `basis` (`stages.py`), and shows it only if its numbers equal that row of the full report.
+
+**Step 3.** See "Where it runs" and "Result explanation" below.
 
 **Shor.** `shor.py` builds the order-finding circuit and does the classical step (continued fractions, then gcd). The page's result explanation applies that step to the counts of whatever target ran it: the share of shots that give 3 × 5 on their own, against about 50% on a perfect machine and 12.5% for random values. The multiplications mod 15 are hand-built (the self-test checks them on every input): this shows how the algorithm works and is no step towards breaking encryption.
 
@@ -55,7 +83,7 @@ Provider and backend are free text, so any provider of the plugin (`ibm`, `ionq`
 
 ## Safety
 
-* The model gets seven tools, each marked read-only by the server (`ALLOWED_TOOLS` in `agent.py`). A call to anything else is refused and shown. No MCP tool submits jobs.
+* The model gets nine tools, each marked read-only by the server (`ALLOWED_TOOLS` in `agent.py`). A call to anything else is refused and shown. No MCP tool submits jobs.
 * The server listens on `127.0.0.1` only. It refuses a foreign `Host` or `Origin`, needs a per-run token, and sends a Content-Security-Policy. Model and provider text is shown as text, never as HTML.
 * Do not expose the port to a network or through a tunnel: there is no user authentication.
 
@@ -65,7 +93,7 @@ Provider and backend are free text, so any provider of the plugin (`ibm`, `ionq`
 bench/.venv/bin/python examples/heterogeneous/web_mcp/web_mcp_demo.py --check
 ```
 
-It drives the real MCP server and HTTP server with offline targets: the three scripts, noisy runs, the refusals, and the live-model loop against a stand-in endpoint on loopback. It does **not** call a real language model or a remote service.
+It drives the real MCP server and HTTP server with offline targets: the five scripts, the compilation methods, noisy runs, the refusals, and the live-model loop against a stand-in endpoint on loopback. It does **not** call a real language model or a remote service.
 
 ## Limitations
 

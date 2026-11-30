@@ -31,6 +31,21 @@ button:disabled{opacity:.45;cursor:default}
 .row>*{flex:1 1 160px}
 .row>button{flex:0 0 auto}
 .actions{margin-top:12px}
+.qec{margin-top:14px}
+.qec svg{display:block;width:100%;height:auto;max-width:680px}
+.qec .ax{fill:var(--soft);font-size:12px}
+.qec .val{fill:var(--ink);font-size:12px;font-weight:700}
+.qec .name{fill:var(--ink);font-size:12.5px;font-weight:600}
+.qec .grid{stroke:var(--line);stroke-width:1}
+.qec .line{fill:none;stroke-width:2}
+.qec .bar{stroke-width:1.5}
+.qec .dot{stroke:var(--card);stroke-width:2}
+.qec .hit{fill:transparent}
+.qec .s0{stroke:var(--depth)} .qec .f0{fill:var(--depth)} .key.c0{background:var(--depth)}
+.qec .s1{stroke:var(--twoq)} .qec .f1{fill:var(--twoq)} .key.c1{background:var(--twoq)}
+.qec .s2{stroke:var(--layers)} .qec .f2{fill:var(--layers)} .key.c2{background:var(--layers)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.9rem;margin:6px 0}
+.trend{margin:4px 0;font-size:.95rem}
 .head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
 .head h2{margin:0;padding-top:3px}
 button.clear{flex:0 0 auto;font-size:.82rem;padding:4px 12px;color:var(--soft)}
@@ -112,6 +127,7 @@ button.clear{flex:0 0 auto;font-size:.82rem;padding:4px 12px;color:var(--soft)}
 .compare{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums;margin:6px 0}
 .compare th,.compare td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right}
 .compare th:first-child,.compare td:first-child{text-align:left}
+.compare.text th,.compare.text td{text-align:left}
 .compare tr.chosen{background:var(--code);font-weight:700}
 .evidence{font:.8rem/1.45 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;margin:4px 0}
 pre{border-radius:8px;padding:11px;overflow:auto;white-space:pre;margin:8px 0 0}
@@ -161,6 +177,7 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
       <pre id="stream" tabindex="0" aria-label="Function calls between the model and the MCP server"></pre>
     </div>
     <div id="log" aria-live="polite"></div>
+    <div id="experiment" class="qec" hidden></div>
     <h3>Circuit and simulation</h3>
     <label for="qasm">OpenQASM 3 (editable)</label>
     <textarea id="qasm" class="code" rows="11" spellcheck="false"></textarea>
@@ -394,6 +411,104 @@ function say(text, cls, tag) {
   line.append(el("span", tag, "tag"), markdown(text));
   $("log").append(line);
 }
+// Results of error-correction experiments, charted as they arrive (from a script or a live model).
+const experiment = {points: []};
+function percent(x) {
+  const v = 100 * x;
+  return (v === 0 ? "0" : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v >= 0.1 ? v.toFixed(2) : v.toPrecision(2)) + "%";
+}
+function svg(tag, attrs, text) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attrs || {})) node.setAttribute(name, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function resetExperiment() { experiment.points = []; $("experiment").hidden = true; $("experiment").replaceChildren(); }
+function drawExperiment() {
+  const box = $("experiment"), groups = new Map();
+  for (const point of experiment.points) {
+    const key = `${point.code}|${point.p}`;
+    if (!groups.has(key)) groups.set(key, {code: point.code, p: point.p, points: new Map()});
+    groups.get(key).points.set(point.distance, point);  // a repeated point replaces the earlier one
+  }
+  const all = [...groups.values()].sort((a, b) => a.p - b.p || a.code.localeCompare(b.code));
+  const series = all.slice(0, 3).map(g => ({...g, points: [...g.points.values()].sort((a, b) => a.distance - b.distance)}));
+  const distances = [...new Set(series.flatMap(s => s.points.map(pt => pt.distance)))].sort((a, b) => a - b);
+  // A rate of zero has no place on a log scale: it is drawn at half an error in the shots taken.
+  const shown = pt => pt.logical_error_rate > 0 ? pt.logical_error_rate : 0.5 / pt.shots;
+  const values = series.flatMap(s => s.points.flatMap(pt => [shown(pt), Math.max(pt.wilson ? pt.wilson[0] : 0, 0.5 / pt.shots), pt.wilson ? pt.wilson[1] : shown(pt)]));
+  let low = Math.floor(Math.log10(Math.min(...values))), high = Math.min(0, Math.ceil(Math.log10(Math.max(...values))));
+  if (high <= low) low = high - 1;
+  const W = 640, H = 300, left = 58, right = 128, top = 18, bottom = 44;
+  const inset = 34;  // keeps the first point's label clear of the axis labels
+  const x = d => distances.length === 1 ? (left + W - right) / 2 : left + inset + (W - left - right - 2 * inset) * distances.indexOf(d) / (distances.length - 1);
+  const y = v => top + (H - top - bottom) * (high - Math.log10(v)) / (high - low);
+  const chart = svg("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Logical error rate against code distance, one line per physical error rate. The table below has the same numbers."});
+  for (let e = low; e <= high; e++) {
+    chart.append(svg("line", {class: "grid", x1: left, x2: W - right, y1: y(10 ** e), y2: y(10 ** e)}), svg("text", {class: "ax", x: left - 8, y: y(10 ** e) + 4, "text-anchor": "end"}, Number((100 * 10 ** e).toPrecision(1)) + "%"));
+  }
+  for (const d of distances) chart.append(svg("text", {class: "ax", x: x(d), y: H - bottom + 18, "text-anchor": "middle"}, `distance ${d}`));
+  chart.append(svg("text", {class: "ax", x: (left + W - right) / 2, y: H - 6, "text-anchor": "middle"}, "size of the code (a d × d patch of qubits)"));
+  series.forEach((s, i) => {
+    if (s.points.length > 1) chart.append(svg("path", {class: `line s${i}`, d: s.points.map((pt, n) => `${n ? "L" : "M"}${x(pt.distance)} ${y(shown(pt))}`).join(" ")}));
+    for (const pt of s.points) {
+      const cx = x(pt.distance), cy = y(shown(pt));
+      if (pt.wilson && pt.wilson[1] > 0) chart.append(svg("line", {class: `bar s${i}`, x1: cx, x2: cx, y1: y(Math.max(pt.wilson[0], 10 ** low)), y2: y(Math.min(pt.wilson[1], 10 ** high))}));
+      chart.append(svg("circle", {class: `dot f${i}`, cx, cy, r: 5}), svg("text", {class: "val", x: cx, y: cy - 10, "text-anchor": "middle"}, pt.logical_error_rate > 0 ? percent(pt.logical_error_rate) : `0 of ${pt.shots}`));
+      const hit = svg("circle", {class: "hit", cx, cy, r: 16});
+      const detail = `${s.code}, distance ${pt.distance}, ${pt.rounds} rounds, ${pt.num_qubits} physical qubits\nPhysical error rate ${percent(pt.p)}\nLogical error ${percent(pt.logical_error_rate)} (${pt.errors} of ${pt.shots} shots)\nDecoder ${pt.decoder} · ${(1000 * pt.seconds).toFixed(1)} ms`;
+      hit.addEventListener("mousemove", event => showTip(detail, event.clientX, event.clientY));
+      hit.addEventListener("mouseleave", () => { $("tip").hidden = true; });
+      chart.append(hit);
+    }
+    const last = s.points[s.points.length - 1];
+    chart.append(svg("text", {class: "name", x: x(last.distance) + 14, y: y(shown(last)) + 4}, `p = ${percent(s.p)}`));
+  });
+  // What each line does, judged against its own statistical error.
+  const trends = series.map((s, i) => {
+    const line = el("p", undefined, "trend"), first = s.points[0], last = s.points[s.points.length - 1];
+    line.append(el("span", undefined, `key c${i}`), el("strong", `Physical error ${percent(s.p)}: `), document.createTextNode(s.points.map(pt => percent(pt.logical_error_rate)).join(" → ") + ". "));
+    if (s.points.length > 1) {
+      const rates = s.points.map(pt => pt.logical_error_rate), margin = 2 * Math.hypot(first.std_error, last.std_error);
+      const falls = rates.every((r, n) => !n || r < rates[n - 1]) && first.logical_error_rate - last.logical_error_rate > margin;
+      const rises = rates.every((r, n) => !n || r > rates[n - 1]) && last.logical_error_rate - first.logical_error_rate > margin;
+      line.append(document.createTextNode(falls ? "A bigger code makes fewer logical errors: the code is correcting faster than errors arrive."
+        : rises ? "A bigger code makes more logical errors: this noise is above the threshold."
+        : "No clear trend within the statistical error: more shots, or a rate further from the threshold, would show one."));
+    }
+    return line;
+  });
+  const table = compareLike(["Physical error", "Distance", "Physical qubits", "Logical error per shot", "Errors / shots", "Time"],
+    series.flatMap(s => s.points.map(pt => [percent(s.p), pt.distance, pt.num_qubits, `${percent(pt.logical_error_rate)} ± ${percent(pt.std_error)}`, `${pt.errors} / ${pt.shots}`, `${(1000 * pt.seconds).toFixed(1)} ms`])));
+  const legend = el("div", undefined, "legend");
+  series.forEach((s, i) => { const item = el("span"); item.append(el("span", undefined, `key c${i}`), document.createTextNode(`physical error rate ${percent(s.p)} (${s.code})`)); legend.append(item); });
+  const first = series[0].points[0];
+  box.replaceChildren(el("h3", "Error-correction experiment"), el("p", `Logical error rate of a memory experiment: how often the stored bit is wrong after decoding (decoder ${first.decoder}; as many rounds of checks as the distance unless stated). Simulated noise, the same rate on every operation. Log scale; the bars are Wilson intervals.`, "sub"), legend, chart, ...trends, table);
+  if (all.length > 3) box.append(el("p", `${all.length - 3} more series are not drawn.`, "sub"));
+  box.hidden = false;
+}
+function compareLike(titles, rows, cls) {
+  const wrap = el("div", undefined, "chart-wrap"), table = el("table", undefined, "compare " + (cls || "")), head = el("tr");
+  for (const title of titles) head.append(el("th", title));
+  table.append(head);
+  for (const row of rows) { const tr = el("tr"); tr.append(...row.map(cell => el("td", String(cell)))); table.append(tr); }
+  wrap.append(table);
+  return wrap;
+}
+function duration(seconds) { return seconds < 1e-3 ? (1e6 * seconds).toFixed(0) + " µs" : seconds < 1 ? (1e3 * seconds).toPrecision(3) + " ms" : seconds < 120 ? seconds.toPrecision(3) + " s" : seconds < 7200 ? (seconds / 60).toFixed(0) + " min" : (seconds / 3600).toPrecision(3) + " h"; }
+// The answer of qumo_estimate_resources, as three short rows: as written, on a noisy device, error-corrected.
+function estimateCard(result, args) {
+  const card = el("div", undefined, "event ok"), l = result.logical, h = result.hardware, f = result.fault_tolerant;
+  const group = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  card.append(el("span", "MCP", "tag"), el("strong", "What this circuit would need"),
+    compareLike(["", "Qubits", "Detail"], [
+      ["As written", l.num_qubits, `${l.gates_total} gates, depth ${l.depth}`],
+      [`Noisy device today (${h.profile} model)`, l.num_qubits, `estimated chance of an error-free run: ${percent(h.success_probability)}`],
+      ["Error-corrected (surface code)", group(f.physical_qubits_total) + " physical", `${f.logical_qubits} logical qubits at code distance ${f.code_distance}, ${f.t_factories} T factories, about ${duration(f.runtime_seconds)}`],
+    ], "text"),
+    el("p", `A model, not a measurement: surface code, physical error rate ${percent(args && args.physical_error !== undefined ? args.physical_error : 0.001)}.`, "sub"));
+  return card;
+}
 function onEvent(event) {
   if (["thought", "calling", "answer", "error"].includes(event.type)) dropDraft();
   if (event.type === "start") logLine(`${event.provider} · ${event.model} · MCP tools: ${event.tools.length}`, "", event.scripted ? "RECORDED SCRIPT" : "MODEL");
@@ -402,7 +517,7 @@ function onEvent(event) {
   else if (event.type === "circuit") { $("qasm").value = event.qasm; resetPlan(); resetCompile(); }
   else if (event.type === "answer") {
     say(event.text, "answer", event.scripted ? "script" : "AI");
-    if (!event.has_circuit) logLine("No circuit passed QUMO's checks, so there is no code below. Rephrase the request or try another model.", "bad", "note");
+    if (!event.has_circuit && !experiment.points.length) logLine("No circuit passed QUMO's checks, so there is no code below. Rephrase the request or try another model.", "bad", "note");
   }
   else if (event.type === "refused") logLine(event.reason, "bad", "blocked");
   else if (event.type === "error") logLine(event.text, "bad", "error");
@@ -412,8 +527,12 @@ function onEvent(event) {
     const problem = result.error || (result.errors && result.errors[0]);
     if (problem) { text += `: ${problem.code} ${problem.message}` + (problem.hint ? ` · Hint: ${problem.hint}` : ""); cls = "bad"; }
     else if (event.tool === "qumo_validate_qasm") text += ": valid circuit";
+    else if (event.tool === "qumo_run_qasm" && result.timing_ms) text += `: ok · ${result.shots} shots on ${result.num_qubits} qubits simulated in ${result.timing_ms.simulate < 10 ? result.timing_ms.simulate.toFixed(1) : Math.round(result.timing_ms.simulate)} ms`;
+    else if (event.tool === "qumo_qec_memory" && event.ok) text += `: distance ${result.distance}, p = ${percent(result.p)} → logical error ${percent(result.logical_error_rate)} (${result.errors} of ${result.shots} shots)`;
     else text += ": ok";
     logLine(text, cls, "MCP");
+    if (event.ok && event.tool === "qumo_qec_memory") { experiment.points.push(result); drawExperiment(); }
+    if (event.ok && event.tool === "qumo_estimate_resources" && result.fault_tolerant) $("log").append(estimateCard(result, event.arguments));
     if (result.drawing) $("drawing").textContent = Array.isArray(result.drawing) ? result.drawing.join("\n") : result.drawing;
     if (result.counts) bars($("simCounts"), result.counts, `QUMO ideal simulator, ${result.shots} shots`);
   }
@@ -485,7 +604,7 @@ async function ask() {
   if (!$("prompt").value.trim()) { $("prompt").focus(); return; }
   $("ask").disabled = true;
   startActivity();
-  $("log").replaceChildren(); $("drawing").textContent = ""; $("simCounts").replaceChildren(); $("qasm").value = ""; resetPlan(); resetCompile();
+  $("log").replaceChildren(); $("drawing").textContent = ""; $("simCounts").replaceChildren(); $("qasm").value = ""; resetPlan(); resetCompile(); resetExperiment();
   try {
     const response = await post("/api/agent", {mode: $("mode").value, scenario: $("scenario").value, model: $("model").value.trim(), prompt: $("prompt").value});
     if (!response.ok) throw new Error((await response.json()).error);
@@ -832,7 +951,7 @@ async function poll() {
 function clearAsk() {
   $("prompt").value = ""; $("log").replaceChildren(); $("activity").hidden = true; $("stream").textContent = "";
   $("qasm").value = ""; $("drawing").textContent = ""; $("simCounts").replaceChildren();
-  resetPlan(); resetCompile();
+  resetPlan(); resetCompile(); resetExperiment();
   modeChanged();  // the recorded demo gets its own prompt back
   if (!$("prompt").readOnly) $("prompt").focus();
 }
@@ -887,7 +1006,7 @@ async function start() {
   for (const [provider, live] of Object.entries(config.live)) $("mode").append(new Option(names[provider] + (live.ready ? "" : " · not set up"), provider));
   $("mode").append(new Option("Recorded demo (no network)", "scripted"));
   $("mode").value = Object.keys(config.live).find(p => config.live[p].ready) || "scripted";
-  for (const [label, text] of [["Shor: factor 15", "Factor 15 with Shor's algorithm using a = 7, with 4 counting qubits and 4 work qubits. Run it and show how the measured values give the factors."], ["Quantum adder", "Add 11 and 14 with a Draper (Fourier transform) adder using 5 qubits per number, run it and explain the result."], ["W state", "Build a 3-qubit W state and show that exactly one qubit is 1 in every shot."], ["Deutsch-Jozsa", "Write a 3-qubit Deutsch-Jozsa circuit with a balanced oracle and explain the counts."], ["Bell test", "Create a Bell pair, measure it, and explain why the two bits always agree."]]) {
+  for (const [label, text] of [["Error correction", "Measure the logical error rate of a surface-code memory at distances 3, 5 and 7, for physical error rates of 0.3% and 2%, and explain what the threshold is."], ["Quantum adder", "Add 11 and 14 with a Draper (Fourier transform) adder using 5 qubits per number, run it and explain the result."], ["Shor: factor 15", "Factor 15 with Shor's algorithm using a = 7, with 4 counting qubits and 4 work qubits. Run it and show how the measured values give the factors."], ["W state", "Build a 3-qubit W state and show that exactly one qubit is 1 in every shot."]]) {
     const chip = el("button", label);
     chip.type = "button";
     chip.onclick = () => { $("prompt").value = text; $("prompt").focus(); };
