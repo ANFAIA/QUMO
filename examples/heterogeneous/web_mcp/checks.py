@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import tempfile
 import threading
 import urllib.error
@@ -14,6 +15,7 @@ from pathlib import Path
 
 from _checks import CheckLog
 from agent import ChatModel, live_modes, llm_tools, run_agent
+from explain import ExplainError, analyse, clean_counts, ideal_counts, report
 from hardware import OFFLINE_TARGETS, DemoError, Hardware, IsolatedHardware
 from mcp_client import McpClient
 from scenarios import GHZ, SCENARIOS, TELEPORT
@@ -61,6 +63,29 @@ class _FakeLlm(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+
+class _StreamingLlm(_FakeLlm):
+    """The same replies as server-sent events, each function call cut into small fragments."""
+
+    requests: list[dict] = []
+
+    def do_POST(self):
+        self.requests.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        reply = self.replies[len(self.requests) - 1]
+        deltas = [{"content": reply["content"]}] if "content" in reply else []
+        for call in reply.get("tool_calls", []):
+            name, arguments = call["function"]["name"], call["function"]["arguments"]
+            deltas.append({"tool_calls": [{"index": 0, "id": call["id"], "function": {"name": name}}]})
+            deltas += [{"tool_calls": [{"index": 0, "function": {"arguments": arguments[i:i + 7]}}]}
+                       for i in range(0, len(arguments), 7)]
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        self.wfile.write(b": keep-alive\n\n")
+        for delta in deltas:
+            self.wfile.write(f"data: {json.dumps({'choices': [{'delta': delta}]})}\n\n".encode())
+        self.wfile.write(b"data: [DONE]\n\n")
 
 
 def _serve(server: ThreadingHTTPServer) -> str:
@@ -124,6 +149,18 @@ def run_checks(qumo: Path) -> int:
     fake.shutdown()
 
     demo.hardware = IsolatedHardware()  # what the web server uses
+    streaming = ThreadingHTTPServer(("127.0.0.1", 0), _StreamingLlm)
+    events = []
+    circuit = run_agent("make a GHZ state", ChatModel("ollama", "fake", _serve(streaming) + "/v1"), mcp, events.append)
+    written = "".join(e["text"] for e in events if e["type"] == "delta" and e["name"] == "qumo_run_qasm")
+    log.check("a streamed function call is assembled and run", circuit == GHZ
+              and _StreamingLlm.requests[0]["stream"] is True and json.loads(written)["qasm"] == GHZ,
+              f"{sum(e['type'] == 'delta' for e in events)} fragments")
+    kinds = [e["type"] for e in events]
+    log.check("each call is announced before its result", kinds.index("waiting") < kinds.index("delta")
+              < kinds.index("calling") < kinds.index("tool"))
+    streaming.shutdown()
+
     # A typed prompt, over HTTP, to a stand-in local model: the text must reach the model unchanged.
     typed = ThreadingHTTPServer(("127.0.0.1", 0), _FakeLlm)
     url = _serve(typed) + "/v1"
@@ -138,6 +175,17 @@ def run_checks(qumo: Path) -> int:
     log.check("a typed prompt reaches the model and yields code",
               status == 200 and _FakeLlm.requests[0]["messages"][1]["content"] == prompt
               and any(e["type"] == "circuit" and e["qasm"] == GHZ for e in events))
+    _FakeLlm.requests.clear()
+    saved, _FakeLlm.replies = _FakeLlm.replies, [{"content": "## Meaning\nboth agree"}]
+    status, narrated = _status(f"http://127.0.0.1:{typed_server.server_address[1]}/api/narrate",
+                               {"mode": "ollama", "model": "fake", "prompt": prompt, "qasm": GHZ,
+                                "counts": {"000": 500, "111": 524}, "target_name": "t"}, headers)
+    _FakeLlm.replies = saved
+    sent = _FakeLlm.requests[0]
+    log.check("the AI explanation gets the computed numbers and no tools",
+              status == 200 and "tools" not in sent
+              and json.loads(sent["messages"][1]["content"])["comparison"]["shots"] == 1024
+              and json.loads(narrated.splitlines()[-1])["text"].startswith("## Meaning"))
     status, body = _status(f"http://127.0.0.1:{typed_server.server_address[1]}/api/agent",
                            {"mode": "ollama", "model": "bad model!", "prompt": prompt}, headers)
     log.check("a malformed model id is refused", status == 400, body.decode())
@@ -150,6 +198,23 @@ def run_checks(qumo: Path) -> int:
         os.environ["OPENROUTER_API_KEY"] = key
     log.check("without a key or a local server both live modes say why",
               all(not m["ready"] and m["reason"] for m in demo.live.values()))
+
+    ideal = ideal_counts(mcp, GHZ)
+    clean = analyse(ideal, {"000": 510, "111": 514})
+    noisy = analyse(ideal, {"000": 440, "111": 430, "010": 154})
+    log.check("a clean run is within sampling noise", not clean["beyond_sampling"] and clean["outside_ideal"] == 0,
+              f"distance={clean['distance']:.4f} sampling={clean['sampling_distance']:.4f}")
+    log.close("impossible outcomes are counted", noisy["outside_ideal"], 154 / 1024, 1e-12)
+    log.check("a noisy run is flagged as more than sampling", noisy["beyond_sampling"]
+              and "more than shot-to-shot" in report(noisy, "t", False, False))
+    log.check("mock counts are labelled", "mock data" in report(clean, "t", True, True))
+    refused = 0
+    for bad in ({}, {"abc": 1}, {"000": -1}, {"000": 1.5}, {"000": 0}):
+        try:
+            clean_counts(bad)
+        except ExplainError:
+            refused += 1
+    log.check("malformed counts are refused", refused == 5, f"{refused}/5")
 
     server = make_server(demo, 0)
     base = _serve(server)
@@ -165,6 +230,12 @@ def run_checks(qumo: Path) -> int:
     kinds = [json.loads(line)["type"] for line in body.splitlines()]
     log.check("the agent stream reaches the answer", status == 200 and "mcp" in kinds and kinds[-1] == "answer",
               f"{len(kinds)} events, {len(SCENARIOS)} scenarios")
+    status, body = _status(base + "/api/explain", {"qasm": GHZ, "counts": {"000": 500, "111": 524},
+                                                   "target_name": "ibm / fake_torino"}, good)
+    log.check("the explanation is served without any model",
+              status == 200 and "Difference from the ideal" in json.loads(body)["markdown"])
+    status, body = _status(base + "/api/narrate", {"qasm": GHZ, "counts": {"000": 1}, "mode": "scripted"}, good)
+    log.check("an AI explanation needs a live model", status == 400, body.decode())
     status, body = _status(base + "/api/transpile", {"qasm": GHZ, "target": "heavy_hex:3/rz,sx,x,cz"}, good)
     log.check("transpile through MCP over HTTP", status == 200 and json.loads(body)["ok"] is True)
     # The chart in step 2 reads the per-pass report: it must be an unbroken chain from input to output.
@@ -175,6 +246,17 @@ def run_checks(qumo: Path) -> int:
               and passes[0]["depth"][0] == result["depth_before"] and passes[0]["2q"][0] == result["two_qubit_before"]
               and passes[-1]["2q"][1] == result["two_qubit_after"],
               f"{len(passes)} passes, last depth {passes[-1]['depth'][1]}, depth_after {result['depth_after']}")
+    # CX layers of the final circuit, recounted here from the compiled QASM text.
+    level: dict[str, int] = {}
+    for line in result["qasm"].splitlines():
+        qubits = re.findall(r"q\[(\d+)\]", line)
+        if len(qubits) >= 2 and not line.startswith(("qubit", "bit")) and "measure" not in line:
+            top = 1 + max(level.get(q, 0) for q in qubits)
+            level.update({q: top for q in qubits})
+    recounted = max(level.values(), default=0)
+    log.check("CX layers match a recount of the compiled circuit", passes[-1]["2q_depth"][1] == recounted
+              and all(a["2q_depth"][1] == b["2q_depth"][0] for a, b in zip(passes, passes[1:])),
+              f"reported {passes[-1]['2q_depth'][1]}, recounted {recounted}")
     # Three requests, three server threads: the sequence that crashed before execution was isolated.
     for submit in (False, True, True):
         status, body = _status(base + "/api/execute", {"qasm": GHZ, "target": "ibm-fake-torino", "shots": 100,

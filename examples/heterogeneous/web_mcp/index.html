@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QUMO + MCP</title>
 <style nonce="__NONCE__">
-:root{--depth:#2a78d6;--twoq:#eb6834;--bg:#f5f6f8;--card:#fff;--ink:#14171f;--soft:#5a6273;--line:#d9dce4;--accent:#4338ca;--accent-ink:#fff;--ok:#0f7b46;--bad:#b42318;--code:#eef0f5}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--depth:#3987e5;--twoq:#d95926;--bg:#0e1016;--card:#171a23;--ink:#eceef4;--soft:#a2abbd;--line:#2c3140;--accent:#8b83ff;--accent-ink:#0e1016;--ok:#46d28a;--bad:#ff8a7a;--code:#10131b}}
-:root[data-theme=dark]{--depth:#3987e5;--twoq:#d95926;--bg:#0e1016;--card:#171a23;--ink:#eceef4;--soft:#a2abbd;--line:#2c3140;--accent:#8b83ff;--accent-ink:#0e1016;--ok:#46d28a;--bad:#ff8a7a;--code:#10131b}
+:root{--layers:#1baf7a;--depth:#2a78d6;--twoq:#eb6834;--bg:#f5f6f8;--card:#fff;--ink:#14171f;--soft:#5a6273;--line:#d9dce4;--accent:#4338ca;--accent-ink:#fff;--ok:#0f7b46;--bad:#b42318;--code:#eef0f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--layers:#199e70;--depth:#3987e5;--twoq:#d95926;--bg:#0e1016;--card:#171a23;--ink:#eceef4;--soft:#a2abbd;--line:#2c3140;--accent:#8b83ff;--accent-ink:#0e1016;--ok:#46d28a;--bad:#ff8a7a;--code:#10131b}}
+:root[data-theme=dark]{--layers:#199e70;--depth:#3987e5;--twoq:#d95926;--bg:#0e1016;--card:#171a23;--ink:#eceef4;--soft:#a2abbd;--line:#2c3140;--accent:#8b83ff;--accent-ink:#0e1016;--ok:#46d28a;--bad:#ff8a7a;--code:#10131b}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 header{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--card)}
@@ -15,7 +15,7 @@ h1{font-size:1.35rem;margin:0}
 h2{font-size:1.1rem;margin:0 0 10px}
 h3{font-size:1rem;margin:20px 0 0;padding-top:14px;border-top:1px solid var(--line)}
 .sub{color:var(--soft);font-size:.9rem}
-main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;padding:18px 22px;align-items:start}
+main{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:18px;padding:18px 22px;align-items:start}
 @media (max-width:960px){main{grid-template-columns:minmax(0,1fr);padding:16px}}
 section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
 label{display:block;font-size:.85rem;color:var(--soft);margin:10px 0 4px}
@@ -31,23 +31,65 @@ button:disabled{opacity:.45;cursor:default}
 .row>*{flex:1 1 160px}
 .row>button{flex:0 0 auto}
 .actions{margin-top:12px}
-.evolution{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.9rem;margin-top:10px}
-.evolution caption{text-align:left;color:var(--soft);font-size:.85rem;padding-bottom:8px}
-.evolution th{text-align:left;font-weight:600;padding:4px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:bottom}
-.evolution th:first-child{width:34%}
-.evolution td{padding:5px 8px 5px 0;border-bottom:1px solid var(--line);vertical-align:middle}
+.head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+.head h2{margin:0;padding-top:3px}
+button.clear{flex:0 0 auto;font-size:.82rem;padding:4px 12px;color:var(--soft)}
+.md{margin-top:6px;line-height:1.6;overflow-wrap:anywhere}
+.event.answer .md{margin-top:10px}
+.md>*{margin:0 0 .7em}
+.md>:last-child{margin-bottom:0}
+.md h4{font-size:1.08rem;margin:1.2em 0 .5em;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.md h5{font-size:1rem;margin:1em 0 .4em}
+.md>h4:first-child,.md>h5:first-child{margin-top:0}
+.md ul,.md ol{padding-left:1.4em}
+.md li{margin:.3em 0}
+.md code{font:.88em ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);border:1px solid var(--line);border-radius:5px;padding:0 5px}
+.md blockquote{border-left:3px solid var(--line);padding-left:12px;color:var(--soft);margin-left:0}
+.md hr{border:0;border-top:1px solid var(--line)}
+.table-wrap{overflow-x:auto}
+.md table{border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums;min-width:100%}
+.md th,.md td{padding:6px 10px;border:1px solid var(--line);vertical-align:top;overflow-wrap:normal}
+.md th{background:var(--code);font-weight:600}
+.status{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:600}
+.status .sub{margin-left:auto;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
+.spinner{flex:0 0 auto;width:20px;height:20px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation-duration:3s}}
+#stream{max-height:230px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.tile{border:1px solid var(--line);border-top-width:4px;border-radius:10px;padding:10px 12px}
+.tile.depth{border-top-color:var(--depth)}
+.tile.layers{border-top-color:var(--layers)}
+.tile.twoq{border-top-color:var(--twoq)}
+.tile .name{font-size:.85rem;color:var(--soft)}
+.tile .big{font-size:1.75rem;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums}
+.tile .big .from{color:var(--soft);font-weight:500}
+.tile .note{font-size:.82rem;color:var(--soft)}
+.toggle{display:flex;gap:8px;align-items:center;margin:10px 0 0;font-size:.9rem;color:var(--ink)}
+.chart-wrap{overflow-x:auto}
+.evolution{width:100%;min-width:480px;border-collapse:collapse;table-layout:fixed;font-size:.95rem;margin-top:8px}
+.evolution th{text-align:left;font-weight:700;padding:6px 10px 8px 0;border-bottom:2px solid var(--line);vertical-align:bottom}
+.evolution th:first-child{width:28%}
+.evolution td{padding:7px 6px 7px 0;border-bottom:1px solid var(--line);vertical-align:middle}
+.evolution td:first-child{line-height:1.3;padding-left:6px}
 .evolution tbody tr:hover,.evolution tbody tr:focus{background:var(--code)}
+.evolution .changed td:first-child{font-weight:600}
 .evolution .same td:first-child{color:var(--soft)}
-.evolution .edge td{font-weight:600}
-.metric{display:flex;align-items:center;gap:6px}
-.metric .track{flex:1 1 auto;min-width:0}
-.metric i{display:block;height:14px;border-radius:0 4px 4px 0;min-width:2px}
+.evolution .same .metric i{opacity:.38}
+.evolution .same .metric .value{color:var(--soft);font-weight:400}
+.evolution .edge{background:var(--code)}
+.evolution .edge td{font-weight:700}
+.evolution.changes-only .same{display:none}
+.metric{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.metric i{flex:0 0 auto;height:18px;border-radius:0 4px 4px 0;min-width:3px}
 .metric.depth i{background:var(--depth)}
+.metric.layers i{background:var(--layers)}
 .metric.twoq i{background:var(--twoq)}
-.metric .value{flex:0 0 5.5ch;font-variant-numeric:tabular-nums;white-space:nowrap}
-.metric .delta{color:var(--soft);font-size:.75rem;margin-left:3px}
-.key{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.metric .value{font-weight:700;font-variant-numeric:tabular-nums}
+.metric .delta{font-size:.78rem;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:0 6px;background:var(--card)}
+.key{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
 .key.depth{background:var(--depth)}
+.key.layers{background:var(--layers)}
 .key.twoq{background:var(--twoq)}
 #tip{position:fixed;z-index:9;max-width:340px;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:.85rem;white-space:pre-line;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
@@ -83,7 +125,7 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
 <main>
 <div>
   <section>
-    <h2>1 · Ask the AI for a circuit and simulate it</h2>
+    <div class="head"><h2>1 · Ask the AI for a circuit and simulate it</h2><button id="clear1" type="button" class="clear" aria-label="Clear section 1">Clear</button></div>
     <div class="row">
       <div><label for="mode">Who writes the code</label><select id="mode"></select></div>
       <div id="scenarioBox"><label for="scenario">Script</label><select id="scenario"></select></div>
@@ -94,6 +136,10 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
     <div id="examples" class="chips"></div>
     <p id="modeNote" class="sub"></p>
     <button class="primary" id="ask" type="button">Generate with AI + MCP</button>
+    <div id="activity" hidden>
+      <div class="status"><span id="spinner" class="spinner" aria-hidden="true"></span><span id="statusText" role="status"></span><span id="elapsed" class="sub"></span></div>
+      <pre id="stream" tabindex="0" aria-label="Function calls between the model and the MCP server"></pre>
+    </div>
     <div id="log" aria-live="polite"></div>
     <h3>Circuit and simulation</h3>
     <label for="qasm">OpenQASM 3 (editable)</label>
@@ -103,7 +149,7 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
   </section>
 
   <section>
-    <h2>2 · Compile for a chip</h2>
+    <div class="head"><h2>2 · Compile for a chip</h2><button id="clear2" type="button" class="clear" aria-label="Clear section 2">Clear</button></div>
     <div class="row">
       <div><label for="chip">Topology and native gates</label>
         <select id="chip">
@@ -121,7 +167,7 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
   </section>
 
   <section>
-    <h2>3 · Run on a service</h2>
+    <div class="head"><h2>3 · Run on a service</h2><button id="clear3" type="button" class="clear" aria-label="Clear section 3">Clear</button></div>
     <p class="sub">The AI has no tool for this step. A person decides.</p>
     <div class="row">
       <div><label for="target">Target</label><select id="target"></select></div>
@@ -143,11 +189,21 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
     <div id="planInfo"></div>
     <div id="runInfo" aria-live="polite"></div>
     <button id="poll" type="button" hidden>Check the job result</button>
+    <div id="explainBox" hidden>
+      <h3>Result explanation</h3>
+      <p class="sub">Computed from the counts, without AI.</p>
+      <div id="explanation" aria-live="polite"></div>
+      <div id="aiExplain" hidden>
+        <div class="row actions"><button id="narrate" type="button">Explain with AI</button></div>
+        <p class="sub" id="narrateNote"></p>
+        <div id="narration" aria-live="polite"></div>
+      </div>
+    </div>
   </section>
 </div>
 <aside>
   <section>
-    <h2>Live MCP traffic</h2>
+    <div class="head"><h2>Live MCP traffic</h2><button id="clearTraffic" type="button" class="clear" aria-label="Clear the MCP traffic">Clear</button></div>
     <p class="sub">JSON-RPC 2.0 between this page and <code>qumo mcp</code>.</p>
     <div id="traffic"></div>
   </section>
@@ -156,7 +212,10 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
 <script nonce="__NONCE__">
 const TOKEN = "__TOKEN__";
 const $ = id => document.getElementById(id);
-let config = null, planned = "", jobId = "";
+let config = null, planned = "", lastPlan = null;
+// The submitted job, with the circuit it was made from. Editing the page must neither lose a job that is
+// still queued nor explain its counts with a different circuit.
+let job = null;
 
 // Everything that comes from a model, a tool or a provider is set as text, never as markup.
 function el(tag, text, cls) {
@@ -205,13 +264,111 @@ function logLine(text, cls, tag) {
   line.append(document.createTextNode(text));
   $("log").append(line);
 }
+// A small Markdown renderer for model replies. It only ever creates elements and text nodes, so a
+// reply cannot add markup, scripts or links to the page: HTML and links stay visible as text.
+const INLINE = /`([^`]+)`|\*\*(?!\s)(.+?)\*\*|\*(?![\s*])([^*]*[^\s*])\*/;
+function inline(parent, text) {
+  let rest = text;
+  for (let found; (found = INLINE.exec(rest)); rest = rest.slice(found.index + found[0].length)) {
+    parent.append(rest.slice(0, found.index));
+    const [, code, strong, emphasis] = found;
+    const node = el(code !== undefined ? "code" : strong !== undefined ? "strong" : "em");
+    if (code !== undefined) node.textContent = code;
+    else inline(node, strong !== undefined ? strong : emphasis);
+    parent.append(node);
+  }
+  parent.append(rest);
+  return parent;
+}
+const HEADING = /^(#{1,6})\s+(.*)$/, ITEM = /^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$/, RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+const DIVIDER = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+function cells(line) {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, "|"));
+}
+function startsBlock(lines, i) {
+  const line = lines[i];
+  return line.startsWith("```") || HEADING.test(line) || ITEM.test(line) || RULE.test(line) || line.startsWith(">")
+    || (line.includes("|") && i + 1 < lines.length && DIVIDER.test(lines[i + 1]));
+}
+function markdown(source) {
+  const root = el("div", undefined, "md"), lines = String(source).replace(/\r/g, "").split("\n");
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    let found;
+    if (!line.trim()) { i++; continue; }
+    if (line.trimStart().startsWith("```")) {
+      const body = [];
+      for (i++; i < lines.length && !lines[i].trimStart().startsWith("```"); i++) body.push(lines[i]);
+      i++;
+      root.append(el("pre", body.join("\n")));
+    } else if ((found = HEADING.exec(line))) {
+      root.append(inline(el(found[1].length <= 2 ? "h4" : "h5"), found[2])); i++;
+    } else if (line.includes("|") && i + 1 < lines.length && DIVIDER.test(lines[i + 1]) && lines[i + 1].includes("|")) {
+      const wrap = el("div", undefined, "table-wrap"), table = el("table"), thead = el("thead"), tbody = el("tbody"), head = el("tr");
+      const align = cells(lines[i + 1]).map(c => c.endsWith(":") ? (c.startsWith(":") ? "center" : "right") : "left");
+      const row = (tag, values, into) => values.forEach((value, n) => {
+        const cell = inline(el(tag), value);
+        cell.style.textAlign = align[n] || "left";
+        into.append(cell);
+      });
+      row("th", cells(line), head); thead.append(head);
+      for (i += 2; i < lines.length && lines[i].trim() && lines[i].includes("|"); i++) {
+        const tr = el("tr"); row("td", cells(lines[i]), tr); tbody.append(tr);
+      }
+      table.append(thead, tbody); wrap.append(table); root.append(wrap);
+    } else if (RULE.test(line)) {
+      root.append(el("hr")); i++;
+    } else if (ITEM.test(line)) {
+      const open = [];  // the lists that are open, outermost first, with their indentation
+      while (i < lines.length) {
+        found = ITEM.exec(lines[i]);
+        if (!found) {
+          if (open.length && /^\s+\S/.test(lines[i])) { inline(open[open.length - 1].list.lastChild, " " + lines[i].trim()); i++; continue; }
+          if (!lines[i].trim() && i + 1 < lines.length && ITEM.test(lines[i + 1])) { i++; continue; }
+          break;
+        }
+        const indent = found[1].length, tag = /\d/.test(found[2]) ? "ol" : "ul";
+        while (open.length > 1 && indent < open[open.length - 1].indent) open.pop();
+        let top = open[open.length - 1];
+        if (!top || (indent > top.indent + 1 && open.length < 4) || (top.tag !== tag && indent <= top.indent)) {
+          const list = el(tag);
+          if (tag === "ol") list.start = parseInt(found[2], 10);
+          if (top && indent > top.indent + 1) top.list.lastChild.append(list);
+          else { open.pop(); const parent = open[open.length - 1]; (parent ? parent.list.lastChild : root).append(list); }
+          top = {list, indent, tag}; open.push(top);
+        }
+        top.list.append(inline(el("li"), found[3])); i++;
+      }
+    } else if (line.startsWith(">")) {
+      const quote = [];
+      for (; i < lines.length && lines[i].startsWith(">"); i++) quote.push(lines[i].replace(/^>\s?/, ""));
+      root.append(inline(el("blockquote"), quote.join(" ")));
+    } else {
+      const paragraph = el("p");
+      inline(paragraph, line.trim());
+      for (i++; i < lines.length && lines[i].trim() && !startsBlock(lines, i); i++) {
+        paragraph.append(el("br"));
+        inline(paragraph, lines[i].trim());
+      }
+      root.append(paragraph);
+    }
+  }
+  return root;
+}
+function say(text, cls, tag) {
+  const line = el("div", undefined, "event " + (cls || ""));
+  line.append(el("span", tag, "tag"), markdown(text));
+  $("log").append(line);
+}
 function onEvent(event) {
+  if (["thought", "calling", "answer", "error"].includes(event.type)) dropDraft();
   if (event.type === "start") logLine(`${event.provider} · ${event.model} · MCP tools: ${event.tools.length}`, "", event.scripted ? "RECORDED SCRIPT" : "MODEL");
-  else if (event.type === "thought") logLine(event.text, "", event.scripted ? "script" : "AI");
+  else if (event.type === "thought") say(event.text, "", event.scripted ? "script" : "AI");
   else if (event.type === "mcp") traffic(event.direction, event.message);
   else if (event.type === "circuit") { $("qasm").value = event.qasm; resetPlan(); resetCompile(); }
   else if (event.type === "answer") {
-    logLine(event.text, "answer", event.scripted ? "script" : "AI");
+    say(event.text, "answer", event.scripted ? "script" : "AI");
     if (!event.has_circuit) logLine("No circuit passed QUMO's checks, so there is no code below. Rephrase the request or try another model.", "bad", "note");
   }
   else if (event.type === "refused") logLine(event.reason, "bad", "blocked");
@@ -228,24 +385,86 @@ function onEvent(event) {
     if (result.counts) bars($("simCounts"), result.counts, `QUMO ideal simulator, ${result.shots} shots`);
   }
 }
+// The live view of one run: what is happening now, and a transcript of every function call.
+const activity = {clock: 0, started: 0, calls: 0, failed: false, writing: "", draft: null, prose: ""};
+// Prose is rendered while it streams, in a draft that the finished message then replaces.
+function dropDraft() { if (activity.draft) activity.draft.remove(); activity.draft = null; activity.prose = ""; }
+function seconds() { return ((performance.now() - activity.started) / 1000).toFixed(1) + " s"; }
+function setStatus(text) { $("statusText").textContent = text; }
+function write(text) {
+  const box = $("stream"), follow = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+  box.append(document.createTextNode(text));
+  if (follow) box.scrollTop = box.scrollHeight;  // do not pull a reader who scrolled up
+}
+function newLine(text) { write(($("stream").textContent && !$("stream").textContent.endsWith("\n") ? "\n" : "") + text); activity.writing = ""; }
+// JSON arguments arrive escaped; show the OpenQASM inside them as lines.
+function readable(json) { return json.replace(/\\n/g, "\n").replace(/\\"/g, '"'); }
+function startActivity() {
+  Object.assign(activity, {started: performance.now(), calls: 0, failed: false, writing: ""});
+  $("activity").hidden = false; $("spinner").hidden = false; $("stream").textContent = ""; $("elapsed").textContent = "0.0 s";
+  setStatus("Starting…");
+  activity.clock = setInterval(() => { $("elapsed").textContent = seconds(); }, 100);
+  $("ask").textContent = "Generating…";
+}
+function stopActivity() {
+  clearInterval(activity.clock);
+  $("spinner").hidden = true; $("elapsed").textContent = seconds();
+  setStatus(activity.failed ? "Stopped with an error" : `Done · ${activity.calls} function call${activity.calls === 1 ? "" : "s"}`);
+  $("ask").textContent = "Generate with AI + MCP";
+}
+function follow(event) {
+  if (event.type === "waiting") {
+    setStatus(event.scripted ? "Reading the next recorded step…" : `Waiting for the model (turn ${event.turn})…`);
+  } else if (event.type === "delta" && event.kind === "text") {
+    if (!activity.draft) {
+      activity.draft = el("div", undefined, "event");
+      $("log").append(activity.draft);
+      newLine("model is writing text (shown below)\n");
+    }
+    activity.prose += event.text;
+    activity.draft.replaceChildren(el("span", "AI · writing", "tag"), markdown(activity.prose));
+    setStatus("The model is writing…");
+  } else if (event.type === "delta") {
+    const key = event.kind + ":" + event.name;
+    if (activity.writing !== key) {
+      newLine(`model writes ${event.name} `);
+      activity.writing = key;
+      setStatus(`The model is writing a function call: ${event.name}…`);
+    }
+    write(event.text);
+    // An escape can be split between two fragments, so the whole box is tidied again.
+    const box = $("stream"), shown = box.textContent, tidy = readable(shown);
+    if (tidy !== shown) { box.textContent = tidy; box.scrollTop = box.scrollHeight; }
+  } else if (event.type === "calling") {
+    activity.calls += 1;
+    setStatus(`Running ${event.tool} on the MCP server…`);
+    const args = Object.entries(event.arguments).map(([name, value]) => `  ${name}: ${typeof value === "string" ? value.trimEnd().replace(/\n/g, "\n    ") : JSON.stringify(value)}`);
+    newLine(`→ tools/call ${event.tool}\n${args.join("\n")}\n`);
+  } else if (event.type === "tool") {
+    const problem = event.result && (event.result.error || (event.result.errors && event.result.errors[0]));
+    newLine(`← ${event.tool}: ${problem ? "error " + problem.code : "ok"}\n`);
+    setStatus(`${event.tool} answered`);
+  } else if (event.type === "refused") newLine(`✕ refused: ${event.reason}\n`);
+  else if (event.type === "error") { activity.failed = true; newLine(`✕ ${event.text}\n`); }
+  else if (event.type === "answer") newLine("✓ the model finished\n");
+}
 async function ask() {
   if (!$("prompt").value.trim()) { $("prompt").focus(); return; }
   $("ask").disabled = true;
+  startActivity();
   $("log").replaceChildren(); $("drawing").textContent = ""; $("simCounts").replaceChildren(); $("qasm").value = ""; resetPlan(); resetCompile();
   try {
     const response = await post("/api/agent", {mode: $("mode").value, scenario: $("scenario").value, model: $("model").value.trim(), prompt: $("prompt").value});
     if (!response.ok) throw new Error((await response.json()).error);
-    const reader = response.body.getReader(), decoder = new TextDecoder();
-    let pending = "";
-    for (;;) {
-      const {value, done} = await reader.read();
-      if (done) break;
-      pending += decoder.decode(value, {stream: true});
-      const lines = pending.split("\n");
-      pending = lines.pop();
-      for (const line of lines) if (line) { onEvent(JSON.parse(line)); await new Promise(r => setTimeout(r, config.pace)); }
+    for await (const event of events(response)) {
+      follow(event);
+      onEvent(event);
+      // A pause so an audience can read each step. Stream fragments are shown as they arrive.
+      if (event.type !== "delta" && event.type !== "mcp") await new Promise(r => setTimeout(r, config.pace));
     }
-  } catch (error) { logLine(error.message, "bad", "error"); }
+  } catch (error) { activity.failed = true; newLine(`✕ ${error.message}\n`); logLine(error.message, "bad", "error"); }
+  dropDraft();
+  stopActivity();
   $("ask").disabled = $("mode").value !== "scripted" && !config.live[$("mode").value].ready;
 }
 const STEP_NAMES = {remove_identities: "Remove identity gates", elide_swaps: "Elide SWAP gates", pauli_simp: "Simplify Pauli rotations",
@@ -253,23 +472,37 @@ const STEP_NAMES = {remove_identities: "Remove identity gates", elide_swaps: "El
   basis: "Translate to native gates", cancel: "Cancel gate pairs", commute: "Merge by commuting", fuse1q: "Fuse 1-qubit gates", check: "Check against the chip"};
 function steps(report) {
   const first = report.passes[0];
-  const rows = [{label: "Original circuit", pass: "", gates: first.gates[0], twoq: first["2q"][0], depth: first.depth[0], note: "as written, before any pass"}];
+  const rows = [{label: "Original circuit", pass: "", gates: first.gates[0], twoq: first["2q"][0], depth: first.depth[0], layers: first["2q_depth"][0], note: "as written, before any pass"}];
   for (const p of report.passes) {
     const base = p.pass.split("(")[0];
-    rows.push({label: STEP_NAMES[base] || base, pass: p.pass, gates: p.gates[1], twoq: p["2q"][1], depth: p.depth[1], note: p.note});
+    rows.push({label: STEP_NAMES[base] || base, pass: p.pass, gates: p.gates[1], twoq: p["2q"][1], depth: p.depth[1], layers: p["2q_depth"][1], note: p.note});
   }
   return rows;
 }
+const MEASURES = [["depth", "Depth", "all gate layers"], ["layers", "CX layers", "layers of 2-qubit gates"], ["twoq", "2-qubit gates", "CX or the chip's own"]];
+// The bar takes its share of the room left after the number, so the number always sits at the bar's end.
 function metric(kind, value, previous, max) {
-  const cell = el("td"), box = el("div", undefined, "metric " + kind), track = el("span", undefined, "track"), bar = el("i");
-  bar.style.width = (max ? 100 * value / max : 0) + "%";
+  const cell = el("td"), box = el("div", undefined, "metric " + kind), bar = el("i");
+  bar.style.width = `calc((100% - 9ch) * ${max ? value / max : 0})`;
   if (!value) bar.style.minWidth = "0";
-  track.append(bar);
-  const number = el("span", String(value), "value");
-  if (previous !== undefined && value !== previous) number.append(el("span", (value > previous ? "▲" : "▼") + Math.abs(value - previous), "delta"));
-  box.append(track, number);
+  box.append(bar, el("span", String(value), "value"));
+  if (previous !== undefined && value !== previous) box.append(el("span", (value > previous ? "▲" : "▼") + Math.abs(value - previous), "delta"));
   cell.append(box);
   return cell;
+}
+// The answer first: where each measure started and ended, and how high it went on the way.
+function tiles(rows) {
+  const grid = el("div", undefined, "tiles");
+  for (const [kind, title] of MEASURES) {
+    const from = rows[0][kind], to = rows[rows.length - 1][kind], peak = Math.max(...rows.map(r => r[kind]));
+    const tile = el("div", undefined, "tile " + kind), big = el("div", undefined, "big");
+    big.append(el("span", from + " → ", "from"), el("span", String(to)));
+    let note = to === from ? "same as the original" : `${to > from ? "▲" : "▼"} ${Math.abs(to - from)} ${to > from ? "more" : "fewer"} than the original`;
+    if (peak > Math.max(from, to)) note += ` · peak ${peak}`;
+    tile.append(el("div", title, "name"), big, el("div", note, "note"));
+    grid.append(tile);
+  }
+  return grid;
 }
 function showTip(text, x, y) {
   const tip = $("tip");
@@ -279,12 +512,11 @@ function showTip(text, x, y) {
   tip.style.top = Math.max(8, Math.min(y + 14, innerHeight - tip.offsetHeight - 8)) + "px";
 }
 function evolution(report) {
-  const rows = steps(report);
-  const maxDepth = Math.max(...rows.map(r => r.depth)), maxTwoq = Math.max(...rows.map(r => r.twoq));
+  const rows = steps(report), root = el("div");
+  const max = Object.fromEntries(MEASURES.map(([kind]) => [kind, Math.max(...rows.map(r => r[kind]))]));
   const table = el("table", undefined, "evolution"), head = el("tr"), body = el("tbody"), thead = el("thead");
-  table.append(el("caption", `Circuit after each compiler step (native gates: ${report.basis}). Each column has its own scale. Depth can rise when the circuit is routed and translated for the chip; later steps try to win it back.`));
-  head.append(el("th", "Step"));
-  for (const [kind, title] of [["depth", "Depth"], ["twoq", "2-qubit gates (CX or native)"]]) {
+  head.append(el("th", "Compiler step"));
+  for (const [kind, title] of MEASURES) {
     const th = el("th");
     th.append(el("span", undefined, "key " + kind), document.createTextNode(title));
     head.append(th);
@@ -292,43 +524,135 @@ function evolution(report) {
   thead.append(head);
   rows.forEach((row, i) => {
     const before = i ? rows[i - 1] : undefined;
-    const same = before && row.depth === before.depth && row.twoq === before.twoq && row.gates === before.gates;
-    const tr = el("tr", undefined, i === 0 || i === rows.length - 1 ? "edge" : same ? "same" : "");
+    const same = before && ["depth", "layers", "twoq", "gates"].every(k => row[k] === before[k]);
+    const edge = i === 0 || i === rows.length - 1;
+    const tr = el("tr", undefined, edge ? "edge" : same ? "same" : "changed");
     tr.tabIndex = 0;
     const name = i === rows.length - 1 ? row.label + " (final circuit)" : row.label;
-    tr.append(el("td", name), metric("depth", row.depth, before && before.depth, maxDepth), metric("twoq", row.twoq, before && before.twoq, maxTwoq));
-    const detail = `${name}${row.pass ? "\nPass: " + row.pass : ""}\n${row.note}\nDepth ${row.depth} · 2-qubit gates ${row.twoq} · all gates ${row.gates}`;
+    tr.append(el("td", name), ...MEASURES.map(([kind]) => metric(kind, row[kind], before && before[kind], max[kind])));
+    const detail = `${name}${row.pass ? "\nPass: " + row.pass : ""}\n${row.note}\nDepth ${row.depth} · CX layers ${row.layers} · 2-qubit gates ${row.twoq} · all gates ${row.gates}`;
     tr.addEventListener("mousemove", event => showTip(detail, event.clientX, event.clientY));
     tr.addEventListener("focus", () => { const box = tr.getBoundingClientRect(); showTip(detail, box.left, box.bottom - 10); });
     for (const off of ["mouseleave", "blur"]) tr.addEventListener(off, () => { $("tip").hidden = true; });
     body.append(tr);
   });
   table.append(thead, body);
-  return table;
+  const toggle = el("label", undefined, "toggle"), only = el("input"), wrap = el("div", undefined, "chart-wrap");
+  only.type = "checkbox";
+  only.onchange = () => table.classList.toggle("changes-only", only.checked);
+  toggle.append(only, document.createTextNode("Show only the steps that change the circuit"));
+  wrap.append(table);
+  root.append(tiles(rows), el("p", `CX layers is the depth counting only 2-qubit gates: CX before translation, then the chip's native gates (${report.basis}). Each column has its own scale. Routing and translation can raise the numbers; later steps try to win it back.`, "sub"), toggle, wrap);
+  return root;
 }
+let compileRun = 0;
 function resetCompile() {
+  compileRun += 1;
   $("transpileInfo").replaceChildren(); $("evolution").replaceChildren(); $("compiled").textContent = ""; $("tip").hidden = true;
 }
 async function transpile() {
   resetCompile();
+  const run = compileRun;
   try {
     const data = await call("/api/transpile", {qasm: $("qasm").value, target: $("chip").value});
+    if (run !== compileRun) return;
     for (const item of data.mcp) traffic(item.direction, item.message);
     const r = data.result;
     if (!data.ok) throw new Error(r.error ? `${r.error.code} ${r.error.message}` : "transpilation failed");
     $("transpileInfo").append(el("p", `Gates ${r.gates_before} → ${r.gates_after} · 2-qubit gates ${r.two_qubit_before} → ${r.two_qubit_after} · depth ${r.depth_before} → ${r.depth_after} · SWAPs ${r.swaps}`));
     if (r.report && r.report.passes && r.report.passes.length) $("evolution").append(evolution(r.report));
     $("compiled").textContent = r.qasm || "";
-  } catch (error) { $("transpileInfo").append(el("p", error.message, "warn")); }
+  } catch (error) { if (run === compileRun) $("transpileInfo").append(el("p", error.message, "warn")); }
 }
 function request(submit) {
   return {qasm: $("qasm").value, target: $("target").value, shots: Number($("shots").value), submit,
           provider: $("provider").value.trim(), backend: $("backend").value.trim(), confirm_text: $("confirm").value.trim()};
 }
 function resetPlan() {
-  planned = ""; jobId = "";
-  $("runBtn").disabled = true; $("poll").hidden = true; $("confirmBox").hidden = true; $("confirm").value = "";
-  $("planInfo").replaceChildren(); $("runInfo").replaceChildren();
+  planned = "";
+  $("runBtn").disabled = true; $("confirmBox").hidden = true; $("confirm").value = "";
+  $("planInfo").replaceChildren();
+  if (job && job.pending) return;
+  job = null;
+  $("poll").hidden = true; $("runInfo").replaceChildren();
+  resetExplanation();
+}
+// What is being explained. `run` changes whenever it is cleared, so a late reply is dropped.
+const explaining = {run: 0, body: null};
+function resetExplanation() {
+  explaining.run += 1; explaining.body = null;
+  $("explainBox").hidden = true; $("aiExplain").hidden = true;
+  $("explanation").replaceChildren(); $("narration").replaceChildren();
+}
+function narrator() {
+  if (config.live[$("mode").value] && config.live[$("mode").value].ready) return $("mode").value;
+  return Object.keys(config.live).find(p => config.live[p].ready);
+}
+async function explainResult(out) {
+  const asked = job.request;
+  resetExplanation();
+  const run = explaining.run;
+  const body = {qasm: job.qasm, counts: out.counts, target_name: `${job.provider} / ${out.backend}`,
+                remote: job.remote, mock: out.mock_results === true};
+  const edited = job.qasm !== $("qasm").value;
+  $("explainBox").hidden = false;
+  $("explanation").append(el("p", "Comparing with the ideal simulation…", "sub"));
+  try {
+    const data = await call("/api/explain", body);
+    if (run !== explaining.run) return;
+    explaining.body = body; explaining.request = asked;
+    $("explanation").replaceChildren(markdown(data.markdown));
+    if (edited) $("explanation").prepend(el("p", "This explains the circuit as it was submitted. The editor has changed since.", "warn"));
+    const provider = narrator();
+    if (provider) {
+      $("aiExplain").hidden = false; $("narrate").disabled = false; $("narrate").textContent = "Explain with AI";
+      $("narrateNote").textContent = provider === "openrouter"
+        ? "Sends your request, the circuit and these numbers to OpenRouter. It costs money."
+        : "A model on this computer writes the explanation.";
+    }
+  } catch (error) { if (run === explaining.run) $("explanation").replaceChildren(el("p", error.message, "warn")); }
+}
+async function* events(response) {
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let pending = "";
+  for (;;) {
+    const {value, done} = await reader.read();
+    if (done) return;
+    pending += decoder.decode(value, {stream: true});
+    const lines = pending.split("\n");
+    pending = lines.pop();
+    for (const line of lines) if (line) yield JSON.parse(line);
+  }
+}
+async function narrate() {
+  const run = explaining.run, provider = narrator(), box = $("narration");
+  const status = el("div", undefined, "status"), spinner = el("span", undefined, "spinner"), label = el("span", "Waiting for the model…"), live = el("div", undefined, "md streaming");
+  spinner.setAttribute("aria-hidden", "true");
+  status.append(spinner, label);
+  box.replaceChildren(status, live);
+  $("narrate").disabled = true;
+  let written = "";
+  try {
+    const model = provider === $("mode").value ? $("model").value.trim() : "";
+    const response = await post("/api/narrate", {...explaining.body, mode: provider, model, prompt: explaining.request});
+    if (!response.ok) throw new Error((await response.json()).error);
+    let finished = false;
+    for await (const event of events(response)) {
+      if (run !== explaining.run) return;
+      if (event.type === "delta" && event.kind === "text") {
+        written += event.text;
+        label.textContent = "The model is writing…";
+        live.replaceChildren(markdown(written));
+      } else if (event.type === "answer") {
+        finished = true;
+        const card = el("div", undefined, "event answer");
+        card.append(el("span", "AI · " + event.model, "tag"), markdown(event.text));
+        box.replaceChildren(card);
+      } else if (event.type === "error") throw new Error(event.text);
+    }
+    if (!finished) throw new Error("the connection closed before the model finished");
+  } catch (error) { if (run === explaining.run) box.replaceChildren(el("p", error.message, "warn")); }
+  if (run === explaining.run) { $("narrate").disabled = false; $("narrate").textContent = "Explain again with AI"; }
 }
 function describe(out) {
   const c = out.compiled;
@@ -339,6 +663,7 @@ async function plan() {
   $("planInfo").append(el("p", "Compiling and estimating the cost…", "sub"));
   try {
     const out = await call("/api/execute", request(false));
+    lastPlan = out;
     $("planInfo").replaceChildren(el("pre", describe(out)));
     planned = JSON.stringify(request(false));
     const remote = out.requires_confirmation;
@@ -354,20 +679,58 @@ async function plan() {
 async function run() {
   if (JSON.stringify(request(false)) !== planned) { resetPlan(); $("planInfo").append(el("p", "Something changed: review the plan again.", "warn")); return; }
   $("runBtn").disabled = true;
+  job = null; resetExplanation(); $("poll").hidden = true;
   $("runInfo").replaceChildren(el("p", "Running…", "sub"));
+  const sent = request(true);
+  const submitted = {qasm: sent.qasm, request: $("prompt").value, provider: lastPlan.provider, remote: lastPlan.requires_confirmation};
   try {
-    show(await call("/api/execute", request(true)));
+    const out = await call("/api/execute", sent);
+    job = {...submitted, id: out.job_id, pending: !out.counts};
+    show(out);
   } catch (error) { $("runInfo").replaceChildren(el("p", error.message, "warn")); $("runBtn").disabled = false; }
 }
 function show(out) {
-  jobId = out.job_id;
+  job.pending = !out.counts && !["ERROR", "CANCELLED"].includes(out.status);
   if (out.counts) { bars($("runInfo"), out.counts, `Job ${out.job_id} on ${out.backend}`); $("poll").hidden = true; }
   else { $("runInfo").replaceChildren(el("p", `Job ${out.job_id}: ${out.status}`)); $("poll").hidden = false; }
   if (out.warning) $("runInfo").append(el("p", out.warning, "warn"));
+  if (out.counts) explainResult(out);
 }
 async function poll() {
-  try { show(await call("/api/result", {job_id: jobId})); }
+  const asking = job;
+  try {
+    const out = await call("/api/result", {job_id: asking.id});
+    if (job === asking) show(out);
+  }
   catch (error) { $("runInfo").append(el("p", error.message, "warn")); }
+}
+// Section 1 holds the circuit, so what was built from it goes too. A queued job is kept (see resetPlan).
+function clearAsk() {
+  $("prompt").value = ""; $("log").replaceChildren(); $("activity").hidden = true; $("stream").textContent = "";
+  $("qasm").value = ""; $("drawing").textContent = ""; $("simCounts").replaceChildren();
+  resetPlan(); resetCompile();
+  modeChanged();  // the recorded demo gets its own prompt back
+  if (!$("prompt").readOnly) $("prompt").focus();
+}
+function clearCompile() { $("chip").selectedIndex = 0; resetCompile(); }
+function disarmClearRun() { $("clear3").dataset.armed = ""; $("clear3").textContent = "Clear"; }
+function clearRun() {
+  if (job && job.pending && !$("clear3").dataset.armed) {
+    $("clear3").dataset.armed = "yes";
+    $("clear3").textContent = "Forget queued job?";
+    $("runInfo").append(el("p", `Job ${job.id} is still queued. Clearing does not cancel it. Click again to remove it from this page; "python -m qumo_hardware result ${job.id}" still finds it.`, "warn"));
+    return;
+  }
+  disarmClearRun();
+  job = null;
+  $("target").selectedIndex = 0; $("remoteBox").hidden = true; $("shots").value = "1024";
+  $("provider").value = "ibm"; $("backend").value = "";
+  resetPlan();
+}
+// A section cannot be cleared while its request is in flight: the reply would fill it again.
+async function holding(button, task) {
+  $(button).disabled = true;
+  try { await task(); } finally { $(button).disabled = false; }
 }
 function modeChanged() {
   const mode = $("mode").value, scripted = mode === "scripted";
@@ -393,7 +756,7 @@ async function start() {
     document.documentElement.dataset.theme = dark ? "light" : "dark";
   };
   config = await call("/api/config", {});
-  config.pace = 350;
+  config.pace = 600;
   $("server").textContent = `MCP server "${config.server.name}" ${config.server.version} · ${config.tools.length} tools` + (config.allow_hardware ? " · REMOTE SUBMISSION ON" : " · remote submission off");
   for (const item of config.handshake) traffic(item.direction, item.message);
   const names = {openrouter: "My prompt → OpenRouter (live AI)", ollama: "My prompt → local model (live AI)"};
@@ -423,7 +786,9 @@ async function start() {
   for (const id of ["qasm", "shots", "provider", "backend"]) $(id).addEventListener("input", resetPlan);
   $("qasm").addEventListener("input", resetCompile);
   $("chip").addEventListener("change", resetCompile);
-  $("ask").onclick = ask; $("transpile").onclick = transpile; $("planBtn").onclick = plan; $("runBtn").onclick = run; $("poll").onclick = poll;
+  $("ask").onclick = () => holding("clear1", ask); $("transpile").onclick = transpile; $("planBtn").onclick = () => { disarmClearRun(); holding("clear3", plan); }; $("runBtn").onclick = () => { disarmClearRun(); holding("clear3", run); }; $("poll").onclick = () => { disarmClearRun(); holding("clear3", poll); }; $("narrate").onclick = narrate;
+  $("clear1").onclick = clearAsk; $("clear2").onclick = clearCompile; $("clear3").onclick = clearRun;
+  $("clearTraffic").onclick = () => $("traffic").replaceChildren();
   modeChanged();
 }
 start().catch(error => { $("server").textContent = error.message; });

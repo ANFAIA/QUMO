@@ -3,7 +3,7 @@
 A page that goes from one sentence to an executed circuit:
 
 1. **Ask and simulate.** A language model writes the circuit by calling QUMO's MCP tools; the code, the drawing and the counts from `build/qumo mcp` appear in the same section. Every JSON-RPC message is shown live, including the coded error (`QM-E510`) that lets the model fix its own mistake.
-2. **Compile.** `qumo_transpile` maps the circuit to heavy-hex, a grid, trapped ions or neutral atoms. A chart shows depth and 2-qubit gates for the original circuit and after every compiler pass (from the tool's `report.passes`); hover or focus a row for the pass note.
+2. **Compile.** `qumo_transpile` maps the circuit to heavy-hex, a grid, trapped ions or neutral atoms. Summary cards and a chart show depth, CX layers (2-qubit depth) and 2-qubit gates for the original circuit and after every compiler pass (from the tool's `report.passes`); steps that change nothing are faded and can be hidden, and a row shows the pass note on hover or focus.
 3. **Run on a service.** The `qumo_hardware` plugin plans, shows the cost, and runs only when a person says so.
 
 The talk script is in [PRESENTER.md](PRESENTER.md).
@@ -28,6 +28,14 @@ Write a prompt in step 1 and a live model turns it into OpenQASM, using QUMO's t
 | My prompt → OpenRouter | `OPENROUTER_API_KEY` exported before starting | Default model `anthropic/claude-opus-5.5`; type any other id with tool calling in the page (or `--openrouter-model`). Your prompt, the tool descriptions and the tool results are sent to OpenRouter. Each request costs money; nothing is sent until you press *Generate*. |
 | My prompt → local model | a running Ollama with a tool-calling model (`ollama pull <model>`) | Stays on your machine. `--ollama-url` points to another OpenAI-compatible server. |
 | Recorded demo | nothing | The model's choices are written down in `scenarios.py`; MCP calls and results are real. The page labels every such line. It cannot answer your own prompt. |
+
+Model replies are rendered from Markdown (headings, lists, tables, emphasis, code). The renderer only creates elements and text, so HTML or links in a reply stay as visible text.
+
+**Clear buttons.** The traffic panel and each section have their own. Clearing section 1 also removes the compile and run results, since they belong to that circuit. A queued remote job survives edits and other clears; clearing section 3 asks for a second click first, and never cancels the job at the provider.
+
+**Result explanation.** After a run in step 3, the page compares the counts with QUMO's noiseless simulation of the same circuit: total variation distance, the distance that finite shots alone would give, the most likely outcome, outcomes the ideal circuit never produced, and a table. This is computed in `explain.py` with no model. **Explain with AI** (shown when a live mode is ready; with OpenRouter it costs money) sends your request, the circuit and those numbers to the model, with no tools. Its text is a model's reading of the numbers, so check it against the table.
+
+While a request runs, a spinner shows what is happening, with the elapsed time and a transcript of every function call and its result. With a live model the reply is streamed (`"stream": true`), so a call appears as the model writes it; the recorded demo shows each call and result but no model typing, because there is no model. The page waits 0.6 s between steps so an audience can read them.
 
 The page preselects a live mode when one is available. The key stays in the server process and never reaches the browser.
 
@@ -72,4 +80,5 @@ It drives the real MCP server and HTTP server with offline targets: the three sc
 | `mcp_client.py` | MCP over stdio, standard library only |
 | `agent.py`, `scenarios.py` | the tool-calling loop and the recorded decisions |
 | `hardware.py` | plan, human gate, run, in an isolated process |
+| `explain.py` | the result explanation: computed comparison, and the prompt for the AI one |
 | `checks.py` | the `--check` self-test |

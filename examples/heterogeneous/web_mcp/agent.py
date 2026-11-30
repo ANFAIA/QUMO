@@ -26,6 +26,7 @@ ALLOWED_TOOLS = ("qumo_validate_qasm", "qumo_run_qasm", "qumo_draw", "qumo_state
 PROVING_TOOLS = ("qumo_run_qasm", "qumo_validate_qasm")
 MAX_STEPS = 12
 MAX_TOOL_TEXT = 6000
+MAX_STREAM_CHARS = 200_000
 DEFAULT_OPENROUTER_MODEL = "anthropic/claude-opus-5.5"
 _MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/\-]{0,99}\Z")
 HTTP_HINTS = {401: "the API key was rejected", 402: "the account has no credit",
@@ -48,6 +49,54 @@ PROVIDERS = {
 
 class AgentError(RuntimeError):
     pass
+
+
+def read_stream(lines, on_delta: Callable[[str, str, str], None] | None = None) -> dict:
+    """Assemble one assistant message from the server-sent events of a streamed completion.
+
+    `on_delta(kind, name, text)` gets every fragment as it arrives: kind "text" for prose, "call"
+    for a function call being written (name set, text = the next piece of its JSON arguments).
+    """
+    content, calls, size, chunks = [], {}, 0, 0
+    for raw in lines:
+        line = raw.decode("utf-8", "replace").strip()
+        if not line.startswith("data:"):
+            continue  # blank separators and ": keep-alive" comments
+        data = line[5:].strip()
+        if data == "[DONE]":
+            break
+        chunk = json.loads(data)
+        if chunk.get("error"):
+            raise AgentError("the model stream reported an error")
+        chunks += 1
+        for choice in chunk.get("choices") or []:
+            delta = choice.get("delta") or {}
+            text = delta.get("content") or ""
+            if text:
+                content.append(text)
+                size += len(text)
+                if on_delta:
+                    on_delta("text", "", text)
+            for part in delta.get("tool_calls") or []:
+                call = calls.setdefault(part.get("index", 0),
+                                        {"id": "", "type": "function", "function": {"name": "", "arguments": ""}})
+                call["id"] = part.get("id") or call["id"]
+                function = part.get("function") or {}
+                if function.get("name") and not call["function"]["name"]:
+                    call["function"]["name"] = function["name"]
+                fragment = function.get("arguments") or ""
+                call["function"]["arguments"] += fragment
+                size += len(fragment)
+                if on_delta:
+                    on_delta("call", call["function"]["name"], fragment)
+        if size > MAX_STREAM_CHARS:
+            raise AgentError("the model's reply is too long")
+    if not chunks:
+        raise ValueError("empty stream")
+    message = {"role": "assistant", "content": "".join(content)}
+    if calls:
+        message["tool_calls"] = [calls[index] for index in sorted(calls)]
+    return message
 
 
 def live_modes(openrouter_model: str = "", ollama_model: str = "", ollama_url: str | None = None) -> dict:
@@ -97,15 +146,20 @@ class ChatModel:
         if not _MODEL_ID.match(model or ""):
             raise AgentError(f"write a model id for {provider} (letters, digits, _ . : / -)")
 
-    def complete(self, messages: list[dict], tools: list[dict]) -> dict:
-        body = json.dumps({"model": self.model, "messages": messages, "tools": tools, "temperature": 0}).encode()
+    def complete(self, messages: list[dict], tools: list[dict], on_delta: Callable | None = None) -> dict:
+        request_body = {"model": self.model, "messages": messages, "temperature": 0, "stream": True}
+        if tools:
+            request_body["tools"] = tools
+        body = json.dumps(request_body).encode()
         headers = {"Content-Type": "application/json", "User-Agent": "qumo-web-demo"}
         if self._key:
             headers["Authorization"] = f"Bearer {self._key}"
         request = urllib.request.Request(f"{self.base_url}/chat/completions", data=body, headers=headers)
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                data = json.load(response)
+                if "text/event-stream" in response.headers.get("Content-Type", ""):
+                    return read_stream(response, on_delta)
+                data = json.load(response)  # a server that ignores "stream"
             return data["choices"][0]["message"]
         except urllib.error.HTTPError as exc:
             hint = HTTP_HINTS.get(exc.code)
@@ -124,7 +178,7 @@ class ScriptedModel:
     def __init__(self, steps: list[dict]):
         self._steps = iter(steps)
 
-    def complete(self, messages: list[dict], tools: list[dict]) -> dict:
+    def complete(self, messages: list[dict], tools: list[dict], on_delta: Callable | None = None) -> dict:
         step = next(self._steps, None)
         if step is None:
             raise AgentError("the script has no more steps")
@@ -143,8 +197,10 @@ def run_agent(prompt: str, model, mcp, emit: Callable[[dict], None]) -> str:
     emit({"type": "start", "provider": model.provider, "model": model.model, "scripted": model.scripted,
           "tools": sorted(offered)})
     circuit = ""
-    for _ in range(MAX_STEPS):
-        reply = model.complete(messages, tools)
+    for turn in range(1, MAX_STEPS + 1):
+        emit({"type": "waiting", "turn": turn, "scripted": model.scripted})
+        reply = model.complete(messages, tools, lambda kind, name, text: emit(
+            {"type": "delta", "kind": kind, "name": name, "text": text}))
         calls = reply.get("tool_calls") or []
         text = reply.get("content") or ""
         messages.append({"role": "assistant", "content": text, **({"tool_calls": calls} if calls else {})})
@@ -168,6 +224,7 @@ def run_agent(prompt: str, model, mcp, emit: Callable[[dict], None]) -> str:
                 content = "the arguments are not a JSON object"
                 emit({"type": "refused", "tool": name, "reason": content})
             else:
+                emit({"type": "calling", "tool": name, "arguments": arguments})
                 result = mcp.call_tool(name, arguments, lambda d, m: emit({"type": "mcp", "direction": d,
                                                                          "message": m}))
                 failed = bool(result.get("isError"))

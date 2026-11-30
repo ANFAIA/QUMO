@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from agent import AgentError, ChatModel, ScriptedModel, run_agent
+from explain import ExplainError, analyse, clean_counts, ideal_counts, narrate_messages, report
 from hardware import MAX_SHOTS, OFFLINE_TARGETS, DemoError, Hardware
 from mcp_client import McpClient, McpError
 from scenarios import SCENARIOS
@@ -114,6 +115,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, self.demo.config())
             if self.path == "/api/agent":
                 return self._agent(body)
+            if self.path == "/api/explain":
+                facts, context = self._facts(body)
+                return self._json(200, {"facts": facts, "markdown": report(facts, **context)})
+            if self.path == "/api/narrate":
+                return self._narrate(body)
             if self.path == "/api/transpile":
                 return self._transpile(body)
             if self.path == "/api/execute":
@@ -124,7 +130,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/result":
                 return self._json(200, self.demo.hardware.result(str(body.get("job_id", ""))))
             return self._json(404, {"error": "not found"})
-        except (DemoError, McpError, AgentError) as exc:
+        except (DemoError, McpError, AgentError, ExplainError) as exc:
             return self._json(400, {"error": str(exc)})
         except (ValueError, TypeError):
             return self._json(400, {"error": "malformed request"})
@@ -137,13 +143,31 @@ class Handler(BaseHTTPRequestHandler):
         self._json(200, {"ok": not result.get("isError"), "result": result.get("structuredContent", {}),
                          "mcp": messages})
 
-    def _agent(self, body: dict) -> None:
-        mode = str(body.get("mode", "scripted"))
-        model, recorded_prompt = self.demo.model(mode, str(body.get("scenario", "")),
-                                                 str(body.get("model", "")).strip())
-        prompt = recorded_prompt or str(body.get("prompt", "")).strip()
-        if not prompt or len(prompt) > 2000:
-            raise DemoError("write a request of at most 2000 characters")
+    def _facts(self, body: dict) -> tuple[dict, dict]:
+        counts = clean_counts(body.get("counts"))
+        facts = analyse(ideal_counts(self.demo.mcp, str(body.get("qasm", ""))), counts)
+        context = {"target": str(body.get("target_name", ""))[:80], "remote": body.get("remote") is True,
+                   "mock": body.get("mock") is True}
+        return facts, context
+
+    def _narrate(self, body: dict) -> None:
+        mode = str(body.get("mode", ""))
+        if mode not in ("openrouter", "ollama"):
+            raise DemoError("an AI explanation needs a live model")
+        model, _ = self.demo.model(mode, "", str(body.get("model", "")).strip())
+        facts, context = self._facts(body)
+        messages = narrate_messages(str(body.get("prompt", ""))[:2000], str(body.get("qasm", "")), facts, **context)
+        emit = self._start_stream()
+        try:
+            reply = model.complete(messages, [], lambda kind, name, text: emit(
+                {"type": "delta", "kind": kind, "name": name, "text": text}))
+            emit({"type": "answer", "text": reply.get("content") or "", "model": model.model})
+        except AgentError as exc:
+            emit({"type": "error", "text": str(exc)})
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _start_stream(self):
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson")
         self.send_header("Cache-Control", "no-store")
@@ -153,6 +177,16 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write((json.dumps(event) + "\n").encode())
             self.wfile.flush()
 
+        return emit
+
+    def _agent(self, body: dict) -> None:
+        mode = str(body.get("mode", "scripted"))
+        model, recorded_prompt = self.demo.model(mode, str(body.get("scenario", "")),
+                                                 str(body.get("model", "")).strip())
+        prompt = recorded_prompt or str(body.get("prompt", "")).strip()
+        if not prompt or len(prompt) > 2000:
+            raise DemoError("write a request of at most 2000 characters")
+        emit = self._start_stream()
         try:
             run_agent(prompt, model, self.demo.mcp, emit)
         except (AgentError, McpError) as exc:
