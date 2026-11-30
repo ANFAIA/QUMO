@@ -9,7 +9,7 @@ QUMO is a research prototype. Its version string is `0.4.0` (`build/qumo version
 ### Added
 
 - `PassReport` records the 2-qubit depth (CX layers) before and after each pass, as `"2q_depth":[before, after]` in the report JSON of `qumo_transpile`. One-qubit gates add no layer, barriers synchronise as in `depth`, and a 3-qubit gate is one layer. It is computed in the same statistics sweep; compile times on circuits of 4 000 and 20 000 gates changed by -0.4 % to +0.8 % (medians of 7 runs, within noise). Test: `tests/test_pass_report_2q_depth.mojo`.
-- Example `examples/heterogeneous/web_mcp/`: a loopback web page in which a model (recorded script, OpenRouter or a local server) writes a circuit through `qumo mcp` with the protocol traffic on screen, the circuit is compiled for a chosen topology, and `qumo_hardware` runs it after a person confirms. Offline by default; remote submission needs `--allow-hardware` and a typed backend name. `--check` self-test; a talk script in `PRESENTER.md`.
+- Example `examples/heterogeneous/web_mcp/`: a loopback web page in which a model (recorded script, OpenRouter or a local server) writes a circuit through `qumo mcp` with the protocol traffic on screen, the circuit is compiled for a chosen topology, and `qumo_hardware` runs it after a person confirms. Offline by default; remote submission needs `--allow-hardware` and a typed backend name. `--check` self-test; a talk script in `PRESENTER.md`. Step 2 offers standard, level-3, AI-hybrid and a 19-run search over heuristic and AI compilations, with an output check against the original; the recorded demos include a 10-qubit quantum adder that gives the compiler a large circuit.
 
 ### Fixed
 

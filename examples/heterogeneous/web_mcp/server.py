@@ -18,6 +18,7 @@ from agent import AgentError, ChatModel, ScriptedModel, run_agent
 from explain import ExplainError, analyse, clean_counts, ideal_counts, narrate_messages, report
 from hardware import MAX_SHOTS, OFFLINE_TARGETS, DemoError, Hardware
 from mcp_client import McpClient, McpError
+from optimize import CHECK_SHOTS, METHODS, Failed, compile_best, same_distribution
 from scenarios import SCENARIOS
 from stages import gate_counts, native_stage
 
@@ -140,20 +141,30 @@ class Handler(BaseHTTPRequestHandler):
         messages: list[dict] = []
         qasm, target = str(body.get("qasm", "")), str(body.get("target", ""))
 
-        def transpile(arguments: dict) -> dict:
-            return self.demo.mcp.call_tool("qumo_transpile", arguments,
-                                           lambda d, m: messages.append({"direction": d, "message": m}))
+        method = str(body.get("method", "standard"))
+        if method not in METHODS:
+            raise DemoError("unknown compilation method")
+        record = lambda d, m: messages.append({"direction": d, "message": m})  # noqa: E731
 
-        reply = transpile({"qasm": qasm, "target": target, "level": 2})
-        ok, result = not reply.get("isError"), reply.get("structuredContent", {})
-        stages = {}
+        def transpile(arguments: dict, show: bool = True) -> dict:
+            return self.demo.mcp.call_tool("qumo_transpile", arguments, record if show else None)
+
+        stages, summary, check = {}, None, None
+        try:
+            result, summary = compile_best(transpile, qasm, target, method)
+            ok = True
+        except Failed as exc:
+            ok, result = False, exc.structured
         if ok:
-            native = native_stage(transpile, qasm, target, result)
+            check = same_distribution(lambda source: self.demo.mcp.call_tool(
+                "qumo_run_qasm", {"qasm": source, "shots": CHECK_SHOTS, "seed": 5}), qasm, result.get("qasm", ""))
+            native = native_stage(transpile, qasm, target, result, summary["seed"])
             if native:
                 stages["native"] = native
             stages["original"] = {"qasm": qasm, "gate_counts": gate_counts(qasm)}
             stages["final"] = {"qasm": result.get("qasm", ""), "gate_counts": gate_counts(result.get("qasm", ""))}
-        self._json(200, {"ok": ok, "result": result, "stages": stages, "mcp": messages})
+        self._json(200, {"ok": ok, "result": result, "stages": stages, "summary": summary, "check": check,
+                         "mcp": messages})
 
     def _facts(self, body: dict) -> tuple[dict, dict]:
         counts = clean_counts(body.get("counts"))

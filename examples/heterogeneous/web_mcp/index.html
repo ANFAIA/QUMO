@@ -104,6 +104,16 @@ button.clear{flex:0 0 auto;font-size:.82rem;padding:4px 12px;color:var(--soft)}
 .evolution tr.native .metric .value{color:var(--ink);font-weight:700}
 .stage-tag{display:block;font-size:.75rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.03em}
 .flow{font-size:.85rem;color:var(--soft);margin:12px 0 0}
+.verdict{border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:10px;padding:12px 14px;margin:12px 0}
+.verdict p{margin:0 0 8px}
+.verdict p:last-child{margin-bottom:0}
+.verdict .good{color:var(--ok);font-weight:600}
+.verdict details{margin:8px 0 0}
+.compare{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums;margin:6px 0}
+.compare th,.compare td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right}
+.compare th:first-child,.compare td:first-child{text-align:left}
+.compare tr.chosen{background:var(--code);font-weight:700}
+.evidence{font:.8rem/1.45 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;margin:4px 0}
 pre{border-radius:8px;padding:11px;overflow:auto;white-space:pre;margin:8px 0 0}
 pre:empty{display:none}
 #planInfo pre{white-space:pre-wrap}
@@ -168,9 +178,17 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
           <option value="trapped_ion:11">Trapped ions, 11 qubits</option>
           <option value="neutral_atom:4x4">Neutral atoms 4x4</option>
         </select></div>
+      <div><label for="method">Compilation method</label>
+        <select id="method">
+          <option value="standard">Standard (heuristic, level 2)</option>
+          <option value="heuristic">Maximum heuristic (level 3)</option>
+          <option value="ai">AI hybrid (learned routing + resynthesis)</option>
+          <option value="search">Maximum search: best of 19 heuristic and AI runs</option>
+        </select></div>
       <button id="transpile" type="button">Transpile (MCP)</button>
     </div>
     <div id="transpileInfo" aria-live="polite"></div>
+    <div id="methodResult"></div>
     <div id="evolution"></div>
     <div id="tip" role="tooltip" hidden></div>
     <div id="viewer" hidden>
@@ -484,7 +502,9 @@ async function ask() {
 }
 const STEP_NAMES = {remove_identities: "Remove identity gates", elide_swaps: "Elide SWAP gates", pauli_simp: "Simplify Pauli rotations",
   fixpoint: "Cancel, commute, fuse (repeated)", unroll3q: "Unroll 3-qubit gates", route: "Route onto the chip", kak: "Resynthesize 2-qubit blocks",
-  basis: "Translate to native gates", cancel: "Cancel gate pairs", commute: "Merge by commuting", fuse1q: "Fuse 1-qubit gates", check: "Check against the chip"};
+  basis: "Translate to native gates", cancel: "Cancel gate pairs", linear_synth: "Resynthesize CX networks (verified)",
+  clifford_synth: "Resynthesize Clifford blocks (verified)", perm_synth: "Resynthesize SWAP networks (verified)",
+  pauli_network: "Resynthesize Pauli networks (verified)", merge: "Merge rotations", commute: "Merge by commuting", fuse1q: "Fuse 1-qubit gates", check: "Check against the chip"};
 function steps(report) {
   const first = report.passes[0];
   const rows = [{label: "Original circuit", pass: "", gates: first.gates[0], twoq: first["2q"][0], depth: first.depth[0], layers: first["2q_depth"][0], note: "as written, before any pass"}];
@@ -589,25 +609,84 @@ function viewer(stages) {
   $("viewer").hidden = false;
   showStage(stages, stages.native ? "native" : "final");
 }
+const COMPARE = [["twoq", "2-qubit gates"], ["layers", "CX layers"], ["depth", "Depth"], ["gates", "All gates"], ["swaps", "SWAPs"]];
+function compareTable(entries) {
+  const wrap = el("div", undefined, "chart-wrap"), table = el("table", undefined, "compare"), head = el("tr");
+  for (const title of ["Compilation", ...COMPARE.map(c => c[1]), "Time"]) head.append(el("th", title));
+  table.append(head);
+  for (const [label, row, chosen] of entries) {
+    const tr = el("tr", undefined, chosen ? "chosen" : "");
+    tr.append(el("td", label), ...COMPARE.map(([key]) => el("td", String(row[key]))), el("td", row.seconds < 0.1 ? "<0.1 s" : row.seconds.toFixed(1) + " s"));
+    table.append(tr);
+  }
+  wrap.append(table);
+  return wrap;
+}
+// What the chosen method bought compared with the standard preset, and whether the output still matches.
+function verdict(summary, check) {
+  const box = el("div", undefined, "verdict"), rows = summary.candidates;
+  const base = rows[summary.baseline], best = rows[summary.chosen];
+  if (summary.method !== "standard") {
+    const plain = name => name.startsWith("CX") || name.startsWith("SWAP") ? name : name.toLowerCase();
+    const gain = key => base[key] ? Math.round(100 * (base[key] - best[key]) / base[key]) : 0;
+    const better = COMPARE.slice(0, 4).filter(([k]) => best[k] < base[k]), worse = COMPARE.slice(0, 4).filter(([k]) => best[k] > base[k]);
+    const line = el("p");
+    line.append(el("strong", summary.label + ". "), document.createTextNode(better.length
+      ? "Against the standard preset: " + better.map(([k, n]) => `${plain(n)} ${base[k]} → ${best[k]} (−${gain(k)}%)`).join(", ") + "."
+      : worse.length ? "" : "Same result as the standard preset: it found nothing better for this circuit and chip."));
+    box.append(line);
+    if (worse.length) box.append(el("p", "Trade-off: " + worse.map(([k, n]) => `${plain(n)} ${base[k]} → ${best[k]}`).join(", ") + " is worse than the standard preset.", "warn"));
+    const entries = [["Standard: " + base.name, base, false], ["Chosen: " + best.name, best, true]];
+    box.append(compareTable(summary.chosen === summary.baseline ? [["Chosen: " + best.name + " (the standard preset)", best, true]] : entries));
+    if (summary.method === "search") {
+      box.append(el("p", `${summary.tried} compilations in ${summary.seconds.toFixed(1)} s. The winner has the fewest 2-qubit gates, then CX layers, depth and gates. It is the best of those tried, not a proof that no better circuit exists.`, "sub"));
+      const all = el("details");
+      all.append(el("summary", `All ${summary.tried} candidates`), compareTable(rows.map((r, i) => [r.name, r, i === summary.chosen])));
+      box.append(all);
+    }
+    if (summary.evidence.length) {
+      const ai = el("details");
+      ai.append(el("summary", "What routing and resynthesis did in the chosen run"), ...summary.evidence.map(t => el("p", t, "evidence")));
+      const learned = summary.evidence.some(t => t.includes("kept ai-route"));
+      box.append(el("p", learned ? "Routing: the learned (AI) router's proposal was kept." : "Routing: the heuristic router's result was kept (the AI proposal was not better, or this chip needs no routing).", "sub"), ai);
+    }
+  }
+  if (check) {
+    const text = !check.checked ? "Output not compared: " + check.reason + "."
+      : check.same ? `✓ Output check: the compiled circuit measures the same distribution as the original (ideal simulator, ${check.shots} shots each; difference ${(100 * check.distance).toFixed(1)}%).`
+      : `✗ Output check failed: the distributions differ by ${(100 * check.distance).toFixed(1)}% (limit ${(100 * check.limit).toFixed(1)}%). Do not run this circuit.`;
+    box.append(el("p", text, !check.checked ? "sub" : check.same ? "good" : "warn"));
+    if (check.reused_after_measure) box.append(el("p", `Note: this circuit uses a qubit again after measuring it (${check.reused_after_measure} time${check.reused_after_measure === 1 ? "" : "s"}), because routing moves other qubits through it. A device must support mid-circuit measurement to run it. The output check rewrites those measurements with the deferred measurement principle.`, "sub"));
+  }
+  return box;
+}
 function resetCompile() {
   compileRun += 1;
-  $("transpileInfo").replaceChildren(); $("evolution").replaceChildren(); $("compiled").textContent = "";
+  $("transpileInfo").replaceChildren(); $("evolution").replaceChildren(); $("compiled").textContent = ""; $("methodResult").replaceChildren();
   $("viewer").hidden = true; $("stageTabs").replaceChildren(); $("gateCounts").replaceChildren(); $("tip").hidden = true;
 }
 async function transpile() {
   resetCompile();
-  const run = compileRun;
+  const run = compileRun, method = $("method").value;
+  const waiting = el("div", undefined, "status"), spinner = el("span", undefined, "spinner");
+  spinner.setAttribute("aria-hidden", "true");
+  waiting.append(spinner, el("span", method === "search" ? "Searching: 19 heuristic and AI compilations…" : "Compiling…"));
+  $("transpileInfo").append(waiting);
+  $("transpile").disabled = true;
   try {
-    const data = await call("/api/transpile", {qasm: $("qasm").value, target: $("chip").value});
+    const data = await call("/api/transpile", {qasm: $("qasm").value, target: $("chip").value, method});
     if (run !== compileRun) return;
+    $("transpileInfo").replaceChildren();
     for (const item of data.mcp) traffic(item.direction, item.message);
     const r = data.result;
     if (!data.ok) throw new Error(r.error ? `${r.error.code} ${r.error.message}` : "transpilation failed");
+    $("methodResult").append(verdict(data.summary, data.check));
     const nativeStageRow = data.stages.native && r.report.passes[data.stages.native.pass_index];
     $("transpileInfo").append(el("p", `All gates ${[r.gates_before, nativeStageRow && nativeStageRow.gates[1], r.gates_after].filter(v => v !== undefined).join(" → ")} · SWAPs added by routing: ${r.swaps}`));
     if (r.report && r.report.passes && r.report.passes.length) $("evolution").append(evolution(r.report, data.stages.native && data.stages.native.pass_index));
     viewer(data.stages);
-  } catch (error) { if (run === compileRun) $("transpileInfo").append(el("p", error.message, "warn")); }
+  } catch (error) { if (run === compileRun) $("transpileInfo").replaceChildren(el("p", error.message, "warn")); }
+  finally { $("transpile").disabled = false; }
 }
 function request(submit) {
   return {qasm: $("qasm").value, target: $("target").value, shots: Number($("shots").value), submit,
@@ -757,7 +836,7 @@ function clearAsk() {
   modeChanged();  // the recorded demo gets its own prompt back
   if (!$("prompt").readOnly) $("prompt").focus();
 }
-function clearCompile() { $("chip").selectedIndex = 0; resetCompile(); }
+function clearCompile() { $("chip").selectedIndex = 0; $("method").selectedIndex = 0; resetCompile(); }
 function disarmClearRun() { $("clear3").dataset.armed = ""; $("clear3").textContent = "Clear"; }
 function clearRun() {
   if (job && job.pending && !$("clear3").dataset.armed) {
@@ -808,7 +887,7 @@ async function start() {
   for (const [provider, live] of Object.entries(config.live)) $("mode").append(new Option(names[provider] + (live.ready ? "" : " · not set up"), provider));
   $("mode").append(new Option("Recorded demo (no network)", "scripted"));
   $("mode").value = Object.keys(config.live).find(p => config.live[p].ready) || "scripted";
-  for (const [label, text] of [["W state", "Build a 3-qubit W state and show that exactly one qubit is 1 in every shot."], ["Deutsch-Jozsa", "Write a 3-qubit Deutsch-Jozsa circuit with a balanced oracle and explain the counts."], ["Bell test", "Create a Bell pair, measure it, and explain why the two bits always agree."]]) {
+  for (const [label, text] of [["Quantum adder", "Add 11 and 14 with a Draper (Fourier transform) adder using 5 qubits per number, run it and explain the result."], ["W state", "Build a 3-qubit W state and show that exactly one qubit is 1 in every shot."], ["Deutsch-Jozsa", "Write a 3-qubit Deutsch-Jozsa circuit with a balanced oracle and explain the counts."], ["Bell test", "Create a Bell pair, measure it, and explain why the two bits always agree."]]) {
     const chip = el("button", label);
     chip.type = "button";
     chip.onclick = () => { $("prompt").value = text; $("prompt").focus(); };
@@ -831,6 +910,7 @@ async function start() {
   for (const id of ["qasm", "shots", "provider", "backend"]) $(id).addEventListener("input", resetPlan);
   $("qasm").addEventListener("input", resetCompile);
   $("chip").addEventListener("change", resetCompile);
+  $("method").addEventListener("change", resetCompile);
   $("ask").onclick = () => holding("clear1", ask); $("transpile").onclick = transpile; $("planBtn").onclick = () => { disarmClearRun(); holding("clear3", plan); }; $("runBtn").onclick = () => { disarmClearRun(); holding("clear3", run); }; $("poll").onclick = () => { disarmClearRun(); holding("clear3", poll); }; $("narrate").onclick = narrate;
   $("clear1").onclick = clearAsk; $("clear2").onclick = clearCompile; $("clear3").onclick = clearRun;
   $("clearTraffic").onclick = () => $("traffic").replaceChildren();

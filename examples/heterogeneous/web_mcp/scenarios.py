@@ -47,6 +47,29 @@ c = measure q;
 """
 
 
+def _qft(register: str, n: int, inverse: bool = False) -> list[str]:
+    """The quantum Fourier transform without its final swaps; `inverse` undoes it."""
+    ops = []
+    for j in reversed(range(n)):
+        ops.append(f"h {register}[{j}];")
+        ops += [f"cp(pi/{2 ** (j - k)}) {register}[{k}], {register}[{j}];" for k in reversed(range(j))]
+    return [op.replace("cp(pi/", "cp(-pi/") for op in reversed(ops)] if inverse else ops
+
+
+def draper_adder(n: int, a: int, b: int) -> str:
+    """Draper's adder: b becomes (a + b) mod 2^n, by adding phases in the Fourier basis."""
+    lines = [f"qubit[{n}] a;", f"qubit[{n}] b;", f"bit[{n}] c;", "// load the two numbers"]
+    lines += [f"x a[{i}];" for i in range(n) if a >> i & 1] + [f"x b[{i}];" for i in range(n) if b >> i & 1]
+    lines += ["// to the Fourier basis"] + _qft("b", n) + ["// add a, one controlled phase per pair of bits"]
+    lines += [f"cp({'pi' if j == k else f'pi/{2 ** (j - k)}'}) a[{k}], b[{j}];" for j in range(n) for k in range(j + 1)]
+    lines += ["// back from the Fourier basis"] + _qft("b", n, inverse=True) + ["c = measure b;"]
+    return HEAD + "\n".join(lines) + "\n"
+
+
+# Five bits per number: 10 qubits and 35 controlled phases, enough to give the compiler real work.
+ADDER = draper_adder(5, 11, 14)
+
+
 def _run(qasm: str, say: str) -> dict:
     return {"say": say, "tool": "qumo_run_qasm", "arguments": {"qasm": qasm, "shots": 1024, "seed": 1234}}
 
@@ -87,6 +110,22 @@ SCENARIOS = {
             {"answer": "The first bit of each outcome (qubit 2) is 1 with probability sin²(0.6) ≈ 0.32, the same "
                        "as the original qubit. The other two bits are random: they are what the classical "
                        "protocol would send for the corrections."},
+        ],
+    },
+    "adder": {
+        "title": "Quantum adder: 11 + 14 (large circuit for the compiler)",
+        "prompt": "Add 11 and 14 on a quantum computer with a Draper (Fourier) adder, 5 qubits per number.",
+        "steps": [
+            {"say": "Draper's adder: put b in the Fourier basis, add a with controlled phases, and transform back. "
+                    "10 qubits. I validate it first.", "tool": "qumo_validate_qasm", "arguments": {"qasm": ADDER}},
+            {"say": "Before running it, I check its size.", "tool": "qumo_circuit_info", "arguments": {"qasm": ADDER}},
+            _run(ADDER, "I run it 1024 times on the ideal simulator."),
+            {"answer": "## 11 + 14 = 25\n\nThe register `b` ends in `11001`, which is **25** in binary, in all "
+                       "1024 ideal shots.\n\n- **How:** a Fourier transform, one controlled phase for each pair "
+                       "of bits that matters, and the inverse transform. The sum is taken modulo 32.\n- **Why it "
+                       "is a good compiler test:** the phases link qubits that are not neighbours on a real chip.\n\n"
+                       "Now compile it in **step 2** and compare chips. Then run it with noise in **step 3** and "
+                       "see how often 25 is still the answer."},
         ],
     },
 }

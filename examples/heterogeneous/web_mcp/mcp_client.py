@@ -33,6 +33,11 @@ class McpClient:
         self._next_id = 0
         self._buffer = b""
         env = {k: os.environ[k] for k in _ENV_KEEP if k in os.environ}
+        # The AI compiler passes look for their models under the current directory unless told where they
+        # are; without this, starting the demo from another folder would silently fall back to heuristics.
+        models = Path(binary).resolve().parent.parent / "models" / "ai_transpiler"
+        if models.is_dir():
+            env.setdefault("QUMO_MODEL_DIR", str(models))
         self._proc = subprocess.Popen([str(binary), "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
         self.server_info: dict = {}
         self.instructions = ""

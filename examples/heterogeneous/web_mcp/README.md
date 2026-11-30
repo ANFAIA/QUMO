@@ -3,7 +3,7 @@
 A page that goes from one sentence to an executed circuit:
 
 1. **Ask and simulate.** A language model writes the circuit by calling QUMO's MCP tools; the code, the drawing and the counts from `build/qumo mcp` appear in the same section. Every JSON-RPC message is shown live, including the coded error (`QM-E510`) that lets the model fix its own mistake.
-2. **Compile.** `qumo_transpile` maps the circuit to heavy-hex, a grid, trapped ions or neutral atoms. Summary cards and a chart show depth, CX layers (2-qubit depth) and 2-qubit gates for the original circuit and after every compiler pass (from the tool's `report.passes`); steps that change nothing are faded and can be hidden, and a row shows the pass note on hover or focus. Three stages are marked: **original**, **hardware native gates** (just translated for the chip, before the clean-up passes) and **optimized**; you can read the circuit and its gate counts at each. For the middle one the page calls `qumo_transpile` again with the pipeline cut after `basis` (`stages.py`), and shows it only if its numbers equal that row of the full report.
+2. **Compile.** `qumo_transpile` maps the circuit to heavy-hex, a grid, trapped ions or neutral atoms, with a choice of method (`optimize.py`): standard heuristic (level 2), maximum heuristic (level 3), **AI hybrid** (AI level 3: learned routing and verified resynthesis, in a portfolio with level 3), or **maximum search**, which keeps the best of 19 level-3 and AI compilations over 8 seeds (fewest 2-qubit gates, then CX layers, depth, gates). The page compares the choice with the standard preset, says when something got worse, says whether the AI router's proposal was kept, and compares the compiled circuit's ideal output distribution with the original's (a sampling test of the measured outcomes, not a unitary proof; unused chip qubits are dropped and measurements deferred so it runs quickly). It also says when the output uses a qubit again after measuring it, which routing may do and which needs mid-circuit measurement on a device. The search is the best of what it tried, not an optimality proof, and the AI passes keep a proposal only when it is verified and cheaper, so on some circuits they change nothing. Summary cards and a chart show depth, CX layers (2-qubit depth) and 2-qubit gates for the original circuit and after every compiler pass (from the tool's `report.passes`); steps that change nothing are faded and can be hidden, and a row shows the pass note on hover or focus. Three stages are marked: **original**, **hardware native gates** (just translated for the chip, before the clean-up passes) and **optimized**; you can read the circuit and its gate counts at each. For the middle one the page calls `qumo_transpile` again with the pipeline cut after `basis` (`stages.py`), and shows it only if its numbers equal that row of the full report.
 3. **Run on a service.** The `qumo_hardware` plugin plans, shows the cost, and runs only when a person says so.
 
 The talk script is in [PRESENTER.md](PRESENTER.md).
@@ -27,7 +27,7 @@ Write a prompt in step 1 and a live model turns it into OpenQASM, using QUMO's t
 |---|---|---|
 | My prompt → OpenRouter | `OPENROUTER_API_KEY` exported before starting | Default model `anthropic/claude-opus-5.5`; type any other id with tool calling in the page (or `--openrouter-model`). Your prompt, the tool descriptions and the tool results are sent to OpenRouter. Each request costs money; nothing is sent until you press *Generate*. |
 | My prompt → local model | a running Ollama with a tool-calling model (`ollama pull <model>`) | Stays on your machine. `--ollama-url` points to another OpenAI-compatible server. |
-| Recorded demo | nothing | The model's choices are written down in `scenarios.py`; MCP calls and results are real. The page labels every such line. It cannot answer your own prompt. |
+| Recorded demo | nothing | Four scripts: GHZ (with a mistake and its fix), Grover, teleportation, and a **quantum adder** (11 + 14 on 10 qubits) that gives the compiler a large circuit. The model's choices are written down in `scenarios.py`; MCP calls and results are real. The page labels every such line. It cannot answer your own prompt. |
 
 Model replies are rendered from Markdown (headings, lists, tables, emphasis, code). The renderer only creates elements and text, so HTML or links in a reply stay as visible text.
 
@@ -80,6 +80,7 @@ It drives the real MCP server and HTTP server with offline targets: the three sc
 | `mcp_client.py` | MCP over stdio, standard library only |
 | `agent.py`, `scenarios.py` | the tool-calling loop and the recorded decisions |
 | `hardware.py` | plan, human gate, run, in an isolated process |
+| `optimize.py` | compilation methods, the multi-seed search and the output check |
 | `stages.py` | the hardware-native intermediate circuit and gate counts |
 | `explain.py` | the result explanation: computed comparison, and the prompt for the AI one |
 | `checks.py` | the `--check` self-test |

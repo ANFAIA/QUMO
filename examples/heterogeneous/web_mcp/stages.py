@@ -31,7 +31,7 @@ def gate_counts(qasm: str) -> dict[str, int]:
     return dict(sorted(counts.items(), key=lambda kv: (kv[1] * -1, kv[0])))
 
 
-def native_stage(call: Callable[[dict], dict], qasm: str, target: str, result: dict) -> dict | None:
+def native_stage(call: Callable[[dict], dict], qasm: str, target: str, result: dict, seed: int) -> dict | None:
     """`call(arguments)` runs qumo_transpile and returns the MCP result; `result` is the full run."""
     passes = result.get("report", {}).get("passes", [])
     names = [p["pass"] for p in passes]
@@ -39,7 +39,7 @@ def native_stage(call: Callable[[dict], dict], qasm: str, target: str, result: d
     if "basis" not in names or cut < 0:
         return None
     index = names.index("basis")
-    reply = call({"qasm": qasm, "target": target, "pipeline": result["pipeline"][:cut] + ",basis"})
+    reply = call({"qasm": qasm, "target": target, "pipeline": result["pipeline"][:cut] + ",basis", "seed": seed})
     part = reply.get("structuredContent", {})
     if reply.get("isError") or not part.get("report", {}).get("passes"):
         return None

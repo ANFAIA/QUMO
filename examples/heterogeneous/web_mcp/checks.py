@@ -18,7 +18,8 @@ from agent import ChatModel, live_modes, llm_tools, run_agent
 from explain import ExplainError, analyse, clean_counts, ideal_counts, report
 from hardware import OFFLINE_TARGETS, DemoError, Hardware, IsolatedHardware
 from mcp_client import McpClient
-from scenarios import GHZ, SCENARIOS, TELEPORT
+from optimize import METHODS, for_simulation, same_distribution, score
+from scenarios import ADDER, GHZ, SCENARIOS, TELEPORT, draper_adder
 from server import Demo, make_server
 
 
@@ -117,6 +118,31 @@ def run_checks(qumo: Path) -> int:
     expected = math.sin(0.6) ** 2
     sigma = math.sqrt(expected * (1 - expected) / 1024)
     log.within("teleported P(1) within 5 sigma", p_one, expected - 5 * sigma, expected + 5 * sigma)
+
+    _, events = _scripted(demo, "adder")
+    log.check("the large adder gives 11 + 14 = 25 every time", _counts(events) == {format(25, "05b"): 1024},
+              str(_counts(events)))
+    sums = []
+    for a, b in ((0, 0), (1, 1), (13, 22), (31, 31)):
+        reply = mcp.call_tool("qumo_run_qasm", {"qasm": draper_adder(5, a, b), "shots": 64})
+        sums.append(reply["structuredContent"]["counts"] == {format((a + b) % 32, "05b"): 64})
+    log.check("the adder is right for other numbers too", all(sums), f"{sum(sums)}/{len(sums)}")
+    # Inequalities only: routing tie-breaks, and so the exact totals, differ between platforms.
+    swaps = {}
+    for chip in ("heavy_hex:3/rz,sx,x,cz", "trapped_ion:11"):
+        d = mcp.call_tool("qumo_transpile", {"qasm": ADDER, "target": chip, "level": 2})["structuredContent"]
+        native = next(p for p in d["report"]["passes"] if p["pass"] == "basis")
+        swaps[chip] = d["swaps"]
+        log.check(f"the adder on {chip.split(':')[0]} grows in translation and shrinks in optimization",
+                  d["gates_before"] < d["gates_after"] < native["gates"][1] and d["depth_after"] < native["depth"][1],
+                  f"gates {d['gates_before']} to {native['gates'][1]} to {d['gates_after']}, "
+                  f"depth {d['depth_before']} to {native['depth'][1]} to {d['depth_after']}")
+    log.check("the adder needs SWAPs on heavy-hex and none with all-to-all ions",
+              swaps["heavy_hex:3/rz,sx,x,cz"] > 0 and swaps["trapped_ion:11"] == 0, str(swaps))
+    for target in OFFLINE_TARGETS:
+        counts = demo.hardware.execute(ADDER, target["id"], 1024, submit=True)["counts"]
+        log.check(f"{target['id']} still reads 25 most often under noise", max(counts, key=counts.get) == "11001",
+                  f"{counts.get('11001', 0)}/1024")
 
     for target in OFFLINE_TARGETS:
         planned = demo.hardware.execute(GHZ, target["id"], 1000)
@@ -230,6 +256,41 @@ def run_checks(qumo: Path) -> int:
     kinds = [json.loads(line)["type"] for line in body.splitlines()]
     log.check("the agent stream reaches the answer", status == 200 and "mcp" in kinds and kinds[-1] == "answer",
               f"{len(kinds)} events, {len(SCENARIOS)} scenarios")
+    chosen = {}
+    for method in METHODS:
+        status, body = _status(base + "/api/transpile",
+                               {"qasm": ADDER, "target": "heavy_hex:3/rz,sx,x,cz", "method": method}, good)
+        data = json.loads(body)
+        chosen[method] = data["summary"]["candidates"][data["summary"]["chosen"]]
+        log.check(f"method {method} gives the same output as the original", data["ok"] and data["check"]["checked"]
+                  and data["check"]["same"], f"2q={chosen[method]['twoq']} depth={chosen[method]['depth']}")
+        log.check(f"method {method} keeps the hardware-native stage", "native" in data["stages"])
+        if method == "search":
+            rows = data["summary"]["candidates"]
+            log.check("the search keeps the best of its candidates", len(rows) == 19
+                      and score(chosen[method]) == min(score(r) for r in rows), f"{len(rows)} candidates")
+    log.check("the search is never worse than any single method in 2-qubit gates",
+              all(chosen["search"]["twoq"] <= chosen[m]["twoq"] for m in METHODS),
+              str({m: v["twoq"] for m, v in chosen.items()}))
+    routed = mcp.call_tool("qumo_transpile", {"qasm": TELEPORT, "target": "heavy_hex:3/rz,sx,x,cz", "ai": True,
+                                              "ai_level": 2})["structuredContent"]
+    note = next(p["note"] for p in routed["report"]["passes"] if p["pass"].startswith("route"))
+    log.check("the learned router is really loaded", "route_mlp" in note, note[:110])
+    # The rewrite used by the output check: a reused measured qubit gets a copy, unused qubits go.
+    sample = ('OPENQASM 3.0;\ninclude "stdgates.inc";\nqubit[9] q;\nbit[2] c;\nx q[7];\nc[0] = measure q[7];\n'
+              'cx q[7], q[2];\ncx q[2], q[7];\ncx q[7], q[2];\nc[1] = measure q[2];\n')
+    rewritten, reused = for_simulation(sample)
+    outcomes = [mcp.call_tool("qumo_run_qasm", {"qasm": s, "shots": 100})["structuredContent"]["counts"]
+                for s in (sample, rewritten)]
+    log.check("deferring a reused measurement keeps the outcomes", reused == 1 and "qubit[3] q;" in rewritten
+              and outcomes[0] == outcomes[1], f"{outcomes}")
+    log.check("a whole-register statement is left alone", for_simulation(GHZ) == (GHZ, 0))
+    wrong = same_distribution(lambda source: mcp.call_tool("qumo_run_qasm", {"qasm": source, "shots": 20000}),
+                              GHZ, GHZ.replace("cx q[1], q[2];", ""))
+    log.check("the output check catches a broken circuit", wrong["checked"] and not wrong["same"],
+              f"distance={wrong['distance']:.3f}")
+    status, body = _status(base + "/api/transpile", {"qasm": GHZ, "target": "grid:4x4/sc_cz", "method": "magic"}, good)
+    log.check("an unknown compilation method is refused", status == 400)
     status, body = _status(base + "/api/explain", {"qasm": GHZ, "counts": {"000": 500, "111": 524},
                                                    "target_name": "ibm / fake_torino"}, good)
     log.check("the explanation is served without any model",
