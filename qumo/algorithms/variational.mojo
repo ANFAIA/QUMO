@@ -18,6 +18,8 @@ sampling) derives from an explicit `seed`.
 """
 
 from std.time import perf_counter_ns
+from std.runtime import parallelism_level
+from max.algorithm import parallelize
 from std.math import pi, ceil
 from std.builtin.sort import sort
 from qumo.algorithms.qubo import qubo_energy_of_ising
@@ -356,6 +358,9 @@ def _write_list(mut w: Some[Writer], v: List[Float64]):
     w.write("]")
 
 
+comptime RESTART_PAR_MAX_QUBITS = 14  # as BATCH_GRAD_PAR_MAX_QUBITS: above, kernels are the parallel part
+
+
 def qaoa_maxcut(graph: Graph, p: Int = 1, method: String = "bfgs", restarts: Int = 4, shots: Int = 1024, seed: UInt64 = 7, maxiter: Int = 200, grad_method: Int = Grad.ADJOINT, alpha: Float64 = 1.0) raises -> QAOAResult:
     """Solve MaxCut on `graph` with depth-p QAOA.
 
@@ -385,14 +390,73 @@ def qaoa_maxcut(graph: Graph, p: Int = 1, method: String = "bfgs", restarts: Int
     var best_x = List[Float64]()
     var best_hist = List[Float64]()
     var nfev = 0
-    for r in range(len(starts)):
-        var opt = minimize(obj, starts[r], method, maxiter, 1e-8, 0.05, seed + UInt64(r))
-        nfev += opt.nfev
-        if opt.fun < best_f:
-            best_f = opt.fun
-            best_x = opt.x.copy()
-            best_hist = opt.history.copy()
-    return _qaoa_report(graph, p, ansatz, best_f, best_f, best_x, best_hist^, nfev, method, shots, seed, obj.engine.nfev, t0)
+    var evals = 0
+    var nr = len(starts)
+    var done_parallel = False
+    if nr > 1 and ansatz.num_qubits <= RESTART_PAR_MAX_QUBITS and parallelism_level() > 1:
+        # The restarts are independent (own start, own seed, own engine), so they run side by side
+        # and the best is picked in restart order: the result of the serial loop, sooner. Small
+        # circuits only, where a kernel is one thread; above, the kernels use the cores.
+        var np_ = 2 * p
+        var hcap = maxiter + 8
+        var funs = List[Float64](length=nr, fill=1e300)
+        var xs = List[Float64](length=nr * np_, fill=0.0)
+        var hists = List[Float64](length=nr * hcap, fill=0.0)
+        var counts = List[Int](length=nr * 3, fill=0)  # nfev, engine evaluations, history length
+        var failed = List[Int](length=nr, fill=0)
+        var fp = funs.unsafe_ptr().as_unsafe_any_origin()
+        var xp = xs.unsafe_ptr().as_unsafe_any_origin()
+        var hp = hists.unsafe_ptr().as_unsafe_any_origin()
+        var cp = counts.unsafe_ptr().as_unsafe_any_origin()
+        var bp = failed.unsafe_ptr().as_unsafe_any_origin()
+
+        def task(r: Int) {imm ansatz, imm h, imm starts, imm method, imm maxiter, imm seed, imm grad_method, imm np_, imm hcap, imm fp, imm xp, imm hp, imm cp, imm bp}:
+            try:
+                var o = VQEObjective(ansatz, h, grad_method)
+                var opt = minimize(o, starts[r], method, maxiter, 1e-8, 0.05, seed + UInt64(r))
+                if len(opt.history) > hcap or len(opt.x) != np_:
+                    bp[unsafe_offset=r] = 1
+                    return
+                fp[unsafe_offset=r] = opt.fun
+                for k in range(np_):
+                    xp[unsafe_offset=r * np_ + k] = opt.x[k]
+                for k in range(len(opt.history)):
+                    hp[unsafe_offset=r * hcap + k] = opt.history[k]
+                cp[unsafe_offset=3 * r] = opt.nfev
+                cp[unsafe_offset=3 * r + 1] = o.engine.nfev
+                cp[unsafe_offset=3 * r + 2] = len(opt.history)
+            except:
+                bp[unsafe_offset=r] = 1
+
+        parallelize(task, nr)
+        _ = len(funs) + len(xs) + len(hists) + len(counts)
+        done_parallel = True
+        for r in range(nr):
+            if failed[r] != 0:
+                done_parallel = False  # the serial loop below raises the error, or handles the long history
+        if done_parallel:
+            var br = 0
+            for r in range(nr):
+                nfev += counts[3 * r]
+                evals += counts[3 * r + 1]
+                if funs[r] < best_f:
+                    best_f = funs[r]
+                    br = r
+            for k in range(np_):
+                best_x.append(xs[br * np_ + k])
+            for k in range(counts[3 * br + 2]):
+                best_hist.append(hists[br * hcap + k])
+    if not done_parallel:
+        nfev = 0
+        for r in range(nr):
+            var opt = minimize(obj, starts[r], method, maxiter, 1e-8, 0.05, seed + UInt64(r))
+            nfev += opt.nfev
+            if opt.fun < best_f:
+                best_f = opt.fun
+                best_x = opt.x.copy()
+                best_hist = opt.history.copy()
+        evals = obj.engine.nfev
+    return _qaoa_report(graph, p, ansatz, best_f, best_f, best_x, best_hist^, nfev, method, shots, seed, evals, t0)
 
 
 def _qaoa_maxcut_cvar(graph: Graph, p: Int, method: String, restarts: Int, shots: Int, seed: UInt64, maxiter: Int, alpha: Float64) raises -> QAOAResult:

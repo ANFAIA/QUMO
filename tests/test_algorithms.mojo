@@ -33,7 +33,7 @@ from qumo.algorithms.optimizers import (
 )
 from qumo.algorithms.variational import (
     vqe, vqe_with, qaoa_maxcut, parameter_sweep, landscape_2d, linspace, VQEObjective,
-    CVaRObjective, cvar_of_energies,
+    CVaRObjective, cvar_of_energies, _qaoa_starts,
 )
 
 
@@ -533,6 +533,44 @@ def test_vqe() raises:
     print("  vqe H2: adam/param-shift err=", r2.energy - exact, " nm err=", r3.energy - exact, " spsa err=", r4.energy - exact, " hea-2q err=", r5.energy - exact)
 
 
+def test_qaoa_restarts() raises:
+    """qaoa_maxcut runs its restarts side by side on small circuits. The result must be the one of a
+    serial loop over the same starts and seeds, to the last bit, and a restart must stop at the
+    rounding floor of the objective instead of spending its 200 iterations there."""
+    var g = Graph(8)
+    for a in range(8):
+        for b in range(a + 1, 8):
+            if (a * 5 + b * 3) % 4 != 0:
+                g.add_edge(a, b)
+    var p = 3
+    var r = qaoa_maxcut(g, p, seed=11)
+    var obj = VQEObjective(qaoa_maxcut_ansatz(g, p), maxcut(g))
+    var starts = _qaoa_starts(p, 4, 11)
+    var best_f = 1e300
+    var best_x = List[Float64]()
+    var nfev = 0
+    for i in range(len(starts)):
+        var opt = minimize(obj, starts[i], "bfgs", 200, 1e-8, 0.05, 11 + UInt64(i))
+        nfev += opt.nfev
+        assert_true(opt.nit < 200, "restart " + String(i) + " stops before maxiter: " + opt.message)
+        if opt.fun < best_f:
+            best_f = opt.fun
+            best_x = opt.x.copy()
+    assert_equal(r.energy, best_f, "energy of the parallel restarts = serial loop")
+    assert_equal(r.nfev, nfev, "evaluations of the parallel restarts = serial loop")
+    for l in range(p):
+        assert_equal(r.gammas[l], best_x[l])
+        assert_equal(r.betas[l], best_x[p + l])
+    # the complete graph on 12 nodes at p = 1: every restart reaches the optimum of the 2-parameter landscape
+    var k = Graph(12)
+    for a in range(12):
+        for b in range(a + 1, 12):
+            k.add_edge(a, b)
+    var rk = qaoa_maxcut(k, 1, seed=1)
+    assert_almost_equal(rk.approx_ratio, 0.98520858, atol=1e-7)
+    assert_true(rk.nfev < 2000, "4 restarts of a 2-parameter problem: " + String(rk.nfev) + " evaluations")
+
+
 def test_qaoa() raises:
     var g = Graph.ring(6)
     var r = qaoa_maxcut(g, 2, shots=2000, seed=5)
@@ -723,5 +761,6 @@ def main() raises:
     test_vqe()
     test_cvar()
     test_qaoa()
+    test_qaoa_restarts()
     test_errors()
     print("test_algorithms OK")
