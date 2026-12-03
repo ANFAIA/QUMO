@@ -282,6 +282,80 @@ def _to_kop(g: Instruction, params: List[Float64]) -> KOp:
     return KOp.make(KernelKind.OTHER, max(g.q0, max(g.q1, g.q2)), -1, g)
 
 
+def _swap_m4(m: M4) -> M4:
+    """The same 2q unitary with its two qubits exchanged (index bit 0 <-> bit 1)."""
+    var out = M4()
+    for r in range(4):
+        for c in range(4):
+            var pr = ((r & 1) << 1) | (r >> 1)
+            var pc = ((c & 1) << 1) | (c >> 1)
+            out.set(r, c, m.re[pr * 4 + pc], m.im[pr * 4 + pc])
+    return out^
+
+
+def _is_diagonal_2q(g: Instruction, params: List[Float64]) -> Bool:
+    var k = g.kind
+    if k == Op.CZ or k == Op.CP or k == Op.RZZ:
+        return True
+    if op_is_controlled_1q(k):
+        return matrix_1q(op_base_1q(k), g.p0.resolve(params)).is_diagonal()
+    return False
+
+
+struct _Component(Movable):
+    """Gates on one pair of wires that may become one dense 4x4 (PlanBuilder, fuse2q)."""
+    var a: Int  # matrix index = b(a) + 2 b(b)
+    var b: Int
+    var acc: M4
+    var ops: List[KOp]  # the same gates as kernel ops, 1q runs fused per wire: emitted when fusing does not pay
+    var pa: M2
+    var pb: M2
+    var has_a: Bool
+    var has_b: Bool
+    var inst: Instruction
+
+    def __init__(out self, g: Instruction):
+        self.a = g.q0
+        self.b = g.q1
+        self.acc = M4.identity()
+        self.ops = List[KOp]()
+        self.pa = M2.identity()
+        self.pb = M2.identity()
+        self.has_a = False
+        self.has_b = False
+        self.inst = g
+
+    def add_1q(mut self, m: M2, q: Int):
+        self.acc = M4.from_1q(m, q == self.b) @ self.acc
+        if q == self.a:
+            self.pa = (m @ self.pa) if self.has_a else m
+            self.has_a = True
+        else:
+            self.pb = (m @ self.pb) if self.has_b else m
+            self.has_b = True
+
+    def settle_1q(mut self, dummy: Instruction):
+        if self.has_a:
+            var op = KOp.make(KernelKind.ONE, self.a, -1, dummy)
+            op.m = self.pa
+            self.ops.append(op)
+            self.has_a = False
+        if self.has_b:
+            var op = KOp.make(KernelKind.ONE, self.b, -1, dummy)
+            op.m = self.pb
+            self.ops.append(op)
+            self.has_b = False
+
+    def add_2q(mut self, g: Instruction, params: List[Float64], dummy: Instruction):
+        var m = matrix_2q(g.kind, g.p0.resolve(params))
+        self.acc = (m if g.q0 == self.a else _swap_m4(m)) @ self.acc
+        self.settle_1q(dummy)
+        self.ops.append(_to_kop(g, params))
+
+
+comptime FUSE_MIN_OPS_HIGH = 2  # kernel ops a pair of wires above the SIMD lane bits must hold to become one dense 4x4
+
+
 struct PlanBuilder(Movable):
     """Turns instructions into kernel ops, fusing runs of 1q gates per wire.
 
@@ -290,15 +364,33 @@ struct PlanBuilder(Movable):
     A pending matrix commutes with every op emitted after it (none of them touches its wire), so a
     caller may execute the plan it has so far, clear it and go on: `evolve_into` does, to keep the
     plan of a long circuit bounded.
+
+    With `fuse2q` a non-diagonal 2q gate opens a component on its pair of wires: the 1q matrices
+    pending on them, the gate, and every later gate on those two wires only are multiplied into one
+    4x4. The component closes when another gate touches one of its wires (or at `finish`) and is
+    emitted as ONE dense op when that replaces at least FUSE_MIN_OPS_HIGH kernel ops and both wires
+    are above the SIMD lane bits, where the dense kernel is vectorized (about 1.2 passes of a 1q
+    kernel, against 2.2 below them); otherwise as the ops it holds, unchanged. So u3 u3 cx, or
+    cx rz cx, is one pass over the state instead of three. Diagonal 2q gates (CZ, CP,
+    RZZ, a controlled phase) never open a component: alone they are cheap and may keep their
+    control on a global bit of the cache-blocked executor.
     """
     var pending: List[M2]
     var has: List[Bool]
     var dummy: Instruction
+    var fuse2q: Bool
+    var comp_of: List[Int]  # wire -> index into comps, or -1
+    var comps: List[_Component]
+    var free: List[Int]
 
-    def __init__(out self, n: Int):
+    def __init__(out self, n: Int, fuse2q: Bool = False):
         self.pending = List[M2](length=n, fill=M2.identity())
         self.has = List[Bool](length=n, fill=False)
         self.dummy = Instruction.make(Op.U, 0)
+        self.fuse2q = fuse2q
+        self.comp_of = List[Int](length=n, fill=-1)
+        self.comps = List[_Component]()
+        self.free = List[Int]()
 
     @always_inline
     def _flush(mut self, q: Int, mut plan: List[KOp]):
@@ -307,6 +399,45 @@ struct PlanBuilder(Movable):
             op.m = self.pending[q]
             plan.append(op)
             self.has[q] = False
+
+    def _close(mut self, q: Int, mut plan: List[KOp]):
+        """Emit the component on wire q, if any."""
+        var ci = self.comp_of[q]
+        if ci < 0:
+            return
+        self.comps[ci].settle_1q(self.dummy)
+        var a = self.comps[ci].a
+        var b = self.comps[ci].b
+        var count = len(self.comps[ci].ops)
+        if count >= FUSE_MIN_OPS_HIGH and min(a, b) >= LOGW:
+            var op = KOp.make(KernelKind.TWO, a, b, self.comps[ci].inst)
+            op.m4 = self.comps[ci].acc
+            plan.append(op)
+        else:
+            for k in range(count):
+                plan.append(self.comps[ci].ops[k])
+        self.comps[ci].ops.clear()
+        self.comp_of[a] = -1
+        self.comp_of[b] = -1
+        self.free.append(ci)
+
+    def _open(mut self, g: Instruction):
+        var ci = len(self.comps)
+        if len(self.free) > 0:
+            ci = self.free.pop()
+            self.comps[ci] = _Component(g)
+        else:
+            self.comps.append(_Component(g))
+        self.comp_of[g.q0] = ci
+        self.comp_of[g.q1] = ci
+        # the 1q matrices pending on the two wires come first
+        if self.has[g.q0]:
+            self.comps[ci].add_1q(self.pending[g.q0], g.q0)
+            self.has[g.q0] = False
+        if self.has[g.q1]:
+            self.comps[ci].add_1q(self.pending[g.q1], g.q1)
+            self.has[g.q1] = False
+        self.comps[ci].settle_1q(self.dummy)
 
     def add(mut self, g: Instruction, params: List[Float64], mut plan: List[KOp]) raises:
         var k = g.kind
@@ -318,25 +449,45 @@ struct PlanBuilder(Movable):
         if a == 1:
             if k != Op.I:
                 var m = gate_matrix_1q(g, params)
-                if self.has[g.q0]:
+                var ci = self.comp_of[g.q0]
+                if ci >= 0:
+                    self.comps[ci].add_1q(m, g.q0)
+                elif self.has[g.q0]:
                     self.pending[g.q0] = m @ self.pending[g.q0]
                 else:
                     self.pending[g.q0] = m
                     self.has[g.q0] = True
             return
+        if self.fuse2q and a == 2:
+            var ci = self.comp_of[g.q0]
+            if ci >= 0 and ci == self.comp_of[g.q1]:
+                self.comps[ci].add_2q(g, params, self.dummy)
+                return
+            self._close(g.q0, plan)
+            self._close(g.q1, plan)
+            if not _is_diagonal_2q(g, params):
+                self._open(g)
+                self.comps[self.comp_of[g.q0]].add_2q(g, params, self.dummy)
+                return
+        else:
+            for j in range(a):
+                self._close(g.qubit(j), plan)
         for j in range(a):
             self._flush(g.qubit(j), plan)
         plan.append(_to_kop(g, params))
 
     def finish(mut self, mut plan: List[KOp]):
         for q in range(len(self.has)):
+            self._close(q, plan)
             self._flush(q, plan)
 
 
-def build_plan(circuit: Circuit, params: List[Float64]) raises -> List[KOp]:
-    """Unitary part of `circuit` as kernel ops, runs of 1q gates fused per wire."""
+def build_plan(circuit: Circuit, params: List[Float64], fuse2q: Bool = False) raises -> List[KOp]:
+    """Unitary part of `circuit` as kernel ops, runs of 1q gates fused per wire; with `fuse2q`, gates
+    on a pair of wires fused into dense 4x4 ops where that saves passes (see PlanBuilder). The GPU
+    path takes the default, which is the plan it was tuned on."""
     var plan = List[KOp]()
-    var pb = PlanBuilder(circuit.num_qubits)
+    var pb = PlanBuilder(circuit.num_qubits, fuse2q)
     for g in circuit.ops:
         pb.add(g, params, plan)
     pb.finish(plan)
@@ -962,13 +1113,13 @@ def evolve_into(mut sv: StateVector, circuit: Circuit, params: List[Float64]) ra
     """Apply all unitary instructions (fused, cache-blocked). Non-unitaries are
     skipped (callers decide measurement semantics)."""
     if len(circuit.ops) <= PLAN_CHUNK_OPS:
-        var plan = build_plan(circuit, params)
+        var plan = build_plan(circuit, params, FUSE_2Q and circuit.num_qubits < BLOCK_MIN_QUBITS)
         execute_plan(sv, plan)
     else:
         # A long circuit: build and run the plan PLAN_CHUNK_OPS instructions at a time, so its size
         # (640 bytes per op) stays bounded instead of growing with the circuit. Same ops in the same
         # order (1q runs still fuse across the cut: PlanBuilder keeps them pending).
-        var pb = PlanBuilder(circuit.num_qubits)
+        var pb = PlanBuilder(circuit.num_qubits, FUSE_2Q and circuit.num_qubits < BLOCK_MIN_QUBITS)
         var plan = List[KOp](capacity=PLAN_CHUNK_OPS)
         var done = 0
         var total = len(circuit.ops)
@@ -984,6 +1135,12 @@ def evolve_into(mut sv: StateVector, circuit: Circuit, params: List[Float64]) ra
     sv.apply_global_phase(circuit.global_phase)
 
 
+# evolve_into can fuse gates on a pair of wires into dense 4x4 ops (PlanBuilder, fuse2q). OFF: measured on an
+# Apple M5 (bench_sv, 21 repetitions) it gives 1.2x to 1.5x on layered and random circuits at 14 to 18 qubits,
+# within run-to-run noise on QFT, and it costs time at 12 qubits (planning) and from 19 qubits, where a dense
+# op needs both wires inside a cache block (0.73x to 0.94x at 20 to 26 qubits), so it is also limited to
+# circuits below BLOCK_MIN_QUBITS when on. Kept for further work; build_plan(circuit, params, True) builds it.
+comptime FUSE_2Q = False
 comptime PLAN_CHUNK_OPS = 65536  # instructions planned at a time by evolve_into (<= 42 MB of plan)
 
 
