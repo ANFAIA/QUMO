@@ -1173,3 +1173,84 @@ def sample(circuit: Circuit, shots: Int, seed: UInt64 = 1234,
         run_trajectory_ops(circuit, 0, nops, params, sv, fz, srng, creg, chain_fired)
         res.record(creg)
     return res^
+
+
+def sample_split(circuit: Circuit, shot_batches: List[Int], seed: UInt64 = 1234,
+                 params: List[Float64] = List[Float64]()) raises -> List[SampleResult]:
+    """Sample one circuit in several batches of shots: one SampleResult per batch.
+
+    Batch i is, count for count, `sample(circuit, shot_batches[i], seed + i, params)`: the batches are
+    independent runs with consecutive seeds, as when the shots of one job are spread over several
+    devices. A static noiseless circuit is evolved ONCE and every batch samples that state, so the
+    cost is one evolution plus the sampling, whatever the number of batches. A dynamic or noisy
+    circuit has no state to share: its batches run as trajectories, one after the other.
+
+    A batch may hold zero shots (an empty result). `memory` of a static batch lists its outcomes in
+    ascending basis-state order, not in shot order (`sample` shuffles them); the counts are the same. Raises QM-E913 for no batch or a negative one, and
+    whatever `sample` raises for the circuit.
+    """
+    if len(shot_batches) == 0:
+        raise Error("QM-E913: sample_split() got no shot batch. Hint: pass one number of shots per batch, e.g. [512, 512].")
+    for b in shot_batches:
+        check_shots(b)
+    var out = List[SampleResult]()
+    if circuit.is_dynamic() or circuit.has_noise():
+        for i in range(len(shot_batches)):
+            out.append(sample(circuit, shot_batches[i], seed + UInt64(i), params))
+        return out^
+    # the checks of sample(), once
+    check_finite_values(params)
+    circuit.validate()
+    check_statevector_size(circuit.num_qubits)
+    if len(params) != circuit.num_params():
+        raise Error("QM-E101: circuit has " + String(circuit.num_params()) + " parameters " + circuit.param_names_str() + " but " + String(len(params)) + " values were given.")
+    if circuit.num_clbits > 62:
+        raise Error("QM-E406: the sampler packs classical registers into 62 bits; circuit has " + String(circuit.num_clbits) + " clbits. Hint: measure fewer bits or split the register.")
+    if circuit.num_measurements == 0:
+        raise Error("QM-E402: circuit has no measurements. Hint: call measure_all() or use evolve()/expectation().")
+    var sv = StateVector(circuit.num_qubits)
+    evolve_into(sv, circuit, params)
+    var mm = terminal_measure_map(circuit)
+    # StateVector.sample for every batch in ONE sweep of the amplitudes. Each batch draws and sorts its
+    # own uniforms (the draws of sample() with that batch's seed); the sweep keeps the running sum that
+    # sample() keeps and hands amplitude i to every pending draw below it, so each batch gets the
+    # outcomes sample() would give it. Only their order differs, which counts do not see.
+    var nb = len(shot_batches)
+    var total = sv.norm_sq()
+    var us = List[List[Float64]]()
+    var pos = List[Int](length=nb, fill=0)
+    var inf = 1e300
+    var nxt = inf  # smallest pending target over the batches
+    for i in range(nb):
+        var rng = Rng(seed + UInt64(i))
+        var u = List[Float64](capacity=shot_batches[i])
+        for _ in range(shot_batches[i]):
+            u.append(rng.uniform() * total)
+        sort(u)
+        if len(u) > 0 and u[0] < nxt:
+            nxt = u[0]
+        us.append(u^)
+        out.append(SampleResult(circuit.num_clbits, shot_batches[i], "statevector:static"))
+    if nxt == inf:  # every batch is empty
+        return out^
+    var n = sv.size()
+    var acc = 0.0
+    for i in range(n):
+        var hi = acc + sv.re[i] * sv.re[i] + sv.im[i] * sv.im[i]
+        var last = i == n - 1
+        if hi > nxt or last:
+            var key = mm.pack(i)
+            nxt = inf
+            for b in range(nb):
+                var k = pos[b]
+                var cnt = len(us[b])
+                while k < cnt and (hi > us[b][k] or last):
+                    out[b].record(key)
+                    k += 1
+                pos[b] = k
+                if k < cnt and us[b][k] < nxt:
+                    nxt = us[b][k]
+            if nxt == inf:
+                break
+        acc = hi
+    return out^

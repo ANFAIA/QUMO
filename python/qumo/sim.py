@@ -166,6 +166,79 @@ def _sample_method(nat, circuit, shots, seed, params, method, out):
     return "stabilizer:branching", ""
 
 
+def sample_split(circuit, shots, parts: int | None = None, seed: int = 1234, *, params=None) -> list[Counts]:
+    """Sample one circuit in several batches of shots, as when a job is spread over several devices.
+
+    A static, noiseless circuit is simulated ONCE and every batch samples that
+    state, so the cost is one simulation plus the sampling, whatever the number
+    of batches. Batch ``i`` is, count for count,
+    ``qumo.sample(circuit, batch_i, seed + i, method="statevector")``. A circuit
+    with noise or mid-circuit measurement has no state to share: its batches
+    run as trajectories, one after the other. Always the CPU state vector (up
+    to 32 qubits).
+
+    Args:
+        circuit: a `qumo.Circuit` with at least one measurement.
+        shots: the total number of shots, split into `parts` batches as evenly
+            as possible (the first batches take the remainder); or a sequence
+            with the shots of each batch (then leave `parts` out).
+        parts: number of batches when `shots` is a total.
+        seed: seed of the first batch (default 1234); batch ``i`` uses ``seed + i``.
+        params: values for symbolic parameters (dict or sequence).
+
+    Returns:
+        list of `Counts`, one per batch (a batch of zero shots is empty). Sum
+        them with `collections.Counter` or a loop to get the job's counts.
+
+    Raises:
+        QumoError: QM-E913 for no batch, a negative batch, or `parts` missing,
+            below 1 or given together with a sequence; otherwise as `sample`.
+
+    Example:
+        >>> import qumo
+        >>> bell = qumo.Circuit(2).h(0).cx(0, 1).measure_all()
+        >>> batches = qumo.sample_split(bell, 1000, parts=4, seed=7)
+        >>> [b.shots for b in batches], sorted(set().union(*batches))
+        ([250, 250, 250, 250], ['00', '11'])
+        >>> batches[1] == qumo.sample(bell, 250, seed=8, method="statevector")
+        True
+        >>> [b.shots for b in qumo.sample_split(bell, [10, 0, 5])]
+        [10, 0, 5]
+    """
+    if isinstance(shots, (str, bytes)) or not hasattr(shots, "__iter__"):
+        if parts is None or isinstance(parts, bool) or not isinstance(parts, int) or parts < 1:
+            raise QumoError(f"sample_split needs parts >= 1 when shots is a total, got parts={parts!r}", "QM-E913",
+                            "pass parts=4, or the shots of each batch as a list: sample_split(c, [250, 250]).")
+        if isinstance(shots, bool) or not isinstance(shots, int):
+            raise QumoTypeError(f"sample_split() argument 'shots' must be an int or a sequence of ints, got "
+                                f"{type(shots).__name__}", "QM-E911", "pass a whole number, e.g. shots=1000.")
+        if shots < 0:
+            raise QumoError(f"argument 'shots' = {shots} is out of range", "QM-E913", "ask for at least one shot.")
+        sizes = [shots // parts + (1 if i < shots % parts else 0) for i in range(parts)]
+    else:
+        if parts is not None:
+            raise QumoError("sample_split got both a list of batches and parts", "QM-E913",
+                            "pass a total with parts=..., or the list alone.")
+        sizes = list(shots)
+    nat = circuit._flush() if circuit.__class__ is Circuit else _native_of(circuit)
+    try:
+        if params is None:
+            raw = _q.sample_split(nat, sizes, seed)
+        else:
+            raw = _q.sample_split(nat, sizes, seed, params=param_values(circuit, params))
+    except QumoError:
+        raise
+    except Exception as exc:
+        raise from_native(exc) from None
+    method = "statevector:trajectories" if (nat.is_dynamic() or nat.has_noise()) else "statevector"
+    out = []
+    for i, d in enumerate(raw):
+        c = Counts(d)
+        c.shots, c.seed, c.method = int(sizes[i]), seed + i, method
+        out.append(c)
+    return out
+
+
 def run(circuit, shots: int = 1024, seed: int = 1234, **options) -> Counts:
     """Alias of `sample` (the name the command line uses: `qumo run`).
 

@@ -2,7 +2,7 @@ from qumo.ir.circuit import Circuit
 from qumo.ir.gates import Op, matrix_1q
 from qumo.ir.pauli import parse_pauli_sum, PauliSum
 from qumo.sim.statevector import StateVector
-from qumo.sim.runner import evolve, sample, expectation, terminal_measure_map
+from qumo.sim.runner import evolve, sample, sample_split, expectation, terminal_measure_map, SampleResult
 from qumo.sim.stabilizer import sample_stabilizer
 from qumo.sim.rng import Rng
 from std.testing import assert_equal, assert_true, assert_almost_equal
@@ -177,6 +177,75 @@ def test_evolve_refuses_non_unitary() raises:
     assert_almost_equal(expectation(other, parse_pauli_sum("Z1")), -1.0)
 
 
+def _same_counts(a: SampleResult, b: SampleResult, what: String) raises:
+    assert_equal(a.shots, b.shots, what + ": shots")
+    assert_equal(a.method, b.method, what + ": method")
+    assert_equal(len(a.counts), len(b.counts), what + ": number of outcomes")
+    for kv in a.counts.items():
+        assert_equal(b.counts.get(kv.key, -1), kv.value, what + ": count of " + kv.key)
+
+
+def _split_refuses(batches: List[Int]) -> Bool:
+    """sample_split must refuse `batches` with QM-E913 and a hint."""
+    var c = Circuit(1)
+    c.h(0)
+    c.measure(0, 0)
+    try:
+        _ = sample_split(c, batches, 5)
+    except e:
+        var msg = String(e)
+        return msg.startswith("QM-E913") and msg.find("Hint:") >= 0
+    return False
+
+
+def test_sample_split() raises:
+    """Batch i of sample_split is sample(circuit, batches[i], seed + i), for a static circuit (one
+    evolution shared by the batches) and for a dynamic one (trajectories)."""
+    var c = Circuit(5)
+    for q in range(5):
+        c.ry(0.3 + 0.4 * Float64(q), q)
+    for q in range(4):
+        c.cx(q, q + 1)
+    for q in range(5):
+        c.rx(0.7 - 0.1 * Float64(q), q)
+    c.measure_all()
+    var batches: List[Int] = [300, 0, 200, 524]
+    var parts = sample_split(c, batches, 11)
+    assert_equal(len(parts), 4)
+    var total = 0
+    for i in range(4):
+        _same_counts(parts[i], sample(c, batches[i], 11 + UInt64(i)), "static batch " + String(i))
+        for kv in parts[i].counts.items():
+            total += kv.value
+    assert_equal(total, 1024, "shots are conserved")
+    assert_equal(len(parts[1].counts), 0, "a zero-shot batch is empty")
+    # parametric circuit
+    var pc = Circuit(2)
+    pc.ry(pc.parameter("t"), 0)
+    pc.cx(0, 1)
+    pc.measure_all()
+    var pv: List[Float64] = [1.1]
+    var pb: List[Int] = [100, 150]
+    var pp = sample_split(pc, pb, 3, pv)
+    for i in range(2):
+        _same_counts(pp[i], sample(pc, pb[i], 3 + UInt64(i), pv), "parametric batch " + String(i))
+    # dynamic circuit: measurement, then a conditioned gate
+    var d = Circuit(2)
+    d.h(0)
+    d.measure(0, 0)
+    d.x(1)
+    d.c_if(0, 1)
+    d.measure(1, 1)
+    var db: List[Int] = [40, 60]
+    var dp = sample_split(d, db, 9)
+    for i in range(2):
+        _same_counts(dp[i], sample(d, db[i], 9 + UInt64(i)), "dynamic batch " + String(i))
+        assert_equal(dp[i].method, "statevector:trajectories")
+    assert_true(_split_refuses(List[Int]()), "no batch: QM-E913")
+    var neg: List[Int] = [10, -1]
+    assert_true(_split_refuses(neg), "negative batch: QM-E913")
+
+
 def main() raises:
     # Bell state
     var c = Circuit(2)
@@ -257,4 +326,5 @@ def main() raises:
     assert_equal(sample(nz, 10).counts.get("1", 0), 10)
     test_repeated_clbit_last_write_wins()
     test_evolve_refuses_non_unitary()
+    test_sample_split()
     print("test_sim OK")

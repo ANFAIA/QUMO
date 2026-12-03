@@ -6,6 +6,10 @@ QUMO is a research prototype. Its version string is `0.4.0` (`build/qumo version
 
 ## [Unreleased]
 
+### Added
+
+- `sample_split`: the shots of one circuit in several batches, as when a job is spread over several QPUs (`qumo.sim.runner.sample_split(circuit, shot_batches, seed)`, Python `qumo.sample_split(circuit, shots, parts=None, seed=1234, *, params=None)`, native `qumo_py.sample_split`). A static noiseless circuit is evolved once and one sweep of the amplitudes serves every batch, so 64 batches cost about what one does; before, one `sample` call per batch simulated the circuit again each time (at 24 qubits and 64 batches, about 50 s against under 1 s). Batch i is, count for count, `sample(circuit, batch_i, seed + i)`; dynamic or noisy circuits run their batches as trajectories. Example `examples/simulation/split_shots_over_qpus.mojo`; measured against Polypus' `n_qpus` in [docs/POLYPUS_DISTRIBUTED_REPORT.md](docs/POLYPUS_DISTRIBUTED_REPORT.md).
+
 ### Changed
 
 - Version string `0.4.0` (was `0.3.0`), after #78 to #86: `build/qumo version`, the MCP server info, `qumo.__version__`, `pyproject.toml` and `CITATION.cff`.

@@ -166,6 +166,7 @@ The defaults of `sample`, `run` and `transpile` are those of the command line.
 |---|---|
 | `sample(circuit, shots=1024, seed=1234, *, params=None, device="auto", precision="auto", method="auto")` | `Counts`: a `dict` `{bitstring: count}` with `.method`, `.shots`, `.seed`, `.note`, `.probabilities()`, `.most_common(n)` |
 | `run(circuit, shots=1024, seed=1234, **options)` | the same (alias, the CLI's name) |
+| `sample_split(circuit, shots, parts=None, seed=1234, *, params=None)` | `list[Counts]`, one per batch of shots: `shots` is a total split into `parts`, or a list of batch sizes. A static noiseless circuit is simulated once for all the batches; batch `i` equals `sample(circuit, batch_i, seed + i, method="statevector")` |
 | `statevector(circuit, params=None)` | `numpy.ndarray`, `complex128`, `2**n` amplitudes |
 | `probabilities(circuit, params=None)` | `numpy.ndarray`, `float64`, `2**n` values |
 | `expectation(circuit, observable, params=None, *, noise="auto", device="cpu")` | `float` |
