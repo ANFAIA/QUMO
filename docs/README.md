@@ -53,6 +53,8 @@ For research use: the reference by module below, [EXTENDING](EXTENDING.md), the 
 - [BENCHPRESS_RESULTS](BENCHPRESS_RESULTS.md): QUMO on Qiskit Benchpress.
 - [BENCHPRESS_BIAS_REPORT](BENCHPRESS_BIAS_REPORT.md): audit of Benchpress for bias.
 - [NEUTRAL_BENCHMARK_REPORT](NEUTRAL_BENCHMARK_REPORT.md): hardware-neutral compiler comparison.
+- [POLYPUS_BENCHMARK_REPORT](POLYPUS_BENCHMARK_REPORT.md): CPU state-vector simulation against Polypus.
+- [POLYPUS_DISTRIBUTED_REPORT](POLYPUS_DISTRIBUTED_REPORT.md): shots over simulated QPUs and QAOA training, QUMO and Polypus.
 - [SIMULATION](SIMULATION.md), [GPU](GPU.md): simulator and GPU numbers.
 - [BENCHMARKING_ON_CLOUD_GPUS](BENCHMARKING_ON_CLOUD_GPUS.md): Colab, ROCm and any GPU host.
 
