@@ -253,43 +253,64 @@ def _to_kop(g: Instruction, params: List[Float64]) -> KOp:
     return KOp.make(KernelKind.OTHER, max(g.q0, max(g.q1, g.q2)), -1, g)
 
 
-def build_plan(circuit: Circuit, params: List[Float64]) raises -> List[KOp]:
-    """Unitary part of `circuit` as kernel ops, runs of 1q gates fused per wire."""
-    var plan = List[KOp]()
-    var n = circuit.num_qubits
-    var pending = List[M2](length=n, fill=M2.identity())
-    var has = List[Bool](length=n, fill=False)
-    var dummy = Instruction.make(Op.U, 0)
+struct PlanBuilder(Movable):
+    """Turns instructions into kernel ops, fusing runs of 1q gates per wire.
+
+    `add` appends to `plan` what an instruction settles; a 1q gate is only folded into the pending
+    matrix of its wire, and reaches the plan when a later gate on that wire, or `finish`, flushes it.
+    A pending matrix commutes with every op emitted after it (none of them touches its wire), so a
+    caller may execute the plan it has so far, clear it and go on: `evolve_into` does, to keep the
+    plan of a long circuit bounded.
+    """
+    var pending: List[M2]
+    var has: List[Bool]
+    var dummy: Instruction
+
+    def __init__(out self, n: Int):
+        self.pending = List[M2](length=n, fill=M2.identity())
+        self.has = List[Bool](length=n, fill=False)
+        self.dummy = Instruction.make(Op.U, 0)
 
     @always_inline
-    def flush(q: Int, mut plan: List[KOp], mut has: List[Bool], pending: List[M2]) {imm dummy}:
-        if has[q]:
-            var op = KOp.make(KernelKind.ONE, q, -1, dummy)
-            op.m = pending[q]
+    def _flush(mut self, q: Int, mut plan: List[KOp]):
+        if self.has[q]:
+            var op = KOp.make(KernelKind.ONE, q, -1, self.dummy)
+            op.m = self.pending[q]
             plan.append(op)
-            has[q] = False
+            self.has[q] = False
 
-    for g in circuit.ops:
+    def add(mut self, g: Instruction, params: List[Float64], mut plan: List[KOp]) raises:
         var k = g.kind
         if not op_is_unitary(k):
-            continue
+            return
         if g.cond >= 0:
             raise Error("QM-E401: evolve() cannot apply classically-conditioned gates. Hint: use sample(), which runs trajectories for dynamic circuits.")
         var a = op_arity(k)
         if a == 1:
             if k != Op.I:
                 var m = gate_matrix_1q(g, params)
-                if has[g.q0]:
-                    pending[g.q0] = m @ pending[g.q0]
+                if self.has[g.q0]:
+                    self.pending[g.q0] = m @ self.pending[g.q0]
                 else:
-                    pending[g.q0] = m
-                    has[g.q0] = True
-            continue
+                    self.pending[g.q0] = m
+                    self.has[g.q0] = True
+            return
         for j in range(a):
-            flush(g.qubit(j), plan, has, pending)
+            self._flush(g.qubit(j), plan)
         plan.append(_to_kop(g, params))
-    for q in range(n):
-        flush(q, plan, has, pending)
+
+    def finish(mut self, mut plan: List[KOp]):
+        for q in range(len(self.has)):
+            self._flush(q, plan)
+
+
+def build_plan(circuit: Circuit, params: List[Float64]) raises -> List[KOp]:
+    """Unitary part of `circuit` as kernel ops, runs of 1q gates fused per wire."""
+    var plan = List[KOp]()
+    var pb = PlanBuilder(circuit.num_qubits)
+    for g in circuit.ops:
+        pb.add(g, params, plan)
+    pb.finish(plan)
     return plan^
 
 
@@ -911,9 +932,30 @@ def execute_plan_reordered_stats(mut sv: StateVector, plan: List[KOp], nb: Int) 
 def evolve_into(mut sv: StateVector, circuit: Circuit, params: List[Float64]) raises:
     """Apply all unitary instructions (fused, cache-blocked). Non-unitaries are
     skipped (callers decide measurement semantics)."""
-    var plan = build_plan(circuit, params)
-    execute_plan(sv, plan)
+    if len(circuit.ops) <= PLAN_CHUNK_OPS:
+        var plan = build_plan(circuit, params)
+        execute_plan(sv, plan)
+    else:
+        # A long circuit: build and run the plan PLAN_CHUNK_OPS instructions at a time, so its size
+        # (640 bytes per op) stays bounded instead of growing with the circuit. Same ops in the same
+        # order (1q runs still fuse across the cut: PlanBuilder keeps them pending).
+        var pb = PlanBuilder(circuit.num_qubits)
+        var plan = List[KOp](capacity=PLAN_CHUNK_OPS)
+        var done = 0
+        var total = len(circuit.ops)
+        while done < total:
+            var hi = min(done + PLAN_CHUNK_OPS, total)
+            for i in range(done, hi):
+                pb.add(circuit.ops[i], params, plan)
+            if hi == total:
+                pb.finish(plan)
+            execute_plan(sv, plan)
+            plan.clear()
+            done = hi
     sv.apply_global_phase(circuit.global_phase)
+
+
+comptime PLAN_CHUNK_OPS = 65536  # instructions planned at a time by evolve_into (<= 42 MB of plan)
 
 
 comptime MAX_SV_QUBITS = 32

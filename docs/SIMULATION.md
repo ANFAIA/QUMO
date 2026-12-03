@@ -35,6 +35,7 @@ ideal value on purpose, `circuit.without_noise()` returns a copy with the channe
 | Plan | `runner.build_plan` -> `List[KOp]` | Unitary part of a circuit; runs of 1-qubit gates are fused per wire into one 2x2 matrix. Also executed by the GPU backend. |
 | Executor | `runner.execute_plan` | n < 19: one parallel pass per op. n >= 19: `execute_plan_reordered` (below). |
 | Entry points | `evolve`, `evolve_into`, `sample`, `expectation` | Static circuits evolve once and sample all shots; dynamic or noisy circuits run per-shot trajectories (gate by gate, `apply_instruction`). |
+| Long circuits | `PlanBuilder`, `PLAN_CHUNK_OPS` | `evolve_into` plans and runs 65,536 instructions at a time, so the plan (640 bytes per kernel op) stays under 42 MB whatever the gate count; runs of 1q gates still fuse across the cut. `build_plan` returns the whole plan, as the GPU path needs. |
 | Shots in batches | `sample_split(circuit, shot_batches, seed)` | One `SampleResult` per batch, as when a job is spread over several devices. A static circuit is evolved once and one sweep of the amplitudes serves every batch; batch i equals `sample(circuit, shot_batches[i], seed + i)` count for count. Dynamic or noisy circuits run each batch as trajectories. Example: `examples/simulation/split_shots_over_qpus.mojo`. |
 
 ### 1.1 Classical bits written more than once

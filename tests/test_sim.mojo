@@ -2,7 +2,10 @@ from qumo.ir.circuit import Circuit
 from qumo.ir.gates import Op, matrix_1q
 from qumo.ir.pauli import parse_pauli_sum, PauliSum
 from qumo.sim.statevector import StateVector
-from qumo.sim.runner import evolve, sample, sample_split, expectation, terminal_measure_map, SampleResult
+from qumo.sim.runner import (
+    evolve, sample, sample_split, expectation, terminal_measure_map, SampleResult, apply_instruction, build_plan,
+    execute_plan, PLAN_CHUNK_OPS,
+)
 from qumo.sim.stabilizer import sample_stabilizer
 from qumo.sim.rng import Rng
 from std.testing import assert_equal, assert_true, assert_almost_equal
@@ -246,6 +249,48 @@ def test_sample_split() raises:
     assert_true(_split_refuses(neg), "negative batch: QM-E913")
 
 
+def _long_circuit(n: Int, ops: Int) -> Circuit:
+    """`ops` gates: runs of 1q rotations that straddle the plan chunks, CX, CZ, RZZ and a dense 2q gate."""
+    var c = Circuit(n)
+    var i = 0
+    while len(c.ops) < ops:
+        var q = i % n
+        var r = (i * 7 + 3) % n
+        c.ry(0.11 + 0.001 * Float64(i % 97), q)
+        c.rz(0.07 * Float64((i % 13) + 1), r)
+        if i % 3 == 0 and q != r:
+            c.cx(q, r)
+        elif i % 3 == 1 and q != r:
+            c.rzz(0.05 * Float64((i % 5) + 1), q, r)
+        elif q != r:
+            c.cz(q, r)
+        if i % 11 == 0:
+            c.h((q + 1) % n)
+        i += 1
+    return c^
+
+
+def test_long_circuit_is_planned_in_chunks() raises:
+    """A circuit longer than PLAN_CHUNK_OPS runs through evolve() in several plans. It must give the
+    state of one whole plan (same ops, same order: equal amplitudes) and of gate-by-gate application
+    without any plan (an independent path)."""
+    var n = 6
+    var c = _long_circuit(n, 2 * PLAN_CHUNK_OPS + 1234)
+    assert_true(len(c.ops) > 2 * PLAN_CHUNK_OPS, "the circuit spans three chunks")
+    var sv = evolve(c)
+    var whole = StateVector(n)
+    var plan = build_plan(c, List[Float64]())
+    execute_plan(whole, plan)
+    var gates = StateVector(n)
+    for g in c.ops:
+        apply_instruction(gates, g, List[Float64]())
+    for i in range(sv.size()):
+        assert_equal(sv.re[i], whole.re[i], "chunked plan = whole plan, re " + String(i))
+        assert_equal(sv.im[i], whole.im[i], "chunked plan = whole plan, im " + String(i))
+    assert_almost_equal(gates.fidelity(sv), 1.0, atol=1e-9)
+    assert_almost_equal(sv.norm_sq(), 1.0, atol=1e-9)
+
+
 def main() raises:
     # Bell state
     var c = Circuit(2)
@@ -327,4 +372,5 @@ def main() raises:
     test_repeated_clbit_last_write_wins()
     test_evolve_refuses_non_unitary()
     test_sample_split()
+    test_long_circuit_is_planned_in_chunks()
     print("test_sim OK")
