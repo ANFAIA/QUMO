@@ -3,7 +3,7 @@ from qumo.ir.gates import Op, matrix_1q
 from qumo.ir.pauli import parse_pauli_sum, PauliSum
 from qumo.sim.statevector import StateVector
 from qumo.sim.runner import (
-    evolve, sample, sample_split, expectation, terminal_measure_map, SampleResult, apply_instruction, build_plan,
+    evolve, sample, sample_split, expectation, terminal_measure_map, SampleResult, bitstring, apply_instruction, build_plan,
     execute_plan, PLAN_CHUNK_OPS,
 )
 from qumo.sim.stabilizer import sample_stabilizer
@@ -201,6 +201,37 @@ def _split_refuses(batches: List[Int]) -> Bool:
     return False
 
 
+def test_record_all_matches_record() raises:
+    """SampleResult.record_all and record_count give what one record() per shot gives: same
+    counts, same key order, same memory."""
+    var cregs: List[Int] = [5, 0, 5, 7, 0, 5, 2, 7, 5, 1 << 40]
+    var one = SampleResult(41, len(cregs), "t")
+    for c in cregs:
+        one.record(c)
+    var all = SampleResult(41, len(cregs), "t")
+    all.record_all(cregs)
+    assert_equal(len(all.memory), len(one.memory))
+    for i in range(len(cregs)):
+        assert_equal(all.memory[i], one.memory[i])
+    var ka = List[String]()
+    for k in all.counts.keys():
+        ka.append(k)
+    var ko = List[String]()
+    for k in one.counts.keys():
+        ko.append(k)
+    assert_equal(len(ka), len(ko))
+    for i in range(len(ko)):
+        assert_equal(ka[i], ko[i])
+        assert_equal(all.counts.get(ka[i], 0), one.counts.get(ko[i], -1))
+    all.record_all(cregs)  # accumulates over calls
+    all.record_count(5, 3)
+    all.record_count(9, 0)
+    assert_equal(all.counts.get(bitstring(5, 41), 0), 11)
+    assert_equal(all.counts.get(bitstring(9, 41), 0), 0)
+    assert_equal(len(all.memory), 23)
+    print("ok record_all matches record")
+
+
 def test_sample_split() raises:
     """Batch i of sample_split is sample(circuit, batches[i], seed + i), for a static circuit (one
     evolution shared by the batches) and for a dynamic one (trajectories)."""
@@ -371,6 +402,7 @@ def main() raises:
     assert_equal(sample(nz, 10).counts.get("1", 0), 10)
     test_repeated_clbit_last_write_wins()
     test_evolve_refuses_non_unitary()
+    test_record_all_matches_record()
     test_sample_split()
     test_long_circuit_is_planned_in_chunks()
     print("test_sim OK")

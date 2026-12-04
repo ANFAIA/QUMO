@@ -48,6 +48,35 @@ struct SampleResult(Copyable, Writable):
         var key = bitstring(creg, self.num_clbits)
         self.counts[key] = self.counts.get(key, 0) + 1
 
+    def record_count(mut self, creg: Int, n: Int):
+        """`n` shots with the same register: `record(creg)` n times, the key built once."""
+        if n <= 0:
+            return
+        for _ in range(n):
+            self.memory.append(creg)
+        var key = bitstring(creg, self.num_clbits)
+        self.counts[key] = self.counts.get(key, 0) + n
+
+    def record_all(mut self, cregs: List[Int]):
+        """`record` of every register in `cregs`, in order. Same counts, same key order and same
+        `memory` as that loop; the bitstring of each distinct register is built once, not per shot."""
+        var seen = Dict[Int, Int]()  # register -> position in `order`
+        var order = List[Int]()
+        var tally = List[Int]()
+        self.memory.reserve(len(self.memory) + len(cregs))
+        for c in cregs:
+            self.memory.append(c)
+            var at = seen.get(c, -1)
+            if at < 0:
+                seen[c] = len(order)
+                order.append(c)
+                tally.append(1)
+            else:
+                tally[at] += 1
+        for j in range(len(order)):
+            var key = bitstring(order[j], self.num_clbits)
+            self.counts[key] = self.counts.get(key, 0) + tally[j]
+
     def probability(self, key: String) -> Float64:
         return Float64(self.counts.get(key, 0)) / Float64(max(self.shots, 1))
 
@@ -1199,8 +1228,9 @@ def sample(circuit: Circuit, shots: Int, seed: UInt64 = 1234,
         # clbit <- qubit, last MEASURE into a clbit wins (as in the loop below)
         var mm = terminal_measure_map(circuit)
         var outs = sv.sample(shots, rng)
-        for o in outs:
-            res.record(mm.pack(o))
+        for j in range(len(outs)):
+            outs[j] = mm.pack(outs[j])
+        res.record_all(outs)
         return res^
     # trajectories
     var res = SampleResult(circuit.num_clbits, shots, "statevector:trajectories")
@@ -1287,8 +1317,8 @@ def sample_split(circuit: Circuit, shot_batches: List[Int], seed: UInt64 = 1234,
                 var k = pos[b]
                 var cnt = len(us[b])
                 while k < cnt and (hi > us[b][k] or last):
-                    out[b].record(key)
                     k += 1
+                out[b].record_count(key, k - pos[b])
                 pos[b] = k
                 if k < cnt and us[b][k] < nxt:
                     nxt = us[b][k]

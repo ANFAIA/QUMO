@@ -20,10 +20,11 @@ sampling) derives from an explicit `seed`.
 from std.time import perf_counter_ns
 from std.runtime import parallelism_level
 from max.algorithm import parallelize
-from std.math import pi, ceil
+from std.math import pi, ceil, sqrt, cos, sin
 from std.builtin.sort import sort
 from qumo.algorithms.qubo import qubo_energy_of_ising
 from qumo.ir.circuit import Circuit
+from qumo.ir.gates import Op, matrix_1q
 from qumo.ir.pauli import PauliSum
 from qumo.sim.runner import sample, evolve_into, SampleResult, check_statevector_size
 from qumo.sim.statevector import StateVector
@@ -52,6 +53,184 @@ struct VQEObjective(Objective, Movable):
 
     def value_and_gradient(mut self, x: List[Float64], mut grad: List[Float64]) raises -> Float64:
         return self.engine.value_and_gradient(x, grad, self.method)
+
+
+comptime QAOA_DIAG_MAX_QUBITS = 20  # qaoa_maxcut trains through QAOADiagObjective up to this width
+comptime QAOA_DIAG_MAX_LEVELS = 4096  # cut values on an integer grid of at most this many points share cos/sin
+
+
+def maxcut_cut_table(graph: Graph) -> List[Float64]:
+    """cut(z) of every assignment z in 0 .. 2^num_nodes - 1 (bit k = node k)."""
+    var n = 1 << graph.num_nodes
+    var cut = List[Float64](length=n, fill=0.0)
+    for e in graph.edges:
+        var bu = 1 << e.u
+        var bv = 1 << e.v
+        for i in range(n):
+            if ((i & bu) != 0) != ((i & bv) != 0):
+                cut[i] += e.w
+    return cut^
+
+
+struct QAOADiagObjective(Objective, Movable):
+    """E(gamma, beta) = -<cut> of qaoa_maxcut_ansatz(graph, p), with the cost as one diagonal.
+
+    Same state, up to a global phase, and same energy as `VQEObjective(qaoa_maxcut_ansatz(graph, p),
+    maxcut(graph))`, but a cost layer is one sweep of exp(i gamma cut(z)) over the amplitudes
+    instead of one RZZ per edge, the energy one sweep instead of one per edge, and the adjoint
+    gradient takes one inner product per layer and kind of angle. Cost per evaluation is
+    O(p n 2^n), independent of the number of edges. Params: gamma[0..p-1], beta[0..p-1].
+    """
+
+    var num_qubits: Int
+    var p: Int
+    var cut: List[Float64]
+    var level: List[Int]  # cut[i] = low + level[i] when the cuts lie on a short integer grid, else empty
+    var low: Float64
+    var cs: List[Float64]
+    var sn: List[Float64]
+    var psi: StateVector
+    var lam: StateVector
+    var nfev: Int
+    var ngrad: Int
+
+    def __init__(out self, num_qubits: Int, p: Int, cut: List[Float64]) raises:
+        check_statevector_size(num_qubits)
+        if p < 1:
+            raise Error("QM-E802: QAOADiagObjective needs p >= 1, got " + String(p) + ".")
+        if len(cut) != (1 << num_qubits):
+            raise Error("QM-E804: expected a cut table of " + String(1 << num_qubits) + " values for " + String(num_qubits) + " qubits, got " + String(len(cut)) + ". Hint: build it with maxcut_cut_table(graph).")
+        self.num_qubits = num_qubits
+        self.p = p
+        self.cut = cut.copy()
+        self.psi = StateVector(num_qubits)
+        self.lam = StateVector(num_qubits)
+        self.nfev = 0
+        self.ngrad = 0
+        var lo = 1e300
+        var hi = -1e300
+        var grid = True
+        for v in cut:
+            lo = min(lo, v)
+            hi = max(hi, v)
+            var r = Float64(Int(v + 0.5)) if v >= 0.0 else -Float64(Int(0.5 - v))
+            if v != r:
+                grid = False
+        self.low = lo
+        self.level = List[Int]()
+        var levels = 0
+        if grid and hi - lo < Float64(QAOA_DIAG_MAX_LEVELS):
+            levels = Int(hi - lo + 0.5) + 1
+            self.level.reserve(len(cut))
+            for v in cut:
+                self.level.append(Int(v - lo + 0.5))
+        self.cs = List[Float64](length=levels, fill=0.0)
+        self.sn = List[Float64](length=levels, fill=0.0)
+
+    def num_params(self) -> Int:
+        return 2 * self.p
+
+    def _check(self, x: List[Float64]) raises:
+        if len(x) != 2 * self.p:
+            raise Error("QM-E804: expected " + String(2 * self.p) + " parameter values [gamma[0.." + String(self.p - 1) + "], beta[0.." + String(self.p - 1) + "]], got " + String(len(x)) + ".")
+
+    def _forward(mut self, x: List[Float64]):
+        """psi <- ansatz(x)|0...0>, up to a global phase."""
+        var n = self.psi.size()
+        var a = 1.0 / sqrt(Float64(n))
+        for i in range(n):
+            self.psi.re[i] = a
+            self.psi.im[i] = 0.0
+        for l in range(self.p):
+            _diag_phase(self.psi, x[l], self.cut, self.level, self.low, self.cs, self.sn)
+            var rx = matrix_1q(Op.RX, 2.0 * x[self.p + l])
+            for q in range(self.num_qubits):
+                self.psi.apply_1q(rx, q)
+        self.nfev += 1
+
+    def _energy(self) -> Float64:
+        var e = 0.0
+        for i in range(self.psi.size()):
+            e -= self.cut[i] * (self.psi.re[i] * self.psi.re[i] + self.psi.im[i] * self.psi.im[i])
+        return e
+
+    def value(mut self, x: List[Float64]) raises -> Float64:
+        self._check(x)
+        self._forward(x)
+        return self._energy()
+
+    def value_and_gradient(mut self, x: List[Float64], mut grad: List[Float64]) raises -> Float64:
+        """Energy at `x`; `grad` is resized/overwritten with dE/d(gamma, beta) (adjoint method)."""
+        self._check(x)
+        if len(grad) != 2 * self.p:
+            grad = List[Float64](length=2 * self.p, fill=0.0)
+        self._forward(x)
+        var e = self._energy()
+        var n = self.psi.size()
+        # lam = H psi, H = -cut. Going back through the layers, the derivative for a gate
+        # exp(-i theta G) is 2 Im <lam|G|psi> with both states taken right after the gate.
+        for i in range(n):
+            self.lam.re[i] = -self.cut[i] * self.psi.re[i]
+            self.lam.im[i] = -self.cut[i] * self.psi.im[i]
+        var l = self.p - 1
+        while l >= 0:
+            # mixer: G = sum_q X_q, theta = beta (the X_q commute with every RX of the layer)
+            var gb = 0.0
+            var pr = self.psi.re.unsafe_ptr()
+            var pi_ = self.psi.im.unsafe_ptr()
+            var lr = self.lam.re.unsafe_ptr()
+            var li = self.lam.im.unsafe_ptr()
+            for q in range(self.num_qubits):
+                var bit = 1 << q
+                var base = 0
+                while base < n:  # pairs (i, i + bit): contiguous runs the compiler can vectorise
+                    var acc = 0.0
+                    for i in range(base, base + bit):
+                        var j = i + bit
+                        acc += lr[unsafe_offset=i] * pi_[unsafe_offset=j] - li[unsafe_offset=i] * pr[unsafe_offset=j]
+                        acc += lr[unsafe_offset=j] * pi_[unsafe_offset=i] - li[unsafe_offset=j] * pr[unsafe_offset=i]
+                    gb += acc
+                    base += 2 * bit
+            grad[self.p + l] = 2.0 * gb
+            var back = matrix_1q(Op.RX, -2.0 * x[self.p + l])
+            for q in range(self.num_qubits):
+                self.psi.apply_1q(back, q)
+                self.lam.apply_1q(back, q)
+            # cost: the layer is exp(+i gamma cut), so G = -cut, theta = gamma
+            var gg = 0.0
+            for i in range(n):
+                gg -= self.cut[i] * (self.lam.re[i] * self.psi.im[i] - self.lam.im[i] * self.psi.re[i])
+            grad[l] = 2.0 * gg
+            if l > 0:
+                _diag_phase(self.psi, -x[l], self.cut, self.level, self.low, self.cs, self.sn)
+                _diag_phase(self.lam, -x[l], self.cut, self.level, self.low, self.cs, self.sn)
+            l -= 1
+        self.ngrad += 1
+        return e
+
+
+def _diag_phase(mut sv: StateVector, gamma: Float64, cut: List[Float64], level: List[Int], low: Float64, mut cs: List[Float64], mut sn: List[Float64]):
+    """sv[i] *= exp(i gamma cut[i]). `level` (cut[i] = low + level[i]) lets equal cuts share one cos/sin."""
+    var n = sv.size()
+    if len(level) == n:
+        for k in range(len(cs)):
+            var ang = gamma * (low + Float64(k))
+            cs[k] = cos(ang)
+            sn[k] = sin(ang)
+        for i in range(n):
+            var c = cs[level[i]]
+            var s = sn[level[i]]
+            var r = sv.re[i]
+            sv.re[i] = r * c - sv.im[i] * s
+            sv.im[i] = r * s + sv.im[i] * c
+        return
+    for i in range(n):
+        var ang = gamma * cut[i]
+        var c = cos(ang)
+        var s = sin(ang)
+        var r = sv.re[i]
+        sv.re[i] = r * c - sv.im[i] * s
+        sv.im[i] = r * s + sv.im[i] * c
 
 
 def cvar_of_energies(energies: List[Float64], alpha: Float64) raises -> Float64:
@@ -375,6 +554,9 @@ def qaoa_maxcut(graph: Graph, p: Int = 1, method: String = "bfgs", restarts: Int
     <H>; alpha < 1 minimises the mean of the best alpha-fraction of the cut
     distribution (finite-difference gradients; grad_method is ignored). `energy`
     is then the CVaR value while `expected_cut` stays the exact mean cut.
+    With grad_method = Grad.ADJOINT (default) and up to QAOA_DIAG_MAX_QUBITS nodes the angles are
+    trained on `QAOADiagObjective` (the cost as one diagonal, same energy and gradient to
+    rounding); any other grad_method evaluates the gate-by-gate ansatz.
     """
     _check_alpha(alpha)
     graph.check_max_cut_size()  # the reference runs after the optimisation: fail first
@@ -384,7 +566,11 @@ def qaoa_maxcut(graph: Graph, p: Int = 1, method: String = "bfgs", restarts: Int
     var t0 = perf_counter_ns()
     var ansatz = qaoa_maxcut_ansatz(graph, p)
     var h = maxcut(graph)
-    var obj = VQEObjective(ansatz, h, grad_method)
+    # The adjoint default trains on the diagonal form of the cost (QAOADiagObjective): the same
+    # energy and gradient to rounding, at a cost that does not grow with the number of edges.
+    var use_diag = grad_method == Grad.ADJOINT and graph.num_nodes <= QAOA_DIAG_MAX_QUBITS
+    var nq = graph.num_nodes
+    var cuts = maxcut_cut_table(graph) if use_diag else List[Float64]()
     var starts = _qaoa_starts(p, restarts, seed)
     var best_f = 1e300
     var best_x = List[Float64]()
@@ -410,10 +596,18 @@ def qaoa_maxcut(graph: Graph, p: Int = 1, method: String = "bfgs", restarts: Int
         var cp = counts.unsafe_ptr().as_unsafe_any_origin()
         var bp = failed.unsafe_ptr().as_unsafe_any_origin()
 
-        def task(r: Int) {imm ansatz, imm h, imm starts, imm method, imm maxiter, imm seed, imm grad_method, imm np_, imm hcap, imm fp, imm xp, imm hp, imm cp, imm bp}:
+        def task(r: Int) {imm ansatz, imm h, imm starts, imm method, imm maxiter, imm seed, imm grad_method, imm np_, imm hcap, imm fp, imm xp, imm hp, imm cp, imm bp, imm use_diag, imm nq, imm p, imm cuts}:
             try:
-                var o = VQEObjective(ansatz, h, grad_method)
-                var opt = minimize(o, starts[r], method, maxiter, 1e-8, 0.05, seed + UInt64(r))
+                var opt = OptimizeResult(method)
+                var ev = 0
+                if use_diag:
+                    var o = QAOADiagObjective(nq, p, cuts)
+                    opt = minimize(o, starts[r], method, maxiter, 1e-8, 0.05, seed + UInt64(r))
+                    ev = o.nfev
+                else:
+                    var o = VQEObjective(ansatz, h, grad_method)
+                    opt = minimize(o, starts[r], method, maxiter, 1e-8, 0.05, seed + UInt64(r))
+                    ev = o.engine.nfev
                 if len(opt.history) > hcap or len(opt.x) != np_:
                     bp[unsafe_offset=r] = 1
                     return
@@ -423,7 +617,7 @@ def qaoa_maxcut(graph: Graph, p: Int = 1, method: String = "bfgs", restarts: Int
                 for k in range(len(opt.history)):
                     hp[unsafe_offset=r * hcap + k] = opt.history[k]
                 cp[unsafe_offset=3 * r] = opt.nfev
-                cp[unsafe_offset=3 * r + 1] = o.engine.nfev
+                cp[unsafe_offset=3 * r + 1] = ev
                 cp[unsafe_offset=3 * r + 2] = len(opt.history)
             except:
                 bp[unsafe_offset=r] = 1
@@ -446,8 +640,20 @@ def qaoa_maxcut(graph: Graph, p: Int = 1, method: String = "bfgs", restarts: Int
                 best_x.append(xs[br * np_ + k])
             for k in range(counts[3 * br + 2]):
                 best_hist.append(hists[br * hcap + k])
-    if not done_parallel:
+    if not done_parallel and use_diag:
         nfev = 0
+        var dobj = QAOADiagObjective(nq, p, cuts)
+        for r in range(nr):
+            var opt = minimize(dobj, starts[r], method, maxiter, 1e-8, 0.05, seed + UInt64(r))
+            nfev += opt.nfev
+            if opt.fun < best_f:
+                best_f = opt.fun
+                best_x = opt.x.copy()
+                best_hist = opt.history.copy()
+        evals = dobj.nfev
+    elif not done_parallel:
+        nfev = 0
+        var obj = VQEObjective(ansatz, h, grad_method)
         for r in range(nr):
             var opt = minimize(obj, starts[r], method, maxiter, 1e-8, 0.05, seed + UInt64(r))
             nfev += opt.nfev
