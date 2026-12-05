@@ -345,6 +345,7 @@ def test_circuit_only_tools_refuse_a_program() raises:
     assert_equal(_fail(reg, "qumo_estimate_resources", _qasm_args(RUS)), "QM-E585")
     assert_equal(_fail(reg, "qumo_emulate", _qasm_args(RUS, ",\"target\":\"line:4\"")), "QM-E585")
     assert_equal(_fail(reg, "qumo_convert", _qasm_args(RUS, ",\"to\":\"qasm2\"")), "QM-E585")
+    assert_equal(_fail(reg, "qumo_convert", _qasm_args(RUS, ",\"to\":\"qir\"")), "QM-E585")
     assert_equal(_fail(reg, "qumo_convert", _qasm_args(RUS, ",\"params\":[]")), "QM-E585")
     # a program that is one circuit is that circuit
     var lit = String(H + "rz(int[8](3)) q[0];")

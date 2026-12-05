@@ -417,7 +417,7 @@ def describe_capabilities_json(tools: List[String], commands: List[String] = Lis
     w.key("qasm")
     w.begin_object()
     w.kv_string_list("input", ["OpenQASM 2.0", "OpenQASM 3.0"])
-    w.kv_string("output", "OpenQASM 3.0 (stdgates.inc + exact gate definitions for non-standard natives); OpenQASM 2.0 with qumo_convert to='qasm2' (original qelib1.inc + exact definitions; bound parameters; loads in Qiskit strict/legacy, pytket, Cirq)")
+    w.kv_string("output", "OpenQASM 3.0 (stdgates.inc + exact gate definitions for non-standard natives); OpenQASM 2.0 with qumo_convert to='qasm2' (original qelib1.inc + exact definitions; bound parameters; loads in Qiskit strict/legacy, pytket, Cirq); QIR 1.0 Base Profile as LLVM text with qumo_convert to='qir' (bound parameters, each qubit measured once after its last gate, no condition; run on qir-runner and the QDK simulator, not tried on Azure Quantum)")
     w.kv_string_list("supported", [
         "qubit[n]/qreg, bit[n]/creg (multiple registers are flattened)",
         "all QUMO gates and aliases (cnot, toffoli, u1/u2/u3, cu1/cphase, cu, cu3, csx, U, CX, phase, id)",

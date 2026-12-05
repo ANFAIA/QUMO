@@ -22,7 +22,7 @@ Philosophy (rustc/clang diagnostics + LSP, applied to quantum programs):
 
 Code ranges (`error_ranges()`): E0xx circuit structure, E1xx parameters,
 E2xx functors, E3xx Pauli observables, E4xx simulation/execution (E47x GPU),
-E5xx OpenQASM parsing and export, E6xx compiler (E64x native AI-transpiler training),
+E5xx OpenQASM parsing and export (E59x QIR export), E6xx compiler (E64x native AI-transpiler training),
 E7xx stabilizer/QEC,
 E8xx algorithms, E9xx JSON/MCP/CLI interface and device selection
 (E95x hardware plugins and E96x benchmark harness, both Python; E999 =
@@ -260,6 +260,8 @@ def error_ranges() -> List[ErrorRange]:
     _r(r, "QM-E47x", "gpu", "GPU acceleration", "GPU state vector and GPU Pauli frames (qumo.gpu; builds made with -D QUMO_GPU)", 470, 479,
        "See [GPU.md](GPU.md). Only GPU entry points raise these codes. The MCP tool `qumo_run_device` and `qumo.exec.dispatch.sample_on(..., \"gpu\")` never fail because the GPU is missing: they run on the CPU and report warning QM-W020. They do fail with QM-E472 when precision 'fp64' is requested on an Apple GPU, which has no fp64.")
     _r(r, "QM-E5xx", "qasm", "OpenQASM", "OpenQASM 2/3 parsing and export (qumo.ir.qasm, qumo.ir.qasm2)", 500, 599)
+    _r(r, "QM-E59x", "qir", "QIR export", "QIR export, Base Profile (qumo.ir.qir)", 590, 599,
+       "Raised by `qumo.ir.qir.to_qir` (CLI `qumo convert --to qir`, MCP `qumo_convert` with `to: \"qir\"`). The checks run before any text is written, in this order: `Circuit.validate()` (QM-E001 to QM-E003), unbound parameters (QM-E102), register sizes (QM-E592), a non-finite global phase (QM-E591), then the first offending instruction in program order, then clbits that no measurement writes, then the global phase comment against the line limit. QM-E593 is an internal error. The contract is in the docstring of qumo/ir/qir.mojo.")
     _r(r, "QM-E6xx", "compiler", "Compiler", "Compiler passes, pass pipelines and targets (qumo.compiler)", 600, 699)
     _r(r, "QM-E64x", "training", "AI-transpiler training", "Native training stack of the AI-transpiler models (rl/: qrl and qumo_bridge)", 640, 649,
        "Raised by the training tools (`train_synth`, `train_all`, `train_route`, `export_synth`, `export_route`, `eval_synth`, `route_tool`, `models_verify`) and by the `qrl` library (rl/). They never occur while compiling or running a model. See [AI_TRANSPILER.md](AI_TRANSPILER.md) and rl/docs/TRAINING.md.")
@@ -300,7 +302,7 @@ def error_catalog() -> List[ErrorInfo]:
     _e(c, "QM-E004", "circuit", "A register condition (Circuit.c_if_register, OpenQASM 2 'if(c==N)') needs matching non-empty bit and value lists.", "Pass one value (0 or 1) per condition bit.")
     # parameters
     _e(c, "QM-E101", "parameters", "Number of parameter values does not match the circuit's symbolic parameters.", "Pass one value per parameter, in circuit.param_names order (or a name->value object).")
-    _e(c, "QM-E102", "parameters", "Operation needs a circuit without unbound parameters (e.g. OpenQASM 2 export).", "Call circuit.bind(values) first.")
+    _e(c, "QM-E102", "parameters", "Operation needs a circuit without unbound parameters (e.g. OpenQASM 2 or QIR export).", "Call circuit.bind(values) first (CLI and MCP: pass 'params'), or export OpenQASM 3, which keeps 'input float' parameters.")
     # functors
     _e(c, "QM-E201", "functors", "inverse() on a circuit with non-unitary operations.", "Remove measurements/resets/noise or split the circuit.")
     _e(c, "QM-E202", "functors", "controlled() does not support a gate, or needs bound parameters.", "Bind parameters, or translate to the {u, cx} basis first.")
@@ -388,11 +390,16 @@ def error_catalog() -> List[ErrorInfo]:
     _e(c, "QM-E582", "qasm", "Classical type not representable: a width outside 1..64, float[32], or a mutable angle without a width.", "float is binary64; write angle[n] for a variable.")
     _e(c, "QM-E583", "qasm", "Malformed control flow: break or continue outside a loop, else or case without its opener, or a region left open.", "Check the nesting of the block.")
     _e(c, "QM-E584", "qasm", "A value known only at run time where a constant is needed: qubit index, size, modifier, const initializer.", "Use a constant, or a for loop that can unroll.")
-    _e(c, "QM-E585", "qasm", "A Program with classical variables or runtime control flow was given to an operation that needs one Circuit: exact state vector, expectation value, density matrix, OpenQASM 2, resource estimates, device emulation, encoding.", "Sample it with qumo_run_qasm, or keep the part you need in a straight-line circuit.")
+    _e(c, "QM-E585", "qasm", "A Program with classical variables or runtime control flow was given to an operation that needs one Circuit: exact state vector, expectation value, density matrix, OpenQASM 2, QIR export, resource estimates, device emulation, encoding.", "Sample it with qumo_run_qasm, or keep the part you need in a straight-line circuit.")
     _e(c, "QM-E586", "qasm", "Detector or observable in a program with runtime control flow: they index measurements as if each ran once, and no decoder takes a syndrome of varying length.", "Move the QEC circuit out of the loop.")
     _e(c, "QM-E587", "qasm", "Program JSON (qumo.program.v1) that cannot be read: a wrong format, a missing field, or an index outside its table.", "Pass the output of program_to_json or qumo_convert with to='json'; docs/CONTROL_FLOW.md has the format.")
     _e(c, "QM-E560", "qasm", "Invalid '#pragma qumo' directive.", "See docs/AI_NATIVE.md for detector/observable/tick/param pragmas.")
     _e(c, "QM-E570", "qasm", "Invalid or too large for-loop range.", "Use constant inclusive ranges [a:b] / [a:step:b] or sets {a, b}.")
+    # QIR export
+    _e(c, "QM-E590", "qir", "QIR Base Profile export: an operation on a qubit after its measurement (a second measurement included), a reset after the qubit's first use, or a classically conditioned instruction. The Base Profile has no mid-circuit measurement, reset or branches.", "Measure each qubit once, after its last gate, unconditionally; or export OpenQASM 3 (to_qasm, qumo convert --to qasm3), which keeps all three.")
+    _e(c, "QM-E591", "qir", "QIR export: a clbit that no measurement writes (every clbit is recorded in the output), a measurement into a clbit outside the register, a NaN or infinite angle or global phase, or an opcode with no QIR form.", "Measure into every clbit or declare only the clbits you measure; use finite angles and a finite global phase; build the circuit from QUMO's gates.")
+    _e(c, "QM-E592", "qir", "QIR export limit: more than 2^20 qubits, or an entry point of more than 2^20 lines of calls and comments (gates after lowering, measurements, the initialize call, output records, noise comments and the global phase comment). Checked before any text is written; it keeps a module below 2^20 * 220 bytes + 4 KiB (about 231 MB).", "Split the circuit, or export OpenQASM 3 (to_qasm, qumo convert --to qasm3). When noise comments count toward the lines, the message says how many: remove those channels (the '#pragma qumo' noise lines, or Circuit.without_noise() in Mojo), which QIR export writes only as comments.")
+    _e(c, "QM-E593", "qir", "QIR export: internal error, the exporter broke one of its own invariants (its second pass wrote a different number of lines than the first counted, the text outgrew the size reserved for it, or the lowering of a gate did not end).", "Report this as a QUMO bug, with the circuit.")
     # compiler
     _e(c, "QM-E600", "compiler", "Unknown pass name in a pass pipeline.", "List passes with the pass manager docs; e.g. 'cancel,commute,fuse1q'.")
     _e(c, "QM-E601", "compiler", "Malformed pass pipeline (unbalanced parentheses / syntax).", "Write pipelines like 'fixpoint(cancel,commute),route(sabre)'.")
