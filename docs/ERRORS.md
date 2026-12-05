@@ -523,7 +523,7 @@ Fix: Use a constant, or a for loop that can unroll.
 
 ### QM-E585
 
-**A Program with classical variables or runtime control flow was given to an operation that needs one Circuit: exact state vector, expectation value, density matrix, OpenQASM 2, resource estimates, device emulation, encoding.**  
+**A Program with classical variables or runtime control flow was given to an operation that needs one Circuit: exact state vector, expectation value, density matrix, OpenQASM 2, QIR export, resource estimates, device emulation, encoding.**  
 Fix: Sample it with qumo_run_qasm, or keep the part you need in a straight-line circuit.
 
 ### QM-E586
