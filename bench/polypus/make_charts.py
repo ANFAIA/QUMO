@@ -1,7 +1,7 @@
 """Charts of a run_polypus.py result file (PNG and SVG).
 
     bench/.venv/bin/python bench/polypus/make_charts.py \
-        --data bench/results/polypus/polypus_2026-12-03.jsonl --out bench/results/polypus/charts
+        --data bench/results/polypus/polypus_DATE.jsonl --out bench/results/polypus/charts
 
   time_by_qubits : parse + run seconds against qubits, the three generated families, both tasks
   ratio          : Polypus time / QUMO time of every circuit against qubits, both tasks
