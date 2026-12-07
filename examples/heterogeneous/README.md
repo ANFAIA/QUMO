@@ -34,6 +34,8 @@ Output: `build/hetero/<problem>-<seed>/report.json`, `report.md`, `plan.json`
 (replayable with `--replay`) and `payload.qasm` (the bound circuit sent to
 the QPU stage).
 
+**In a web page:** [web_mcp/](web_mcp/README.md) shows a model writing a circuit through QUMO's MCP server, with the protocol traffic on screen, then compiling it and running it on a service after a person confirms.
+
 ## Architecture
 
 ```
