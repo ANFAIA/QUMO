@@ -3,7 +3,11 @@ import collections
 import json
 import math
 import statistics
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hostinfo  # noqa: E402
 
 rows = [json.loads(l) for l in open(sys.argv[1])]
 meta, rows = rows[0], rows[1:]
@@ -23,6 +27,12 @@ for k in ("command", "date", "commit", "tree_dirty_outside_bench_polypus", "cpu"
           "qiskit_aer", "precision", "threads", "fusion", "reps", "shots", "seed", "aggregation"):
     print(f"| {k} | {meta[k]} |")
 print(f"| qumo | {next(r['version'] for r in rows if r['sdk'] == 'qumo' and 'version' in r)} |")
+print()
+for line in hostinfo.load_lines(meta, rows):
+    print(line + "\n")
+methods = sorted({r["method"] for r in rows if "method" in r})
+print("QUMO simulator in the sample task: " + (", ".join(f"`{m}`" for m in methods) if methods else
+      "not recorded (its default dispatch, which sends Clifford circuits to the stabilizer simulator)") + ".")
 
 print("\n## Outcome\n")
 print("| Task | SDK | Jobs | ok | Failed |\n|---|---|---|---|---|")
@@ -41,7 +51,7 @@ print("| SDK | State vectors checked | Lowest fidelity | Sample jobs checked | S
 for sdk in ("qumo", "polypus"):
     f = [r["fidelity_vs_aer"] for r in rows if r["sdk"] == sdk and "fidelity_vs_aer" in r]
     s = [r for r in rows if r["sdk"] == sdk and "impossible_shots" in r]
-    print(f"| {sdk} | {len(f)} | {min(f):.12f} | {len(s)} | {sum(r['impossible_shots'] for r in s)} |")
+    print(f"| {sdk} | {len(f)} | {min(f) if f else float('nan'):.12f} | {len(s)} | {sum(r['impossible_shots'] for r in s)} |")
 
 print("\n## Time ratio Polypus / QUMO (parse + run, pairs both finished)\n")
 print("Above 1: QUMO faster. Geometric mean over circuits.\n")
@@ -76,11 +86,17 @@ print("| Task | SDK | Idle after import | Median peak | Largest peak |\n|---|---
 for task in ("sample", "statevector"):
     for sdk in ("qumo", "polypus"):
         rs = [r for r in rows if r["task"] == task and r["sdk"] == sdk and r["status"] == "ok"]
+        if not rs:
+            print(f"| {task} | {sdk} | - | - | - |")
+            continue
         print(f"| {task} | {sdk} | {statistics.median(r['rss_idle_mb'] for r in rs):.0f} | "
               f"{statistics.median(r['rss_peak_mb'] for r in rs):.0f} | {max(r['rss_peak_mb'] for r in rs):.0f} |")
 
 print("\n## Limits of this comparison\n")
-print("- One machine, one run; repetitions are inside one process, so run-to-run variation between processes is not measured.\n"
+print("- One machine, one run; repetitions are inside one process, so run-to-run variation between processes is not "
+      "measured; the load line above says how busy the machine was.\n"
+      "- A circuit one SDK did not finish (a timeout is the limit for all the repetitions of one worker) is left out "
+      "of the ratios; it is listed under Failures.\n"
       "- Below about 12 qubits the times are microseconds and mostly Python call overhead of each binding.\n"
       "- Default threads and default gate fusion on both sides; no tuning of either. Polypus' parallel threshold is its own "
       "cached calibration for this machine.\n"

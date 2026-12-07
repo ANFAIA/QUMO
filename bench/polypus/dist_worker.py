@@ -7,9 +7,11 @@ TASK shots : PARAMS {qasm, shots, n_qpus, reps}. The circuit's `shots` shots are
               the counts; `mode` "single" is one call with all the shots (n_qpus ignored); `mode` "split" is
               qumo.sample_split(circuit, shots, parts=n_qpus, seed=7): one simulation, one batch per QPU.
     Timed: the call(s) and the merge, circuit parsed before. Median of `reps` after one warm-up.
-TASK train : PARAMS {nodes, edges, layers, config, seed, shots, n_qpus, generations, population}. QAOA MaxCut.
+TASK train : PARAMS {nodes, edges, layers, config, seed, shots, n_qpus, cores_per_qpu, generations, population,
+    tolerance}. QAOA MaxCut.
     polypus : polypus.train on the ansatz of examples/infraestructures.py (h; per layer cx-rz-cx on every edge and rx
-              on every qubit, one Param per layer and kind), optimizer and cost named by `config`.
+              on every qubit, one Param per layer and kind), optimizer and cost named by `config`, on Polypus' native
+              simulator (backend="polypus"; the examples leave the default, Qiskit Aer).
     qumo    : qumo.qaoa_maxcut(edges, p=layers, method=config), its defaults otherwise (4 restarts, 200 iterations).
     Timed: the training call. OUT gets the trained circuit, bound, as OpenQASM 2 without measurements, so the driver
     can score both SDKs with one independent evaluator.
@@ -60,7 +62,7 @@ def task_shots(sdk, p):
             merged = {}
             for i, s in enumerate(parts):
                 if s:
-                    for key, v in qumo.sample(c, shots=s, seed=SEED + i, device="cpu").items():
+                    for key, v in qumo.sample(c, shots=s, seed=SEED + i, device="cpu", method="statevector").items():
                         merged[key] = merged.get(key, 0) + v
             return merged, len(parts)
     run()
@@ -103,7 +105,8 @@ def task_train(sdk, p):
         circ = ansatz(True)
         t = time.perf_counter()
         r = polypus.train(circ, method, shots=p["shots"], n_qpus=p["n_qpus"], dimensions=2 * layers,
-                          expectation_function=cost, infrastructure="local", nodes=1, cores_per_qpu=1, id="bench",
+                          expectation_function=cost, infrastructure="local", nodes=1,
+                          cores_per_qpu=p["cores_per_qpu"], id="bench",
                           backend="polypus", seed=p["seed"])
         dt = time.perf_counter() - t
         info = {"seconds": dt, "iterations": r.iterations_run, "converged": bool(r.converged),

@@ -154,12 +154,12 @@ def one_layer(rows, note):
     for (label, sdk), rs in groups.items():
         secs, ratios = sorted(r["seconds"] for r in rs), sorted(r["ratio"] for r in rs)
         data.append({"trainer": label, "sdk": sdk, "seconds": secs[len(secs) // 2],
-                     "text": f"{secs[len(secs) // 2]:.2f} s, ratio {ratios[len(ratios) // 2]:.3f}"})
+                     "text": f"{secs[len(secs) // 2]:.3f} s, ratio {ratios[len(ratios) // 2]:.3f}"})
     order = [d["trainer"] for d in sorted(data, key=lambda d: d["seconds"])]
     base = alt.Chart(alt.Data(values=data))
     y = alt.Y("trainer:N", sort=order, title=None, axis=alt.Axis(ticks=False, domain=False, labelFontSize=13, labelLimit=260))
     bars = base.mark_bar(cornerRadiusEnd=3, height=24).encode(
-        y=y, x=alt.X("seconds:Q", title="training seconds (median of 3 seeds)", scale=alt.Scale(domain=[0, 1.4])),
+        y=y, x=alt.X("seconds:Q", title="training seconds (median of 3 seeds)", scale=alt.Scale(domain=[0, 1.45 * max(d["seconds"] for d in data)])),  # room for the labels
         color=alt.Color("sdk:N", scale=SCALE, legend=alt.Legend(title=None, orient="top")))
     text = base.mark_text(align="left", dx=6, fontSize=12, color=mc.INK).encode(y=y, x="seconds:Q", text="text:N")
     return alt.layer(bars, text).properties(width=520, height=210, title=mc._title("Training the 12-node, one-layer QAOA", note))

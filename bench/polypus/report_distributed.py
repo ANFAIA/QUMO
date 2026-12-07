@@ -2,7 +2,11 @@
 import collections
 import json
 import statistics
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hostinfo  # noqa: E402
 
 rows = [json.loads(l) for l in open(sys.argv[1])]
 meta, rows = rows[0], rows[1:]
@@ -20,7 +24,10 @@ for k in ("command", "date", "commit", "tree_dirty_outside_bench_polypus", "cpu"
           "qiskit_aer", "precision", "threads"):
     print(f"| {k} | {meta[k]} |")
 bad = [r for r in rows if r["status"] != "ok"]
-print(f"\n{len(ok)} of {len(rows)} measurements finished.")
+print()
+for line in hostinfo.load_lines(meta, rows):
+    print(line + "\n")
+print(f"{len(ok)} of {len(rows)} measurements finished.")
 for r in bad:
     print(f"- {r['suite']} {r['sdk']} {r['config']} n={r['nodes']}: {r['status']}, {r.get('error', '')[:160]}")
 
@@ -74,8 +81,30 @@ print("Random graph `gnp_random_graph(n, 0.6, seed=7)`, layers = 2 * (n // 2), P
       "5 * n generations, 10000 shots, 32 simulated QPUs (the example's settings); QUMO as above.\n")
 train_table("train_b", False)
 
-print("\nIn sections 2 and 3 Polypus' time and result do not change with the number of local QPUs, and its two costs "
-      "reach the same parameters (same seed, same counts); only the time differs.")
+# What the tables suggest about Polypus' options, checked on the data instead of asserted.
+tr = [r for r in ok if r["sdk"] == "polypus" and r["suite"].startswith("train")]
+same = collections.defaultdict(dict)   # same problem, seed and optimizer -> ratio per (cost, QPUs)
+for r in tr:
+    opt, cost = r["config"].split("+")
+    same[(r["suite"], r["nodes"], r["seed"], opt)][(cost, r["n_qpus"])] = r
+by_cost, by_qpu, slow = [], [], []
+for v in same.values():
+    for (cost, k), r in v.items():
+        other = v.get(("callable" if cost == "ising" else "ising", k))
+        if cost == "ising" and other:
+            by_cost.append(abs(r["ratio"] - other["ratio"]))
+            slow.append(other["seconds"] / r["seconds"])
+        first = v.get((cost, min(q for c, q in v if c == cost)))
+        if first is not r:
+            by_qpu.append((abs(r["ratio"] - first["ratio"]), r["seconds"] / first["seconds"]))
+if by_cost:
+    print(f"\nPolypus, callable cost against Ising cost (same problem, seed, optimizer and QPUs, {len(by_cost)} pairs): "
+          f"largest difference in ratio {max(by_cost):.2e}; the callable cost takes {min(slow):.2f} to {max(slow):.2f} "
+          "times the time of the Ising cost.")
+if by_qpu:
+    print(f"\nPolypus, more local QPUs against the fewest (same problem, seed, optimizer and cost, {len(by_qpu)} pairs): "
+          f"largest difference in ratio {max(d for d, _ in by_qpu):.2e}; time {min(t for _, t in by_qpu):.2f} to "
+          f"{max(t for _, t in by_qpu):.2f} times that of the fewest.")
 print("\n## Limits of this comparison\n")
 print("- The SDKs train differently: Polypus optimizes sampled counts with population methods, QUMO the exact "
       "expectation with gradients. Time and solution quality are comparable; work per step is not.\n"
@@ -87,4 +116,7 @@ print("- The SDKs train differently: Polypus optimizes sampled counts with popul
       "stops before its last generation in some runs (its tolerance; `iterations` in the data), QUMO always runs 4 restarts.\n"
       "- One machine; training repeated over the seeds shown, each in a fresh process; shot splitting timed inside one "
       "process.\n"
-      "- Polypus from the PyPI wheel named above, which may be older than the examples' commit.")
+      "- Polypus from the PyPI wheel named above, which may be older than the examples' commit, on its native "
+      "simulator; the examples leave the default backend (Qiskit Aer).\n"
+      "- QUMO's training time includes what `qaoa_maxcut` does besides optimizing: the brute-force maximum cut, "
+      "the exact probability of an optimal cut and a final sample. Polypus' time is its `train` call only.")

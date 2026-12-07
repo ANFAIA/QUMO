@@ -5,7 +5,8 @@ Polypus is a distributed-execution and training library; it has no hardware comp
 this repository do not apply to it. This harness compares its native Rust simulator (`backend="polypus"`, one local
 QPU) with QUMO's CPU simulator.
 
-usage: run_polypus.py --out RESULTS.jsonl [--nmax 26] [--reps 3] [--shots 1000] [--check-max 20] [--timeout 900]
+usage: run_polypus.py --out RESULTS.jsonl [--nmax 26] [--reps 3] [--shots 1000] [--check-max 20] [--timeout 1800]
+                      [--allow-stale]
 
 Inputs (the same file is given to both SDKs):
   * layered, qft, random at 12..nmax qubits: gate for gate the circuits of bench/bench_sv.mojo and bench_sv_aer.py;
@@ -18,6 +19,13 @@ Check, up to --check-max qubits, against Qiskit Aer (an independent simulator, r
   * fidelity |<aer|sdk>|^2 of the state vector;
   * sampled counts: every sampled bitstring must have non-zero Aer probability, and the mean Aer probability of the
     sampled strings times 2^n (`xeb`) is recorded next to its expected value 2^n * sum(p^2).
+
+Both simulate the state vector: QUMO is called with method="statevector" (its default would send a Clifford circuit
+to the stabilizer simulator) and a row whose recorded method is anything else is marked as failed.
+
+The run stops if build/qumo_py.so is older than a Mojo source (--allow-stale overrides and is reported). The CPU use
+of the other processes is sampled before every measurement and the report says how busy the machine was
+(bench/polypus/hostinfo.py): both SDKs use every core, so a busy machine inflates the times unevenly.
 
 Setup: `make py`, then `bench/.venv/bin/python -m venv bench/polypus/.venv` and
 `bench/polypus/.venv/bin/pip install polypus-quantum numpy` (Polypus kept out of bench/.venv and its lock file).
@@ -32,6 +40,9 @@ import subprocess
 import sys
 import tempfile
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hostinfo  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -151,7 +162,8 @@ def main():
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--shots", type=int, default=1000)
     ap.add_argument("--check-max", type=int, default=20)
-    ap.add_argument("--timeout", type=int, default=900)
+    ap.add_argument("--timeout", type=int, default=1800, help="seconds for one worker (all its repetitions)")
+    ap.add_argument("--allow-stale", action="store_true", help="measure even if build/qumo_py.so is older than its sources")
     a = ap.parse_args()
     import numpy as np
 
@@ -167,6 +179,7 @@ def main():
         "qiskit": version("qumo", "qiskit"), "qiskit_aer": version("qumo", "qiskit-aer"),
         "precision": "fp64", "threads": "SDK default (all cores)", "fusion": "SDK default",
         "reps": a.reps, "shots": a.shots, "seed": 7, "aggregation": "median of reps inside one process",
+        "timeout_s": a.timeout, **hostinfo.machine_meta(a.allow_stale),
     }
     with tempfile.TemporaryDirectory() as tmp, open(a.out, "w") as fh:
         fh.write(json.dumps(meta) + "\n")
@@ -184,8 +197,11 @@ def main():
                     dump = os.path.join(tmp, f"{sdk}.{'json' if task == 'sample' else 'npy'}")
                     if os.path.exists(dump):
                         os.remove(dump)
+                    busy = hostinfo.other_cpu_pct()
                     r = work(sdk, task, path, a.reps, a.shots, dump, a.timeout)
-                    r.update(circuit=name, family=family, qubits=n, gates=gates)
+                    r.update(circuit=name, family=family, qubits=n, gates=gates, other_cpu_pct=busy)
+                    if r["status"] == "ok" and sdk == "qumo" and task == "sample" and not str(r.get("method", "")).startswith("statevector"):
+                        r.update(status="error", error=f"QUMO sampled with {r.get('method')!r}, not the state vector")
                     if r["status"] == "ok" and ref is not None:
                         if task == "statevector":
                             r["fidelity_vs_aer"] = float(abs(np.vdot(ref, np.load(dump))) ** 2)

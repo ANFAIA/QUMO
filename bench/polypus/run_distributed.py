@@ -9,6 +9,8 @@ rewritten here, no code copied):
   train_b examples/max_cut_qaoa.py: nx.gnp_random_graph(n, 0.6, seed=7), layers = 2 * (n // 2),
           population = 8 * layers, generations = 5 * n, 10000 shots, tolerance 1e-5, 32 QPUs (its defaults with one
           node and two cores per QPU); DE as in `--method polypus_local` and PSO as in `polypus_local_pso`.
+Polypus runs on its native simulator (backend="polypus"), the one the first benchmark measures; the examples leave
+the default backend, Qiskit Aer. cores_per_qpu is the examples' (1 in infraestructures.py, 2 in max_cut_qaoa.py).
 
 The two SDKs do not offer the same thing, and the report says so:
   * Polypus splits shots and optimizer populations over `n_qpus`. QUMO splits shots with `sample_split` (the "split"
@@ -25,8 +27,9 @@ computes its exact state; `ratio` = exact expected cut / brute-force maximum cut
 cut. Sampled counts are checked against the exact Hamming-weight (shots) or cut-value distribution within the
 Bretagnolle-Huber-Carol sampling bound at a 1e-6 false-alarm rate.
 
-usage: run_distributed.py --out RESULTS.jsonl [--quick]
-Every measurement is a fresh process (dist_worker.py); the two SDKs alternate. Setup as run_polypus.py.
+usage: run_distributed.py --out RESULTS.jsonl [--quick] [--allow-stale]
+Every measurement is a fresh process (dist_worker.py); the two SDKs alternate. Setup, the check that the extension
+is not older than its sources and the record of how busy the machine was: as run_polypus.py.
 """
 import argparse
 import itertools
@@ -38,6 +41,9 @@ import subprocess
 import sys
 import tempfile
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hostinfo  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -115,6 +121,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--quick", action="store_true", help="small sizes, one seed (smoke run)")
     ap.add_argument("--timeout", type=int, default=1800)
+    ap.add_argument("--allow-stale", action="store_true", help="measure even if build/qumo_py.so is older than its sources")
     a = ap.parse_args()
     import networkx as nx
     import numpy as np
@@ -128,7 +135,7 @@ def main():
             "cpus": os.cpu_count(), "os": platform.platform(), "python": platform.python_version(), "qumo": qumo_v,
             "polypus": pip_version("polypus", "polypus-quantum"), "qiskit_aer": pip_version("qumo", "qiskit-aer"),
             "polypus_examples_commit": "04d658f", "precision": "fp64", "threads": "SDK default (all cores)",
-            "quick": a.quick,
+            "quick": a.quick, **hostinfo.machine_meta(a.allow_stale),
             "tree_dirty_outside_bench_polypus": bool([l for l in git("status", "--porcelain").splitlines()
                                                       if "bench/polypus" not in l and "bench/results/polypus" not in l])}
     widths = [12, 16] if a.quick else [12, 16, 20, 24]
@@ -137,6 +144,7 @@ def main():
     sizes_b = [4, 6] if a.quick else [4, 6, 8, 10, 12]
     reps = 3 if a.quick else 7
     flip = [0]
+    busy = [0.0]  # CPU use of the other processes, sampled before the measurement being emitted
 
     def order():
         flip[0] += 1
@@ -145,6 +153,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp, open(a.out, "w") as fh:
         def emit(r, **kw):
             r.update(kw)
+            r["other_cpu_pct"] = busy[0]
             fh.write(json.dumps(r) + "\n")
             fh.flush()
             print(" ".join(f"{k}={r[k]}" for k in ("suite", "sdk", "config", "nodes", "n_qpus", "seed", "status") if k in r),
@@ -162,6 +171,7 @@ def main():
             jobs = [("qumo", "single", 1)] + [("qumo", "replicas", k) for k in qpus] + \
                 [(s, "split" if s == "qumo" else "n_qpus", k) for k in qpus for s in order()]
             for sdk, mode, k in jobs:
+                busy[0] = hostinfo.other_cpu_pct()
                 r, art = work(sdk, "shots", {"qasm": path, "shots": SHOTS, "n_qpus": k, "reps": reps, "mode": mode}, tmp, a.timeout)
                 if art:
                     r["shots_counted"] = sum(art["counts"].values())
@@ -179,6 +189,7 @@ def main():
                     jobs.reverse()
                 for sdk, cfg, k in jobs:
                     params = dict(base, nodes=n, edges=edges, layers=layers, config=cfg, seed=seed, n_qpus=k or 1)
+                    busy[0] = hostinfo.other_cpu_pct()
                     r, art = work(sdk, "train", params, tmp, a.timeout)
                     if art:
                         p = exact_probs(art["qasm"])
@@ -190,12 +201,12 @@ def main():
 
         n = 12
         train_suite("train_a", n, list(itertools.combinations(range(n), 2)), 1,
-                    {"shots": 1024, "generations": 15, "population": 20, "tolerance": 1e-6},
+                    {"shots": 1024, "generations": 15, "population": 20, "tolerance": 1e-6, "cores_per_qpu": 1},
                     ["DE+callable", "DE+ising"], [1, 16] if a.quick else [1, 16, 64])
         for n in sizes_b:
             layers = 2 * (n // 2)
             train_suite("train_b", n, [list(e) for e in nx.gnp_random_graph(n, 0.6, seed=7).edges()], layers,
-                        {"shots": 10000, "generations": 5 * n, "population": 8 * layers, "tolerance": 1e-5},
+                        {"shots": 10000, "generations": 5 * n, "population": 8 * layers, "tolerance": 1e-5, "cores_per_qpu": 2},
                         ["DE+callable", "DE+ising", "PSO+ising"], [32])
 
 

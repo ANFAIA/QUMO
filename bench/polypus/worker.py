@@ -3,7 +3,8 @@
 usage: worker.py SDK TASK QASM_FILE REPS SHOTS [DUMP.npy]
   SDK  = qumo | polypus        TASK = sample | statevector
 Prints one JSON line. Times are wall seconds; `run_s` is the median over REPS, `first_s` the first repetition.
-  sample      : parsed circuit -> counts of SHOTS shots (seed 7), CPU state vector.
+  sample      : parsed circuit -> counts of SHOTS shots (seed 7), CPU state vector (QUMO: method="statevector", so
+                that a Clifford circuit is not handed to its stabilizer simulator; `method` records what ran).
   statevector : parsed circuit -> 2^n complex128 NumPy array.
   parse_s is the OpenQASM 2 text -> circuit step (qumo.load_qasm, polypus.Circuit.from_qasm2), timed apart.
 Peak RSS is the process maximum (ru_maxrss), idle RSS the value after import and warm-up.
@@ -37,9 +38,17 @@ def main():
         import qumo
         out["version"] = qumo.__version__
         parse = qumo.load_qasm
-        sample = lambda c: dict(qumo.sample(c, shots=shots, seed=SEED, device="cpu"))
+        # method="statevector": qumo.sample would hand a Clifford circuit to its stabilizer simulator, and this
+        # benchmark compares state-vector simulators. The method that ran is recorded and checked by the driver.
+        used = []
+
+        def sample(c):
+            r = qumo.sample(c, shots=shots, seed=SEED, device="cpu", method="statevector")
+            used.append(r.method)
+            return dict(r)
         state = qumo.statevector
         sample(parse(WARM))
+        used.clear()
     else:
         import polypus
         out["version"] = polypus.__version__
@@ -63,6 +72,8 @@ def main():
         out["run_s"] = statistics.median(runs)
         out["first_s"] = runs[0]
         out["rss_peak_mb"] = rss_mb()
+        if sdk == "qumo" and task == "sample":
+            out["method"] = ",".join(sorted(set(used)))
         if dump:
             if task == "sample":
                 json.dump(res, open(dump, "w"))
