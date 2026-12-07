@@ -992,8 +992,9 @@ def sample_gpu[dt: DType = GPU_DEFAULT_DTYPE](circuit: Circuit, shots: Int, seed
     var mm = terminal_measure_map(circuit)
     var outs = sv.sample_rng(shots, rng)
     var res = SampleResult(circuit.num_clbits, shots, sv.method_name())
-    for o in outs:
-        res.record(mm.pack(o))
+    for j in range(len(outs)):
+        outs[j] = mm.pack(outs[j])
+    res.record_all(outs)
     return res^
 
 
