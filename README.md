@@ -32,7 +32,10 @@ The same binary compiles a circuit for a device, runs it on a noisy model of tha
 build/qumo transpile examples/foundations/bell.qasm --target grid:2x2/sc_cz
 build/qumo emulate examples/foundations/bell.qasm --target superconducting_grid:2x2 --shots 1000
 build/qumo vqe "Z0 Z1 + 0.5*X0 + 0.5*X1"
+build/qumo convert examples/foundations/bell.qasm --to qir -o bell.ll
 ```
+
+The last line writes the circuit as QIR (Base Profile, LLVM text) for QIR runtimes such as qir-runner and the QDK simulator.
 
 `build/qumo --help` lists the commands and `build/qumo <command> --help` their options. An option a command does not know is an error, never ignored.
 
@@ -77,19 +80,19 @@ Full install, update, GPU and hardware steps: [docs/GETTING_STARTED.md](docs/GET
 
 | Module | What it does |
 |---|---|
-| `qumo.ir` | Circuit IR, `Program` (`while`, classical variables), symbolic parameters, OpenQASM 2/3 |
+| `qumo.ir` | Circuit IR, `Program` (`while`, classical variables), symbolic parameters, OpenQASM 2/3, QIR export (Base Profile) |
 | `qumo.device` | `Target`: coupling graph, native basis, errors and durations, one-line specs (`parse_target`) |
 | `qumo.compiler` | Compiles for any `Target`: text-spec pass pipelines ([docs/PASSES.md](docs/PASSES.md)), SABRE routing, KAK, AI transpiler |
-| `qumo.sim` | State vector (SIMD, threads), stabilizer tableau, Pauli-frame sampler, density matrix |
+| `qumo.sim` | State vector (SIMD, threads), stabilizer tableau, Pauli-frame sampler, density matrix, matrix product states, Pauli propagation, adaptive shot stopping |
 | `qumo.noise` | `NoiseModel` from calibration data, randomized benchmarking, T1/Ramsey fits, readout mitigation (tensored and M3) |
 | `qumo.gpu` | One Mojo source for NVIDIA, AMD and Apple GPUs |
 | `qumo.exec` | Sampler/Estimator primitives, HEFT orchestration over CPU/GPU/QPU (resource estimation: `qumo.compiler.resources`; simulator selection: `qumo.gpu.dispatch`; device emulation: `qumo.noise.emulate`) |
-| `qumo.algorithms` | QFT, Grover, QPE, Trotter, UCCSD, gradients, VQE, QAOA, QML |
-| `qumo.qec`, `qumo.ft` | Surface codes, decoders, detector error models; fault-tolerant programming |
+| `qumo.algorithms` | QFT, Grover, QPE, Trotter (with error bounds), UCCSD (real and complex excitations), gradients, VQE, QAOA, QML |
+| `qumo.qec`, `qumo.ft` | Surface codes, decoders (with complementary-gap soft output), detector error models, exact circuit distance; fault-tolerant programming |
 | `qumo.ai`, `cli/` | JSON everywhere, stable `QM-Exxx` error codes with hints, MCP server, CLI |
-| `qumo.core`, `qumo.net`, `qumo.bench`, `qumo.testing` | Support code: JSON and the seeded `Rng`, native HTTP/TLS client used by the vendor clients of `plugins/hardware/native`, benchmark circuit generators, `CheckLog` for machine-checked examples |
+| `qumo.core`, `qumo.net`, `qumo.bench`, `qumo.testing` | Support code: JSON, the seeded `Rng`, complex SVD, native HTTP/TLS client used by the vendor clients of `plugins/hardware/native`, benchmark circuit generators, `CheckLog` for machine-checked examples |
 | `plugins/hardware` | Run compiled circuits on IBM Quantum, Quantinuum, IonQ (simulator), qBraid and SpeQtrum (no remote submission without `--yes`); native Mojo vendor clients in `native/qumo_hw` |
-| `agents/` | AI agents that keep QUMO current: a Python package (`agents/qumo_agents`, on deepagents) and a native Mojo harness (`agents/mojo/`, from pull request #7) |
+| `agents/` | AI agents that keep QUMO current: a Python package (`agents/qumo_agents`, on deepagents) and a native Mojo harness (`agents/mojo/`) |
 
 ### What you need and what you can ignore
 
@@ -98,6 +101,23 @@ Full install, update, GPU and hardware steps: [docs/GETTING_STARTED.md](docs/GET
 | Core | `qumo/` (the library), `cli/` (the `qumo` tool and MCP server), `python/` (the `qumo` Python package and the `qumo_py` extension under it), `tests/`, `docs/` | everything; this is all the tutorial uses |
 | Optional | `examples/` (runnable, checked examples), `plugins/` (hardware providers), `agents/` (AI agents), `bench/` (benchmark harnesses and results) | learning by example, real devices, reproducing the numbers below |
 | Research | `rl/` (native Mojo reinforcement-learning stack that trains the AI-transpiler models), `models/` (the trained models, loaded only by the AI transpiler) | the AI transpiler ([docs/AI_TRANSPILER.md](docs/AI_TRANSPILER.md)); nothing else depends on them |
+
+### New in 0.5.0
+
+Each item has a module doc and a checked example; the full list is in the [changelog](CHANGELOG.md).
+
+| Feature | Module | Doc | Example |
+|---|---|---|---|
+| QIR export (QIR 1.0 Base Profile), also `qumo convert --to qir` and the MCP tool `qumo_convert` | `qumo.ir.qir` | [AI_NATIVE](docs/AI_NATIVE.md) | [qir_export](examples/foundations/qir_export.mojo) |
+| Matrix product state simulator for wide, low-entanglement circuits | `qumo.sim.mps` | [SIMULATION](docs/SIMULATION.md) | [mps_wide_states](examples/simulation/mps_wide_states.mojo) |
+| Pauli propagation on up to 64 qubits, with a truncation error bound | `qumo.sim.pauli_prop` | [SIMULATION](docs/SIMULATION.md) | [pauli_propagation](examples/simulation/pauli_propagation.mojo) |
+| Adaptive stopping of shot estimates (empirical-Bernstein confidence sequence) | `qumo.sim.cseq` | [SIMULATION](docs/SIMULATION.md) | [adaptive_stopping](examples/noise_and_mitigation/adaptive_stopping.mojo) |
+| Trotter error: rigorous bound and estimate for first-order product formulas | `qumo.algorithms.trotter_error` | [ALGORITHMS](docs/ALGORITHMS.md) | [trotter_error_bound](examples/chemistry_and_physics/trotter_error_bound.mojo) |
+| Complex-amplitude single and double excitations | `qumo.algorithms.library` | [ALGORITHMS](docs/ALGORITHMS.md) | [complex_ucc_excitations](examples/chemistry_and_physics/complex_ucc_excitations.mojo) |
+| Exact circuit distance of a detector error model | `qumo.qec.distance` | [QEC](docs/QEC.md) | [circuit_distance_exact](examples/error_correction/circuit_distance_exact.mojo) |
+| Complementary-gap soft output of matching and post-selection | `qumo.qec.gap` | [QEC](docs/QEC.md) | [gap_postselection](examples/error_correction/gap_postselection.mojo) |
+| Complex SVD | `qumo.core.svd` | [SIMULATION](docs/SIMULATION.md) | [schmidt_svd](examples/simulation/schmidt_svd.mojo) |
+| Web demo: a model writes a circuit through the MCP server, a person runs it | `qumo mcp` | [README](examples/heterogeneous/web_mcp/README.md) | [web_mcp](examples/heterogeneous/web_mcp/) |
 
 ## Results (Apple M5 unless noted)
 
