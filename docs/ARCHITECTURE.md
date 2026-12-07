@@ -25,7 +25,7 @@ their wire formats) is not in `qumo/`: see [Vendor code](#4c-vendor-code-outside
    │ qumo.sim: state vector (SIMD + threads), tableau, Pauli frames, runner            │
    ├───────────────────────────────────────────────────────────────────────────────────┤
    │ qumo.ir: gates (opcodes + metadata + matrices), Param, Circuit, Pauli, QASM 2/3,  │
-   │          circuit and program JSON                                                 │
+   │          circuit and program JSON, QIR export (Base Profile)                      │
    ├───────────────────────────────────────────────────────────────────────────────────┤
    │ qumo.core: JSON writer and parser, Rng (imports nothing from QUMO)                │
    └───────────────────────────────────────────────────────────────────────────────────┘
@@ -39,7 +39,7 @@ today (`qumo/*/*.mojo`, `from qumo.X` lines; the re-export shims for old paths a
 | Row | Package | Role | Imports |
 |---|---|---|---|
 | 0 | `core` | JSON writer and parser, `Rng`, complex SVD (`svd`) | nothing from QUMO |
-| 1 | `ir` | gates, `Circuit`, `Program`, Pauli, QASM, circuit/program JSON (`ir/json.mojo`) | `core` |
+| 1 | `ir` | gates, `Circuit`, `Program`, Pauli, QASM, circuit/program JSON (`ir/json.mojo`), QIR export (`ir/qir.mojo`) | `core` |
 | 2 | `device` | `Target`: coupling graph, basis, errors, durations, presets, `parse_target`; `conformance_error` | `ir` |
 | 2 | `sim` | state vector, tableau, Pauli frames, matrix product states (`mps`), runners, density, branching, Pauli propagation (`pauli_prop`), CPU simulator selection (`dispatch`) | `core`, `ir` |
 | 3 | `noise` | `NoiseModel`, `apply_noise_model`, RB, T1/Ramsey, readout mitigation, M3, the device emulator (`emulate`) | `core`, `ir`, `device`, `sim` |
@@ -119,7 +119,9 @@ The IR is self-contained: `qumo/ir` imports nothing from the simulators, the com
 * **Text formats**: OpenQASM 3 is canonical (`qasm.mojo` re-exports the lexer `qasm_lexer.mojo`,
   the parser `qasm_parser.mojo` and the emitter `qasm_emit.mojo`; round-trip exact,
   `#pragma qumo` for noise/detectors); OpenQASM 2 export (`qasm2.mojo`) for
-  interoperability with every other SDK. Two rules of the parser worth knowing: in an OpenQASM 2
+  interoperability with every other SDK; QIR export (`qir.mojo`: the QIR 1.0 Base Profile as LLVM
+  text, run on qir-runner and the QDK simulator; it imports only `qumo.ir`, and lowers gates with
+  `expand_rule`, not with the compiler). Two rules of the parser worth knowing: in an OpenQASM 2
   file `^` is the power operator (`rz(2^3) q[0];`), while in OpenQASM 3 it is XOR and the power is
   `**`; and `pi`, `tau` and `euler` are built-in constants that cannot be declared as a variable,
   input, register, gate, gate parameter or loop variable (QM-E522).

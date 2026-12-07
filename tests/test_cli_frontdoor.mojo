@@ -15,6 +15,8 @@ from cli.app import run_cli, command_table, command_help, CliOut
 from qumo.ai.cli_help import did_you_mean, edit_distance, tool_example, tool_help_text, tool_takes, with_file_as_qasm
 from qumo.core.json import parse_json, JsonValue
 from qumo.ai.registry import full_registry
+from qumo.ir.qasm import parse_qasm
+from qumo.ir.qir import to_qir
 
 comptime BELL = "examples/foundations/bell.qasm"
 
@@ -397,6 +399,40 @@ def test_existing_commands_unchanged() raises:
     assert_equal(parse_json(dev.out).get("device_used").as_string(), "cpu")
 
 
+def test_convert_qir() raises:
+    """--to qir on stdout and with -o is exactly to_qir of the parsed file."""
+    var expect = to_qir(parse_qasm(read_file(BELL)))
+    var r = cli(["convert", BELL, "--to", "qir"])
+    assert_equal(r.code, 0)
+    assert_equal(r.err, "")
+    assert_equal(r.out, expect)
+    var path = tmp_path("bell.ll")
+    var o = cli(["convert", BELL, "--to", "qir", "-o", path])
+    assert_equal(o.code, 0)
+    assert_equal(o.out, "")
+    assert_equal(read_file(path), expect)
+    remove(path)
+    var j = parse_json(cli(["convert", BELL, "--to", "qir", "--json"]).out)
+    assert_equal(j.get("format").as_string(), "qir")
+    assert_equal(j.get("qir").as_string(), expect)
+    # parameters bound on the command line
+    var pq = tmp_path("param.qasm")
+    write_file(pq, "OPENQASM 3.0; input float t; qubit[1] q; bit[1] c; rx(t) q[0]; c[0] = measure q[0];")
+    var rp = cli(["convert", pq, "--to", "qir", "--params", "[0.25]"])
+    assert_equal(rp.code, 0)
+    assert_true(has(rp.out, "call void @__quantum__qis__rx__body(double 0.25, %Qubit* null)"), rp.out)
+    assert_equal(cli(["convert", pq, "--to", "qir"]).code, 1)
+    remove(pq)
+    # a Base Profile violation: exit 1, the code and its hint on stderr, nothing on stdout
+    var bad = tmp_path("mid.qasm")
+    write_file(bad, "OPENQASM 3.0; qubit[1] q; bit[1] c; c[0] = measure q[0]; x q[0];")
+    var e = cli(["convert", bad, "--to", "qir"])
+    assert_equal(e.code, 1)
+    assert_equal(e.out, "")
+    assert_true(has(e.err, "QM-E590") and has(e.err, "hint: measure each qubit once"), e.err)
+    remove(bad)
+
+
 def main() raises:
     test_suggestions()
     test_strict_options()
@@ -409,4 +445,5 @@ def main() raises:
     test_tool_file_argument()
     test_validate_all_errors()
     test_existing_commands_unchanged()
+    test_convert_qir()
     print("test_cli_frontdoor OK")

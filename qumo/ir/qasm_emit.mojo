@@ -122,6 +122,21 @@ def format_angle(v: Float64) -> String:
     return String(v)
 
 
+def format_angle_literal(v: Float64) -> String:
+    """`format_angle(v)` where an angle is written: a whole number other than 0 gets
+    a decimal point (`1.0`, `-2.0`). OpenQASM 3 casts float to angle but not int to
+    angle, and the QDK rejects `rx(1)`. `0`, `pi/2`, `0.5`, `1e+16`, `inf` stay as they are."""
+    var s = format_angle(v)
+    var bs = s.as_bytes()
+    var i = 1 if len(bs) > 1 and Int(bs[0]) == ord("-") else 0
+    for j in range(i, len(bs)):
+        if not _is_digit(Int(bs[j])):
+            return s^
+    if s != "0":
+        s += ".0"
+    return s^
+
+
 def format_param(p: Param, names: List[String]) -> String:
     """OpenQASM text of an affine parameter, e.g. `2*theta + pi/2` (exact round trip)."""
     if not p.is_symbolic():
@@ -209,7 +224,7 @@ def to_qasm(circuit: Circuit) -> String:
     if circuit.num_clbits > 0:
         out += "bit[" + String(circuit.num_clbits) + "] c;\n"
     if circuit.global_phase != 0.0:
-        out += "gphase(" + format_angle(circuit.global_phase) + ");\n"
+        out += "gphase(" + format_angle_literal(circuit.global_phase) + ");\n"
     _ops_text(circuit, 0, len(circuit.ops), names, out)
     return out^
 
@@ -276,7 +291,8 @@ def _ops_text(circuit: Circuit, lo: Int, hi: Int, names: List[String], mut out: 
             out += kr + ";\n"
             continue
         var line = String()
-        if op_is_noise(k):
+        var noise = op_is_noise(k)
+        if noise:
             line += "#pragma qumo "
         line += cond
         line += "U" if k == Op.U else op_name(k)
@@ -286,7 +302,11 @@ def _ops_text(circuit: Circuit, lo: Int, hi: Int, names: List[String], mut out: 
             for j in range(np):
                 if j > 0:
                     line += ", "
-                line += format_param(g.param(j), names)
+                var pj = g.param(j)
+                if pj.is_symbolic() or noise:  # a noise probability is not an angle
+                    line += format_param(pj, names)
+                else:
+                    line += format_angle_literal(pj.offset)
             line += ")"
         var a = op_arity(k)
         for j in range(a):
@@ -600,7 +620,7 @@ def to_qasm(p: Program) raises -> String:
         if not is_loop[i]:
             out += ("output " if v.is_output else "") + type_name(v.ty) + " " + s + ";\n"
     if c.global_phase != 0.0:
-        out += "gphase(" + format_angle(c.global_phase) + ");\n"
+        out += "gphase(" + format_angle_literal(c.global_phase) + ");\n"
     var depth = 0
     var first_case = List[Bool]()  # one entry per open switch
     var unsigned_case = List[Bool]()

@@ -38,15 +38,16 @@ and QEC annotations become comments.
 """
 
 from qumo.ir.circuit import Circuit
-from qumo.ir.qasm import register_condition_value, format_angle
+from qumo.ir.qasm import register_condition_value, format_angle_literal
 from qumo.ir.gates import Op, op_name, op_num_params, op_arity, op_is_annotation, op_is_noise
 
 
 def qasm2_real(v: Float64) -> String:
     """Angle text that is a valid OpenQASM 2 expression: `pi/2`, `-3*pi/4`,
-    `2`, `0.3` or `1.0e-07`. (The spec's `real` needs a '.' before the exponent,
-    so `1e-07` becomes `1.0e-07`.)"""
-    var s = format_angle(v)
+    `2.0`, `0.3` or `1.0e-07`. (The spec's `real` needs a '.' before the exponent,
+    so `1e-07` becomes `1.0e-07`; a whole number is written `2.0`, as in OpenQASM 3,
+    because the QDK reads `2` as an int and does not cast it to an angle.)"""
+    var s = format_angle_literal(v)
     if s.find(".") < 0:
         var e = s.find("e")
         if e >= 0:
