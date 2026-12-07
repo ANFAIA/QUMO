@@ -174,7 +174,7 @@ The IR is self-contained: `qumo/ir` imports nothing from the simulators, the com
   grid, iSWAP grid, trapped ion, neutral atom, line, ring, torus, tree) and
   **none is a default**; `parse_target("grid:4x4/sc_cz")` gives one-line specs.
 * **Pipelines are text** (`"cancel,merge,fuse1q,route(sabre),basis,cancel"`),
-  parsed into pass IDs, executed with a `PassReport` per pass (ops / 2q / depth
+  parsed into pass IDs, executed with a `PassReport` per pass (ops / 2q / depth / 2q depth
   before and after, µs). Presets O0–O3 are just canonical strings.
 * **Passes**: identity removal (Qiskit's 1e-12 process-infidelity rule),
   commutation-aware inverse cancellation, rotation merging, commutation through

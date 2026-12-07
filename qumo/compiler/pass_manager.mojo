@@ -968,6 +968,8 @@ struct PassReport(Copyable, Writable):
     var twoq_after: Int
     var depth_before: Int
     var depth_after: Int
+    var depth2q_before: Int
+    var depth2q_after: Int
     var elapsed_us: Float64
     var note: String
 
@@ -975,6 +977,7 @@ struct PassReport(Copyable, Writable):
         return (String("{\"pass\":\"") + self.name + "\",\"gates\":[" + String(self.gates_before) + "," + String(self.gates_after)
                 + "],\"2q\":[" + String(self.twoq_before) + "," + String(self.twoq_after)
                 + "],\"depth\":[" + String(self.depth_before) + "," + String(self.depth_after)
+                + "],\"2q_depth\":[" + String(self.depth2q_before) + "," + String(self.depth2q_after)
                 + "],\"us\":" + fmt_num(self.elapsed_us, 1) + ",\"note\":\"" + self.note + "\"}")
 
     def write_to(self, mut w: Some[Writer]):
@@ -1459,15 +1462,21 @@ def _ai_route_portfolio(pre: Circuit, mut c: Circuit, target: Target, opts: Rout
     return tag + ": kept sabre"
 
 
-def _stats(c: Circuit, mut g: Int, mut t: Int, mut d: Int):
-    """Unitary gate count, 2q count and depth in one sweep (same values as
-    `num_unitary_gates`, `num_2q_gates`, `depth`)."""
+def _stats(c: Circuit, mut g: Int, mut t: Int, mut d: Int, mut d2: Int):
+    """Unitary gate count, 2q count, depth and 2-qubit depth in one sweep. The
+    first three are the values of `num_unitary_gates`, `num_2q_gates` and
+    `depth`. `d2` counts the layers of multi-qubit gates (CX layers, whatever
+    the native gate is): one-qubit gates add none, barriers synchronise as in
+    `depth`, and a 3-qubit gate is one layer."""
     var nq = c.num_qubits
     var level = List[Int](length=nq, fill=0)
     var lp = level.unsafe_ptr()
+    var level2 = List[Int](length=nq, fill=0)
+    var lp2 = level2.unsafe_ptr()
     g = 0
     t = 0
     d = 0
+    d2 = 0
     for i in range(len(c.ops)):
         var k = c.ops[i].kind
         if k == Op.BARRIER:
@@ -1476,6 +1485,11 @@ def _stats(c: Circuit, mut g: Int, mut t: Int, mut d: Int):
                 m = max(m, lp[unsafe_offset=q])
             for q in range(nq):
                 lp[unsafe_offset=q] = m
+            var m2 = 0
+            for q in range(nq):
+                m2 = max(m2, lp2[unsafe_offset=q])
+            for q in range(nq):
+                lp2[unsafe_offset=q] = m2
             continue
         if not op_is_unitary(k):
             continue
@@ -1495,6 +1509,10 @@ def _stats(c: Circuit, mut g: Int, mut t: Int, mut d: Int):
             lp[unsafe_offset=q0] = l
             lp[unsafe_offset=q1] = l
             d = max(d, l)
+            var l2 = max(lp2[unsafe_offset=q0], lp2[unsafe_offset=q1]) + 1
+            lp2[unsafe_offset=q0] = l2
+            lp2[unsafe_offset=q1] = l2
+            d2 = max(d2, l2)
         elif a == 3:
             var q1 = c.ops[i].q1
             var q2 = c.ops[i].q2
@@ -1503,7 +1521,13 @@ def _stats(c: Circuit, mut g: Int, mut t: Int, mut d: Int):
             lp[unsafe_offset=q1] = l
             lp[unsafe_offset=q2] = l
             d = max(d, l)
+            var l2 = max(max(lp2[unsafe_offset=q0], lp2[unsafe_offset=q1]), lp2[unsafe_offset=q2]) + 1
+            lp2[unsafe_offset=q0] = l2
+            lp2[unsafe_offset=q1] = l2
+            lp2[unsafe_offset=q2] = l2
+            d2 = max(d2, l2)
     _ = len(level)
+    _ = len(level2)
 
 
 def _run_list(passes: List[PassSpec], mut c: Circuit, target: Target, mut st: _State,
@@ -1513,7 +1537,8 @@ def _run_list(passes: List[PassSpec], mut c: Circuit, target: Target, mut st: _S
     var g0 = 0
     var t0 = 0
     var d0 = 0
-    _stats(c, g0, t0, d0)
+    var e0 = 0
+    _stats(c, g0, t0, d0, e0)
     for p in passes:
         var start = perf_counter_ns()
         var note: String
@@ -1527,6 +1552,7 @@ def _run_list(passes: List[PassSpec], mut c: Circuit, target: Target, mut st: _S
             var gb = g0
             var tb = t0
             var db = d0
+            var eb = e0
             while it < max_it:
                 for k in range(len(inner)):
                     var before = c.num_unitary_gates()
@@ -1542,11 +1568,13 @@ def _run_list(passes: List[PassSpec], mut c: Circuit, target: Target, mut st: _S
                 var ga = 0
                 var ta = 0
                 var da = 0
-                _stats(c, ga, ta, da)
+                var ea = 0
+                _stats(c, ga, ta, da, ea)
                 var improved = ta < tb or (ta == tb and ga < gb) or (ta == tb and ga == gb and da < db)
                 gb = ga
                 tb = ta
                 db = da
+                eb = ea
                 if not improved:
                     break
             note = String(it) + " iters:"
@@ -1554,21 +1582,24 @@ def _run_list(passes: List[PassSpec], mut c: Circuit, target: Target, mut st: _S
                 note += " " + pass_name(inner[k].id) + " " + String(deltas[k])
             note += _synth_totals_note(inner, totals0, st.synth_totals)
             var us = Float64(perf_counter_ns() - start) / 1000.0
-            reports.append(PassReport(String(p), g0, gb, t0, tb, d0, db, us, note))
+            reports.append(PassReport(String(p), g0, gb, t0, tb, d0, db, e0, eb, us, note))
             g0 = gb
             t0 = tb
             d0 = db
+            e0 = eb
             continue
         note = _apply(p, c, target, st)
         var us = Float64(perf_counter_ns() - start) / 1000.0
         var g1 = 0
         var t1 = 0
         var d1 = 0
-        _stats(c, g1, t1, d1)
-        reports.append(PassReport(String(p), g0, g1, t0, t1, d0, d1, us, note))
+        var e1 = 0
+        _stats(c, g1, t1, d1, e1)
+        reports.append(PassReport(String(p), g0, g1, t0, t1, d0, d1, e0, e1, us, note))
         g0 = g1
         t0 = t1
         d0 = d1
+        e0 = e1
 
 
 def _name_inexpressible_gate(err: String, circuit: Circuit, target: Target) raises -> Error:
