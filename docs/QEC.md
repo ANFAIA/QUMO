@@ -23,6 +23,7 @@ Run the tests / examples / benchmarks:
 .venv/bin/mojo run -I . tests/test_stabilizer.mojo      # tableau vs state vector
 .venv/bin/mojo run -I . tests/test_qec.mojo             # whole QEC stack
 .venv/bin/mojo run -I . tests/test_qec_sparse_blossom.mojo  # sparse blossom exactness suite
+.venv/bin/mojo run -I . tests/test_qec_gap.mojo               # complementary gap vs brute force
 .venv/bin/mojo run -I . examples/error_correction/qec_memory_experiment.mojo
 .venv/bin/mojo run -I . examples/noise_and_mitigation/qec_characterization.mojo
 .venv/bin/mojo run -I . examples/error_correction/qec_custom_decoder.mojo
@@ -42,6 +43,7 @@ bench/.venv/bin/python bench/bench_qec.py --part B --tp-shots 30000 --reps 5   #
 | Matching graph from DEM, log((1-p)/p) weights, virtual boundary node | PyMatching | `qumo/qec/decoders.mojo` |
 | Union-Find decoder with weighted growth + peeling | Delfosse–Nickerson; Huang–Newman–Brown | `UnionFindDecoder` |
 | Exact MWPM on the detector graph: graph fill regions, integer event queue, alternating trees, blossoms, compressed edges | Sparse blossom (Higgott & Gidney 2023, PyMatching 2) | `qumo/qec/sparse_blossom.mojo` |
+| Complementary gap of class-restricted matching (extra detector on the observable's edges) | Extra-detector construction as cited by Pandey arXiv:2611.35323 (Sec. 2; Gidney et al. arXiv:2312.04522, Meister et al. arXiv:2405.07433); the per-observable gap that rule B of Pandey is built from | `qumo/qec/gap.mojo` |
 | Dense exact MWPM (APSP table, Edmonds blossom) | PyMatching v0, van Rantwijk's mwmatching | `MwpmDecoder`, `BlossomMatcher` |
 | Decoder plug-in interface, batch decode | CUDA-Q QEC `decoder` API | `trait Decoder` |
 | Fused sample+decode, `max_errors` early stop, Wilson intervals, CSV/JSON tables | Sinter | `qumo/qec/experiments.mojo` |
@@ -98,7 +100,7 @@ Outputs: `DetectorSamples` (bit-packed detection events + observable flips,
   (NE, SE, NW, SW), Z checks in "Z" order (NE, NW, SE, SW): hook errors are
   perpendicular to the logical they could shorten, so the circuit distance
   equals d (`MatchingGraph.graphlike_distance()` checks this in the tests and
-  Stim's `shortest_graphlike_error` agrees).
+  Stim's `shortest_graphlike_error` agrees; `circuit_distance` (below) certifies it on the undecomposed model, hyperedges whole, for d = 3 and 5).
 * `NoiseParams(after_clifford_depolarization, before_measure_flip_probability,
   after_reset_flip_probability, before_round_data_depolarization)`;
   `NoiseParams.uniform(p)` = Stim/Sinter "uniform circuit noise".
@@ -176,6 +178,108 @@ detectors and observables the same way. Compare models with `compare_dem`, not b
 `to_text()` of gathered models: merging in a different order can change the last
 digit of a rate.
 
+### Exact circuit distance (`qumo.qec.distance`)
+
+```mojo
+from qumo.qec.distance import circuit_distance, verify_witness
+
+var dem = detector_error_model(cc.circuit, decompose=False)
+var r = circuit_distance(dem)            # max_weight=32, node_limit=50_000_000
+print(r)                                 # DistanceResult(status=exact, lower=5, upper=5, weight=5, nodes=2060362)
+```
+
+The circuit distance is the fewest error mechanisms whose detectors cancel and whose observables
+do not: min |F| over nonempty F with the XOR of the symptoms empty and the XOR of the observables
+nonzero. The symptoms are the full `dets` of each mechanism, so hyperedges (more than two
+detectors) stay whole. Probabilities are ignored, repeated ids inside one mechanism cancel, equal
+mechanisms are merged, and `^` pieces are checked to XOR to the symptom but otherwise not used.
+A decomposed model gives the same value, so `decompose=False` is the clearer choice.
+
+The method is Cheng, Guo and Pan, arXiv:2611.08247, SI Sec. 5.1: iterative deepening on the
+weight, roots anchored at the smallest column, branching on an unsatisfied detector, a covering
+bound computed in integer arithmetic, and a close at zero syndrome (Lemma 5.1). QUMO adds one
+restriction: only columns that flip an observable are used as anchors.
+
+`DistanceResult` has `status`, `lower`, `upper`, `exact`, `witness` (indices into `dem.errors`)
+and `nodes`:
+
+* `exact`: `lower == upper == len(witness)` is the distance. The witness is re-checked by
+  `verify_witness` before it is returned.
+* `budget`: `node_limit` ran out inside threshold `K`. `lower = K`, `upper = -1`, no witness. A
+  budget never yields an upper bound.
+* `above_max_weight`: no logical of weight up to `max_weight`; `lower = max_weight + 1`.
+* `no_logical`: no mechanism flips an observable; `lower = max_weight + 1`, no search.
+
+`lower` is always a proven bound: the thresholds always start at 1, so no caller claim is needed.
+
+Measured here (Mojo, one laptop run, `tests/test_qec_distance.mojo` and the example): the surface
+Z memory with rounds = d, p = 0.001, full DEM, takes 749 nodes and about 0.1 ms for d = 3 and
+2,060,362 nodes and about 240 ms for d = 5; the repetition code with d = 5 takes 560 nodes. The
+Python prototype in the review did not finish d = 7 within 80M nodes. Measured in Mojo: surface Z
+memory with d = 7, rounds = 7, p = 0.001, full DEM (5473 mechanisms), the default `node_limit` gives
+status `budget` with lower = 5 after 50,000,001 nodes, about 9.5 s, and no upper bound. So d = 7 is
+not certified by this minimal search; it needs the paper's sector reduction and rank DP.
+
+`MatchingGraph.graphlike_distance()` is a different quantity: the fewest edges of the decomposed
+matching graph whose XOR flips no detector and at least one observable (the shortest cycle, through
+the boundary or not, with odd parity on some observable). It counts graph edges, not mechanisms: a
+hyperedge counts as its decomposition pieces, parallel errors are one edge (with conflicting
+observables only one survives, `num_conflicts`), undecomposable hyperedges (`num_dropped`) and
+mechanisms without detectors (`num_undetectable`) are not in the graph. So it is neither an upper
+nor a lower bound on the circuit distance in general. Two hand models from
+`tests/test_qec.mojo`: `D0 D1 L0 ^ D2 D3`, `D2 D3`, `D0`, `D1` has graph-like distance 3 and
+circuit distance 4; `D0 L0 ^ D1 D2`, `D0 D1 D2` (the second is dropped) has no graph-like logical
+(-1) and circuit distance 2. On a model whose errors all have at most two detectors and no `^`
+pieces, on distinct detector pairs, with no undetectable mechanism, the two are equal. On the hook-safe surface schedule both
+give d.
+
+Until 2026-11-27 `graphlike_distance()` started its search only at the boundary when the boundary
+had an edge, and read observable 0 only. An odd cycle that avoids the boundary was missed (the
+model `D0`, `D0 D1 L0`, `D1 D2`, `D0 D2` gave 5 instead of 3) and a logical on another observable
+was not seen (`D0 L1`, `D0 D1`, `D1` gave -1 instead of 3). It now starts at every node (nodes
+already used as a start are skipped) and takes the minimum over observables. The surface (Z and X)
+and repetition values for d = 3, 5, 7 are unchanged (d). Cost: one breadth-first search per node
+and per observable that some edge flips, with pruning at the best value found; about 1 ms for the
+surface d = 7 graph (337 nodes) and 25 ms for d = 11 (1321 nodes) on one laptop run, against
+0.03 ms and 0.1 ms before.
+
+Not implemented: sector reduction, rank DP, time collapse, lifting, symmetry, and the dual ascent.
+
+### Magic-state factory error by fault enumeration (example)
+
+`examples/error_correction/magic_state_distillation_exact.mojo` computes the exact acceptance and
+output error of three small factories from Balada Gaggioli and Marecek, arXiv:2610.31115: 3 T to
+CS|++>, the 8-input CCZ cube factory, and the 9-input T factory of their Proposition 7. No library
+code is added; the example uses `Circuit`, `evolve` and `StateVector`.
+
+Noise model (the paper's): each input |T> = (|0> + e^{i pi/4}|1>)/sqrt(2) is replaced by Z|T> with
+probability p, independently; Cliffords, Pauli measurements and decoding are ideal. For every one of
+the 2^n fault patterns the example prepares the noisy inputs, projects onto the code by applying
+(I + g)/2 per stabilizer, and records the accepted weight a_e and the part h_e that is not the
+target. Weighting by p^|e| (1-p)^(n-|e|) and summing is the exact density-matrix result, and
+eps = sum w h / sum w a is the error conditional on acceptance.
+
+What it confirms (CHECK lines, all against the simulation):
+
+| Factory | Fault-free acceptance | eps(p) | Checked how |
+|---|---|---|---|
+| 3 T to CS | 1/2 | 3p(1-p) | exact, at four p |
+| 9-input T (Prop. 7) | 1/128 | N(p)/D(p), (27/2) p^2 + O(p^3) | acceptance D/256 and harmful weight N/256 at four p, harmful counts 36, 45, 90, 75, 76, 15, 6, 1 at weights 2 to 9 |
+| 8-input CCZ | 1/16 (single-code form), 1 (circuit form) | 28 p^2 + O(p^3) | odd weights rejected, all 28 weight-2 patterns harmful, p^2 coefficient 28 |
+
+The CCZ factory is built twice. The paper's single-code form (X on even and Y on odd cube
+vertices, Z on four faces; the rendered text gives no signs, and + is the choice with G_00 = 1/16)
+postselects every stabilizer outcome. The circuit form puts data a, b, c and a check qubit in |+>,
+applies T or T^dag on the eight parities u.(a,b,c) xor check (their phases sum to CCZ on the data
+and the identity on the check) and keeps the run when the check reads + in X. It accepts the
+fault-free run always, and is compared with CCZ|+++> built by a separate circuit. Both forms reject
+and harm the same patterns, so their eps(p) agree; the harmful counts are 28, 56 and 28 at
+weights 2, 4 and 6, and eps(0.001) = 2.806e-5.
+
+Not checked: the paper's optimality and lower-bound claims (from code searches), the 36- and
+48-input CCZ factories, and the 15-to-1 figure 35 p^3. The p_out = 35 p_in^3 used by
+`qumo.compiler.resources` is unchanged and is not tested by this example.
+
 ## Decoders (`qumo.qec.decoders`)
 
 ```mojo
@@ -187,7 +291,8 @@ trait Decoder(Copyable, Deinitable):
 * `MatchingGraph(dem)`: nodes = detectors + boundary; edges from graph-like
   errors and decomposition pieces, weight log((1−p)/p); undecomposed
   hyperedges are decomposed against existing edges or dropped (counted).
-  `graphlike_distance()` = fewest graph-like errors forming a logical.
+  `graphlike_distance()` = fewest graph edges forming a logical on any
+  observable (see "Exact circuit distance" for what it does and does not bound).
   DEM import (`parse_dem`) keeps Stim's `^` pieces; `graph_pieces`
   (`qumo/qec/decoders.mojo`) is the one rule for them, shared by
   `MatchingGraph`, `graphlike_dem` and the correlated decoder. A piece with no
@@ -428,6 +533,83 @@ a statistically clear margin; the upstream notes do not mention this. It costs a
 3 times the decoding time. Each thread gets its own weights, so a copy of this
 decoder copies the integer graph, while plain sparse blossom threads share it.
 
+## Complementary gap and post-selection (`qumo.qec.gap`)
+
+```mojo
+from qumo.qec.gap import GapDecoder, gap_dem, postselection_curve
+
+var gd = GapDecoder(dem, observable=0)   # dem from detector_error_model(circuit) (decompose=True)
+var r = gd.decode_gap(fired)             # GapResult(obs, w0, w1, gap, iw0, iw1)
+var L = postselection_curve(scores, fail, alphas)   # mean fail over the top alpha of scores
+```
+
+For a syndrome `s` and a logical observable `k`, `W_c` (c = 0, 1) is the smallest total weight
+of a set of matching-graph edges whose detectors XOR to `s` and which flips `k` an odd (c = 1) or
+even (c = 0) number of times. The matching decoder returns the class `argmin_c W_c`. The
+complementary gap `G = |W1 - W0|` (nats, weights log((1-p)/p)) says how much more likely the best
+correction of the chosen class is than the best of the other class. This is the per-observable gap
+that rule B of Pandey (arXiv:2611.35323) is built from. Rule B itself takes the minimum over the X
+and Z parts, `G = min(G_X, G_Z)`; this module computes one part, and a caller can form the minimum
+with two `GapDecoder`s (one per observable). QUMO has no code-capacity depolarizing model to run
+rule B on.
+
+Construction: one extra detector `D*` (id = `num_detectors`) is put on every
+matching-graph edge that flips `k`, and both `W_c` come from two exact sparse-blossom matchings on
+that graph, with `D*` forced to `c` (fired for c = 1, not fired for c = 0). The graph is the one the
+matching decoders use (`MatchingGraph(dem)`: merged parallel edges, decomposed hyperedges), with
+each boundary edge that flips `k` redirected to `D*`, so `min(W0, W1)` is the weight the plain
+decoder finds and the argmin is its class whenever the gap is not zero. It stays a matching problem
+only if every edge that flips `k` has one detector (a boundary edge): `gap_dem` refuses an edge
+between two detectors that flips `k` (QM-E742). It also refuses a model with parallel matching-graph
+edges that have different observable masks (QM-E742): `MatchingGraph` keeps only the likelier one,
+so the class-restricted weights would be wrong. QUMO's memory circuits with
+`detector_error_model(circuit, decompose=True)` satisfy both; their `decompose=False` models do
+not (surface Z, d = 3: 15 internal edges flip L0).
+
+Attribution: Pandey (arXiv:2611.35323, Sec. 2) obtains the class-restricted weights `W0`, `W1` by
+adding one detector node on the support of the logical operator, citing Gidney, Newman, Brooks and
+Jones, "Yoked surface codes", arXiv:2312.04522, and Meister, Pattison and Preskill, arXiv:2405.07433.
+Meister et al. describe the complementary gap as a previously formulated soft-output modification
+of MWPM.
+
+Units: the weights are sparse blossom's (2^24 levels). `iw0` and `iw1` are the integer class
+weights, and nats = `last_weight() / (2 * weight_scale())`, so `w0 = iw0 / (2 * weight_scale())`.
+`W_c` is exact for the discretised weights and within about `n_edges * 0.5 / weight_scale()` nats
+of the real-valued optimum.
+
+Conventions: on a tie (`W0 == W1` in integer units) the decision is class 0. A class with no edge
+set has `W_c = +inf` and integer weight `-1`; `gap` is then `+inf`. If both classes are impossible
+(a defect in a component without a boundary), the result has `obs = 0`, `W0 = W1 = +inf` and
+`gap = 0`. Undetectable mechanisms (no detector) are skipped, as the matching graph skips them.
+`GapDecoder` also implements the `Decoder` trait, so `decode_samples` runs it; its `decode`
+returns the chosen class's observable mask.
+
+`postselection_curve(scores, fail, alphas)` accepts the fraction `alpha` of shots with the highest
+score and returns the mean of `fail` over the accepted shots, for each alpha. Shots tied at the
+cut are accepted fractionally (the exact expectation over random tie-breaking). `fail` holds 0/1
+outcomes or failure probabilities in [0, 1]; scores may be `+inf`. Inputs that are empty, of
+unequal length, contain a NaN score or a failure outside [0, 1], or an alpha outside (0, 1] are
+refused (QM-E742).
+
+Verification: `tests/test_qec_gap.mojo` compares `W0` and `W1` with an enumeration of every edge
+subset on repetition codes (capacity d = 3, 5, 7; phenomenological d = 3 with 3 rounds) and 40
+random graphs, on every syndrome; it checks `min(W0, W1)` against sparse blossom and
+`MatchingOracle`, and the class against the decoder's prediction, on sampled shots of surface and
+repetition memories. `examples/error_correction/gap_postselection.mojo` checks the gap by
+enumeration (a d = 7 repetition code and a d = 3 X-noise surface model) and the post-selection
+curve against a threshold-count reference.
+
+Caveat from the paper: Pandey (arXiv:2611.35323, v1, not peer reviewed, no code) finds that for
+the rotated surface code under depolarizing code-capacity noise, ranking shots by this gap is far
+from the maximum-likelihood ranking (d = 11, p = 0.05, alpha = 0.5: ln(L_B / L_A) = 7.14 ± 0.18;
+the loss is in the ranking, not in the matching decision), and much smaller under independent X
+noise. QUMO does not reproduce these numbers: it has no depolarizing code-capacity model and no
+exact class posterior. The example compares the gap with the exact maximum-likelihood ranking only
+on a d = 3 X-noise model, where the two agree on every alpha it prints.
+
+Not implemented: a code-capacity depolarizing model and exact class posteriors (the paper's rule
+A), the correlated gap (rule B'), a joint gap over several observables.
+
 ## Sliding-window decoding (`qumo.qec.window`)
 
 `plan_windows(dem, rounds_of, window, step)` cuts a model into overlapping windows
@@ -516,6 +698,8 @@ struct NeuralDecoder(Decoder):
 | QM-E735 | Stim detector error model text could not be parsed (the message has the line), or a probability above 1 | Stim's format: `error(p) D0 D1 ^ D2 L0`, `detector`, `logical_observable`, `shift_detectors`, `repeat` |
 | QM-E736 | Invalid sliding-window setup: `step <= 0`, `window < step`, `(rounds - window) % step != 0` when `window < rounds`, no detector rounds, a decoder count that differs from the window count, or more than 63 observables | `0 < step <= window` and `(rounds - window) % step == 0`; `window >= rounds` is allowed and is the plain decoder |
 | QM-E737 | `missing_detectors` needs a Clifford circuit with at most 20000 measurements | bind parameters and remove non-Clifford gates |
+| QM-E740 | `circuit_distance`: `max_weight < 1`, `node_limit < 1`, more than 64 observables, a negative detector id, or `^` pieces that do not XOR to the symptom | use `max_weight >= 1` and `node_limit >= 1`; a spent budget is not an error (status `budget`) |
+| QM-E742 | Complementary gap: observable not in the model or flipped by no edge, an edge between two detectors that flips it, conflicting parallel edges (different observable masks), or bad `postselection_curve` input (empty, unequal lengths, NaN score, failure outside [0, 1], alpha outside (0, 1]) | build the DEM with `decompose=True`; `0 < alpha <= 1` |
 
 ## Benchmarks
 
@@ -667,3 +851,6 @@ d = 5/7 surface and repetition codes).
   mitigation, not by the circuit noise model.
 * Codes: repetition + rotated surface (Z/X memory). Color codes, lattice
   surgery, stability experiments are natural additions to `codes.mojo`.
+* The complementary gap (`qumo.qec.gap`) needs the observable on boundary edges only (an
+  internal edge that flips it is refused, QM-E742), and it runs two matchings per shot, about
+  twice the decoding time (not measured).
