@@ -600,6 +600,16 @@ def cmd_convert(a: CliArgs) raises -> CliOut:
     var r = call_tool("qumo_convert", w^)
     if r.is_error:
         return finish(a, r, "")
+    if a.get("to", "qasm3") == "qir":
+        # the tool's content text is the module: no second parse of its JSON, no copy
+        if a.has("output"):
+            _write_file(a.get("output", ""), r.text)
+            if a.json:
+                return _ok(_maybe_pretty(a.pretty, r.structured))
+            return CliOut(0, String(), String())
+        if a.json:
+            return _ok(_maybe_pretty(a.pretty, r.structured))
+        return CliOut(0, r^.take_text(), String())
     var v = parse_json(r.structured)
     var text: String
     if v.has("qasm"):
@@ -913,11 +923,12 @@ def command_table() -> List[Command]:
     draw.example("qumo draw " + _BELL + " --unicode")
     t.append(draw^)
 
-    var conv = Command("convert", "Re-emit canonical OpenQASM 3, portable OpenQASM 2, or circuit / program JSON", "<file.qasm|->", 1, cmd_convert)
-    conv.opt("to", "qasm3|qasm2|json", "output format (default qasm3)")
-    conv.opt("params", "JSON", "bind 'input float' parameters before converting (qasm2 needs them bound)")
+    var conv = Command("convert", "Re-emit canonical OpenQASM 3, portable OpenQASM 2, QIR (Base Profile, LLVM text), or circuit / program JSON", "<file.qasm|->", 1, cmd_convert)
+    conv.opt("to", "qasm3|qasm2|json|qir", "output format (default qasm3)")
+    conv.opt("params", "JSON", "bind 'input float' parameters before converting (qasm2 and qir need them bound)")
     conv.opt("output", "FILE", "write to FILE instead of stdout (short form: -o FILE)")
     conv.example("qumo convert " + _BELL + " --to qasm2 -o bell2.qasm")
+    conv.example("qumo convert " + _BELL + " --to qir -o bell.ll")
     t.append(conv^)
 
     var vq = Command("vqe", "Ground-state energy of a Pauli-sum Hamiltonian (hardware-efficient ansatz)", "\"<hamiltonian>\"", 1, cmd_vqe)

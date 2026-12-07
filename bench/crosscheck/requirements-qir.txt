@@ -1,0 +1,10 @@
+# Independent QIR tools for bench/crosscheck/qir.py (not needed to build or test QUMO):
+#   uv venv build/qir-venv
+#   uv pip install --python build/qir-venv -r bench/crosscheck/requirements-qir.txt
+#   build/qir-venv/bin/python bench/crosscheck/qir.py --qumo build/qumo
+# Pinned to the versions the cross-check was run with.
+pyqir==0.12.9
+qirrunner==0.9.7
+qdk==1.34.0
+scipy==1.18.1
+numpy==2.5.5

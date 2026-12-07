@@ -34,7 +34,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | `defcal`, QPY, C API, Rust internals, HUGR internals | Qiskit, Quantinuum | skipped: no neutral value, or vendor formats |
 | `FreeParameterExpression` math functions | Braket 1.119 | skipped: affine `Param` is deliberate, adjoint gradients rely on it |
 | OpenQASM 2 `^` as the power operator; `pi`, `tau`, `euler` rejected as declared names (QM-E522) | Qiskit 2.6.x fixes (expression domain errors, constant-name collisions); research-watch 2026-11-17 | done, `qumo/ir/qasm_parser.mojo`, regression tests in `tests/test_qasm_qiskit26.mojo`. Both were QUMO bugs the tests exposed |
-| QIR export | QDK, Qibo | deferred |
+| QIR export: QIR 1.0 Base Profile, LLVM text (`to_qir`, `qumo convert --to qir`, `qumo_convert` `to: "qir"`); Adaptive Profile, QIR 2.0 and a Python binding deferred | QDK 1.34, Qibo; [QIR spec 1.0](https://github.com/qir-alliance/qir-spec/tree/1.0/specification) | done, `qumo/ir/qir.mojo`, checked with pyqir 0.12.9, llvm-as 18, qir-runner 0.9.7 and QDK 1.34 (`bench/crosscheck/qir.py`) |
 
 ## Compiler
 
