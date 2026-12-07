@@ -30,7 +30,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | `while`, classical variables, CFG IR | Qiskit, Guppy; `cirq.While` exists only in 1.8.dev, unreleased (the latest Cirq release is 1.7.0) | done on the CPU, `qumo.ir.program`: regions on a tape with a derived CFG, a separate type from `Circuit`, [CONTROL_FLOW](CONTROL_FLOW.md). Hardware and GPU are deferred |
 | Text circuit drawer | Cirq, Qibo, PennyLane | done, `Circuit.draw()`, `qumo draw`, `qumo_draw`, `qumo_py.draw` |
 | Quantikz / LaTeX drawing | Cirq 1.7 | deferred |
-| Multi-qubit Pauli operators beyond 64 qubits | Qiskit `SparseObservable` | deferred, needed for Pauli propagation |
+| Multi-qubit Pauli operators beyond 64 qubits | Qiskit `SparseObservable` | deferred; still needed for Pauli propagation past 64 qubits (`propagate_pauli` stops there with QM-E435) |
 | `defcal`, QPY, C API, Rust internals, HUGR internals | Qiskit, Quantinuum | skipped: no neutral value, or vendor formats |
 | `FreeParameterExpression` math functions | Braket 1.119 | skipped: affine `Param` is deliberate, adjoint gradients rely on it |
 | OpenQASM 2 `^` as the power operator; `pi`, `tau`, `euler` rejected as declared names (QM-E522) | Qiskit 2.6.x fixes (expression domain errors, constant-name collisions); research-watch 2026-11-17 | done, `qumo/ir/qasm_parser.mojo`, regression tests in `tests/test_qasm_qiskit26.mojo`. Both were QUMO bugs the tests exposed |
@@ -67,7 +67,8 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | M3 | `mthree` 3.0 | done, `mitigate_counts_m3`, matches to 5e-9 |
 | Density matrix, Kraus channels | QDK 1.28, CUDA-Q, Cirq, Aer | done, `qumo.sim.density`, `qumo.ir.kraus` |
 | Stabilizer branching | QDK 1.32 | done, `qumo.sim.branching`, with a measurement that never grows the list |
-| Pauli propagation, OBP | cuPauliProp, pauli-prop, addon-obp | deferred |
+| Pauli propagation | PauliPropagation.jl, Rudolph et al., arXiv:2505.21606; cuPauliProp, pauli-prop | done for <= 64 qubits, `qumo.sim.pauli_prop` (`propagate_pauli`), [SIMULATION](SIMULATION.md); example `examples/simulation/pauli_propagation.mojo` reproduces the package's README value. Coefficient and weight truncation with a worst-case error bound (sum of dropped \|c\|), hard term cap, exact Pauli noise; no frequency/path truncation, Monte Carlo or threading. The prerequisite of the row above (Paulis wider than 64 qubits) is not removed: circuits past 64 qubits are refused |
+| OBP (operator backpropagation) | addon-obp | deferred |
 | MPS | CUDA-Q, qibotn, Aer | done, noiseless: `qumo.sim.mps` (Vidal, quant-ph/0301063) over `qumo.core.svd`; reports its truncation error bound; not in automatic dispatch; no noise, mid-circuit measurement or GPU |
 | Twirling, template programs, Samplomatic model | Qiskit | deferred |
 | PEC, PEA, Pauli-Lindblad learning | Qiskit | deferred |
@@ -77,6 +78,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | Lindblad dynamics | CUDA-Q | deferred |
 | Extended stabilizer, TDVP, DMRG | Aer, cuDensityMat | skipped: wait for MPS |
 | FT cost of arbitrary rotations | PennyLane estimator | have (`SynthesisModel` in `qumo.compiler.resources`, commit 5a965fa) |
+| Adaptive stopping with an empirical-Bernstein confidence sequence (`EBConfidenceSequence`, `adaptive_expectation`) | Hart and Cirstoiu, arXiv:2612.06471; research-watch 2026-12-07 | done for one-setting observables, absolute accuracy, `qumo.sim.cseq`, [SIMULATION](SIMULATION.md#10-adaptive-stopping-with-confidence-sequences); relative accuracy and multi-group energies deferred |
 
 ## QEC and FT
 
@@ -86,7 +88,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | Stim text import, `PAULI_CHANNEL_2`, `E`, `MPP` | Stim, QDK-Stim | done, `from_stim`, [QEC](QEC.md) |
 | DEM parser, DEM sampler | cudaq-qec 0.7, cuStabilizer 0.3 | done, `parse_dem`, `sample_dem` |
 | Exact DEM comparison (`gather_dem`, `compare_dem`) | DEMVal, Luo and Suzuki, arXiv:2611.20501; research-watch 2026-11-22 | done, `qumo.qec.dem_compare`, [QEC](QEC.md); example `examples/error_correction/dem_exact_comparison.mojo`. Oracle only: no injection reference, no label alignment |
-| Exact circuit distance of a DEM (`circuit_distance`) | Cheng, Guo and Pan, arXiv:2611.08247 (SI Sec. 5.1); research-watch 2026-11-27 | done, `qumo.qec.distance`, [QEC](QEC.md); example `examples/error_correction/circuit_distance_exact.mojo`. Weight-bounded search only: no sector reduction, rank DP or time collapse, so d <= 5 on full surface-code DEMs; tropidist not compared |
+| Exact circuit distance of a DEM (`circuit_distance`) | Cheng, Guo and Pan, arXiv:2611.08247 (SI Sec. 5.1); research-watch 2026-11-27 | done, `qumo.qec.distance`, [QEC](QEC.md); example `examples/error_correction/circuit_distance_exact.mojo`. Weight-bounded search, plus row projection onto detector sectors (exact odd-closed-walk solve when graph-like) and lifting with a replayed witness (`circuit_distance_reduced`): surface-code memories certified to d = 15. No rank DP, time collapse or completion tables; tropidist not compared |
 | Complementary-gap soft output of matching (`GapDecoder`, `gap_dem`, `postselection_curve`) | Pandey, arXiv:2611.35323 (per-observable gap of rule B; extra-detector construction as cited there from Gidney et al., arXiv:2312.04522, and Meister et al., arXiv:2405.07433); research-watch 2026-11-30 | done, `qumo.qec.gap`, [QEC](QEC.md); example `examples/error_correction/gap_postselection.mojo`. Gap and post-selection curve only: no code-capacity depolarizing model, no exact class posterior, no correlated gap, so the paper's d = 11 comparison is not reproduced |
 | `missing_detectors`, `count_determined_measurements` | Stim 1.16 | done, `qumo.qec.lint`, matches Stim |
 | Sliding-window decoder | cudaq-qec 0.5 | done, `SlidingWindowDecoder[D]` |
@@ -120,6 +122,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | Suzuki orders above 2 | PennyLane, CUDA-Q Algorithms | done, `trotter(order=4, 6, ...)` |
 | Optimised order-8 product formula, 21 Strang steps | Maležič and Ostmeyer, arXiv:2611.27896 (Table 3); research-watch 2026-11-27 | done, `trotter(order=8, scheme="mo8_q21")`, `mo8_q21_weights`, [ALGORITHMS](ALGORITHMS.md); example `examples/chemistry_and_physics/trotter_order8_cost.mojo`. Opt-in: Suzuki order 4 is cheaper at loose targets (1e-1, 1e-2) in the measured case (XZ chain, t = 10); where it loses depends on t. The 30-step generic scheme (Table 4) is deferred: it is not a list of Strang weights |
 | Complex-parameter single and double excitations (polar construction) | Harada et al., arXiv:2612.03554 (Eqs. 15, 17); research-watch 2026-12-07 | done, `append_single_excitation_complex`, `append_double_excitation_complex`, [ALGORITHMS](ALGORITHMS.md); example `examples/chemistry_and_physics/complex_ucc_excitations.mojo` |
+| First-order Trotter error: rigorous bound and leading-order estimate (`trotter_error`) | Dion and D'Anjou, arXiv:2611.33438 (eq. 6, 16, 19-20; eq. 6 is Childs et al., PRX 11, 011020); research-watch 2026-11-27 | done, `qumo.algorithms.trotter_error`, [ALGORITHMS](ALGORITHMS.md); example `examples/chemistry_and_physics/trotter_error_bound.mojo`. Order 1 only: the paper's eq. 7 (second-order bound) is exceeded in tests as printed, and eq. 18 could not be reproduced; the estimate is labelled as not a bound |
 | Arithmetic, QROM | QDK 1.25-1.31, PennyLane | deferred |
 | LCU, qubitization, QSVT | CUDA-Q Algorithms, PennyLane, Qibo | deferred |
 | Classical shadows, tomography | Qibo 0.3.6 | deferred |
