@@ -73,13 +73,13 @@ Every example below is run and verified by `bench/.venv/bin/python examples/run_
 | [`foundations/`](foundations/) | 17 | Amazon Braket, Cirq (Google), Classiq, QUMO, Qiskit (IBM), TKET (Quantinuum) | 17 / 0 |
 | [`algorithms/`](algorithms/) | 31 | Cirq (Google), Classiq, Q# / Azure Quantum, QUMO, Qibo, Qiskit (IBM), TKET (Quantinuum) | 31 / 0 |
 | [`optimization/`](optimization/) | 10 | CUDA-Q (NVIDIA), Classiq, QUMO, Qiskit (IBM) | 10 / 0 |
-| [`chemistry_and_physics/`](chemistry_and_physics/) | 18 | CUDA-Q (NVIDIA), Cirq (Google), Classiq, QUMO, Qibo, Qiskit (IBM), TKET (Quantinuum) | 17 / 1 |
+| [`chemistry_and_physics/`](chemistry_and_physics/) | 19 | CUDA-Q (NVIDIA), Cirq (Google), Classiq, QUMO, Qibo, Qiskit (IBM), TKET (Quantinuum) | 18 / 1 |
 | [`qml/`](qml/) | 14 | PennyLane (Xanadu), QUMO, Qibo | 14 / 0 |
 | [`error_correction/`](error_correction/) | 7 | Cirq (Google), QUMO | 7 / 0 |
 | [`ft/`](ft/) | 8 | Guppy FT (Quantinuum), QUMO | 7 / 1 |
 | [`noise_and_mitigation/`](noise_and_mitigation/) | 9 | Amazon Braket, CUDA-Q (NVIDIA), Cirq (Google), Classiq, QUMO, Qiskit (IBM) | 8 / 1 |
 | [`compilation/`](compilation/) | 7 | Q# / Azure Quantum, QUMO, Qiskit (IBM), TKET (Quantinuum) | 7 / 0 |
-| [`simulation/`](simulation/) | 6 | Amazon Braket, CUDA-Q (NVIDIA), Q# / Azure Quantum, QUMO | 5 / 1 |
+| [`simulation/`](simulation/) | 7 | Amazon Braket, CUDA-Q (NVIDIA), Q# / Azure Quantum, QUMO | 6 / 1 |
 | [`control_flow/`](control_flow/) | 2 | QUMO | 2 / 0 |
 | [`heterogeneous/`](heterogeneous/) | 7 | QUMO | 7 / 0 |
 
