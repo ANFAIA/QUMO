@@ -75,13 +75,13 @@ Every example below is run and verified by `bench/.venv/bin/python examples/run_
 | [`optimization/`](optimization/) | 10 | CUDA-Q (NVIDIA), Classiq, QUMO, Qiskit (IBM) | 10 / 0 |
 | [`chemistry_and_physics/`](chemistry_and_physics/) | 19 | CUDA-Q (NVIDIA), Cirq (Google), Classiq, QUMO, Qibo, Qiskit (IBM), TKET (Quantinuum) | 18 / 1 |
 | [`qml/`](qml/) | 14 | PennyLane (Xanadu), QUMO, Qibo | 14 / 0 |
-| [`error_correction/`](error_correction/) | 6 | Cirq (Google), QUMO | 6 / 0 |
+| [`error_correction/`](error_correction/) | 7 | Cirq (Google), QUMO | 7 / 0 |
 | [`ft/`](ft/) | 8 | Guppy FT (Quantinuum), QUMO | 7 / 1 |
 | [`noise_and_mitigation/`](noise_and_mitigation/) | 8 | Amazon Braket, CUDA-Q (NVIDIA), Cirq (Google), Classiq, QUMO, Qiskit (IBM) | 7 / 1 |
 | [`compilation/`](compilation/) | 7 | Q# / Azure Quantum, QUMO, Qiskit (IBM), TKET (Quantinuum) | 7 / 0 |
-| [`simulation/`](simulation/) | 4 | Amazon Braket, CUDA-Q (NVIDIA), Q# / Azure Quantum | 3 / 1 |
+| [`simulation/`](simulation/) | 6 | Amazon Braket, CUDA-Q (NVIDIA), Q# / Azure Quantum, QUMO | 5 / 1 |
 | [`control_flow/`](control_flow/) | 2 | QUMO | 2 / 0 |
-| [`heterogeneous/`](heterogeneous/) | 6 | QUMO | 6 / 0 |
+| [`heterogeneous/`](heterogeneous/) | 7 | QUMO | 7 / 0 |
 
 Every example with its origin, its original and what it reproduces: [`CATALOG.md`](CATALOG.md).
 
