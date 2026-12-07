@@ -84,7 +84,7 @@ is a JSON catalog. Every pass is declared once, in `pass_decl` (its name,
 aliases, description and arguments); the argument check, the hints of QM-E602
 and the values a pass reads all come from that table, and so does
 [PASSES.md](PASSES.md), the generated reference of every name, alias and
-argument with its values and default. Each pass yields a `PassReport` (gates / 2q / depth before
+argument with its values and default. Each pass yields a `PassReport` (gates / 2q / depth / 2q depth before
 and after, wall time in µs, note); `CompileResult.to_json()` is the
 machine-readable summary.
 
