@@ -27,7 +27,7 @@ What each instruction does to a Pauli string P (coefficient c):
 * Barriers, ticks, detectors, observables: skipped. Terminal measurements are
   ignored, as `expectation()` does: the value is that of the state before them.
 
-Refused with QM-E430: more than 64 qubits, classically conditioned gates,
+Refused with QM-E435: more than 64 qubits, classically conditioned gates,
 resets, mid-circuit measurements (a gate or noise on a measured qubit),
 Kraus channels, PAULI_CHANNEL_2 and correlated errors (E / ELSE).
 
@@ -36,7 +36,7 @@ Truncation (`PropagationOptions`), applied after every instruction:
 acting on more qubits than it. Both are off by default; with both off nothing is
 dropped except strings whose coefficient is exactly 0.0, and the result is exact
 up to floating-point rounding. `max_terms` is a hard cap, not a truncation: when
-more strings than that survive an instruction, the run stops with QM-E431. A
+more strings than that survive an instruction, the run stops with QM-E436. A
 rotation can double the list before it is truncated: with n strings held, the
 peak is the 2n strings (24 bytes each), a buffer of the n new ones and a hash
 index of 4n to 8n slots (8 bytes each), at most about 140 bytes per string of
@@ -78,7 +78,7 @@ struct PropagationOptions(ImplicitlyCopyable):
 
     var min_abs_coeff: Float64  # drop |c| < this; 0 = off
     var max_weight: Int  # drop weight > this; -1 = off
-    var max_terms: Int  # hard cap: QM-E431 above it
+    var max_terms: Int  # hard cap: QM-E436 above it
 
     def __init__(out self, min_abs_coeff: Float64 = 0.0, max_weight: Int = -1, max_terms: Int = PP_DEFAULT_MAX_TERMS):
         self.min_abs_coeff = min_abs_coeff
@@ -226,7 +226,7 @@ def _steps(g: Instruction, params: List[Float64], index: Int) raises -> List[_St
 
 
 def _unsupported(g: Instruction, index: Int, why: String) -> Error:
-    return Error("QM-E430: Pauli propagation cannot take instruction #" + String(index) + " '" + op_name(g.kind) + "': " + why + ". Hint: it takes unitary gates, terminal measurements and X/Y/Z_ERROR, PAULI_CHANNEL_1, DEPOLARIZE1/2 noise on up to 64 qubits; use density_evolve() or sample() for the rest.")
+    return Error("QM-E435: Pauli propagation cannot take instruction #" + String(index) + " '" + op_name(g.kind) + "': " + why + ". Hint: it takes unitary gates, terminal measurements and X/Y/Z_ERROR, PAULI_CHANNEL_1, DEPOLARIZE1/2 noise on up to 64 qubits; use density_evolve() or sample() for the rest.")
 
 
 # ----------------------------------------------------------------------------
@@ -357,7 +357,7 @@ def _apply_clifford(mut t: _Terms, kind: Int, a: Int, b: Int) raises:
         var zb = 0
         var k = 0
         if not clifford_heisenberg(kind, idx, xa, za, xb, zb, k):
-            raise Error("QM-E430: Pauli propagation has no Clifford table entry for '" + op_name(kind) + "'. Hint: report it; the decomposition named a gate the table does not hold.")
+            raise Error("QM-E435: Pauli propagation has no Clifford table entry for '" + op_name(kind) + "'. Hint: report it; the decomposition named a gate the table does not hold.")
         iu[idx] = xa | (xb << 1)
         iv[idx] = za | (zb << 1)
         ik[idx] = k
@@ -476,7 +476,7 @@ def _compact(mut t: _Terms, opts: PropagationOptions, mut res: PropagationResult
 def _check_circuit(c: Circuit) raises:
     """Refuse what Pauli propagation does not take, before any work."""
     if c.num_qubits > PP_MAX_QUBITS:
-        raise Error("QM-E430: Pauli propagation takes at most " + String(PP_MAX_QUBITS) + " qubits; the circuit has " + String(c.num_qubits) + ". Hint: Pauli strings are bit-packed into 64 qubits; use the stabilizer simulator for wider Clifford circuits.")
+        raise Error("QM-E435: Pauli propagation takes at most " + String(PP_MAX_QUBITS) + " qubits; the circuit has " + String(c.num_qubits) + ". Hint: Pauli strings are bit-packed into 64 qubits; use the stabilizer simulator for wider Clifford circuits.")
     var measured = List[Bool](length=c.num_qubits, fill=False)
     for i in range(len(c.ops)):
         ref g = c.ops[i]
@@ -517,7 +517,7 @@ def propagate_pauli(
     check_finite_values(params)
     _check_circuit(circuit)
     if options.max_terms < 1:
-        raise Error("QM-E431: max_terms = " + String(options.max_terms) + " leaves no room for the observable. Hint: pass max_terms >= 1 (the default is 2^22).")
+        raise Error("QM-E436: max_terms = " + String(options.max_terms) + " leaves no room for the observable. Hint: pass max_terms >= 1 (the default is 2^22).")
     if observable.num_qubits() > circuit.num_qubits:
         raise Error("QM-E405: the observable acts on qubit " + String(observable.num_qubits() - 1) + " but the circuit has " + String(circuit.num_qubits) + " qubits. Hint: Pauli indices are 0-based; widen the circuit or fix the observable.")
     var t = _Terms()
@@ -551,7 +551,7 @@ def propagate_pauli(
                     _apply_clifford(t, s.kind, s.a, s.b)
                 _compact(t, options, res)
                 if len(t) > options.max_terms:
-                    raise Error("QM-E431: Pauli propagation holds " + String(len(t)) + " Pauli strings after instruction #" + String(i) + " '" + op_name(k) + "', above max_terms = " + String(options.max_terms) + ". Hint: truncate (min_abs_coeff, max_weight) and read the reported error bound, or raise max_terms if memory allows (up to about 140 bytes per string of max_terms at the peak).")
+                    raise Error("QM-E436: Pauli propagation holds " + String(len(t)) + " Pauli strings after instruction #" + String(i) + " '" + op_name(k) + "', above max_terms = " + String(options.max_terms) + ". Hint: truncate (min_abs_coeff, max_weight) and read the reported error bound, or raise max_terms if memory allows (up to about 140 bytes per string of max_terms at the peak).")
                 j -= 1
         elif op_is_noise(k):
             _apply_noise(t, g, params, i)

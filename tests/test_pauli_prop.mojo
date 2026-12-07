@@ -287,30 +287,30 @@ def _z(label: String) raises -> PauliSum:
 
 
 def test_refusals() raises:
-    assert_true(_err(Circuit(65), _z("Z")).startswith("QM-E430"))
+    assert_true(_err(Circuit(65), _z("Z")).startswith("QM-E435"))
 
     var rs = Circuit(2)
     rs.reset(0)
-    assert_true(_err(rs, _z("Z")).startswith("QM-E430"))
+    assert_true(_err(rs, _z("Z")).startswith("QM-E435"))
 
     var mid = Circuit(2, 1)
     mid.measure(0, 0)
     mid.h(0)
-    assert_true(_err(mid, _z("Z")).startswith("QM-E430"))
+    assert_true(_err(mid, _z("Z")).startswith("QM-E435"))
 
     var cond = Circuit(2, 1)
     cond.x(0)
     cond.c_if(0, 1)
-    assert_true(_err(cond, _z("Z")).startswith("QM-E430"))
+    assert_true(_err(cond, _z("Z")).startswith("QM-E435"))
 
     var pc2 = Circuit(2)
     pc2.pauli_channel_2(List[Float64](length=15, fill=0.01), 0, 1)
-    assert_true(_err(pc2, _z("ZZ")).startswith("QM-E430"))
+    assert_true(_err(pc2, _z("ZZ")).startswith("QM-E435"))
 
     var cap = Circuit(8)
     for q in range(8):
         cap.rx(0.3, q)
-    assert_true(_err(cap, _z("ZZZZZZZZ"), PropagationOptions(max_terms=50)).startswith("QM-E431"))
+    assert_true(_err(cap, _z("ZZZZZZZZ"), PropagationOptions(max_terms=50)).startswith("QM-E436"))
 
     assert_true(_err(Circuit(2), _z("ZII")).startswith("QM-E405"))
 

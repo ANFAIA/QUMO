@@ -460,7 +460,7 @@ Rudolph et al., [arXiv:2505.21606](https://arxiv.org/abs/2505.21606) (PauliPropa
 |---|---|
 | `min_abs_coeff` (default 0, off) | drop strings with \|c\| below it after every gate |
 | `max_weight` (default -1, off) | drop strings on more qubits than it after every gate |
-| `max_terms` (default 2^22) | hard cap: QM-E431 when more strings survive a gate; memory peaks at about 140 bytes per string of the cap (600 MB at the default) |
+| `max_terms` (default 2^22) | hard cap: QM-E436 when more strings survive a gate; memory peaks at about 140 bytes per string of the cap (600 MB at the default) |
 
 The result holds `expectation`, the propagated operator (`observable`),
 `discarded_terms` and `discarded_abs_sum`, the sum of |c| over every dropped
@@ -484,7 +484,7 @@ min_abs_coeff 1e-4) gives 0.1545967282414, the README's 0.154596728241, in 0.01 
 Limits: at most 64 qubits (one 64-bit word per X and Z part); initial state
 |0^n> only (prepend X gates for another basis state, or evaluate the returned
 operator in any state); no resets, mid-circuit measurements, classical conditions,
-Kraus channels, PAULI_CHANNEL_2 or correlated errors (QM-E430; terminal
+Kraus channels, PAULI_CHANNEL_2 or correlated errors (QM-E435; terminal
 measurements are ignored, as `expectation()` does). Single-threaded; strings are
 merged with a hash index rebuilt at every rotation. No frequency or path
 truncation, no Monte Carlo, no OBP.
@@ -530,7 +530,7 @@ the MCP tools measure all qubits instead and add the note QM-W004.
   shared-memory tile scheduler (`qumo/gpu/tiles.mojo`, docs/GPU.md).
 
 * Pauli propagation (`propagate_pauli`) stops at 64 qubits and at `max_terms`
-  strings (QM-E430, QM-E431); its truncation error bound is worst case and can
+  strings (QM-E435, QM-E436); its truncation error bound is worst case and can
   exceed the range of the observable on deep circuits.
 * The density matrix has no selective measurement; the state-vector path covers
   feed-forward. `sample_density` refuses mid-circuit measurements.
