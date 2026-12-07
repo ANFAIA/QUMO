@@ -229,6 +229,31 @@ Fix: Pass a finite offset and a standard deviation >= 0, e.g. gaussian_angle_per
 **evolve()/expectation() (CPU and GPU) cannot take a circuit with a reset, a noise channel or a mid-circuit measurement: a pure state would silently drop it.**  
 Fix: Use sample() (trajectories) or the density-matrix simulator; terminal measurements are fine.
 
+### QM-E430
+
+**The complex SVD (qumo.core.svd) refused its input: a negative dimension, a matrix over its cap (min(m, n) <= 1024 and m * n <= 2^22; a CMatrix holds at most 2^28 entries), or a NaN or infinite entry.**  
+Fix: Pass a finite matrix within the cap; for an MPS, lower max_bond.
+
+### QM-E431
+
+**The one-sided Jacobi SVD did not converge within its sweep limit (60).**  
+Fix: Report the matrix; check it for entries spanning more than about 300 orders of magnitude.
+
+### QM-E432
+
+**The matrix product state simulator (qumo.sim.mps) cannot run this circuit: a measurement followed by more gates on the measured qubit, a reset, a noise channel or a classically conditioned gate. Terminal measurements are ignored.**  
+Fix: Use sample() (trajectories) or the density-matrix simulator for these circuits.
+
+### QM-E433
+
+**Invalid MPS options or size: num_qubits outside [1, 4096], max_bond outside [1, 512], cutoff outside [0, 1), tensors that could exceed 4 GiB, shots outside [1, 10^7], or more than 2^27 sampled bits (shots x num_qubits) in one sample call.**  
+Fix: Lower max_bond or the number of qubits; cutoff is relative to the largest singular value of a split.
+
+### QM-E434
+
+**An MPS query or gate got an invalid argument: a qubit outside the state, the same qubit twice, a bit list or Pauli label of the wrong length or with a bad character, a basis index out of range, or a state truncated to zero norm.**  
+Fix: Pass one bit (0/1) or one Pauli (I/X/Y/Z, label leftmost = qubit n-1) per qubit, and distinct qubits 0 .. n-1.
+
 ### QM-E408
 
 **Invalid cache-block size for execute_plan_reordered (need 1 <= nb <= num_qubits).**  
@@ -874,6 +899,11 @@ Fix: Use max_weight >= 1 and node_limit >= 1; running out of node_limit is not a
 
 **A detector sector given to circuit_distance_with_sectors or projected_distance is empty or names a detector id the model does not have (neither below num_detectors nor up to the largest id a mechanism names).**  
 Fix: Pass nonempty lists of valid detector ids, or let circuit_distance_reduced choose them with detector_sectors(dem).
+
+### QM-E742
+
+**Complementary gap: the observable is not in the model or no matching-graph edge flips it, an edge between two detectors flips it, or the model has conflicting parallel edges, or postselection_curve got no shots, lists of unequal length, a NaN score, a failure value outside [0, 1] or an acceptance fraction outside (0, 1].**  
+Fix: Build the model with decompose=True so the observable is flipped only by boundary edges; pass one failure value in [0, 1] per score and 0 < alpha <= 1.
 
 ### QM-E730
 

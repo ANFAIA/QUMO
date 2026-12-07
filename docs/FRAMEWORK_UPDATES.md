@@ -68,7 +68,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | Density matrix, Kraus channels | QDK 1.28, CUDA-Q, Cirq, Aer | done, `qumo.sim.density`, `qumo.ir.kraus` |
 | Stabilizer branching | QDK 1.32 | done, `qumo.sim.branching`, with a measurement that never grows the list |
 | Pauli propagation, OBP | cuPauliProp, pauli-prop, addon-obp | deferred |
-| MPS | CUDA-Q, qibotn, Aer | deferred: needs a complex SVD |
+| MPS | CUDA-Q, qibotn, Aer | done, noiseless: `qumo.sim.mps` (Vidal, quant-ph/0301063) over `qumo.core.svd`; reports its truncation error bound; not in automatic dispatch; no noise, mid-circuit measurement or GPU |
 | Twirling, template programs, Samplomatic model | Qiskit | deferred |
 | PEC, PEA, Pauli-Lindblad learning | Qiskit | deferred |
 | Native Pauli rotation kernel | Lightning 0.45 | deferred |
@@ -87,6 +87,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | DEM parser, DEM sampler | cudaq-qec 0.7, cuStabilizer 0.3 | done, `parse_dem`, `sample_dem` |
 | Exact DEM comparison (`gather_dem`, `compare_dem`) | DEMVal, Luo and Suzuki, arXiv:2611.20501; research-watch 2026-11-22 | done, `qumo.qec.dem_compare`, [QEC](QEC.md); example `examples/error_correction/dem_exact_comparison.mojo`. Oracle only: no injection reference, no label alignment |
 | Exact circuit distance of a DEM (`circuit_distance`) | Cheng, Guo and Pan, arXiv:2611.08247 (SI Sec. 5.1); research-watch 2026-11-27 | done, `qumo.qec.distance`, [QEC](QEC.md); example `examples/error_correction/circuit_distance_exact.mojo`. Weight-bounded search, plus row projection onto detector sectors (exact odd-closed-walk solve when graph-like) and lifting with a replayed witness (`circuit_distance_reduced`): surface-code memories certified to d = 15. No rank DP, time collapse or completion tables; tropidist not compared |
+| Complementary-gap soft output of matching (`GapDecoder`, `gap_dem`, `postselection_curve`) | Pandey, arXiv:2611.35323 (per-observable gap of rule B; extra-detector construction as cited there from Gidney et al., arXiv:2312.04522, and Meister et al., arXiv:2405.07433); research-watch 2026-11-30 | done, `qumo.qec.gap`, [QEC](QEC.md); example `examples/error_correction/gap_postselection.mojo`. Gap and post-selection curve only: no code-capacity depolarizing model, no exact class posterior, no correlated gap, so the paper's d = 11 comparison is not reproduced |
 | `missing_detectors`, `count_determined_measurements` | Stim 1.16 | done, `qumo.qec.lint`, matches Stim |
 | Sliding-window decoder | cudaq-qec 0.5 | done, `SlidingWindowDecoder[D]` |
 | `reichardt` QEC style | guppyft 0.5 | done; not compared with guppyft on Selene |
