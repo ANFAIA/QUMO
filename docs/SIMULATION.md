@@ -622,3 +622,21 @@ Apple M5 (one run each, `mps_evolve`, default cutoff): a 1000-qubit GHZ chain in
 
 **Not done.** Noise, mid-circuit measurement and feed-forward; a layout that follows the swaps
 instead of undoing them; time evolution (TDVP) and DMRG; GPU; parallel SVDs.
+
+## 10. Adaptive stopping with confidence sequences
+
+`qumo.sim.cseq` implements the empirical-Bernstein confidence sequence used by Hart and Cirstoiu
+([arXiv:2612.06471](https://arxiv.org/abs/2612.06471), Eq. 9, from Waudby-Smith et al. Theorem 2). For i.i.d.
+samples in [0, 1] the interval C_t contains the mean for every t at once with probability at least 1 - delta, so a
+run may stop at a data-dependent time. `EBConfidenceSequence(eps, delta, c=0.5)` uses the plug-in
+lambda_t = min(c, eps / (eps + V_{t-1})) of Eq. 20 and reports the running intersection; `reached()` is the stopping
+rule |C_t| <= 2 eps. `adaptive_expectation(run, circuit, h, eps, delta)` measures an observable whose terms commute
+qubit-wise (one setting) through the caller's sampler, maps the per-shot value to [0, 1] with its range
+2 sum |c_k| and stops when the interval is 2 eps wide; it returns the midpoint, the interval and the shots used.
+`hoeffding_shots(eps, delta, R)` is the fixed plan of Eq. 4.
+
+What the guarantee covers: |value - <h>| <= eps with probability >= 1 - delta, when the shots are i.i.d. If
+`max_shots` runs out first, `stopped` is false and the interval is valid but wider. Not implemented: the relative
+accuracy plug-in, the Hoeffding/Bernstein mixture rule and energies over several measurement settings (split delta
+yourself with a union bound). Example: `examples/noise_and_mitigation/adaptive_stopping.mojo`.
+
