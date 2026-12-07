@@ -832,6 +832,40 @@ def append_double_excitation(mut c: Circuit, theta: Param, p: Int, q: Int, r: In
         append_pauli_rotation(c, x, z, theta * (signs[k] / 4.0))
 
 
+def append_single_excitation_complex(mut c: Circuit, theta: Param, phi: Param, p: Int, q: Int) raises:
+    """exp(tau a+_q a_p - conj(tau) a+_p a_q), tau = theta e^{i phi}, under Jordan-Wigner, p < q.
+
+    Polar construction of Harada et al., arXiv:2612.03554 (Eq. 15): with
+    N = n_q (the creation orbital), [N, A] = A, so the gate equals
+    e^{i phi n_q} U(theta) e^{-i phi n_q}, U(theta) = `append_single_excitation`.
+    Since n_q = (I - Z_q)/2 this is RZ(-phi) on q, the real excitation, then
+    RZ(+phi) on q; the two global phases e^{-+i phi/2} cancel, so the circuit
+    equals the operator exactly (no global phase). phi = 0 gives the real gate
+    plus two RZ(0). Same qubit order, Z strings and error codes as the real gate.
+    theta and phi may be symbolic; both enter the circuit linearly.
+    """
+    if not (p < q):
+        raise Error("QM-E801: single excitation needs p < q, got " + String(p) + ", " + String(q) + ".")
+    c.rz(-phi, q)
+    append_single_excitation(c, theta, p, q)
+    c.rz(phi, q)
+
+
+def append_double_excitation_complex(mut c: Circuit, theta: Param, phi: Param, p: Int, q: Int, r: Int, s: Int) raises:
+    """exp(tau a+_s a+_r a_q a_p - conj(tau) h.c.), tau = theta e^{i phi}, under Jordan-Wigner, p < q < r < s.
+
+    Polar construction of Harada et al., arXiv:2612.03554 (Eq. 17), with
+    N = n_s: RZ(-phi) on s, `append_double_excitation(theta)`, RZ(+phi) on s.
+    Exact, no global phase, and no CNOT beyond the real gate. theta and phi may
+    be symbolic.
+    """
+    if not (p < q and q < r and r < s):
+        raise Error("QM-E801: double excitation needs p < q < r < s, got " + String(p) + "," + String(q) + "," + String(r) + "," + String(s) + ".")
+    c.rz(-phi, s)
+    append_double_excitation(c, theta, p, q, r, s)
+    c.rz(phi, s)
+
+
 def uccsd_ansatz(num_qubits: Int, num_electrons: Int, include_singles: Bool = True, include_doubles: Bool = True) raises -> Circuit:
     """UCCSD-lite (Peruzzo et al. / Qiskit UCCSD), first-order Trotterised.
 

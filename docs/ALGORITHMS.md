@@ -73,6 +73,8 @@ Run the tests and examples from the repo root:
 | `qaoa_maxcut_ansatz(graph, p)` | node k = qubit k | as above; edge (u,v,w) -> RZZ(w gamma) | |
 | `append_single_excitation(mut c, theta, p, q)` | p < q, Jordan-Wigner | `exp(theta (a+_q a_p - h.c.))`: 2 rotations sharing theta | Qiskit Nature / PennyLane qchem |
 | `append_double_excitation(mut c, theta, p, q, r, s)` | p < q < r < s | 8 rotations sharing theta (angles +-theta/4) | Yordanov et al. |
+| `append_single_excitation_complex(mut c, theta, phi, p, q)` | p < q, Jordan-Wigner | `exp(tau a+_q a_p - conj(tau) h.c.)`, tau = theta e^{i phi}: RZ(-phi) on q, the real gate, RZ(phi) on q; exact, no global phase, no extra CNOT | Harada et al., arXiv:2612.03554 (Eq. 15) |
+| `append_double_excitation_complex(mut c, theta, phi, p, q, r, s)` | p < q < r < s | same with `a+_s a+_r a_q a_p`, RZ sandwich on s; exact | Harada et al. (Eq. 17) |
 | `uccsd_ansatz(num_qubits, num_electrons, include_singles=True, include_doubles=True)` | interleaved spin orbitals (even = up); HF = X on 0..N_e-1 | `s(i->a)`, `d(i,j->a,b)` (spin-conserving) | UCCSD (Peruzzo 2014), first-order Trotterised |
 | `h2_ansatz()` | = `uccsd_ansatz(4, 2)` | `s(0->2)`, `s(1->3)`, `d(0,1->2,3)` | exact for H2: d = 0.11177 |
 | `append_controlled_permutation(mut c, controls, targets, perm, ancillas=[])` | targets[j] = bit j of x; needs `num_mcz_ancillas(len(controls) + len(targets))` clean ancillas | none | \|x> -> \|perm[x]> when all controls are 1: cycles -> transpositions -> Gray-code chains of multi-controlled X (2r - 1 MCX for Hamming distance r); generic reversible-oracle builder |
@@ -421,7 +423,10 @@ Every error starts with a stable code and ends with a `Hint:` where a fix is kno
 * `qpe` repeats U 2^j times (no fast-forwarding of U^k); keep n_eval <= ~12.
 * `uccsd_ansatz` is first-order Trotterised UCCSD with spin-conserving
   excitations under Jordan-Wigner, interleaved spin orbitals only; no
-  integral/driver interface beyond the built-in H2 integrals.
+  integral/driver interface beyond the built-in H2 integrals. Its amplitudes
+  are real; complex amplitudes are available gate by gate through
+  `append_*_excitation_complex` (exact for one excitation; a product of them
+  is still a disentangled, ordered UCC product).
 * `ground_state` stores the full Krylov basis (n <= 20); `exact_spectrum` n <= 7.
 * `append_pauli_rotation` with a symbolic angle drops identity terms (global phase).
 * Permutation oracles cost O(transpositions x Hamming distance) multi-controlled X
