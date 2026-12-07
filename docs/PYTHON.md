@@ -330,7 +330,7 @@ is fine for large circuits and slow for many small ones. Prefer:
 ```python
 import numpy as np
 
-# energies and gradients for many parameter sets: one native call, parallel up to 14 qubits
+# energies and gradients for many parameter sets: one native call, parallel up to 16 qubits
 values, grads = qumo.batch_value_and_gradient(ansatz, hamiltonian, np.random.rand(1000, ansatz.num_parameters))
 
 # a whole optimisation
@@ -348,7 +348,7 @@ for theta in thetas:
 For independent circuits in separate processes, circuits pickle (as OpenQASM
 3), so `multiprocessing.Pool.map(qumo.sample, circuits)` works; each worker
 loads the extension once. The simulators already use every core for circuits
-past 14 qubits, so process pools pay off for many small circuits only.
+from 17 qubits, so process pools pay off for many small circuits only.
 
 **GPU.** `make py-gpu` builds `build/gpu/qumo_py.so`; point `QUMO_PY_PATH` at
 it. `qumo.gpu_info()` reports what the build and the machine offer, and

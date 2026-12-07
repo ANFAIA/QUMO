@@ -27,7 +27,7 @@ from qumo.ir.circuit import Circuit
 from qumo.ir.gates import Op, matrix_1q
 from qumo.ir.pauli import PauliSum
 from qumo.sim.runner import sample, evolve_into, SampleResult, check_statevector_size
-from qumo.sim.statevector import StateVector
+from qumo.sim.statevector import StateVector, PAR_MIN_QUBITS
 from qumo.core.rng import Rng
 from qumo.algorithms.gradients import ExpectationEngine, Grad, grad_method_name, batch_expectation
 from qumo.algorithms.optimizers import Objective, Optimizer, OptimizeResult, minimize
@@ -537,7 +537,7 @@ def _write_list(mut w: Some[Writer], v: List[Float64]):
     w.write("]")
 
 
-comptime RESTART_PAR_MAX_QUBITS = 14  # as BATCH_GRAD_PAR_MAX_QUBITS: above, kernels are the parallel part
+comptime RESTART_PAR_MAX_QUBITS = PAR_MIN_QUBITS - 1  # as BATCH_GRAD_PAR_MAX_QUBITS: above, kernels are the parallel part
 
 
 def qaoa_maxcut(graph: Graph, p: Int = 1, method: String = "bfgs", restarts: Int = 4, shots: Int = 1024, seed: UInt64 = 7, maxiter: Int = 200, grad_method: Int = Grad.ADJOINT, alpha: Float64 = 1.0) raises -> QAOAResult:
