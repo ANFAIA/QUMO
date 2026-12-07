@@ -43,6 +43,7 @@ Machine-readable catalog: `qumo describe errors --json`, or the MCP tool
 | `QM-E4xx` | simulation | CPU state-vector simulation, sampling and execution (qumo.sim, qumo.exec) |
 | `QM-E47x` | gpu | GPU state vector and GPU Pauli frames (qumo.gpu; builds made with -D QUMO_GPU) |
 | `QM-E5xx` | qasm | OpenQASM 2/3 parsing and export (qumo.ir.qasm, qumo.ir.qasm2) |
+| `QM-E59x` | qir | QIR export, Base Profile (qumo.ir.qir) |
 | `QM-E6xx` | compiler | Compiler passes, pass pipelines and targets (qumo.compiler) |
 | `QM-E64x` | training | Native training stack of the AI-transpiler models (rl/: qrl and qumo_bridge) |
 | `QM-E7xx` | stabilizer | Stabilizer / Pauli-frame simulation and QEC (qumo.sim.stabilizer, qumo.sim.frame, qumo.qec) |
@@ -95,8 +96,8 @@ Fix: Pass one value per parameter, in circuit.param_names order (or a name->valu
 
 ### QM-E102
 
-**Operation needs a circuit without unbound parameters (e.g. OpenQASM 2 export).**  
-Fix: Call circuit.bind(values) first.
+**Operation needs a circuit without unbound parameters (e.g. OpenQASM 2 or QIR export).**  
+Fix: Call circuit.bind(values) first (CLI and MCP: pass 'params'), or export OpenQASM 3, which keeps 'input float' parameters.
 
 ## QM-E2xx — Functors (inverse / controlled / power)
 
@@ -532,7 +533,7 @@ Fix: Use a constant, or a for loop that can unroll.
 
 ### QM-E585
 
-**A Program with classical variables or runtime control flow was given to an operation that needs one Circuit: exact state vector, expectation value, density matrix, OpenQASM 2, resource estimates, device emulation, encoding.**  
+**A Program with classical variables or runtime control flow was given to an operation that needs one Circuit: exact state vector, expectation value, density matrix, OpenQASM 2, QIR export, resource estimates, device emulation, encoding.**  
 Fix: Sample it with qumo_run_qasm, or keep the part you need in a straight-line circuit.
 
 ### QM-E586
@@ -554,6 +555,30 @@ Fix: See docs/AI_NATIVE.md for detector/observable/tick/param pragmas.
 
 **Invalid or too large for-loop range.**  
 Fix: Use constant inclusive ranges [a:b] / [a:step:b] or sets {a, b}.
+
+## QM-E59x — QIR export
+
+Raised by `qumo.ir.qir.to_qir` (CLI `qumo convert --to qir`, MCP `qumo_convert` with `to: "qir"`). The checks run before any text is written, in this order: `Circuit.validate()` (QM-E001 to QM-E003), unbound parameters (QM-E102), register sizes (QM-E592), a non-finite global phase (QM-E591), then the first offending instruction in program order, then clbits that no measurement writes, then the global phase comment against the line limit. QM-E593 is an internal error. The contract is in the docstring of qumo/ir/qir.mojo.
+
+### QM-E590
+
+**QIR Base Profile export: an operation on a qubit after its measurement (a second measurement included), a reset after the qubit's first use, or a classically conditioned instruction. The Base Profile has no mid-circuit measurement, reset or branches.**  
+Fix: Measure each qubit once, after its last gate, unconditionally; or export OpenQASM 3 (to_qasm, qumo convert --to qasm3), which keeps all three.
+
+### QM-E591
+
+**QIR export: a clbit that no measurement writes (every clbit is recorded in the output), a measurement into a clbit outside the register, a NaN or infinite angle or global phase, or an opcode with no QIR form.**  
+Fix: Measure into every clbit or declare only the clbits you measure; use finite angles and a finite global phase; build the circuit from QUMO's gates.
+
+### QM-E592
+
+**QIR export limit: more than 2^20 qubits, or an entry point of more than 2^20 lines of calls and comments (gates after lowering, measurements, the initialize call, output records, noise comments and the global phase comment). Checked before any text is written; it keeps a module below 2^20 * 220 bytes + 4 KiB (about 231 MB).**  
+Fix: Split the circuit, or export OpenQASM 3 (to_qasm, qumo convert --to qasm3). When noise comments count toward the lines, the message says how many: remove those channels (the '#pragma qumo' noise lines, or Circuit.without_noise() in Mojo), which QIR export writes only as comments.
+
+### QM-E593
+
+**QIR export: internal error, the exporter broke one of its own invariants (its second pass wrote a different number of lines than the first counted, the text outgrew the size reserved for it, or the lowering of a gate did not end).**  
+Fix: Report this as a QUMO bug, with the circuit.
 
 ## QM-E6xx — Compiler
 
