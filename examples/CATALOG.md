@@ -171,6 +171,7 @@ Noise models, error mitigation, benchmarking (XEB, RB, quantum volume), calibrat
 
 | Example | Origin | Reproduces | Tier | Source |
 |---|---|---|---|---|
+| [`adaptive_stopping.mojo`](noise_and_mitigation/adaptive_stopping.mojo) — Adaptive stopping of a shot estimate with an empirical-Bernstein confidence sequence | [QUMO](https://github.com/ANFAIA/QUMO) | Hart, Cirstoiu - Adaptive stopping for quantum estimation with confidence sequences (Eq. 9, Eq. 20, Sec. III.2) | fast | [source](https://arxiv.org/abs/2612.06471) |
 | [`noise_simulation.mojo`](noise_and_mitigation/noise_simulation.mojo) — Noise simulation with Pauli channels: bit flip, phase flip, depolarizing (Amazon Braket example) | [Amazon Braket](https://github.com/amazon-braket/amazon-braket-sdk-python) | Amazon Braket - Simulating noise on Amazon Braket | fast | [source](https://github.com/amazon-braket/amazon-braket-examples/tree/main/examples/braket_features) |
 | [`noisy_bell.qasm`](noise_and_mitigation/noisy_bell.qasm) — QUMO extensions travel in pragmas that other OpenQASM tools ignore: | [QUMO](https://github.com/ANFAIA/QUMO) |  | fast |  |
 | [`qec_characterization.mojo`](noise_and_mitigation/qec_characterization.mojo) — Experimentalist toolkit: calibration -> noise model -> RB, T1/T2, readout | [QUMO](https://github.com/ANFAIA/QUMO) |  | fast |  |
