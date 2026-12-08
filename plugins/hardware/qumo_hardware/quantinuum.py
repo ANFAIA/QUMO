@@ -1,4 +1,4 @@
-"""Quantinuum plugin (Quantinuum Nexus via `qnexus` >= 0.51, pytket-quantinuum >= 0.59).
+"""Quantinuum plugin (Quantinuum Nexus via `qnexus` >= 0.51, < 0.53, pytket-quantinuum >= 0.59).
 
 * Credentials: only qnexus' own login (`qnexus.login()` in a browser, or
   `qnexus.login_with_credentials()`); qnexus keeps its tokens in ~/.qnx/auth.
