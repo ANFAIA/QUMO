@@ -68,7 +68,7 @@ c.to_qasm()                                  # OpenQASM 3 (to_qasm(2) for OpenQA
 c = qumo.load("examples/foundations/bell.qasm")
 c = qumo.load("OPENQASM 3.0; qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;")
 
-# Sample. Defaults are the command line's: shots=1024, seed=1234.
+# Sample. Defaults: shots=1024, seed=1234 (the CLI draws a new seed instead).
 counts = qumo.sample(c)
 counts.method, counts.most_common(1), counts.probabilities()
 

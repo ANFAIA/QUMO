@@ -300,8 +300,9 @@ cannot drift from the implementation:
 
 ## 4. Determinism
 
-* Every random process takes an explicit seed (default 1234), so identical
-  input gives identical counts. This is tested at the tool level.
+* Every random process takes a seed. The tools default to 1234, so identical
+  input gives identical counts; this is tested at the tool level. The CLI's `run`
+  and `emulate` draw a new seed unless given `--seed`.
 * JSON key order is fixed, maps (counts, op tallies) are sorted, and floats
   use the shortest round-trip representation.
 * The only nondeterministic field is `timing_ms`, which is clearly separated
@@ -571,7 +572,8 @@ A key in the JSON that the tool's schema does not declare is QM-E801 with exit
 code 1, the same refusal as over MCP.
 
 **Seeds.** Defaults are stated once in
-[GETTING_STARTED.md](GETTING_STARTED.md#cli): 1234 for sampling and `emulate`,
+[GETTING_STARTED.md](GETTING_STARTED.md#cli): 1234 for sampling and `emulate`
+in the tools and libraries (the CLI draws a new one),
 7 for `transpile` and `vqe`, 1 for QEC experiments.
 
 ---
