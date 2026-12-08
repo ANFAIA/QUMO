@@ -1,0 +1,19 @@
+# QUMO compiler
+
+> Vendor-neutral compilation: targets, optimization, routing, basis translation, pass pipelines, resource estimation. Mojo, compile with `-I .`. Parent: [llms.txt](../../llms.txt).
+
+## API
+
+- `qumo.device.target`: `Target`, `parse_target("grid:4x4/sc_cz")` (also `trapped_ion:11`, `superconducting_grid:2x2`, or edges + basis), `parse_basis`
+- `qumo.compiler.pass_manager`: `transpile(circuit, parse_target("grid:4x4"), level) -> CompileResult` (`.circuit`, layouts, metrics; level 0-3, default 2), `compile_spec(circuit, target, "pipeline text")`. `PassReport` includes `2q_depth`
+- Every pass name, alias and argument: [docs/PASSES.md](../../docs/PASSES.md) (generated from `pass_decl`, do not hand-edit)
+- `qumo.compiler.pbc`: `to_pbc` (Pauli-based computation form)
+- `qumo.compiler.resources`: `estimate_resources`, `estimate_hardware`, `estimate_fault_tolerant`
+- `qumo.compiler.program_compile`: `compile_program`, `verify_program`, `program_metrics` for programs with control flow
+- AI transpiler: block collection, learned synthesis and routing policies (`qumo.rlsynth.v0` / `qumo.rlroute.v0` models in `models/ai_transpiler`), `transpile_ai`. The models are trained by the independent package `qrl` in `rl/`.
+- Compiled circuits keep the unitary up to a tracked global phase.
+
+## Docs and examples
+
+- [Compiler](../../docs/COMPILER.md), [AI transpiler](../../docs/AI_TRANSPILER.md), [Extending QUMO](../../docs/EXTENDING.md) (custom passes and targets)
+- [examples/compilation/](../../examples/compilation/): [compile_demo.mojo](../../examples/compilation/compile_demo.mojo), [noise_aware_compilation.mojo](../../examples/compilation/noise_aware_compilation.mojo), [resource_estimation.mojo](../../examples/compilation/resource_estimation.mojo), [pauli_based_computation.mojo](../../examples/compilation/pauli_based_computation.mojo)
