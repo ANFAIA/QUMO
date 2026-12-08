@@ -151,7 +151,8 @@ The method used is always reported in `method`.
 
 ## 7. More
 
-- Full signatures for every module: [llms.txt](../llms.txt)
+- Full signatures: [llms.txt](../llms.txt), the root of an `llms.txt` per area (`qumo/ir`, `qumo/sim`, `qumo/compiler`, `qumo/qec`, `qumo/algorithms`, `qumo/ai`, `python`, `plugins/hardware`, `examples`)
+- Writing QUMO code efficiently: [qumo/llms.txt](../qumo/llms.txt)
 - Commands and design: [AI_NATIVE.md](AI_NATIVE.md); Python: [PYTHON.md](PYTHON.md)
 - Error codes: [ERRORS.md](ERRORS.md); compiler passes: [PASSES.md](PASSES.md)
 - Runnable examples: [examples/CATALOG.md](../examples/CATALOG.md)
