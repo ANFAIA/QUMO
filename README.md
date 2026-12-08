@@ -1,3 +1,15 @@
+<p align="center">
+  <a href="https://qumostack.com"><img src="https://qumostack.com/site/logo-wordmark.svg" alt="QUMO" width="320"></a>
+</p>
+
+<p align="center">
+  <a href="https://qumostack.com">Website</a> ·
+  <a href="https://qumostack.com/read">Documentation</a> ·
+  <a href="docs/GETTING_STARTED.md">Getting started</a> ·
+  <a href="docs/AGENT_REFERENCE.md">For AI agents</a> ·
+  <a href="examples/CATALOG.md">Examples</a>
+</p>
+
 # QUMO
 
 A hardware-neutral, AI-native Quantum software stack written in [Mojo](https://mojolang.org) (**QU**ANTUM+**MO**JO). One language, one binary: circuits, compiler, simulators, GPU Compute kernels, Error-Correction/Fault-Tolerance and an MCP server for AI Agents as interface. It takes the best ideas of Qiskit, TKET, CUDA-Q, PennyLane, Cirq, Q#, Amazon Braket and Qibo ([analysis](docs/ANALYSIS.md)).
@@ -156,6 +168,7 @@ Each SDK in its own container, built the way it would ship: a scratch image with
 
 The full map is [docs/README.md](docs/README.md). Common entry points:
 
+- Website: [qumostack.com](https://qumostack.com). All the documentation in the browser, with search: [qumostack.com/read](https://qumostack.com/read).
 - [Getting started](docs/GETTING_STARTED.md): install, CLI, MCP, Python, GPU, hardware.
 - [Tutorial](docs/TUTORIAL.md): the first hour, step by step, in the CLI, Python and Mojo.
 - [QUMO from Python](docs/PYTHON.md): the `qumo` package: circuits, simulation, compilation, research drivers.
