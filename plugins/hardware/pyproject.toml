@@ -27,7 +27,7 @@ ibm = [
 ]
 # Quantinuum: --client python, Helios (HUGR), TKET comparison mode
 quantinuum = [
-    "qnexus>=0.51",
+    "qnexus>=0.51,<0.53",
     "pytket>=2.13",
     "pytket-quantinuum>=0.59",
 ]

@@ -331,7 +331,7 @@ not show hardware usage.
 ## 5. Quantinuum
 
 **Native client (default, `plugins/hardware/native/qumo_hw/quantinuum_api.mojo`), H2 devices.** Nexus has no
-published REST reference, so the client speaks the protocol qnexus 0.51 uses. Its request
+published REST reference, so the client speaks the protocol qnexus 0.51 and 0.52 use. Its request
 bodies were taken from qnexus itself, and the offline tests compare against qnexus and pytket.
 * **Login.** It stays with Quantinuum's own tool: run `qnx login` once (`pip install qnexus`,
   browser and MFA). The native client reads the tokens that tool stores in `~/.qnx/auth`. It
@@ -344,8 +344,9 @@ bodies were taken from qnexus itself, and the offline tests compare against qnex
   refused. On 200 random circuits it gives the same per-wire gates, angles and HQC counts as
   pytket's rebase.
 * **Job.** The client finds or creates the project and uploads the circuit. It then starts
-  the execute job with `QuantinuumConfig`: the same fields qnexus sends, which differ for
-  hardware and for emulators or syntax checkers. The HQC cap goes in `max_cost`. Finally it
+  the execute job with `QuantinuumConfig`: the same fields qnexus 0.52 sends, which differ for
+  hardware and for emulators or syntax checkers. `postprocess` is not sent: quantinuum-schemas 8
+  deleted it from `QuantinuumConfig` (7.8.2 wrote its default, `false`). The HQC cap goes in `max_cost`. Finally it
   reads the status and decodes the pytket `BackendResult` (packed shots or counts) into
   QUMO's bit order.
 * **Python client instead.** Helios devices (HUGR programs) and the local emulators
@@ -647,6 +648,18 @@ fake backends and local fake servers) passed on 0.51.0 and on 0.52.1; raise the 
 after they pass on a newer release. 0.52.0 made the top-level `Sampler` / `Estimator`
 client-side; the plugin imports its `Sampler` from `executor_sampler`.
 
+The `[quantinuum]` extra requires `qnexus>=0.51,<0.53`. qnexus 0.51.3 moved to
+quantinuum-schemas 8, which deletes fields that 7.8.2 only deprecated: `postprocess`
+and `user_group` of `QuantinuumConfig`, `max_cost` of `QuantinuumConfig` and
+`HeliosConfig`, and `n_qubits` of the emulator configurations. The plugin set none of
+them, but the native client wrote `"postprocess":false` (the 7.8.2 default) and no
+longer does. On 2026-12-07 the plugin tests (offline, against the fake Nexus server)
+passed on qnexus 0.51.2 with quantinuum-schemas 7.8.2, and on 0.51.4 and 0.52.0 with
+8.1.1; raise the bound after they pass on a newer release. No job was sent to Nexus
+with either payload, and how the service treats a `postprocess` field from an older
+client was not established: the schemas ignore unknown fields (`extra="ignore"`), and
+8.1.1 warns that the field "will be ignored in the submission".
+
 ```bash
 uv pip install --python bench/.venv/bin/python qnexus pytket-quantinuum          # IBM deps already in bench/.venv
 uv pip install --python bench/.venv/bin/python "guppylang>=1.2"                  # Helios / Selene path
@@ -808,6 +821,10 @@ Notes for the next ones:
   <https://learn.microsoft.com/azure/quantum/provider-quantinuum>
 * pytket-quantinuum changelog (remote submission removed in 0.56, local emulator kept):
   <https://docs.quantinuum.com/tket/extensions/pytket-quantinuum/changelog.html>
+* quantinuum-schemas 8.1.1 source, `models/backend_config.py` (fields deleted from
+  `QuantinuumConfig`, `HeliosConfig` and the emulator configurations; `UnknownFieldWarning`),
+  compared with 7.8.2; qnexus changelog, v0.51.3 ("Update quantinuum-schemas to v8.0.0"):
+  <https://github.com/Quantinuum/qnexus/blob/main/CHANGELOG.md>
 * qnexus 0.51.1 and quantinuum-schemas 7.8.2 source (`QuantinuumConfig`,
   `HeliosConfig`, `HeliosEmulatorConfig.n_qubits` deprecation,
   `KNOWN_NEXUS_HELIOS_EMULATORS`, token store `~/.qnx/auth`).
