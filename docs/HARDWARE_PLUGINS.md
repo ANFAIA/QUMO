@@ -316,6 +316,18 @@ backend.default_rep_delay` (250 µs) and `circuit_duration =
 QuantumCircuit.estimate_duration(target)`. The USD figure uses the
 Pay-As-You-Go list price USD 1.60/s; override with `QUMO_IBM_USD_PER_SECOND`.
 
+**Reported usage.** For completed real IBM jobs, `result JOB_ID` (and `run` when
+it waits for the result) shows the estimate saved at submission, the requested
+QPU limit, and IBM's finalized QPU charge time in seconds. This usage metric is
+neither circuit execution time nor a dollar amount. Both clients read IBM job
+metrics (`usage.qpu_charge_time_seconds`); the CLI does not substitute resource
+units or a pending zero. In `--json` output these are `qpu_usage.estimated_seconds`,
+`qpu_usage.requested_limit_seconds`, and `qpu_usage.reported_seconds`.
+An unavailable value is `null` (`unavailable` in text); counts are still returned.
+Query the result again if usage is pending. A finalized value, including zero,
+is cached in the local job record. Local simulators and server-side dry runs do
+not show hardware usage.
+
 ## 5. Quantinuum
 
 **Native client (default, `plugins/hardware/native/qumo_hw/quantinuum_api.mojo`), H2 devices.** Nexus has no

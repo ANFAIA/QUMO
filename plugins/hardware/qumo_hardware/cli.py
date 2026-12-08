@@ -207,6 +207,17 @@ def _human_counts(counts: dict, limit: int = 16) -> None:
         print(f"  ... {len(counts) - limit} more outcomes")
 
 
+def _human_qpu_usage(result: dict) -> None:
+    usage = result.get("qpu_usage")
+    if usage is None:
+        return
+    for field, label in (("estimated_seconds", "Estimated QPU usage"),
+                         ("requested_limit_seconds", "Requested QPU limit"),
+                         ("reported_seconds", "IBM-reported QPU usage")):
+        seconds = usage[field]
+        print(f"{label:<22}: " + ("unavailable" if seconds is None else f"{seconds:g} s"))
+
+
 def cmd_run(args, estimate_only: bool = False) -> int:
     backend = _default_backend(args)
     prov = get_provider(args.provider, **_provider_options(args))
@@ -248,6 +259,7 @@ def cmd_run(args, estimate_only: bool = False) -> int:
         elif d.get("counts") is not None:
             print(f"job {d['job_id']}: {d['status']}; counts ({d['bit_order']}):")
             _human_counts(d["counts"])
+            _human_qpu_usage(d)
         else:
             print(f"submitted job {d['job_id']} ({d['status']}); "
                   f"fetch with: python -m qumo_hardware result {d['job_id']} --wait")
@@ -304,6 +316,7 @@ def cmd_result(args) -> int:
     def human(x):
         print(f"{x['job_id']}: {x['status']} ({x['provider']} / {x['backend']}); counts ({x['bit_order']}):")
         _human_counts(x["counts"])
+        _human_qpu_usage(x)
         if x.get("warning"):
             print(f"warning: {x['warning']}", file=sys.stderr)
 
