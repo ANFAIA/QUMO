@@ -374,6 +374,20 @@ def _counts_table(counts: JsonValue, shots: Int) raises -> String:
 # ---------------------------------------------------------------------------
 # Commands
 # ---------------------------------------------------------------------------
+def _sampling_seed(a: CliArgs) raises -> Int:
+    """--seed, or a fresh one from the system's entropy: a run without --seed
+    samples anew, and the seed it prints repeats it."""
+    if a.has("seed"):
+        return a.get_int("seed", 0)
+    var raw: List[UInt8]
+    with open("/dev/urandom", "r") as f:
+        raw = f.read_bytes(4)
+    var s = 0
+    for i in range(4):
+        s = (s << 8) | Int(raw[i])
+    return s & 0x7FFFFFFF
+
+
 def cmd_run(a: CliArgs) raises -> CliOut:
     # --device / --precision select the simulator explicitly (MCP tool
     # qumo_run_device); without them `qumo run` is qumo_run_qasm (automatic).
@@ -382,7 +396,7 @@ def cmd_run(a: CliArgs) raises -> CliOut:
     w.begin_object()
     _source_args(a, w)
     w.kv_int("shots", a.get_int("shots", 1024))
-    w.kv_int("seed", a.get_int("seed", 1234))
+    w.kv_int("seed", _sampling_seed(a))
     if a.has("max-qubits"):
         w.kv_int("max_qubits", a.get_int("max-qubits", 28))
     if a.has("max-iterations"):
@@ -600,6 +614,16 @@ def cmd_convert(a: CliArgs) raises -> CliOut:
     var r = call_tool("qumo_convert", w^)
     if r.is_error:
         return finish(a, r, "")
+    if a.get("to", "qasm3") == "qir":
+        # the tool's content text is the module: no second parse of its JSON, no copy
+        if a.has("output"):
+            _write_file(a.get("output", ""), r.text)
+            if a.json:
+                return _ok(_maybe_pretty(a.pretty, r.structured))
+            return CliOut(0, String(), String())
+        if a.json:
+            return _ok(_maybe_pretty(a.pretty, r.structured))
+        return CliOut(0, r^.take_text(), String())
     var v = parse_json(r.structured)
     var text: String
     if v.has("qasm"):
@@ -689,7 +713,7 @@ def _emulate_call(a: CliArgs, source: String, compile: Bool) raises -> ToolResul
     w.kv_string("qasm", source)
     w.kv_string("target", a.get("target", ""))
     w.kv_int("shots", a.get_int("shots", 1024))
-    w.kv_int("seed", a.get_int("seed", 1234))
+    w.kv_int("seed", _sampling_seed(a))
     if compile:
         w.kv_bool("compile", True)
         w.kv_int("level", a.get_int("level", 2))
@@ -843,9 +867,9 @@ comptime _TARGET_HELP = "device spec: grid:2x2/sc_cz, line:5/u,cx, heavy_hex:3/r
 def command_table() -> List[Command]:
     var t = List[Command]()
 
-    var run = Command("run", "Sample measurement counts (seeded, deterministic)", "<file.qasm|->", 1, cmd_run)
+    var run = Command("run", "Sample measurement counts", "<file.qasm|->", 1, cmd_run)
     run.opt("shots", "N", "number of shots (default 1024)")
-    run.opt("seed", "S", "random seed (default 1234); the same seed gives the same counts")
+    run.opt("seed", "S", "random seed (default: a new one each run); the same seed gives the same counts")
     run.opt("params", "JSON", _PARAMS_HELP)
     run.opt("max-qubits", "N", "refuse wider dense simulations (default 28)")
     run.opt("max-iterations", "N", "loop back-edges allowed per shot (default 65536); past it the run stops with QM-E480")
@@ -888,7 +912,7 @@ def command_table() -> List[Command]:
     var em = Command("emulate", "Noisy run on a device model (the target's T1/T2, gate and readout errors)", "<file.qasm|-> --target SPEC", 1, cmd_emulate)
     em.opt("target", "SPEC", "required. " + _TARGET_HELP)
     em.opt("shots", "N", "number of shots (default 1024)")
-    em.opt("seed", "S", "random seed (default 1234)")
+    em.opt("seed", "S", "random seed (default: a new one each run); the same seed gives the same counts")
     em.opt("compile", "", "always compile for the target first")
     em.opt("no-compile", "", "never compile: a circuit that does not fit the target is an error (QM-E615)")
     em.opt("level", "0-3", "optimization preset when compiling (default 2)")
@@ -913,11 +937,12 @@ def command_table() -> List[Command]:
     draw.example("qumo draw " + _BELL + " --unicode")
     t.append(draw^)
 
-    var conv = Command("convert", "Re-emit canonical OpenQASM 3, portable OpenQASM 2, or circuit / program JSON", "<file.qasm|->", 1, cmd_convert)
-    conv.opt("to", "qasm3|qasm2|json", "output format (default qasm3)")
-    conv.opt("params", "JSON", "bind 'input float' parameters before converting (qasm2 needs them bound)")
+    var conv = Command("convert", "Re-emit canonical OpenQASM 3, portable OpenQASM 2, QIR (Base Profile, LLVM text), or circuit / program JSON", "<file.qasm|->", 1, cmd_convert)
+    conv.opt("to", "qasm3|qasm2|json|qir", "output format (default qasm3)")
+    conv.opt("params", "JSON", "bind 'input float' parameters before converting (qasm2 and qir need them bound)")
     conv.opt("output", "FILE", "write to FILE instead of stdout (short form: -o FILE)")
     conv.example("qumo convert " + _BELL + " --to qasm2 -o bell2.qasm")
+    conv.example("qumo convert " + _BELL + " --to qir -o bell.ll")
     t.append(conv^)
 
     var vq = Command("vqe", "Ground-state energy of a Pauli-sum Hamiltonian (hardware-efficient ansatz)", "\"<hamiltonian>\"", 1, cmd_vqe)

@@ -37,6 +37,7 @@ from qumo.ir.pauli import PauliSum, parse_pauli_sum
 from qumo.ir.program import Program, StmtKind
 from qumo.ir.qasm import draw_program, load_any_with_warnings, to_qasm
 from qumo.ir.qasm2 import to_qasm2
+from qumo.ir.qir import export_qir
 from qumo.sim.runner import sample, evolve, bitstring
 from qumo.sim.program_runner import DEFAULT_MAX_ITERATIONS, ProgramResult, is_clifford_program, sample_program
 from qumo.gpu.dispatch import sample_auto, choose_method
@@ -70,6 +71,10 @@ struct ToolResult(Movable):
         if self.text.byte_length() > 0:
             return self.text
         return self.structured
+
+    def take_text(deinit self) -> String:
+        """The content text, moved out (no copy of a large result such as a QIR module)."""
+        return self.text^
 
 
 struct ToolContext(Copyable):
@@ -953,7 +958,9 @@ def _convert_program(p: Program, to: String, args: JsonValue, warnings: List[Str
         return tool_ok(w.finish())
     if to == "qasm2" or to == "openqasm2":
         raise Error("QM-E585: OpenQASM 2 has no classical variables and no loops. Hint: use to='qasm3'.")
-    raise Error("QM-E913: unknown target format '" + to + "'. Hint: 'to' is 'qasm3', 'qasm2' or 'json'.")
+    if to == "qir":
+        raise Error("QM-E585: QIR export (Base Profile) takes one circuit; this program has classical variables or control flow at run time. Hint: use to='qasm3', or keep a straight-line circuit.")
+    raise Error("QM-E913: unknown target format '" + to + "'. Hint: 'to' is 'qasm3', 'qasm2', 'json' or 'qir'.")
 
 
 def _convert(args: JsonValue, ctx: ToolContext) raises -> ToolResult:
@@ -990,7 +997,18 @@ def _convert(args: JsonValue, ctx: ToolContext) raises -> ToolResult:
         write_warnings(w, warnings)
         w.end_object()
         return tool_ok(w.finish())
-    raise Error("QM-E913: unknown target format '" + to + "'. Hint: 'to' is 'qasm3', 'qasm2' or 'json'.")
+    if to == "qir":
+        var m = export_qir(c)
+        w.kv_string("format", "qir")
+        w.kv_string("profile", "base_profile")
+        w.kv_string("qir_version", "1.0")
+        w.kv_string("qir", m.text)
+        w.kv_int("num_qubits", m.num_qubits)  # the module's "required_num_qubits"
+        w.kv_int("num_results", m.num_results)  # the module's "required_num_results"
+        write_warnings(w, warnings)
+        w.end_object()
+        return ToolResult(w.finish(), m^.take_text(), False)
+    raise Error("QM-E913: unknown target format '" + to + "'. Hint: 'to' is 'qasm3', 'qasm2', 'json' or 'qir'.")
 
 
 def register_core_tools(mut reg: ToolRegistry):
@@ -1038,7 +1056,7 @@ def register_core_tools(mut reg: ToolRegistry):
     )
     reg.add_read_only(
         "qumo_convert", "Convert circuit",
-        "Convert OpenQASM 2/3 (or circuit JSON) to canonical OpenQASM 3 (to='qasm3', round-trip exact, readable pi fractions), to portable OpenQASM 2 (to='qasm2': qelib1.inc plus exact gate definitions, loads in qiskit.qasm2 strict and legacy modes, pytket and Cirq; needs bound parameters, pass 'params' to bind) or to QUMO circuit JSON (to='json'). A program with runtime control flow goes to OpenQASM 3 or to program JSON (qumo.program.v1); OpenQASM 2 cannot hold it (QM-E585). 'params' binds 'input float' parameters of a circuit before converting.",
-        "{\"type\":\"object\",\"properties\":{" + _QASM_PROP + "," + _CIRCUIT_PROP + "," + _PROGRAM_PROP + ",\"to\":{\"type\":\"string\",\"enum\":[\"qasm3\",\"qasm2\",\"json\"],\"default\":\"qasm3\"}," + _PARAMS_PROP + "},\"additionalProperties\":false}",
+        "Convert OpenQASM 2/3 (or circuit JSON) to canonical OpenQASM 3 (to='qasm3', round-trip exact, readable pi fractions), to portable OpenQASM 2 (to='qasm2': qelib1.inc plus exact gate definitions, loads in qiskit.qasm2 strict and legacy modes, pytket and Cirq; needs bound parameters, pass 'params' to bind), to QUMO circuit JSON (to='json') or to QIR (to='qir': QIR 1.0 Base Profile as LLVM text; checked with pyqir and llvm-as and run on qir-runner and the QDK simulator, not tried on Azure Quantum targets; needs bound parameters, each qubit measured at most once and after its last gate, no reset after first use and no condition (QM-E590); noise channels and the global phase become comments; at most 2^20 lines of calls and comments (QM-E592), so 'qir' is below about 231 MB and the response holds it twice, in 'qir' and in the content text; returns 'qir', 'profile', 'qir_version', 'num_qubits', 'num_results'). A program with runtime control flow goes to OpenQASM 3 or to program JSON (qumo.program.v1); OpenQASM 2 and QIR cannot hold it (QM-E585). 'params' binds 'input float' parameters of a circuit before converting.",
+        "{\"type\":\"object\",\"properties\":{" + _QASM_PROP + "," + _CIRCUIT_PROP + "," + _PROGRAM_PROP + ",\"to\":{\"type\":\"string\",\"enum\":[\"qasm3\",\"qasm2\",\"json\",\"qir\"],\"default\":\"qasm3\"}," + _PARAMS_PROP + "},\"additionalProperties\":false}",
         _convert,
     )

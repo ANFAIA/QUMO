@@ -1,0 +1,34 @@
+# QUMO examples
+
+> Runnable examples, grouped by what they show. Each Mojo example runs with `.venv/bin/mojo run -I . examples/<category>/<file>.mojo` from the repository root; `.qasm` files run with `build/qumo run <file>`. Every example is checked by `examples/run_examples.py`. Parent: [llms.txt](../llms.txt).
+
+## Start with
+
+- [foundations/bell.qasm](foundations/bell.qasm): Bell pair in OpenQASM 3; [bell_qasm2.qasm](foundations/bell_qasm2.qasm): the same in OpenQASM 2
+- [foundations/hello_bell.mojo](foundations/hello_bell.mojo): the smallest Mojo program
+- [foundations/ghz.qasm](foundations/ghz.qasm): GHZ state with a constant `for` loop
+- [foundations/teleport.qasm](foundations/teleport.qasm): mid-circuit measurement and feed-forward
+- [chemistry_and_physics/vqe_ansatz.qasm](chemistry_and_physics/vqe_ansatz.qasm): parametric ansatz with `input float`
+- [noise_and_mitigation/noisy_bell.qasm](noise_and_mitigation/noisy_bell.qasm): `#pragma qumo` noise and a detector
+- [foundations/qir_export.mojo](foundations/qir_export.mojo): QIR export, read back and simulated
+
+## Categories
+
+- [foundations/](foundations/): textbook circuits and protocols (teleportation, CHSH, Deutsch-Jozsa, Simon, swap test)
+- [algorithms/](algorithms/): Grover, QFT, QPE, Shor, HHL, quantum walks, amplitude estimation, quantum volume
+- [optimization/](optimization/): QAOA variants, MaxCut, independent set, clique, coloring, set cover
+- [chemistry_and_physics/](chemistry_and_physics/): VQE, UCC (including [complex excitations](chemistry_and_physics/complex_ucc_excitations.mojo)), Trotter and qubitization, [Trotter error bound](chemistry_and_physics/trotter_error_bound.mojo), Hubbard and Ising models
+- [qml/](qml/): kernels, classifiers, QCNN, QCBM, gradients and barren plateaus
+- [simulation/](simulation/): [MPS](simulation/mps_wide_states.mojo), [Pauli propagation](simulation/pauli_propagation.mojo), [Schmidt SVD](simulation/schmidt_svd.mojo), CPU vs GPU, stabilizer branching
+- [noise_and_mitigation/](noise_and_mitigation/): noise models, ZNE, readout mitigation, randomized benchmarking, XEB, [adaptive stopping](noise_and_mitigation/adaptive_stopping.mojo)
+- [compilation/](compilation/): transpile, noise-aware compilation, multi-controlled gates, Pauli-based computation, resource estimation
+- [control_flow/](control_flow/): [repeat until success](control_flow/repeat_until_success.mojo), [iterative phase estimation](control_flow/iterative_phase_estimation.mojo)
+- [error_correction/](error_correction/): memory experiments, Stim interop, custom decoders, [exact circuit distance](error_correction/circuit_distance_exact.mojo), [gap post-selection](error_correction/gap_postselection.mojo)
+- [ft/](ft/): Steane and Iceberg codes, gadget verification, fault-tolerant state preparation, magic-state T
+- [heterogeneous/](heterogeneous/): CPU / GPU / QPU orchestration, LLM-planned pipelines, the [web MCP demo](heterogeneous/web_mcp/)
+- [hardware/](hardware/): IBM, Quantinuum, qBraid and Pasqal runs through the hardware plugins (need credentials and explicit confirmation)
+- [origins/](origins/): reference scripts and notes for each source framework
+
+## Index
+
+- [CATALOG.md](CATALOG.md): every example with its origin and source (generated; do not edit by hand)

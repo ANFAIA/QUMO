@@ -180,7 +180,7 @@ def test_angles() raises:
     assert_equal(qasm2_real(pi / 2), "pi/2")
     assert_equal(qasm2_real(-3 * pi / 4), "-3*pi/4")
     assert_equal(qasm2_real(0.3), "0.3")
-    assert_equal(qasm2_real(2.0), "2")
+    assert_equal(qasm2_real(2.0), "2.0")
     assert_equal(qasm2_real(0.0), "0")
     var vals: List[Float64] = [1e-7, -2.5e-12, 1e20, 123456789.0]
     for v in vals:

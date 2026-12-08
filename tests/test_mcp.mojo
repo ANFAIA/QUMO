@@ -18,6 +18,7 @@ from qumo.ai.diagnostics import (
     default_hint,
 )
 from qumo.ir.qasm import parse_qasm, to_qasm
+from qumo.ir.qir import to_qir
 from qumo.ir.circuit import Circuit
 from qumo.sim.runner import evolve
 
@@ -117,6 +118,7 @@ def test_protocol() raises:
             assert_true(desc.find("QM-W020") >= 0 and desc.find("pauli_frame") >= 0, desc)
         if t.get("name").as_string() == "qumo_convert":
             assert_true(props.get("to").get("enum").to_json().find("\"qasm2\"") >= 0)
+            assert_equal(props.get("to").get("enum").to_json(), "[\"qasm3\",\"qasm2\",\"json\",\"qir\"]")
         if t.get("name").as_string() == "qumo_describe":
             assert_equal(props.get("format").get("enum").to_json(), "[\"json\",\"markdown\"]")
     # errors
@@ -321,6 +323,9 @@ def test_describe_and_diagnostics() raises:
     assert_true(default_hint("QM-E407").byte_length() > 0 and default_hint("QM-E712").byte_length() > 0)
     var rs = error_ranges()
     assert_equal(rs[range_index_of("QM-E472", rs)].code, "QM-E47x")
+    assert_equal(rs[range_index_of("QM-E590", rs)].code, "QM-E59x")
+    assert_equal(rs[range_index_of("QM-E593", rs)].code, "QM-E59x")
+    assert_equal(rs[range_index_of("QM-E585", rs)].code, "QM-E5xx")
     assert_equal(rs[range_index_of("QM-E404", rs)].code, "QM-E4xx")
     assert_equal(rs[range_index_of("QM-E955", rs)].code, "QM-E95x")
     assert_equal(rs[range_index_of("QM-W020", rs)].code, "QM-W0xx")
@@ -401,6 +406,60 @@ def test_convert_qasm2_and_describe_markdown() raises:
     assert_true(m.get("content").at(0).get("text").as_string().startswith("# QUMO error and warning codes"))
     var m2 = tool(s, 66, "qumo_describe", "{\"topic\":\"gates\",\"format\":\"markdown\"}")
     assert_equal(m2.get("structuredContent").get("error").get("code").as_string(), "QM-E913")
+
+
+def test_convert_qir() raises:
+    """With to='qir', the structured result and the content text are to_qir of the circuit."""
+    var s = McpServer()
+    var r = tool(s, 90, "qumo_convert", "{\"qasm\":" + json_quote(BELL) + ",\"to\":\"qir\"}")
+    assert_false(r.get("isError").as_bool(), r.to_json())
+    var expect = to_qir(parse_qasm(BELL))
+    var sc = r.get("structuredContent")
+    assert_equal(sc.get("format").as_string(), "qir")
+    assert_equal(sc.get("profile").as_string(), "base_profile")
+    assert_equal(sc.get("qir_version").as_string(), "1.0")
+    assert_equal(sc.get("qir").as_string(), expect)
+    assert_equal(r.get("content").at(0).get("text").as_string(), expect)
+    assert_equal(sc.get("num_qubits").as_int(), 2)
+    assert_equal(sc.get("num_results").as_int(), 2)
+    assert_true(expect.find("\"required_num_qubits\"=\"2\" \"required_num_results\"=\"2\"") >= 0, expect)
+    assert_equal(len(sc.get("warnings")), 0)
+    # num_results is the module's required_num_results: one result per measurement, so a
+    # clbit written twice gives 3 results for 2 clbits
+    var ow = "OPENQASM 3.0; qubit[3] q; bit[2] c; x q[1]; c[0] = measure q[0]; c[0] = measure q[1]; c[1] = measure q[2];"
+    var rw = tool(s, 89, "qumo_convert", "{\"qasm\":" + json_quote(ow) + ",\"to\":\"qir\"}").get("structuredContent")
+    assert_equal(rw.get("num_results").as_int(), 3)
+    assert_equal(rw.get("num_qubits").as_int(), 3)
+    assert_true(rw.get("qir").as_string().find("\"required_num_qubits\"=\"3\" \"required_num_results\"=\"3\"") >= 0)
+    assert_equal(rw.get("qir").as_string(), to_qir(parse_qasm(ow)))
+    # circuit JSON in, parameters bound by 'params'
+    var pq = "OPENQASM 3.0; input float t; qubit[1] q; bit[1] c; rx(t) q[0]; c[0] = measure q[0];"
+    var rp = tool(s, 91, "qumo_convert", "{\"qasm\":" + json_quote(pq) + ",\"to\":\"qir\",\"params\":[0.5]}")
+    var bound = parse_qasm(pq)
+    var vals: List[Float64] = [0.5]
+    assert_equal(rp.get("structuredContent").get("qir").as_string(), to_qir(bound.bind(vals)))
+    assert_equal(tool(s, 92, "qumo_convert", "{\"qasm\":" + json_quote(pq) + ",\"to\":\"qir\"}").get("structuredContent").get("error").get("code").as_string(), "QM-E102")
+    var cj = tool(s, 93, "qumo_convert", "{\"qasm\":" + json_quote(BELL) + ",\"to\":\"json\"}").get("structuredContent").get("circuit").to_json()
+    var rj = tool(s, 94, "qumo_convert", "{\"circuit\":" + cj + ",\"to\":\"qir\"}")
+    assert_equal(rj.get("structuredContent").get("qir").as_string(), expect)
+    # Base Profile rules, with the code's hint
+    var mid = "OPENQASM 3.0; qubit[1] q; bit[1] c; c[0] = measure q[0]; x q[0];"
+    var e1 = tool(s, 95, "qumo_convert", "{\"qasm\":" + json_quote(mid) + ",\"to\":\"qir\"}")
+    assert_true(e1.get("isError").as_bool())
+    var err = e1.get("structuredContent").get("error")
+    assert_equal(err.get("code").as_string(), "QM-E590")
+    assert_true(err.get("hint").as_string().find("measure each qubit once") >= 0, err.to_json())
+    var unw = "OPENQASM 3.0; qubit[1] q; bit[2] c; c[1] = measure q[0];"
+    assert_equal(tool(s, 96, "qumo_convert", "{\"qasm\":" + json_quote(unw) + ",\"to\":\"qir\"}").get("structuredContent").get("error").get("code").as_string(), "QM-E591")
+    # a program with a loop cannot be one Base Profile module
+    var loop = "OPENQASM 3.0; qubit[1] q; bit[1] c; int i = 0; while (i < 3) { x q[0]; i = i + 1; } c[0] = measure q[0];"
+    var e2 = tool(s, 97, "qumo_convert", "{\"qasm\":" + json_quote(loop) + ",\"to\":\"qir\"}")
+    assert_equal(e2.get("structuredContent").get("error").get("code").as_string(), "QM-E585")
+    # unknown target: the hint lists qir
+    var e3 = tool(s, 98, "qumo_convert", "{\"qasm\":" + json_quote(BELL) + ",\"to\":\"quil\"}")
+    var err3 = e3.get("structuredContent").get("error")
+    assert_equal(err3.get("code").as_string(), "QM-E913")
+    assert_true(err3.get("hint").as_string().find("'qir'") >= 0, err3.to_json())
 
 
 def test_exec_tools() raises:
@@ -700,6 +759,7 @@ def main() raises:
     test_validate_info_describe_convert()
     test_describe_and_diagnostics()
     test_convert_qasm2_and_describe_markdown()
+    test_convert_qir()
     test_exec_tools()
     test_errors_doc_in_sync()
     test_passes_doc_in_sync()

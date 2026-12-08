@@ -1,5 +1,8 @@
 # QUMO build & test entry points.
 MOJO ?= .venv/bin/mojo
+# The pip toolchain does not find its crash handler and says "Failed to initialize
+# Crashpad" on every call; turn crash reporting off so make output reads clean.
+export MODULAR_CRASH_REPORTING_ENABLED ?= false
 PY ?= bench/.venv/bin/python
 # vendor clients (Mojo package qumo_hw): on the import path of the qumo_py extension only, never of the core
 HW_NATIVE := plugins/hardware/native
