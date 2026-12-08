@@ -18,6 +18,7 @@ Conventions an agent must know:
 
 ## Agent interfaces
 
+- [Agent reference](docs/AGENT_REFERENCE.md): one page: setup, rules, every MCP tool with its key arguments, recipes, which simulator to use
 - [Documentation map](docs/README.md): every doc grouped by goal; [Getting started](docs/GETTING_STARTED.md): install, CLI, MCP, Python, GPU, hardware
 - [Tutorial](docs/TUTORIAL.md): eight steps (Bell pair to Grover and VQE) in the CLI, Python and Mojo, with real outputs; [From Qiskit, Cirq or PennyLane](docs/FROM_QISKIT.md): call-by-call mapping and OpenQASM round trips; [Extending QUMO](docs/EXTENDING.md): custom gates, noise channels, compiler passes, decoders, targets
 - [QUMO from Python](docs/PYTHON.md): the `qumo` package: `Circuit` builder, `sample`, `statevector`, `expectation`, `transpile`, `vqe`, `qaoa_maxcut`, `memory_experiment`, errors as `QumoError` with `.code` and `.hint`

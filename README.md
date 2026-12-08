@@ -163,7 +163,7 @@ The full map is [docs/README.md](docs/README.md). Common entry points:
 - [Extending QUMO](docs/EXTENDING.md): custom gates, noise channels, passes, decoders, targets.
 - [Examples](examples/CATALOG.md): every example by category, with its original source.
 - [Architecture](docs/ARCHITECTURE.md) and [framework analysis](docs/ANALYSIS.md).
-- [AI-native interface](docs/AI_NATIVE.md), [error codes](docs/ERRORS.md), [llms.txt](llms.txt).
+- [Agent reference](docs/AGENT_REFERENCE.md) (one page for LLM agents), [AI-native interface](docs/AI_NATIVE.md), [error codes](docs/ERRORS.md), [llms.txt](llms.txt).
 - [Agents](docs/AGENTS.md).
 - [Contributing](CONTRIBUTING.md) and the [Mojo dialect guide](docs/MOJO_GUIDE.md); [changelog](CHANGELOG.md).
 
