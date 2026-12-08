@@ -664,6 +664,29 @@ mocked qnexus and IBM submissions/status/results; provider-level confirmation;
 (including failed jobs and Ctrl-C), refusal without `--yes`, credential errors
 without tracebacks, no `fake_nighthawk` warning.
 
+## Weekly provider watch
+
+`.github/workflows/provider-watch.yml` runs every Monday (and on demand). It uses no credentials and submits nothing.
+
+| Provider | Published API spec | Unauthenticated endpoint | Vendor client (release and protocol modules) |
+|---|---|---|---|
+| IBM Quantum | yes | yes | `qiskit-ibm-runtime` |
+| Quantinuum Nexus | yes | yes | `qnexus` |
+| qBraid | yes | yes | `qbraid` |
+| IonQ | none found | yes, with field names | `qiskit-ionq` |
+| Pasqal | none found | yes | `pasqal-cloud` |
+| SpeQtrum | none found | no default URL | `qilisdk` |
+
+It also runs the plugin tests against the newest vendor SDKs, ignoring the upper bounds in `pyproject.toml`. A failure opens, or comments on, one issue labelled `provider-watch`.
+
+To handle a report: read the listed change in the reference (spec or SDK source), patch the native client and the Python fallback, add or adjust the fake-server test, then run `make provider-watch` and accept the new state:
+
+```bash
+python3 plugins/hardware/watch/provider_watch.py --update
+```
+
+What it does not see: behaviour behind authentication (job submission, result formats) is only covered as far as the spec or the vendor client describes it. Nothing here runs against a real account.
+
 ## 9. Adding a provider (Braket, IQM, ...)
 
 1. Write a class with the `Provider` methods (copy `quantinuum.py` for an

@@ -14,7 +14,7 @@ SHARDS ?= 1
 SHARD ?= 1
 FILES ?= $(TESTS)
 
-.PHONY: all help setup setup-py setup-py-locked test test-shard test-gpu-fallback cli py bench-sv bench-neutral bench-charts clean examples examples-all examples-gpu test-py test-python install-py docker-test
+.PHONY: provider-watch all help setup setup-py setup-py-locked test test-shard test-gpu-fallback cli py bench-sv bench-neutral bench-charts clean examples examples-all examples-gpu test-py test-python install-py docker-test
 
 all: cli py
 
@@ -302,6 +302,9 @@ test-python: py  ## tests of the Python package `qumo` (python/tests; needs nump
 	PYTHONPATH=python $(PY) -m pytest -q python/tests
 
 # two pytest runs: python/tests and plugins/hardware/tests both have a conftest.py and a test_compile.py
+provider-watch:  ## compare the hardware providers' published APIs and SDKs with plugins/hardware/watch/snapshot.json
+	python3 plugins/hardware/watch/provider_watch.py
+
 test-py:  ## every Python test: the `qumo` package, examples runner, heterogeneous example, hardware plugins
 	PYTHONPATH=python $(PY) -m pytest -q python/tests
 	PYTHONPATH=build:plugins/hardware $(PY) -m pytest -q examples/heterogeneous examples/test_run_examples.py plugins/hardware/tests
