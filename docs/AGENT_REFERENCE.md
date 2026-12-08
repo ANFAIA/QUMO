@@ -41,7 +41,7 @@ result everywhere.
 - **Angles** in radians. Parameters: `input float theta;`, bind with `params` as an array in
   declaration order or `{"theta": 0.1}`.
 - **Observables**: `"0.5*Z0 Z1 - 1.2*X0 + 0.3"`, or a dense label `"ZZI"` (leftmost = highest qubit).
-- **Determinism**: every random call takes `seed`. Defaults: 1234 for sampling, 7 for
+- **Determinism**: every random call takes `seed`. Defaults: 1234 for sampling (but `build/qumo run` and `emulate` draw a new seed without `--seed`), 7 for
   transpile / VQE / QAOA, 1 for QEC.
 - **Errors**: `QM-Exxx: message (line L, col C). Hint: fix`. Branch on the code, apply the hint,
   look it up with `qumo describe error QM-Exxx` or [ERRORS.md](ERRORS.md). `QM-Wxxx` are warnings.
@@ -100,7 +100,7 @@ build/qumo tool qaoa_maxcut '{"graph":"0-1,1-2,2-0","p":1}'
 build/qumo describe capabilities --json
 ```
 
-`run` output: `{"counts": {"00": 55, "11": 45}, "shots": 100, "seed": 1234, "method": "...", "warnings": [], ...}`.
+`run` output: `{"counts": {"00": 55, "11": 45}, "shots": 100, "seed": 7, "method": "...", "warnings": [], ...}`.
 
 Validation failure:
 

@@ -2,7 +2,8 @@
 
 Each function is one call into the native library; the work (gate fusion,
 cache blocking, threads, stabilizer / Pauli-frame / GPU dispatch) stays in
-Mojo. Defaults equal the command line's (`qumo run`): shots=1024, seed=1234.
+Mojo. Defaults: shots=1024, seed=1234, so a script repeats its counts. The command line
+(`qumo run`) draws a new seed each time unless given `--seed`.
 """
 
 from __future__ import annotations

@@ -77,6 +77,13 @@ def test_strict_options() raises:
     var eq = cli(["run", BELL, "--shots=10", "--json"])
     assert_equal(eq.code, 0)
     assert_equal(parse_json(eq.out).get("shots").as_int(), 10)
+    # without --seed every run draws one; passing it back repeats the counts
+    var first = parse_json(cli(["run", BELL, "--shots", "500", "--json"]).out)
+    var second = parse_json(cli(["run", BELL, "--shots", "500", "--json"]).out)
+    var seed = first.get("seed").as_int()
+    assert_true(seed != second.get("seed").as_int(), "two runs drew the same seed")
+    var again = parse_json(cli(["run", BELL, "--shots", "500", "--seed", String(seed), "--json"]).out)
+    assert_equal(again.get("counts").get("00").as_int(), first.get("counts").get("00").as_int())
     var front = cli(["--shots", "10", "--json", "run", BELL])
     assert_equal(front.code, 0)
     assert_equal(parse_json(front.out).get("shots").as_int(), 10)
@@ -384,8 +391,9 @@ def test_existing_commands_unchanged() raises:
     var b = parse_json(cli(["tool", "qumo_run_qasm", "{\"file\": \"" + String(BELL) + "\", \"shots\": 50, \"seed\": 3}"]).out)
     assert_equal(a.get("counts").to_json(), b.get("counts").to_json())
     assert_equal(a.get("seed").as_int(), 3)
-    # default seed of run is 1234
-    assert_equal(parse_json(cli(["run", BELL, "--json"]).out).get("seed").as_int(), 1234)
+    # without --seed run draws one, a non-negative 31-bit number
+    var drawn = parse_json(cli(["run", BELL, "--json"]).out).get("seed").as_int()
+    assert_true(drawn >= 0 and drawn <= 0x7FFFFFFF, String(drawn))
     assert_equal(parse_json(cli(["run", BELL, "--json"]).out).get("shots").as_int(), 1024)
     var sv = cli(["statevector", BELL])
     assert_true(has(sv.out, "|00>") and has(sv.out, "|11>"), sv.out)

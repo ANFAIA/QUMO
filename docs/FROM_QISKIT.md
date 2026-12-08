@@ -68,7 +68,7 @@ Notes on the Qiskit and Cirq cells: `qasm3.loads` needs the `qiskit-qasm3-import
 | OpenQASM in | every command reads OpenQASM 2 or 3; `-` reads stdin | `qumo.load(path_or_text)` (2 or 3) |
 | Check a file | `build/qumo validate bell.qasm`, `build/qumo info bell.qasm` | `c.count_ops()`, `c.depth()`, `c.num_qubits` |
 
-Python functions take keyword arguments, and the defaults are the CLI's (`shots=1024`, `seed=1234`; `level=2`, `seed=7` for `transpile`). Every Python cell above was run for this page; the full reference is [PYTHON.md](PYTHON.md). The CLI commands are described by `build/qumo <command> --help`, and an option a command does not know is an error (QM-E921), not ignored. Operations without a command of their own are reachable as `build/qumo tool <name> '<json>'` (`build/qumo tool list`).
+Python functions take keyword arguments, with fixed defaults (`shots=1024`, `seed=1234`; `level=2`, `seed=7` for `transpile`). The CLI shares them except for sampling: `run` and `emulate` draw a new seed unless given `--seed`. Every Python cell above was run for this page; the full reference is [PYTHON.md](PYTHON.md). The CLI commands are described by `build/qumo <command> --help`, and an option a command does not know is an error (QM-E921), not ignored. Operations without a command of their own are reachable as `build/qumo tool <name> '<json>'` (`build/qumo tool list`).
 
 ### Qiskit primitives
 
