@@ -694,18 +694,18 @@ struct Circuit(Copyable, Writable, Sized):
             for j in range(a):
                 var q = g.qubit(j)
                 if q < 0 or q >= self.num_qubits:
-                    raise Error("QM-E001: instruction #" + String(i) + " '" + op_name(g.kind) + "' uses qubit " + String(q) + " but circuit has " + String(self.num_qubits) + " qubits (valid 0.." + String(self.num_qubits - 1) + ").")
+                    raise Error("QM-E001: instruction #" + String(i) + " '" + op_name(g.kind) + "' uses qubit " + String(q) + " but circuit has " + String(self.num_qubits) + " qubits (valid 0.." + String(self.num_qubits - 1) + "). Hint: Valid qubits are 0..num_qubits-1; enlarge the register or fix the index.")
             if a >= 2 and g.q0 == g.q1:
-                raise Error("QM-E002: instruction #" + String(i) + " '" + op_name(g.kind) + "' repeats qubit " + String(g.q0) + ".")
+                raise Error("QM-E002: instruction #" + String(i) + " '" + op_name(g.kind) + "' repeats qubit " + String(g.q0) + ". Hint: Each operand of a gate must be a distinct qubit.")
             if a >= 3 and (g.q2 == g.q0 or g.q2 == g.q1):
-                raise Error("QM-E002: instruction #" + String(i) + " '" + op_name(g.kind) + "' repeats a qubit.")
+                raise Error("QM-E002: instruction #" + String(i) + " '" + op_name(g.kind) + "' repeats a qubit. Hint: Each operand of a gate must be a distinct qubit.")
             if g.kind == Op.CORRELATED_ERROR:
                 for j in range(g.q1):
                     var q = self.pauli_table[g.q0 + 2 * j]
                     if q < 0 or q >= self.num_qubits:
-                        raise Error("QM-E001: instruction #" + String(i) + " '" + op_name(g.kind) + "' uses qubit " + String(q) + " but circuit has " + String(self.num_qubits) + " qubits (valid 0.." + String(self.num_qubits - 1) + ").")
+                        raise Error("QM-E001: instruction #" + String(i) + " '" + op_name(g.kind) + "' uses qubit " + String(q) + " but circuit has " + String(self.num_qubits) + " qubits (valid 0.." + String(self.num_qubits - 1) + "). Hint: Valid qubits are 0..num_qubits-1; enlarge the register or fix the index.")
             if g.cond >= self.num_clbits:
-                raise Error("QM-E003: instruction #" + String(i) + " conditions on clbit " + String(g.cond) + " beyond creg size " + String(self.num_clbits) + ".")
+                raise Error("QM-E003: instruction #" + String(i) + " conditions on clbit " + String(g.cond) + " beyond creg size " + String(self.num_clbits) + ". Hint: Declare enough classical bits or fix the condition bit.")
 
     def draw(self, width: Int = 80, style: String = "ascii") raises -> String:
         """Text drawing of the circuit (see qumo.ir.draw)."""

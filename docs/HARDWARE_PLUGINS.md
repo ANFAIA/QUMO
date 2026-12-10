@@ -25,25 +25,20 @@ QUMO stays hardware neutral: **QUMO compiles for every provider**, and a
 provider only describes its devices as data and ships an already-compiled
 circuit.
 
-```
- OpenQASM 2/3 ──► qumo_py.load_qasm ──► measure-all if needed (logical order)
-                                │
- provider.target(backend) ──► TargetSpec {num_qubits, edges, basis, errors, durations, max_shots, all_to_all}
-                                │
-                                ▼
-           select_region (best-calibrated connected qubits, optional)
-                                │
-            qumo_py.transpile(circ, n, edges, basis, level, seed)  ──► physical circuit + initial/final layout
-                                │
-                                ▼
-           CompiledCircuit (OpenQASM 2, measure_map clbit→physical, layouts)
-                                │
- provider.prepare ──► 1:1 SDK object (Qiskit ISA QuantumCircuit │ pytket native Circuit │ HUGR)
- provider.validate ─► the provider's own checks (is_isa_circuit / GatesInBasis │ QuantinuumBackend predicates)
- provider.estimate_cost ─► CostEstimate (QPU-seconds │ HQC │ eHQC │ free)
-                                │   safety gate: remote ⇒ confirm=True / --yes
- provider.submit ──► JobHandle ──► local job store ($QUMO_HARDWARE_HOME/jobs)
- provider.status / provider.result ──► counts in the user's clbit order
+```mermaid
+flowchart TD
+  Q([OpenQASM 2/3]) --> L["qumo_py.load_qasm"] --> M["measure-all if needed (logical order)"]
+  T["provider.target(backend)"] --> TS["TargetSpec: num_qubits, edges, basis, errors,<br/>durations, max_shots, all_to_all"]
+  M --> R["select_region (best-calibrated connected qubits, optional)"]
+  TS --> R
+  R --> X["qumo_py.transpile(circ, n, edges, basis, level, seed)<br/>physical circuit + initial/final layout"]
+  X --> CC["CompiledCircuit (OpenQASM 2, measure_map clbit→physical, layouts)"]
+  CC --> PR["<b>provider.prepare</b>: 1:1 SDK object<br/>(Qiskit ISA QuantumCircuit, pytket native Circuit or HUGR)"]
+  PR --> VA["<b>provider.validate</b>: the provider's own checks<br/>(is_isa_circuit / GatesInBasis, QuantinuumBackend predicates)"]
+  VA --> CO["<b>provider.estimate_cost</b>: CostEstimate (QPU-seconds, HQC, eHQC or free)"]
+  CO --> G{"Safety gate<br/>remote needs confirm=True / --yes"}
+  G --> SU["<b>provider.submit</b>: JobHandle, local job store ($QUMO_HARDWARE_HOME/jobs)"]
+  SU --> RE["<b>provider.status / provider.result</b>: counts in the user's clbit order"]
 ```
 
 Rules every provider follows:
@@ -629,7 +624,11 @@ local emulator needs pre-release quantum-pecos 0.8.0.dev8, which requires
 selene-sim < 0.3 while guppylang 1.2 requires >= 0.3.1: install `[helios]` and
 `[local-quantinuum]` in separate environments. qiskit-ibm-runtime must be >= 0.50.1
 (0.50.0 `FoldRzzAngle` emits a `GlobalPhaseGate`, invalid on IBM hardware), which
-matters only on that fallback path.
+matters only on that fallback path. The `[ibm]` extra also requires < 0.53: runtime
+releases can break APIs (0.52.0 did). On 2026-11-26 the plugin tests (offline, with
+fake backends and local fake servers) passed on 0.51.0 and on 0.52.1; raise the bound
+after they pass on a newer release. 0.52.0 made the top-level `Sampler` / `Estimator`
+client-side; the plugin imports its `Sampler` from `executor_sampler`.
 
 ```bash
 uv pip install --python bench/.venv/bin/python qnexus pytket-quantinuum          # IBM deps already in bench/.venv
@@ -659,6 +658,29 @@ mocked qnexus and IBM submissions/status/results; provider-level confirmation;
 `qumo_py.so` never loaded from the working directory; CLI JSON, exit codes
 (including failed jobs and Ctrl-C), refusal without `--yes`, credential errors
 without tracebacks, no `fake_nighthawk` warning.
+
+## Weekly provider watch
+
+`.github/workflows/provider-watch.yml` runs every Monday (and on demand). It uses no credentials and submits nothing.
+
+| Provider | Published API spec | Unauthenticated endpoint | Vendor client (release and protocol modules) |
+|---|---|---|---|
+| IBM Quantum | yes | yes | `qiskit-ibm-runtime` |
+| Quantinuum Nexus | yes | yes | `qnexus` |
+| qBraid | yes | yes | `qbraid` |
+| IonQ | none found | yes, with field names | `qiskit-ionq` |
+| Pasqal | none found | yes | `pasqal-cloud` |
+| SpeQtrum | none found | no default URL | `qilisdk` |
+
+It also runs the plugin tests against the newest vendor SDKs, ignoring the upper bounds in `pyproject.toml`. A failure opens, or comments on, one issue labelled `provider-watch`.
+
+To handle a report: read the listed change in the reference (spec or SDK source), patch the native client and the Python fallback, add or adjust the fake-server test, then run `make provider-watch` and accept the new state:
+
+```bash
+python3 plugins/hardware/watch/provider_watch.py --update
+```
+
+What it does not see: behaviour behind authentication (job submission, result formats) is only covered as far as the spec or the vendor client describes it. Nothing here runs against a real account.
 
 ## 9. Adding a provider (Braket, IQM, ...)
 

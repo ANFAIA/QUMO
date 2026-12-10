@@ -9,6 +9,7 @@ other QUMO modules plug their features into it.
 |---|---|---|
 | OpenQASM 2/3 parser + emitter | `qumo/ir/qasm.mojo` | A circuit format models already write fluently, with exact round trips |
 | OpenQASM 2 emitter | `qumo/ir/qasm2.mojo` | Portable `qelib1.inc` output that every SDK parser loads (Qiskit strict and legacy, pytket, Cirq) |
+| QIR emitter | `qumo/ir/qir.mojo` | QIR 1.0 Base Profile as LLVM text; checked with pyqir and llvm-as, run on qir-runner and the QDK simulator |
 | JSON | `qumo/core/json.mojo` | Streaming writer and arena parser, deterministic output, error positions |
 | Diagnostics | `qumo/ai/diagnostics.mojo` | Stable codes, line/col, snippet, fix hint, lint warnings |
 | Self-description | `qumo/ai/describe.mojo` | Gate set, error catalog, capabilities and circuit summary, generated from the implementation (circuit and program JSON are in `qumo/ir/json.mojo`) |
@@ -81,6 +82,33 @@ other QUMO modules plug their features into it.
   Qiskit, and 8 failed everywhere, because `ecr` was defined through the
   undeclared `rzx`. `tests/test_qasm2_export.mojo` checks the same contract in
   Mojo.
+* **QIR for qir-runner and the QDK simulator.** `qumo.ir.qir.to_qir` (MCP
+  `qumo_convert` with `to: "qir"`, CLI `qumo convert --to qir -o c.ll`) writes
+  the QIR 1.0 Base Profile as LLVM text: typed pointers, static qubit and
+  result ids, four blocks (initialize, gates, `mz` measurements, output
+  records). Gates are written with `x y z h s sdg t tdg rx ry rz cx cz swap
+  ccx`; every other gate is rewritten into them exactly (multi-qubit gates by
+  `expand_rule`), and the global phase and noise channels become comments.
+  Clbit b is recorded as label `c<b>` with the last measurement into it, so a
+  QUMO bitstring is the output array read right to left. The Base Profile has
+  no mid-circuit measurement, reset after use or condition (QM-E590); every
+  clbit must be written and angles must be finite (QM-E591); a module has at
+  most 2^20 qubits and 2^20 lines of calls and comments (QM-E592), counted
+  before any text is written, so it is below about 231 MB. An MCP response
+  holds the module twice (`qir` and the content text, each JSON-escaped), so
+  it is below about 470 MB. Measured at the limit: a 237-byte request (524,287
+  measurements and records) gives a 182,994,517-byte module and a
+  372,280,837-byte response; the server's peak RSS is about 830 MiB for one
+  such request, and up to about 1.2 GiB over repeated requests in one session
+  (freed memory is reused, so it does not grow with their number). Angle
+  literals denote the double bit for bit (LLVM's hex form where Mojo's
+  `String(Float64)` drops a digit). The MCP result adds `profile`,
+  `qir_version`, `num_qubits` and `num_results` (the module's required
+  counts). `tests/test_qir_export.mojo` checks the contract (a scanner of the
+  Base Profile rules, read-back by simulation, exact angles);
+  `bench/crosscheck/qir.py` checks the modules with pyqir, llvm-as, qir-runner
+  and the QDK simulator. No Azure Quantum target or hardware has been tried.
+  The contract is in the docstring of `qumo/ir/qir.mojo`.
 * **QUMO extensions stay out of other tools' way.** Noise channels, QEC
   detectors and observables, ticks and original parameter names travel in
   `#pragma qumo ...` lines. Other OpenQASM tools ignore these lines; QUMO reads
@@ -272,8 +300,9 @@ cannot drift from the implementation:
 
 ## 4. Determinism
 
-* Every random process takes an explicit seed (default 1234), so identical
-  input gives identical counts. This is tested at the tool level.
+* Every random process takes a seed. The tools default to 1234, so identical
+  input gives identical counts; this is tested at the tool level. The CLI's `run`
+  and `emulate` draw a new seed unless given `--seed`.
 * JSON key order is fixed, maps (counts, op tallies) are sorted, and floats
   use the shortest round-trip representation.
 * The only nondeterministic field is `timing_ms`, which is clearly separated
@@ -349,7 +378,7 @@ same.
 | `qumo_describe` | `topic`: gates \| gate \| errors \| error \| capabilities, `name`, `format`: json \| markdown | self-description JSON (`markdown`, topic `errors` only: the text of docs/ERRORS.md) |
 | `qumo_circuit_info` | `qasm` \| `program`, `include_instructions`, `include_qasm`, `include_lint` | `summary`, `lint`, and optionally `circuit` (`program` for a program) and `qasm` |
 | `qumo_draw` | `qasm` \| `circuit` \| `program`, `width`=80, `style`: ascii \| unicode | `drawing`: one line per qubit, columns of gates (also `qumo draw file.qasm`, `Circuit.draw()`); a program draws by blocks, under indented headers |
-| `qumo_convert` | `qasm` \| `circuit` \| `program`, `to`: qasm3 \| qasm2 \| json, `params` | canonical QASM 3, portable QASM 2 (both also returned as plain text content), or circuit JSON; a program gives QASM 3 or `qumo.program.v1`, and QM-E585 for QASM 2 |
+| `qumo_convert` | `qasm` \| `circuit` \| `program`, `to`: qasm3 \| qasm2 \| json \| qir, `params` | canonical QASM 3, portable QASM 2, a QIR Base Profile module (`qir`, `profile`, `qir_version`, `num_qubits`, `num_results`; all three also returned as plain text content), or circuit JSON; a program gives QASM 3 or `qumo.program.v1`, and QM-E585 for QASM 2 and QIR |
 
 `params` binds `input float` parameters. Pass either an array in declaration
 order or an object such as `{"theta": 0.1}`.
@@ -454,7 +483,7 @@ or in `.mcp.json` / Claude Desktop / any MCP client:
 
 ```
 -> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"x","version":"1"}}}
-<- {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"qumo","title":"QUMO quantum toolkit","version":"0.4.0"},"instructions":"..."}}
+<- {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"qumo","title":"QUMO quantum toolkit","version":"0.5.0"},"instructions":"..."}}
 -> {"jsonrpc":"2.0","method":"notifications/initialized"}
 -> {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"qumo_run_qasm","arguments":{"qasm":"OPENQASM 3.0; include \"stdgates.inc\"; qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;","shots":1000,"seed":7}}}
 <- {"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"counts\":{\"00\":484,\"11\":516},...}"}],"structuredContent":{"counts":{"00":484,"11":516},"shots":1000,"seed":7,"method":"statevector:static",...},"isError":false}}
@@ -482,7 +511,7 @@ qumo validate <file|->                 # exit 1 when invalid; lists every error 
 qumo info <file|-> [--qasm] [--instructions]
 qumo draw <file|-> [--width N] [--unicode]
 qumo describe [gates|gate <name>|errors|error <code>|capabilities|passes|models]
-qumo convert <file|-> [--to qasm3|qasm2|json] [--params JSON] [-o out]
+qumo convert <file|-> [--to qasm3|qasm2|json|qir] [--params JSON] [-o out]
 qumo tool list | qumo tool <name> '<json-args>'|- | qumo tool <name> --help
 qumo mcp | version | help [command | tool <name>]
 ```
@@ -543,7 +572,8 @@ A key in the JSON that the tool's schema does not declare is QM-E801 with exit
 code 1, the same refusal as over MCP.
 
 **Seeds.** Defaults are stated once in
-[GETTING_STARTED.md](GETTING_STARTED.md#cli): 1234 for sampling and `emulate`,
+[GETTING_STARTED.md](GETTING_STARTED.md#cli): 1234 for sampling and `emulate`
+in the tools and libraries (the CLI draws a new one),
 7 for `transpile` and `vqe`, 1 for QEC experiments.
 
 ---

@@ -52,6 +52,6 @@ from qumo.ir.qasm_parser import (
     Register, GateDef, Scope, MAX_SOURCE_ITEMS, NK, QasmParser, parse_qasm_with_warnings, parse_qasm,
     parse_qasm_program, load_any, load_any_with_warnings, load_qasm)
 from qumo.ir.qasm_emit import (
-    register_condition_value, format_angle, format_param, to_qasm, _float_text, can_imply,
+    register_condition_value, format_angle, format_angle_literal, format_param, to_qasm, _float_text, can_imply,
     draw_program)
 

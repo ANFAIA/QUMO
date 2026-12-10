@@ -68,7 +68,7 @@ c.to_qasm()                                  # OpenQASM 3 (to_qasm(2) for OpenQA
 c = qumo.load("examples/foundations/bell.qasm")
 c = qumo.load("OPENQASM 3.0; qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;")
 
-# Sample. Defaults are the command line's: shots=1024, seed=1234.
+# Sample. Defaults: shots=1024, seed=1234 (the CLI draws a new seed instead).
 counts = qumo.sample(c)
 counts.method, counts.most_common(1), counts.probabilities()
 
@@ -241,7 +241,7 @@ The defaults of `sample`, `run` and `transpile` are those of the command line.
 | `ghz(n, measure=False)`, `qft(n, do_swaps=True)` | `Circuit` |
 | `hardware_efficient_ansatz(n, layers=1, entanglement="linear", rotations="ry,rz")` | parametric `Circuit` |
 | `qaoa_maxcut_ansatz(edges, p=1)`, `uccsd_ansatz(num_qubits, num_electrons)`, `h2_ansatz()` | parametric `Circuit` |
-| `trotter(hamiltonian, time, steps=1, order=1, num_qubits=None)` | `Circuit` |
+| `trotter(hamiltonian, time, steps=1, order=1, num_qubits=None, scheme="suzuki")` | `Circuit` |
 
 Optimiser names are in `qumo.OPTIMIZERS`; `grad` is `"adjoint"`,
 `"parameter-shift"` or `"finite-diff"`. Hamiltonians are plain lists, so

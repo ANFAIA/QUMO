@@ -445,6 +445,52 @@ the method, and the estimated fidelity of the circuit on the device; with `--jso
 the fields are `counts`, `method`, `shots`, `seed`, `num_qubits`, `compiled`,
 `estimated_fidelity` and `target` (the MCP tool `qumo_emulate` returns the same).
 
+### Pauli propagation (Heisenberg picture)
+
+`propagate_pauli(circuit, observable, options, params)` (`qumo.sim.pauli_prop`)
+computes <0^n| U^dag O U |0^n> without a state: it walks the circuit backwards and
+replaces each Pauli string P of O by G^dag P G. A Clifford opcode maps one string
+to one (the shared table `qumo.ir.clifford_table.clifford_heisenberg`); a rotation
+exp(-i t G/2) leaves commuting strings alone and turns an anticommuting one into
+cos(t) P + sin(t) (-i P G). Other gates are rewritten exactly as rotations and
+Cliffords (T, U, CP, CRX/CRY/CRZ, CH, CCX, CCZ, CSWAP); X/Y/Z_ERROR,
+PAULI_CHANNEL_1 and DEPOLARIZE1/2 multiply each string by 1 - 2 (probability of the
+anticommuting Paulis), which is exact. The method and its error bound are those of
+Rudolph et al., [arXiv:2505.21606](https://arxiv.org/abs/2505.21606) (PauliPropagation.jl).
+
+| Option | Effect |
+|---|---|
+| `min_abs_coeff` (default 0, off) | drop strings with \|c\| below it after every gate |
+| `max_weight` (default -1, off) | drop strings on more qubits than it after every gate |
+| `max_terms` (default 2^22) | hard cap: QM-E436 when more strings survive a gate; memory peaks at about 140 bytes per string of the cap (600 MB at the default) |
+
+The result holds `expectation`, the propagated operator (`observable`),
+`discarded_terms` and `discarded_abs_sum`, the sum of |c| over every dropped
+string. In exact arithmetic |exact - expectation| <= `discarded_abs_sum`, for any
+angles, noise included, and the same holds for the returned operator evaluated in
+any other state (a dropped piece D contributes |Tr(rho D)| <= ||D|| <= sum |c|, and
+unitaries and Pauli channels do not increase the norm). It is a worst-case bound, not an estimate: on the random circuits of
+`tests/test_pauli_prop.mojo` the actual error averages 1.6% of it, and on the
+32-qubit, 32-layer example below it is 3.3, larger than the range of the
+observable, so it says nothing there. With no truncation (`is_exact()`) nothing is
+dropped but exact zeros.
+
+Numbers (`tests/test_pauli_prop.mojo`, `examples/simulation/pauli_propagation.mojo`):
+every opcode after a random 3-qubit state, on all 63 Pauli strings, matches the
+state vector to 7.8e-16; 40 seeded random circuits of 2 to 10 qubits with every
+supported gate, untruncated, to 6.7e-16 (up to 758137 strings); 12 noisy circuits
+match the density matrix to 7e-17. The README case of PauliPropagation.jl (32-qubit
+periodic TFI Trotter circuit, 32 layers, dt = 0.1, <Z_16>, max_weight 6,
+min_abs_coeff 1e-4) gives 0.1545967282414, the README's 0.154596728241, in 0.01 s.
+
+Limits: at most 64 qubits (one 64-bit word per X and Z part); initial state
+|0^n> only (prepend X gates for another basis state, or evaluate the returned
+operator in any state); no resets, mid-circuit measurements, classical conditions,
+Kraus channels, PAULI_CHANNEL_2 or correlated errors (QM-E435; terminal
+measurements are ignored, as `expectation()` does). Single-threaded; strings are
+merged with a hash index rebuilt at every rotation. No frequency or path
+truncation, no Monte Carlo, no OBP.
+
 ### Reading results
 
 `print(sv)` of a `StateVector` lists the nonzero amplitudes by bitstring (the
@@ -485,6 +531,9 @@ the MCP tools measure all qubits instead and add the note QM-W004.
   (`build_plan`) but not this executor or its index-bit swaps: it has its own
   shared-memory tile scheduler (`qumo/gpu/tiles.mojo`, docs/GPU.md).
 
+* Pauli propagation (`propagate_pauli`) stops at 64 qubits and at `max_terms`
+  strings (QM-E435, QM-E436); its truncation error bound is worst case and can
+  exceed the range of the observable on deep circuits.
 * The density matrix has no selective measurement; the state-vector path covers
   feed-forward. `sample_density` refuses mid-circuit measurements.
 * `sample_ptsbe` takes the Pauli channels X, Y, Z, DEPOLARIZE1/2, PAULI_CHANNEL_1 and
@@ -507,3 +556,89 @@ the MCP tools measure all qubits instead and add the note QM-W004.
 
 Errors: `QM-E407` (invalid swap-layer bits), `QM-E408` (invalid block size);
 see docs/ERRORS.md.
+
+## 9. Matrix product states
+
+`qumo.sim.mps` simulates noiseless circuits as a matrix product state (Vidal,
+[quant-ph/0301063](https://arxiv.org/abs/quant-ph/0301063)): one tensor per qubit, so memory and
+time grow linearly in the number of qubits and polynomially in the bond dimension. It is not a
+replacement for the state vector: it wins when the entanglement across every cut of the qubit
+line stays low, and automatic dispatch (`qumo.sim.dispatch`, `qumo.gpu.dispatch`) never chooses it.
+Call it directly:
+
+```mojo
+from qumo.ir.circuit import Circuit
+from qumo.sim.mps import mps_evolve
+
+var c = Circuit(60)
+c.h(0)
+for q in range(59):
+    c.cx(q, q + 1)
+var st = mps_evolve(c, max_bond=64, cutoff=1e-14)   # an MPS from |0...0>
+var counts = st.sample(1000, 7)                     # Dict[String, Int], keys as in sample()
+var label = String("Z")
+for _ in range(58):
+    label += "I"
+label += "Z"
+var zz = st.expectation_label(label)              # leftmost character = qubit 59
+print(zz, len(counts), st.error_bound, st.discarded_weight, st.bond_dims()[30])
+```
+
+| What | How |
+|---|---|
+| Gates | 1- and 2-qubit unitaries on any pair. A gate on non-neighbours swaps the farther qubit next to the nearer one, applies the gate and swaps it back, so qubit k stays on site k. CCX, CCZ and CSWAP run through the exact rewrite of `qumo.ir.gateset.expand_rule`. |
+| Not supported (QM-E432) | a gate on a qubit after it was measured, reset, noise channels, classically conditioned gates. Terminal measurements, barriers and annotations are ignored, as in `evolve`. |
+| Splitting | every 2-qubit gate moves the orthogonality centre to its left site, contracts the two sites and splits them with the one-sided Jacobi SVD of `qumo.core.svd`. |
+| Truncation | singular values are kept while the index is below `max_bond` (1 to 512), the value is non-zero and larger than `cutoff` (in [0, 1)) times the largest one. |
+| Queries | `amplitude(bits)` (bits[q] = value of qubit q), `amplitude_index(i)` (little-endian, n <= 62), `expectation_label`, `expectation_ops`, `expectation(PauliSum)` (normalized state), `sample(shots, seed)` (all qubits, Qiskit-style keys, normalized state), `bond_dims()`, `norm_sq()`. |
+| Limits (QM-E433) | 1 to 4096 qubits; tensors that could exceed 4 GiB for the given `max_bond` are refused before anything runs; 1 to 10^7 shots, and at most 2^27 sampled bits (shots x qubits) per `sample` call, since every distinct outcome keeps an n-character key. |
+| Non-finite values (QM-E482) | a gate angle (after binding `params`) or a global phase that is NaN or infinite is refused: it would run on as a NaN state with an error bound of 0. |
+
+**What the reported error bounds.** The state is not renormalized after a truncation.
+`discarded_weight` is the sum over truncations of the squared singular values dropped there,
+and equals 1 - ||phi||^2 for the final MPS phi (each truncation is an orthogonal projection,
+because the environment of the split is orthonormal). `error_bound` is the sum over
+truncations of the square root of the weight dropped there, and bounds the 2-norm distance
+||psi - phi|| to the exact final state psi: the earlier error is mapped by a unitary or a
+projection, neither of which increases a norm, and each truncation adds a component of norm
+sqrt(w). With delta = `error_bound`: amplitudes are within delta, the normalized state used by
+`expectation` and `sample` is within 2 delta, a Pauli expectation value is within 4 delta per
+unit of |coefficient|, and the sampled distribution is within total variation 2 delta. Rounding
+is not included (about 1e-13 on the 12-qubit example). The bound is a sum of norms and is loose:
+on strongly entangled circuits it passes 2 and says nothing. With `cutoff = 0` and `max_bond` at
+least 2^floor(n/2) nothing is truncated and both numbers are exactly 0.
+
+**Checks.** `tests/test_mps.mojo` compares every amplitude of seeded random circuits (1 to 9
+qubits, every 1-, 2- and 3-qubit opcode, adjacent and non-adjacent, both operand orders) with
+`evolve` (max distance 1e-12), Pauli expectation values, and sampled frequencies (5 sigma); under
+truncation it checks ||psi - phi|| <= `error_bound`, the norm identity and expectation values
+within 4 delta; and GHZ states on 64 and 100 qubits, past the 32-qubit state vector, against
+their closed form. `examples/simulation/mps_wide_states.mojo` adds an 80-qubit cluster state and
+a table of distance against bound for bond dimensions 2 to 64.
+
+**Cost.** One split is an SVD of a (2D) x (2D) matrix, O(D^3), single-threaded. Measured on an
+Apple M5 (one run each, `mps_evolve`, default cutoff): a 1000-qubit GHZ chain in 0.002 s; 50 qubits,
+20 layers of random 1-qubit gates and a CX brickwork, in 0.19 s at `max_bond` 16, 8.2 s at 64 and
+57 s at 128 (all three truncate; the bounds are 12.9, 8.1 and 3.2, so vacuous). The SVD alone takes
+0.19 s at 256 x 256 and 1.6 s at 512 x 512.
+
+**Not done.** Noise, mid-circuit measurement and feed-forward; a layout that follows the swaps
+instead of undoing them; time evolution (TDVP) and DMRG; GPU; parallel SVDs.
+
+## 10. Adaptive stopping with confidence sequences
+
+`qumo.sim.cseq` implements the empirical-Bernstein confidence sequence used by Hart and Cirstoiu
+([arXiv:2612.06471](https://arxiv.org/abs/2612.06471), Eq. 9, from Waudby-Smith et al. Theorem 2). For i.i.d.
+samples in [0, 1] the interval C_t contains the mean for every t at once with probability at least 1 - delta, so a
+run may stop at a data-dependent time. `EBConfidenceSequence(eps, delta, c=0.5)` uses the plug-in
+lambda_t = min(c, eps / (eps + V_{t-1})) of Eq. 20 and reports the running intersection; `reached()` is the stopping
+rule |C_t| <= 2 eps. `adaptive_expectation(run, circuit, h, eps, delta)` measures an observable whose terms commute
+qubit-wise (one setting) through the caller's sampler, maps the per-shot value to [0, 1] with its range
+2 sum |c_k| and stops when the interval is 2 eps wide; it returns the midpoint, the interval and the shots used.
+`hoeffding_shots(eps, delta, R)` is the fixed plan of Eq. 4.
+
+What the guarantee covers: |value - <h>| <= eps with probability >= 1 - delta, when the shots are i.i.d. If
+`max_shots` runs out first, `stopped` is false and the interval is valid but wider. Not implemented: the relative
+accuracy plug-in, the Hoeffding/Bernstein mixture rule and energies over several measurement settings (split delta
+yourself with a union bound). Example: `examples/noise_and_mitigation/adaptive_stopping.mojo`.
+
