@@ -300,7 +300,7 @@ Python provider, and `examples/hardware/pasqal_mis.mojo` calls it from Mojo. Bui
 environment variables: [plugins/hardware/native/README.md](../plugins/hardware/native/README.md).
 
 What stays in the core is neutral: `qumo/ir/analog.mojo` is the program model of any analog Rydberg
-device (register, pulses, waveforms; `qumo.sim.rydberg` simulates it) and imports nothing, `Target` is
+device (register, pulses, waveforms; `qumo.sim.rydberg` simulates it, [SIMULATION](SIMULATION.md#11-analog-rydberg-programs)) and imports nothing, `Target` is
 data with presets named by modality and topology, and `qumo/net` is a generic HTTP client.
 
 ## 5. Algorithms (`qumo/algorithms`) and QEC (`qumo/qec`)

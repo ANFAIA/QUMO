@@ -6,6 +6,16 @@ QUMO is a research prototype. Its version string is `0.5.0` (`build/qumo version
 
 ## [Unreleased]
 
+### Added
+
+- `tests/test_rydberg.mojo`: the analog Rydberg program model (`qumo.ir.analog`) and its simulator (`qumo.sim.rydberg`) had no test, and their only user was an example under `examples/hardware/`, which `make examples` skips. The simulator is now checked against closed forms (resonant and detuned Rabi oscillation, a Ramsey sequence for the signs of phase and detuning, the sqrt(2) frequency of two blockaded atoms, independent far atoms) and against a dense propagator of the full Hamiltonian written in the test (three unequal atoms, time-dependent waveforms), plus the waveforms, limits, bit order and sampler. Five deliberate faults in the simulator (sign of the detuning, sign of the phase, r^4 for r^6, reversed bit order, first-order splitting) each make it fail.
+- `examples/simulation/rydberg_mis.mojo`: maximum independent set on a 5-atom chain by an adiabatic sweep, with core modules only, so it runs in `make examples`. `examples/hardware/pasqal_mis.mojo` keeps the submission to Pasqal Cloud.
+- `docs/SIMULATION.md`, section 11: the analog program model, the simulator, its limits and measured accuracy.
+
+### Changed
+
+- `qumo/ir/analog.mojo` and `qumo/sim/rydberg.mojo` no longer describe themselves through one vendor's library (comments only; no behaviour change). The two C6 values still cite the table they come from.
+
 ### Changed
 
 - **`qumo run` and `qumo emulate` without `--seed` now sample with a new seed each time** (it was always 1234), as most simulators do. The seed used is printed, and `--seed S` repeats a run; pass `--seed 1234` for the old counts. `transpile`, `vqe` and the Mojo, Python and MCP defaults are unchanged.

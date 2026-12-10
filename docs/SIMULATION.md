@@ -640,3 +640,42 @@ What the guarantee covers: |value - <h>| <= eps with probability >= 1 - delta, w
 accuracy plug-in, the Hoeffding/Bernstein mixture rule and energies over several measurement settings (split delta
 yourself with a union bound). Example: `examples/noise_and_mitigation/adaptive_stopping.mojo`.
 
+## 11. Analog Rydberg programs
+
+Not every neutral-atom device runs gates. An analog one holds atoms at fixed positions and drives all
+of them with one laser; the program is where the atoms are and how the laser changes in time.
+`qumo/ir/analog.mojo` is that program model (`AnalogProgram`, `AnalogPulse`, `Waveform`: constant,
+ramp or piecewise linear) and `qumo/sim/rydberg.mojo` simulates it:
+
+    H(t) = sum_i Omega(t)/2 (cos(phi) X_i - sin(phi) Y_i) - delta(t) sum_i n_i + sum_{i<j} C6/r_ij^6 n_i n_j
+
+with Omega and delta in rad/us, durations in ns, positions in um, and n_i = 1 when atom i is excited.
+Both modules are neutral: they name no device and import no vendor code. A vendor's wire format and
+device limits live with its client under `plugins/hardware/native`.
+
+```mojo
+from std.math import pi
+from qumo.ir.analog import AnalogProgram, adiabatic_sweep, c6_for_level
+from qumo.sim.rydberg import simulate_analog, sample_analog
+
+var prog = AnalogProgram("chain")
+for i in range(5):
+    prog.add_atom(5.0 * Float64(i), 0.0)
+adiabatic_sweep(prog, 2.0 * pi, -3.0 * pi, 3.0 * pi, 500, 3000, 500)
+var probs = simulate_analog(prog, c6_for_level(60))     # 2^n probabilities, bit i = atom i excited
+var counts = sample_analog(probs, 5, 200, 7)            # {"10101": 178, ...}, atom 0 leftmost
+```
+
+How it works: a dense state vector of 2^n amplitudes (`MAX_ATOMS` = 20), advanced by a second-order
+splitting per step (half the diagonal part, the drive as exact single-atom rotations, the other
+half), with the waveforms read at the middle of the step. `step_ns` (default 1.0) sets the step.
+What it does not model: noise of any kind (preparation and measurement errors, dephasing, decay,
+atom motion), local addressing, and levels other than the two. A device gives broader distributions.
+
+Checked in `tests/test_rydberg.mojo` against references that share no code with it: the resonant and
+detuned Rabi formulas, a Ramsey sequence that fixes the signs of the phase and of the detuning, the
+sqrt(2) collective frequency of two blockaded atoms, and a dense propagator of the full Hamiltonian
+for three unequal atoms and for time-dependent waveforms. Against that propagator the largest error
+in a probability is below 1e-6 at `step_ns` = 0.02 on the three-atom case, and on a two-atom sweep
+below 2e-3 at the default step and below 2e-4 at 0.25 ns; halving the step divides the error by four.
+Example: `examples/simulation/rydberg_mis.mojo`.
