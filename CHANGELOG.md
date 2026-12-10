@@ -6,6 +6,10 @@ QUMO is a research prototype. Its version string is `0.5.0` (`build/qumo version
 
 ## [Unreleased]
 
+### Added
+
+- Hardware plugin: `python -m qumo_hardware schedule` runs several jobs over several backends from one manifest (`qumo.schedule.v1`). Jobs are placed by QUMO's HEFT planner (or pinned), compiled and priced with each provider's estimate, and submitted in dependency order; `status`, `resume` and `result` work from a stored record, since remote queues take hours. Remote submission needs `--yes` and a `max_cost` on every remote device that receives a job; a provider without estimates cannot be scheduled. The core is unchanged: `Workflow.run()` still emulates QPU jobs. Example manifests in `examples/hardware/schedule/`; docs in `docs/HARDWARE_PLUGINS.md#schedules`. Tested with the local providers and a fake remote one, not on a real device.
+
 ### Changed
 
 - **`qumo run` and `qumo emulate` without `--seed` now sample with a new seed each time** (it was always 1234), as most simulators do. The seed used is printed, and `--seed S` repeats a run; pass `--seed 1234` for the old counts. `transpile`, `vqe` and the Mojo, Python and MCP defaults are unchanged.
