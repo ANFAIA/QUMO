@@ -1,0 +1,83 @@
+# Writing QUMO code
+
+> How to write correct, fast QUMO code in Mojo 1.2 and Python. Read this before generating code. Parent: [llms.txt](../llms.txt). Module APIs: [ir](ir/llms.txt), [sim](sim/llms.txt), [compiler](compiler/llms.txt), [qec](qec/llms.txt), [algorithms](algorithms/llms.txt), [ai](ai/llms.txt).
+
+## Run and build
+
+- Run a file: `.venv/bin/mojo run -I . file.mojo` (from the repository root; ignore the `Failed to initialize Crashpad` line). Build the CLI: `make cli`. Python extension: `make py`.
+- Entry point: `def main() raises:`. Imports: `from qumo import Circuit, sample_auto, evolve, expectation, parse_pauli_sum, transpile, parse_target`; deeper modules by absolute path (`from qumo.algorithms.gradients import gradient`).
+- Prefer the CLI or MCP for one-off questions; write Mojo when you loop, sweep parameters or combine modules.
+
+## Mojo 1.2 dialect (most common mistakes)
+
+- `def` only (`fn` is removed); add `raises` explicitly. Constants: `comptime NAME = value` (`alias` is removed). Compile-time loops: `comptime for`.
+- Every variable needs `var`. Lists are not implicitly copied: `c.copy()`; move with `x^`.
+- `[1, 2]` is an `Array`; write `var p: List[Float64] = [0.3]` for a `List`.
+- Strings: `len(s)` is a compile error; use `s.byte_length()`. Out-of-range or negative slices abort.
+- Builder methods return `None`: no chaining in Mojo (`c.h(0)` then `c.cx(0, 1)`). Python chains.
+- `Circuit(n)` then `measure_all()` adds n clbits. `Circuit(2, 2)` plus `measure_all()` gives 4 clbits.
+- Errors: `raise Error("QM-Exxx: message. Hint: fix")`; catch with `try: ... except e: String(e)`.
+- Full dialect: [docs/MOJO_GUIDE.md](../docs/MOJO_GUIDE.md).
+
+## Efficient patterns
+
+- **Build once, bind many.** Declare symbolic angles (`var t = c.parameter("theta")`, `c.ry(t, 0)`) and pass values per call (`evolve(c, p)`, `sample(c, shots, seed, p)`). Do not rebuild or re-parse the circuit inside a sweep.
+- **Evolve once, measure many observables.** `var sv = evolve(c, p)` then `sv.expectation(h1)`, `sv.expectation(h2)`. `expectation(c, h, p)` evolves again each call.
+- **Gradients: adjoint.** `gradient(c, h, p)` defaults to adjoint (one forward and one backward pass, any number of parameters). Parameter shift costs 2 evaluations per parameter: use it only for hardware-like estimates.
+- **Let dispatch choose.** `sample_auto` sends Clifford circuits to the stabilizer or Pauli-frame sampler (any width, far faster) and the rest to the state vector; check `.method`.
+- **Exact beats sampled.** On a simulator use `expectation` / `statevector`, not shot counts, unless the task asks for shot noise. For shot estimates, group commuting terms (`qumo.sim.qwc`) or stop early (`qumo.sim.cseq.adaptive_expectation`).
+- **Pick the right simulator for width.** Above ~28 qubits: Clifford (stabilizer), low entanglement (`mps_evolve`), one observable on a shallow circuit (`propagate_pauli`). Dense state memory is 16 * 2^n bytes.
+- **Compile once.** `transpile(c.bind(p), parse_target("grid:2x2/sc_cz"), 2)` returns `.circuit`; reuse it. Level 2 is the default.
+- **Seed everything.** Pass `seed` to every sampler, optimizer and QEC run so results are reproducible and comparable.
+- **Threads and GPU are automatic.** State-vector kernels go multithreaded from 17 qubits. GPU needs a `make cli-gpu` build; `sample_auto` uses it from `GPU_MIN_QUBITS` (20, or 16 on Apple GPUs); `sample_on(..., device="gpu")` falls back to the CPU with QM-W020.
+- **Hot loops (contributors):** split re/im `List[Float64]`, raw pointers, SIMD width 8, `qumo.sim.statevector.run_chunks(body, total)` for threads. Keep a list alive after a parallel call that reads its pointer (`_ = len(lst)`).
+
+## Mojo template
+
+```mojo
+from qumo import Circuit, parse_pauli_sum, evolve, transpile, parse_target
+from qumo.sim.runner import sample
+from qumo.algorithms.gradients import gradient
+
+def main() raises:
+    var c = Circuit(2)
+    var t = c.parameter("theta")
+    c.ry(t, 0)
+    c.cx(0, 1)
+    var z0 = parse_pauli_sum("Z0")
+    var zz = parse_pauli_sum("Z0 Z1")
+    for k in range(3):
+        var p: List[Float64] = [0.3 * Float64(k)]
+        var sv = evolve(c, p)
+        print(sv.expectation(z0), sv.expectation(zz))
+    print(gradient(c, z0, [0.3])[0])
+    var m = c.copy()
+    m.measure_all()
+    print(sample(m, 1000, 7, [0.3]))
+    var r = transpile(m.bind([0.3]), parse_target("grid:2x2/sc_cz"), 2)
+    print(r.circuit.depth())
+```
+
+## Python template
+
+```python
+import qumo
+theta = qumo.Parameter("theta")
+c = qumo.Circuit(2).ry(theta, 0).cx(0, 1)
+for v in (0.1, 0.5):
+    print(qumo.expectation(c, "Z0", params={"theta": v}))
+m = qumo.Circuit(2).ry(theta, 0).cx(0, 1).measure_all()
+print(qumo.sample(m, shots=1000, seed=7, params={"theta": 0.5}))
+try:
+    qumo.load("OPENQASM 3.0; qubit[1] q; foo q[0];")
+except qumo.QumoError as e:
+    print(e.code, e.hint)
+```
+
+## Correctness rules
+
+- Check numerical claims against an independent reference (an analytic value, another simulator), never a previous QUMO output.
+- Compiler output must keep the unitary up to a tracked global phase.
+- New public failures get a `QM-Exxx` code in `qumo/ai/diagnostics.mojo`; `docs/ERRORS.md` and `docs/PASSES.md` are generated.
+- Low-level packages (`core`, `ir`, `sim`) must not import compiler, QEC, algorithms, execution or AI layers ([docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)).
+- Contributing to QUMO itself: [AGENTS.md](../AGENTS.md) and the skills in [skills/](../skills/).

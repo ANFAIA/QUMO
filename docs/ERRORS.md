@@ -43,6 +43,7 @@ Machine-readable catalog: `qumo describe errors --json`, or the MCP tool
 | `QM-E4xx` | simulation | CPU state-vector simulation, sampling and execution (qumo.sim, qumo.exec) |
 | `QM-E47x` | gpu | GPU state vector and GPU Pauli frames (qumo.gpu; builds made with -D QUMO_GPU) |
 | `QM-E5xx` | qasm | OpenQASM 2/3 parsing and export (qumo.ir.qasm, qumo.ir.qasm2) |
+| `QM-E59x` | qir | QIR export, Base Profile (qumo.ir.qir) |
 | `QM-E6xx` | compiler | Compiler passes, pass pipelines and targets (qumo.compiler) |
 | `QM-E64x` | training | Native training stack of the AI-transpiler models (rl/: qrl and qumo_bridge) |
 | `QM-E7xx` | stabilizer | Stabilizer / Pauli-frame simulation and QEC (qumo.sim.stabilizer, qumo.sim.frame, qumo.qec) |
@@ -95,8 +96,8 @@ Fix: Pass one value per parameter, in circuit.param_names order (or a name->valu
 
 ### QM-E102
 
-**Operation needs a circuit without unbound parameters (e.g. OpenQASM 2 export).**  
-Fix: Call circuit.bind(values) first.
+**Operation needs a circuit without unbound parameters (e.g. OpenQASM 2 or QIR export).**  
+Fix: Call circuit.bind(values) first (CLI and MCP: pass 'params'), or export OpenQASM 3, which keeps 'input float' parameters.
 
 ## QM-E2xx — Functors (inverse / controlled / power)
 
@@ -228,6 +229,41 @@ Fix: Pass a finite offset and a standard deviation >= 0, e.g. gaussian_angle_per
 
 **evolve()/expectation() (CPU and GPU) cannot take a circuit with a reset, a noise channel or a mid-circuit measurement: a pure state would silently drop it.**  
 Fix: Use sample() (trajectories) or the density-matrix simulator; terminal measurements are fine.
+
+### QM-E430
+
+**The complex SVD (qumo.core.svd) refused its input: a negative dimension, a matrix over its cap (min(m, n) <= 1024 and m * n <= 2^22; a CMatrix holds at most 2^28 entries), or a NaN or infinite entry.**  
+Fix: Pass a finite matrix within the cap; for an MPS, lower max_bond.
+
+### QM-E431
+
+**The one-sided Jacobi SVD did not converge within its sweep limit (60).**  
+Fix: Report the matrix; check it for entries spanning more than about 300 orders of magnitude.
+
+### QM-E432
+
+**The matrix product state simulator (qumo.sim.mps) cannot run this circuit: a measurement followed by more gates on the measured qubit, a reset, a noise channel or a classically conditioned gate. Terminal measurements are ignored.**  
+Fix: Use sample() (trajectories) or the density-matrix simulator for these circuits.
+
+### QM-E433
+
+**Invalid MPS options or size: num_qubits outside [1, 4096], max_bond outside [1, 512], cutoff outside [0, 1), tensors that could exceed 4 GiB, shots outside [1, 10^7], or more than 2^27 sampled bits (shots x num_qubits) in one sample call.**  
+Fix: Lower max_bond or the number of qubits; cutoff is relative to the largest singular value of a split.
+
+### QM-E434
+
+**An MPS query or gate got an invalid argument: a qubit outside the state, the same qubit twice, a bit list or Pauli label of the wrong length or with a bad character, a basis index out of range, or a state truncated to zero norm.**  
+Fix: Pass one bit (0/1) or one Pauli (I/X/Y/Z, label leftmost = qubit n-1) per qubit, and distinct qubits 0 .. n-1.
+
+### QM-E435
+
+**Pauli propagation (propagate_pauli) cannot take the circuit: more than 64 qubits, a classically conditioned gate, a reset, a mid-circuit measurement, a Kraus channel, PAULI_CHANNEL_2 or a correlated error.**  
+Fix: It takes unitary gates, terminal measurements and X/Y/Z_ERROR, PAULI_CHANNEL_1, DEPOLARIZE1/2 noise; use density_evolve() or sample() for the rest.
+
+### QM-E436
+
+**Pauli propagation holds more Pauli strings than max_terms (default 2^22), or max_terms < 1.**  
+Fix: Truncate with min_abs_coeff or max_weight and read the reported error bound, or raise max_terms if memory allows (up to about 140 bytes per string of max_terms at the peak).
 
 ### QM-E408
 
@@ -497,7 +533,7 @@ Fix: Use a constant, or a for loop that can unroll.
 
 ### QM-E585
 
-**A Program with classical variables or runtime control flow was given to an operation that needs one Circuit: exact state vector, expectation value, density matrix, OpenQASM 2, resource estimates, device emulation, encoding.**  
+**A Program with classical variables or runtime control flow was given to an operation that needs one Circuit: exact state vector, expectation value, density matrix, OpenQASM 2, QIR export, resource estimates, device emulation, encoding.**  
 Fix: Sample it with qumo_run_qasm, or keep the part you need in a straight-line circuit.
 
 ### QM-E586
@@ -519,6 +555,30 @@ Fix: See docs/AI_NATIVE.md for detector/observable/tick/param pragmas.
 
 **Invalid or too large for-loop range.**  
 Fix: Use constant inclusive ranges [a:b] / [a:step:b] or sets {a, b}.
+
+## QM-E59x — QIR export
+
+Raised by `qumo.ir.qir.to_qir` (CLI `qumo convert --to qir`, MCP `qumo_convert` with `to: "qir"`). The checks run before any text is written, in this order: `Circuit.validate()` (QM-E001 to QM-E003), unbound parameters (QM-E102), register sizes (QM-E592), a non-finite global phase (QM-E591), then the first offending instruction in program order, then clbits that no measurement writes, then the global phase comment against the line limit. QM-E593 is an internal error. The contract is in the docstring of qumo/ir/qir.mojo.
+
+### QM-E590
+
+**QIR Base Profile export: an operation on a qubit after its measurement (a second measurement included), a reset after the qubit's first use, or a classically conditioned instruction. The Base Profile has no mid-circuit measurement, reset or branches.**  
+Fix: Measure each qubit once, after its last gate, unconditionally; or export OpenQASM 3 (to_qasm, qumo convert --to qasm3), which keeps all three.
+
+### QM-E591
+
+**QIR export: a clbit that no measurement writes (every clbit is recorded in the output), a measurement into a clbit outside the register, a NaN or infinite angle or global phase, or an opcode with no QIR form.**  
+Fix: Measure into every clbit or declare only the clbits you measure; use finite angles and a finite global phase; build the circuit from QUMO's gates.
+
+### QM-E592
+
+**QIR export limit: more than 2^20 qubits, or an entry point of more than 2^20 lines of calls and comments (gates after lowering, measurements, the initialize call, output records, noise comments and the global phase comment). Checked before any text is written; it keeps a module below 2^20 * 220 bytes + 4 KiB (about 231 MB).**  
+Fix: Split the circuit, or export OpenQASM 3 (to_qasm, qumo convert --to qasm3). When noise comments count toward the lines, the message says how many: remove those channels (the '#pragma qumo' noise lines, or Circuit.without_noise() in Mojo), which QIR export writes only as comments.
+
+### QM-E593
+
+**QIR export: internal error, the exporter broke one of its own invariants (its second pass wrote a different number of lines than the first counted, the text outgrew the size reserved for it, or the lowering of a gate did not end).**  
+Fix: Report this as a QUMO bug, with the circuit.
 
 ## QM-E6xx — Compiler
 
@@ -865,6 +925,21 @@ Fix: Use plain 'mwpm' for this detector error model.
 **apply_noise_model got a unitary gate of arity 3 (CCX, CSWAP, CCZ) while the noise model has gate errors; a 3-qubit gate has no gate-error rule.**  
 Fix: Decompose it into 1- and 2-qubit gates first (qumo.compiler.basis.unroll_3q, or transpile to a target without CCX), then add noise.
 
+### QM-E740
+
+**circuit_distance got an invalid argument (max_weight < 1 or node_limit < 1), a model with more than 64 observables or a negative detector id, or a mechanism whose ^ pieces do not XOR to its symptom.**  
+Fix: Use max_weight >= 1 and node_limit >= 1; running out of node_limit is not an error (status 'budget').
+
+### QM-E741
+
+**A detector sector given to circuit_distance_with_sectors or projected_distance is empty or names a detector id the model does not have (neither below num_detectors nor up to the largest id a mechanism names).**  
+Fix: Pass nonempty lists of valid detector ids, or let circuit_distance_reduced choose them with detector_sectors(dem).
+
+### QM-E742
+
+**Complementary gap: the observable is not in the model or no matching-graph edge flips it, an edge between two detectors flips it, or the model has conflicting parallel edges, or postselection_curve got no shots, lists of unequal length, a NaN score, a failure value outside [0, 1] or an acceptance fraction outside (0, 1].**  
+Fix: Build the model with decompose=True so the observable is flipped only by boundary edges; pass one failure value in [0, 1] per score and 0 < alpha <= 1.
+
 ### QM-E730
 
 **A computational circuit given to encode() contains noise channels, QEC annotations or unbound symbolic parameters.**  
@@ -915,7 +990,7 @@ Fix: Reduce the size or use a variational method.
 ### QM-E808
 
 **Invalid Trotterization options.**  
-Fix: steps >= 1, order 1 or even.
+Fix: steps >= 1, order 1 or even; scheme 'suzuki' (default) or 'mo8_q21', which needs order 8.
 
 ### QM-E809
 

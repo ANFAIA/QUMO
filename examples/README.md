@@ -50,7 +50,7 @@ reference numbers and optional cross-check scripts are in [`origins/<framework>/
 | [`error_correction/`](error_correction/) | Surface-code memory experiment end to end, plugging in your own decoder, Stim interoperability |
 | [`ft/`](ft/) | Fault-tolerant programming on stabilizer codes: Steane, Iceberg, Helix, magic-state T gates, logical-error sweeps ([docs/FT.md](../docs/FT.md)) |
 | [`noise_and_mitigation/`](noise_and_mitigation/) | Pauli-channel noise, trajectories, zero-noise extrapolation, readout mitigation, XEB, randomized benchmarking, quantum volume, calibration to noise model |
-| [`compilation/`](compilation/) | Compiling for several hardware modalities, noise-aware layout, Pauli-based computation, measurement reduction, resource estimation |
+| [`compilation/`](compilation/) | Compiling for several hardware modalities, noise-aware layout, Pauli-based computation, measurement reduction, resource estimation, a clocked processor whose program is a stream of routing bits (noise-free, not fault tolerant) |
 | [`simulation/`](simulation/) | CPU vs GPU sampling, batched expectation values and parallel gradients, stabilizer branching beyond the state vector, device emulation |
 | [`control_flow/`](control_flow/) | Programs with `while` and classical variables: repeat-until-success, and iterative phase estimation with a gate angle computed during the shot ([docs/CONTROL_FLOW.md](../docs/CONTROL_FLOW.md)) |
 | [`heterogeneous/`](heterogeneous/) | A model (OpenRouter, a local Ollama / LM Studio server, or offline rules) chooses the algorithm; QUMO runs it partly on a GPU, partly on a CPU and partly on a QPU (local noisy emulator by default) ([README](heterogeneous/README.md)) |
@@ -70,18 +70,18 @@ Every example below is run and verified by `bench/.venv/bin/python examples/run_
 
 | Folder | Examples | Origins | Fast / slow |
 |---|---|---|---|
-| [`foundations/`](foundations/) | 17 | Amazon Braket, Cirq (Google), Classiq, QUMO, Qiskit (IBM), TKET (Quantinuum) | 17 / 0 |
-| [`algorithms/`](algorithms/) | 30 | Cirq (Google), Classiq, Q# / Azure Quantum, QUMO, Qibo, Qiskit (IBM), TKET (Quantinuum) | 30 / 0 |
+| [`foundations/`](foundations/) | 18 | Amazon Braket, Cirq (Google), Classiq, QUMO, Qiskit (IBM), TKET (Quantinuum) | 18 / 0 |
+| [`algorithms/`](algorithms/) | 31 | Cirq (Google), Classiq, Q# / Azure Quantum, QUMO, Qibo, Qiskit (IBM), TKET (Quantinuum) | 31 / 0 |
 | [`optimization/`](optimization/) | 10 | CUDA-Q (NVIDIA), Classiq, QUMO, Qiskit (IBM) | 10 / 0 |
-| [`chemistry_and_physics/`](chemistry_and_physics/) | 17 | CUDA-Q (NVIDIA), Cirq (Google), Classiq, QUMO, Qibo, Qiskit (IBM), TKET (Quantinuum) | 16 / 1 |
+| [`chemistry_and_physics/`](chemistry_and_physics/) | 20 | CUDA-Q (NVIDIA), Cirq (Google), Classiq, QUMO, Qibo, Qiskit (IBM), TKET (Quantinuum) | 19 / 1 |
 | [`qml/`](qml/) | 14 | PennyLane (Xanadu), QUMO, Qibo | 14 / 0 |
-| [`error_correction/`](error_correction/) | 4 | Cirq (Google), QUMO | 4 / 0 |
+| [`error_correction/`](error_correction/) | 7 | Cirq (Google), QUMO | 7 / 0 |
 | [`ft/`](ft/) | 8 | Guppy FT (Quantinuum), QUMO | 7 / 1 |
-| [`noise_and_mitigation/`](noise_and_mitigation/) | 8 | Amazon Braket, CUDA-Q (NVIDIA), Cirq (Google), Classiq, QUMO, Qiskit (IBM) | 7 / 1 |
-| [`compilation/`](compilation/) | 6 | Q# / Azure Quantum, QUMO, Qiskit (IBM), TKET (Quantinuum) | 6 / 0 |
-| [`simulation/`](simulation/) | 5 | Amazon Braket, CUDA-Q (NVIDIA), Polypus (Bahia Software, CESGA), Q# / Azure Quantum | 4 / 1 |
+| [`noise_and_mitigation/`](noise_and_mitigation/) | 9 | Amazon Braket, CUDA-Q (NVIDIA), Cirq (Google), Classiq, QUMO, Qiskit (IBM) | 8 / 1 |
+| [`compilation/`](compilation/) | 7 | Q# / Azure Quantum, QUMO, Qiskit (IBM), TKET (Quantinuum) | 7 / 0 |
+| [`simulation/`](simulation/) | 8 | Amazon Braket, CUDA-Q (NVIDIA), Polypus (Bahia Software, CESGA), Q# / Azure Quantum, QUMO | 7 / 1 |
 | [`control_flow/`](control_flow/) | 2 | QUMO | 2 / 0 |
-| [`heterogeneous/`](heterogeneous/) | 6 | QUMO | 6 / 0 |
+| [`heterogeneous/`](heterogeneous/) | 8 | QUMO | 8 / 0 |
 
 Every example with its origin, its original and what it reproduces: [`CATALOG.md`](CATALOG.md).
 

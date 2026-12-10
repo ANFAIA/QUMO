@@ -22,7 +22,7 @@ from qumo.ir.kraus import KrausChannel
 from qumo.ir.pauli import PauliSum
 from qumo.sim.statevector import (
     StateVector, FPtr, LOGW, k1_range, kdiag_range, kx_range, kc1_range, kcx_range,
-    kcphase_range, krzz_range, kswap_range, k2_range, kscale_range,
+    kcphase_range, krzz_range, kswap_range, k2_range, kscale_range, PAR_MIN_QUBITS,
 )
 from qumo.core.rng import Rng
 from qumo.ir.pauli_noise import draw_pauli_noise, draw_pauli_channel_2, correlated_error_fires
@@ -1145,7 +1145,7 @@ comptime PLAN_CHUNK_OPS = 65536  # instructions planned at a time by evolve_into
 
 
 comptime MAX_SV_QUBITS = 32
-comptime PAR_SHOTS_MAX_QUBITS = 14  # above, shots run in series and kernels in parallel
+comptime PAR_SHOTS_MAX_QUBITS = PAR_MIN_QUBITS - 1  # above, shots run in series and kernels in parallel
 
 
 def check_statevector_size(n: Int) raises:

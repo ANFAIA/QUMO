@@ -6,29 +6,24 @@ same `Circuit` value and the same error-code, seeding and JSON conventions. The 
 packages are in [Package layering](#package-layering). Vendor code (the clients of hardware services and
 their wire formats) is not in `qumo/`: see [Vendor code](#4c-vendor-code-outside-qumo).
 
-```
-            ┌────────────────────────────── front ends ──────────────────────────────┐
-            │  cli/main.mojo (qumo CLI)   qumo mcp (MCP stdio)   python/qumo_py.so     │
-            └──────────────┬──────────────────────┬───────────────────────┬────────────┘
-                           │  qumo.ai: JSON, tool registry, diagnostics, describe        │
-   ┌───────────────────────┴───────────┐  ┌───────┴─────────────┐  ┌──────┴────────────┐
-   │ qumo.algorithms                   │  │ qumo.exec           │  │ qumo.qec          │
-   │ kernels, gradients, optimizers,   │  │ PUB primitives,     │  │ codes, DEM,       │
-   │ VQE/QAOA, Hamiltonians            │  │ HEFT orchestrator   │  │ decoders, sweeps, │
-   └───────────────┬───────────────────┘  │                     │  │ characterization  │
-                   │                      └───────┬─────────────┘  └──────┬────────────┘
-   ┌───────────────┴──────────────────────────────┴───────────────────────┴────────────┐
-   │ qumo.compiler: pass pipeline (text spec), routing, synthesis (targets: qumo.device)│
-   ├───────────────────────────────────────────────────────────────────────────────────┤
-   │ qumo.noise: NoiseModel, characterization, M3  │ qumo.device: Target (data)        │
-   ├───────────────────────────────────────────────────────────────────────────────────┤
-   │ qumo.sim: state vector (SIMD + threads), tableau, Pauli frames, runner            │
-   ├───────────────────────────────────────────────────────────────────────────────────┤
-   │ qumo.ir: gates (opcodes + metadata + matrices), Param, Circuit, Pauli, QASM 2/3,  │
-   │          circuit and program JSON                                                 │
-   ├───────────────────────────────────────────────────────────────────────────────────┤
-   │ qumo.core: JSON writer and parser, Rng (imports nothing from QUMO)                │
-   └───────────────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+  F["<b>Front ends</b><br/>cli/main.mojo (qumo CLI) · qumo mcp (MCP stdio) · python/qumo_py.so"]
+  F --> AI["<b>qumo.ai</b>: JSON, tool registry, diagnostics, describe"]
+  AI --> ALG["<b>qumo.algorithms</b><br/>kernels, gradients, optimizers,<br/>VQE/QAOA, Hamiltonians"]
+  AI --> EXE["<b>qumo.exec</b><br/>PUB primitives,<br/>HEFT orchestrator"]
+  AI --> QEC["<b>qumo.qec</b><br/>codes, DEM, decoders,<br/>sweeps, characterization"]
+  ALG --> C
+  EXE --> C
+  QEC --> C
+  C["<b>qumo.compiler</b>: pass pipeline (text spec), routing, synthesis (targets: qumo.device)"]
+  C --> N["<b>qumo.noise</b>: NoiseModel, characterization, M3"]
+  C --> D["<b>qumo.device</b>: Target (data)"]
+  N --> SIM
+  D --> SIM
+  SIM["<b>qumo.sim</b>: state vector (SIMD + threads), tableau, Pauli frames, runner"]
+  SIM --> IR["<b>qumo.ir</b>: gates (opcodes, metadata, matrices), Param, Circuit, Pauli, QASM 2/3,<br/>circuit and program JSON, QIR export (Base Profile)"]
+  IR --> CORE["<b>qumo.core</b>: JSON writer and parser, Rng (imports nothing from QUMO)"]
 ```
 
 ## Package layering
@@ -38,10 +33,10 @@ today (`qumo/*/*.mojo`, `from qumo.X` lines; the re-export shims for old paths a
 
 | Row | Package | Role | Imports |
 |---|---|---|---|
-| 0 | `core` | JSON writer and parser, `Rng` | nothing from QUMO |
-| 1 | `ir` | gates, `Circuit`, `Program`, Pauli, QASM, circuit/program JSON (`ir/json.mojo`) | `core` |
+| 0 | `core` | JSON writer and parser, `Rng`, complex SVD (`svd`) | nothing from QUMO |
+| 1 | `ir` | gates, `Circuit`, `Program`, Pauli, QASM, circuit/program JSON (`ir/json.mojo`), QIR export (`ir/qir.mojo`) | `core` |
 | 2 | `device` | `Target`: coupling graph, basis, errors, durations, presets, `parse_target`; `conformance_error` | `ir` |
-| 2 | `sim` | state vector, tableau, Pauli frames, runners, density, branching, CPU simulator selection (`dispatch`) | `core`, `ir` |
+| 2 | `sim` | state vector, tableau, Pauli frames, matrix product states (`mps`), runners, density, branching, Pauli propagation (`pauli_prop`), CPU simulator selection (`dispatch`) | `core`, `ir` |
 | 3 | `noise` | `NoiseModel`, `apply_noise_model`, RB, T1/Ramsey, readout mitigation, M3, the device emulator (`emulate`) | `core`, `ir`, `device`, `sim` |
 | 3 | `compiler` | pass manager, routing, synthesis, `Program` compilation, static resource estimation (`resources`) | `core`, `ir`, `device`, `sim` |
 | 3 | `qec` | codes, DEM, decoders, sweeps | `core`, `ir`, `sim` |
@@ -119,14 +114,16 @@ The IR is self-contained: `qumo/ir` imports nothing from the simulators, the com
 * **Text formats**: OpenQASM 3 is canonical (`qasm.mojo` re-exports the lexer `qasm_lexer.mojo`,
   the parser `qasm_parser.mojo` and the emitter `qasm_emit.mojo`; round-trip exact,
   `#pragma qumo` for noise/detectors); OpenQASM 2 export (`qasm2.mojo`) for
-  interoperability with every other SDK. Two rules of the parser worth knowing: in an OpenQASM 2
+  interoperability with every other SDK; QIR export (`qir.mojo`: the QIR 1.0 Base Profile as LLVM
+  text, run on qir-runner and the QDK simulator; it imports only `qumo.ir`, and lowers gates with
+  `expand_rule`, not with the compiler). Two rules of the parser worth knowing: in an OpenQASM 2
   file `^` is the power operator (`rz(2^3) q[0];`), while in OpenQASM 3 it is XOR and the power is
   `**`; and `pi`, `tau` and `euler` are built-in constants that cannot be declared as a variable,
   input, register, gate, gate parameter or loop variable (QM-E522).
 * **JSON**: `qumo/ir/json.mojo` writes and reads `qumo.circuit.v1` and `qumo.program.v1`
   (`circuit_to_json`, `circuit_from_json`, `program_to_json`, `program_from_json`);
   `qumo.ai.describe` keeps only the agent-facing descriptions and re-exports these for one release.
-* **Shared utilities**: `qumo/core` (JSON writer and parser, and the seeded `Rng`) imports nothing from QUMO and is
+* **Shared utilities**: `qumo/core` (JSON writer and parser, the seeded `Rng`, and the complex one-sided Jacobi SVD `qumo.core.svd`) imports nothing from QUMO and is
   used by every layer above the IR. `GateSet` and the multi-qubit rewrite rules (`expand_rule`)
   live in `qumo/ir/gateset.mojo`, so the simulator does not depend on the compiler.
 
@@ -145,6 +142,10 @@ The IR is self-contained: `qumo/ir` imports nothing from the simulators, the com
   **Pauli-frame sampler**: one reference run, then 512 shots per
   `SIMD[uint64, 8]` batch, parallel over batches (Stim's key idea; 3–4× Stim
   single-threaded on surface-code memory circuits).
+* **Matrix product states** (`mps.mojo`): noiseless circuits beyond the state-vector limit when the
+  entanglement is low; 2-qubit gates split by the SVD of `qumo.core.svd`, non-adjacent gates through
+  swaps, an error bound reported for every truncation. Not chosen by automatic dispatch
+  ([SIMULATION.md](SIMULATION.md#9-matrix-product-states)).
 * **Automatic dispatch** (`qumo.sim.dispatch` for the CPU methods, `qumo.gpu.dispatch` for `sample_auto` /
   `sample_on`, which add the GPU): noisy Clifford circuits with
   many shots → Pauli frames; other Clifford circuits → tableau; everything else
@@ -170,7 +171,7 @@ The IR is self-contained: `qumo/ir` imports nothing from the simulators, the com
   grid, iSWAP grid, trapped ion, neutral atom, line, ring, torus, tree) and
   **none is a default**; `parse_target("grid:4x4/sc_cz")` gives one-line specs.
 * **Pipelines are text** (`"cancel,merge,fuse1q,route(sabre),basis,cancel"`),
-  parsed into pass IDs, executed with a `PassReport` per pass (ops / 2q / depth
+  parsed into pass IDs, executed with a `PassReport` per pass (ops / 2q / depth / 2q depth
   before and after, µs). Presets O0–O3 are just canonical strings.
 * **Passes**: identity removal (Qiskit's 1e-12 process-infidelity rule),
   commutation-aware inverse cancellation, rotation merging, commutation through

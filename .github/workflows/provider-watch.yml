@@ -1,0 +1,93 @@
+# Weekly check of the external hardware APIs behind plugins/hardware (docs/HARDWARE_PLUGINS.md,
+# "Weekly provider watch"). No credentials are used and nothing is submitted to any provider.
+#   drift       published API specs, endpoint answers and vendor client releases against
+#               plugins/hardware/watch/snapshot.json
+#   latest-sdks the plugin tests (fake servers) with the newest vendor SDKs, upper bounds ignored
+# When either job fails, the report goes into one open issue labelled provider-watch.
+
+name: Provider watch
+
+on:
+  schedule:
+    - cron: '43 4 * * 1'     # Mondays, 04:43 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: provider-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    name: API and client drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare with the snapshot
+        run: python3 plugins/hardware/watch/provider_watch.py --report drift.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: drift-report
+          path: drift.md
+          if-no-files-found: ignore
+
+  latest-sdks:
+    name: plugin tests with the newest SDKs
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: make setup
+      - run: make py
+      - name: Install the newest vendor SDKs
+        run: |
+          uv venv build/ci-venv --python 3.12
+          uv pip install --python build/ci-venv/bin/python "./plugins/hardware[all]"
+          uv pip install --python build/ci-venv/bin/python -U qiskit qiskit-aer qiskit-ibm-runtime qiskit-ionq qnexus pytket pytket-quantinuum
+          uv pip list --python build/ci-venv/bin/python
+      - name: Plugin tests
+        run: PYTHONPATH=build:plugins/hardware build/ci-venv/bin/python -m pytest -q plugins/hardware/tests
+
+  report:
+    name: open or update the issue
+    needs: [drift, latest-sdks]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: drift-report
+      - name: Write the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRIFT: ${{ needs.drift.result }}
+          TESTS: ${{ needs.latest-sdks.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "Run: $RUN_URL"
+            echo
+            echo "API and client drift: **$DRIFT**. Plugin tests with the newest SDKs: **$TESTS**."
+            echo
+            if [ -f drift.md ]; then head -c 60000 drift.md; fi
+            echo
+            echo "After patching the client, accept the new state with"
+            echo '`python3 plugins/hardware/watch/provider_watch.py --update`.'
+          } > body.md
+          gh label create provider-watch --color BFD4F2 --description "Weekly hardware API check" 2>/dev/null || true
+          number=$(gh issue list --label provider-watch --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file body.md
+          else
+            gh issue create --title "Provider watch: an external hardware API or SDK changed" --label provider-watch --body-file body.md
+          fi
