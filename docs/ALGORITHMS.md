@@ -13,6 +13,7 @@ qumo/algorithms/
   variational.mojo   VQE, QAOA-MaxCut, parameter sweeps / landscapes
   linalg.mojo        state-vector BLAS-1, Jacobi eigensolver, tridiagonal bisection, the Lanczos recurrence (`lanczos`)
   mitigation.mojo    zero-noise extrapolation: unitary folding, Richardson/poly/exp extrapolation, ZNE driver
+  trotter_error.mojo first-order Trotter error: rigorous commutator bound and leading-order estimate
 ```
 
 Run the tests and examples from the repo root:
@@ -21,6 +22,7 @@ Run the tests and examples from the repo root:
 .venv/bin/mojo run -I . tests/test_algorithms.mojo     # prints "test_algorithms OK"
 .venv/bin/mojo run -I . tests/test_algorithms_ext.mojo # permutation oracles, order finding, subspace projection
 .venv/bin/mojo run -I . tests/test_mitigation.mojo     # folding + zero-noise extrapolation
+.venv/bin/mojo run -I . tests/test_trotter_error.mojo  # Trotter bound and estimate against dense exact errors
 .venv/bin/mojo run -I . examples/chemistry_and_physics/vqe_h2.mojo
 .venv/bin/mojo run -I . examples/optimization/qaoa_maxcut.mojo
 .venv/bin/mojo run -I . examples/algorithms/grover.mojo
@@ -66,13 +68,15 @@ Run the tests and examples from the repo root:
 | `append_pauli_rotation(mut c, x, z, theta)` | Pauli string from symplectic masks | theta (one gate: RZ/RZZ/ladder+RZ) | basis change + CX ladder + RZ (TKET `PauliExpBox`, Qiskit `PauliEvolutionGate`) |
 | `append_pauli_exponential(mut c, term, t)` | | `exp(-i t c P)` (angle `2 c t`) | |
 | `pauli_exponential(term, num_qubits, time=1.0, param_name="")` | 0..num_qubits-1 | optional symbolic time | |
-| `trotter(h, time, steps, order=1, num_qubits=-1, param_name="")` | 0..n-1 | optional symbolic total time | Lie-Trotter (order 1), Strang (order 2) |
+| `trotter(h, time, steps, order=1, num_qubits=-1, param_name="", scheme="suzuki")` | 0..n-1 | optional symbolic total time | Lie-Trotter (order 1), Strang (order 2), Suzuki (even orders); `scheme="mo8_q21"`: 21-step order-8 formula (Maležič and Ostmeyer, arXiv:2611.27896) |
 | `hardware_efficient_ansatz(n, layers, entanglement="linear", rotations="ry,rz", prefix="theta")` | 0..n-1; entanglement `linear` / `circular` / `full` / `none` | `theta[k]`, k < n R (layers+1), layer-major, then qubit, then rotation | Kandala 2017, Qiskit `EfficientSU2` |
 | `append_entangler(mut c, n, entanglement)` | | none | |
 | `qaoa_ansatz(cost, p, num_qubits=-1)` | 0..n-1 | `gamma[0..p-1]`, `beta[0..p-1]` (that order) | Farhi et al., Qiskit `QAOAAnsatz`; any diagonal cost (ZZ -> one RZZ, Z -> RZ), mixer RX(2 beta) |
 | `qaoa_maxcut_ansatz(graph, p)` | node k = qubit k | as above; edge (u,v,w) -> RZZ(w gamma) | |
 | `append_single_excitation(mut c, theta, p, q)` | p < q, Jordan-Wigner | `exp(theta (a+_q a_p - h.c.))`: 2 rotations sharing theta | Qiskit Nature / PennyLane qchem |
 | `append_double_excitation(mut c, theta, p, q, r, s)` | p < q < r < s | 8 rotations sharing theta (angles +-theta/4) | Yordanov et al. |
+| `append_single_excitation_complex(mut c, theta, phi, p, q)` | p < q, Jordan-Wigner | `exp(tau a+_q a_p - conj(tau) h.c.)`, tau = theta e^{i phi}: RZ(-phi) on q, the real gate, RZ(phi) on q; exact, no global phase, no extra CNOT | Harada et al., arXiv:2612.03554 (Eq. 15) |
+| `append_double_excitation_complex(mut c, theta, phi, p, q, r, s)` | p < q < r < s | same with `a+_s a+_r a_q a_p`, RZ sandwich on s; exact | Harada et al. (Eq. 17) |
 | `uccsd_ansatz(num_qubits, num_electrons, include_singles=True, include_doubles=True)` | interleaved spin orbitals (even = up); HF = X on 0..N_e-1 | `s(i->a)`, `d(i,j->a,b)` (spin-conserving) | UCCSD (Peruzzo 2014), first-order Trotterised |
 | `h2_ansatz()` | = `uccsd_ansatz(4, 2)` | `s(0->2)`, `s(1->3)`, `d(0,1->2,3)` | exact for H2: d = 0.11177 |
 | `append_controlled_permutation(mut c, controls, targets, perm, ancillas=[])` | targets[j] = bit j of x; needs `num_mcz_ancillas(len(controls) + len(targets))` clean ancillas | none | \|x> -> \|perm[x]> when all controls are 1: cycles -> transpositions -> Gray-code chains of multi-controlled X (2r - 1 MCX for Hamming distance r); generic reversible-oracle builder |
@@ -295,6 +299,61 @@ with `method="approx"`, bounds the L1 norm of the coefficients, which amplifies 
 noise (-1, 1.9648...). `mpf_expectation` post-processes Trotter expectations: on a
 4-qubit Ising chain steps 2, 3, 4 give error 4.5e-6, against 2.2e-2 for 4 steps alone.
 
+`trotter(..., order=8, scheme="mo8_q21")` replaces Suzuki's 125 Strang steps per step by the
+21 of Maležič and Ostmeyer ([arXiv:2611.27896](https://arxiv.org/abs/2611.27896), Table 3;
+`mo8_q21_weights()`, w_j = 2 c_j). It is order 8: from 2 to 4 steps the state error on a
+4-qubit Ising chain falls by 245 (tested), and at 126 against 125 Strang steps it is 2.7e5 times
+smaller than Suzuki's order 8 there. On the paper's XZ chain (L = 6, local ordering, t = 10,
+`examples/chemistry_and_physics/trotter_order8_cost.mojo`) it needs the fewest rotations for a
+state error of 1e-4, 1e-6 and 1e-8 (at 1e-6: 13020, against 22475 for Suzuki order 6 and 62000
+for order 8) and more than Suzuki order 4 at 1e-1 and 1e-2 (2604 against 1860, 3906 against 3100).
+These are noiseless results; the paper finds Strang the best choice at a two-qubit error rate of
+1e-3. The default stays `scheme="suzuki"`. Rotation counts are those `trotter` emits; the half
+steps where two Strang steps meet are not merged.
+
+## Trotter error: a bound and an estimate (`trotter_error.mojo`)
+
+`trotter_error(h, time, steps, order=1, num_qubits=-1, norm="auto") -> TrotterError` gives two
+numbers for the circuit `trotter(h, time, steps, order=1)`, in its term order (terms[0] applied
+first; reordering the terms changes both). With tau = time / steps and
+C_p = -(i/2) sum_{q<p} [H_p, H_q] (`trotter_commutators(h)`, real Pauli sums built with
+`pauli_half_commutator` of `qumo.ir.pauli`):
+
+| field | value | what it is |
+|---|---|---|
+| `bound` | steps * alpha_1 * tau^2, alpha_1 = sum_p \|\|C_p\|\| | **rigorous** upper bound on \|\|e^{-iHt} - S(tau)^steps\|\| (spectral norm), for every time and step count |
+| `estimate` | steps * \|\|C_1 + ... + C_m\|\| * tau^2 | **estimate, not a bound**: the leading term of the error, exact as tau -> 0 |
+
+The bound is the first-order commutator bound of Childs, Su, Tran, Wiebe and Zhu (PRX 11, 011020,
+2021), eq. 6 of Dion and D'Anjou ([arXiv:2611.33438](https://arxiv.org/abs/2611.33438)); the
+estimate is that paper's phase-operator term ||Phi_2|| tau^2 (eq. 16, 19-20). estimate <= bound
+always, with equality for two terms. `norm`: `"l1"` (sum of |coefficients|, an upper bound at
+any size), `"exact"` (dense eigenvalues, n <= 7; the bound adds 1e-12 times the L1 norm for the
+eigensolver's rounding), `"auto"` (exact up to 7 qubits). No Lanczos norm is used: a Ritz value
+is a lower bound on the norm.
+
+How far the estimate can be from the true error (deep review of the paper, 2026-11-27, numpy
+`expm`, independent of QUMO): over one step, the true error exceeded the estimate in 32% of 300
+random Pauli Hamiltonians at tau ||H|| = 0.003 (by under 0.1%, since it is exact to leading order), 3% at
+tau ||H|| = 1 (up to 1.29x) and 1.1% at tau ||H|| = 2 (up to 1.57x), with a 4.1x outlier in another
+sample. Over many steps the true error usually falls below the estimate (0.88x at 6152 steps in
+the example); the paper's argument that it becomes a per-step bound for many steps is a
+heuristic, and needed 10 to 30 steps in the worst cases. `tests/test_trotter_error.mojo` checks
+the bound against dense exact errors on 48 seeded random Hamiltonians (2 to 4 qubits, 3 to 16
+random Pauli strings, 1, 2 and 5 steps, t ||H||_1 from 0.1 to 6): never exceeded, max ratio
+0.99998; the estimate was exceeded by up to 1.047x there.
+
+Example (`examples/chemistry_and_physics/trotter_error_bound.mojo`): an open 6-qubit XXZ chain
+with a field (21 terms) has alpha_1 / ||Phi_2|| = 2.94. For an error of 1e-3 at t = 1 the bound
+asks for 20595 steps, the estimate for 7006, and the true minimum is 6152. For the 3-term guide
+Hamiltonian (`hamiltonian_simulation_guide.mojo`) the guide's 0.54 / 2 = 0.27 is already
+alpha_1 and equals ||Phi_2||.
+
+Not implemented: order 2 and higher (`order != 1` raises QM-E808). The paper's second-order
+bound (eq. 7) is exceeded by the true error in tests when read with the ordering of its eq. 4 (up
+to 2.0x), and its eq. 18 (second-order Phi_3 = 1/4 of the first-order one) could not be
+reproduced, so neither is shipped.
+
 ## Lattice models
 
 `Graph.square_lattice(rows, cols, periodic)`, `Graph.triangular_lattice(rows, cols)`
@@ -358,14 +417,14 @@ Every error starts with a stable code and ends with a `Hint:` where a fix is kno
 
 | Code | Raised by | Meaning |
 |---|---|---|
-| QM-E801 | `hardware_efficient_ansatz`, `append_entangler`, excitations, `modmul_permutation`, mitigation | invalid option (unknown entanglement / rotation, wrong orbital ordering, gcd(a, N) != 1, folding scale < 1 or an unfoldable circuit, unknown folding / extrapolation method, data an exponential fit cannot take) |
+| QM-E801 | `hardware_efficient_ansatz`, `append_entangler`, excitations, `modmul_permutation`, mitigation, `trotter_error` (unknown norm) | invalid option (unknown entanglement / rotation, wrong orbital ordering, gcd(a, N) != 1, folding scale < 1 or an unfoldable circuit, unknown folding / extrapolation method, data an exponential fit cannot take) |
 | QM-E802 | builders, `h2_sto3g`, model Hamiltonians, permutation oracles, subspace projection, extrapolation | invalid size or index (n out of range, marked item outside search space, duplicate marked item, missing ancillas, perm not a permutation of 2^k entries, duplicate / out-of-range basis states, mismatched or too few extrapolation points) |
 | QM-E803 | `PauliOperator`, `ExpectationEngine`, `append_pauli_rotation` | Hamiltonian / Pauli string acts on more qubits than the circuit/state |
 | QM-E804 | `ExpectationEngine`, optimisers, sweeps | parameter vector length or parameter index mismatch |
 | QM-E805 | `check_differentiable`, adjoint | circuit not differentiable (classical control, reset, noise, mid-circuit measurement) |
 | QM-E806 | `minimize`, `grad_method_from_name` | unknown optimiser or gradient method |
-| QM-E807 | `ground_state`, `dense_matrix`, `exact_spectrum`, `Graph.max_cut`, `projected_hamiltonian`, `subspace_ground_energy` | problem too large for an exact / brute-force routine (subspaces: > 4096 basis states) |
-| QM-E808 | `trotter` | steps < 1 or order not in {1, 2} |
+| QM-E807 | `ground_state`, `dense_matrix`, `exact_spectrum`, `trotter_error(norm="exact")`, `Graph.max_cut`, `projected_hamiltonian`, `subspace_ground_energy` | problem too large for an exact / brute-force routine (subspaces: > 4096 basis states) |
+| QM-E808 | `trotter`, `trotter_error` | steps < 1, order not 1 or even, unknown `scheme`, or `scheme="mo8_q21"` with order other than 8; `trotter_error` takes order 1 only |
 | QM-E809 | `Graph` | self-loop, negative node, unparsable edge text |
 | QM-E810 | `qpe` | n_eval outside 1..16, empty unitary, state_prep too wide |
 
@@ -396,6 +455,9 @@ Every error starts with a stable code and ends with a `Hint:` where a fix is kno
   ancilla-free weight-phase circuit is not explicit: for n <= 31, and for the 31-qubit blocks it
   uses when n >= 32, the paper relies on generic exact synthesis, so no explicit circuit is given;
   and it is an unreviewed v1.
+* **Maležič and Ostmeyer, arXiv:2611.27896**: the 21-step order-8 composition of Table 3
+  (`trotter(..., 8, scheme="mo8_q21")`). Their 30-step generic scheme (Table 4) is not a product
+  of Strang steps and is not implemented.
 
 ## Limitations
 
@@ -406,7 +468,10 @@ Every error starts with a stable code and ends with a `Hint:` where a fix is kno
 * `qpe` repeats U 2^j times (no fast-forwarding of U^k); keep n_eval <= ~12.
 * `uccsd_ansatz` is first-order Trotterised UCCSD with spin-conserving
   excitations under Jordan-Wigner, interleaved spin orbitals only; no
-  integral/driver interface beyond the built-in H2 integrals.
+  integral/driver interface beyond the built-in H2 integrals. Its amplitudes
+  are real; complex amplitudes are available gate by gate through
+  `append_*_excitation_complex` (exact for one excitation; a product of them
+  is still a disentangled, ordered UCC product).
 * `ground_state` stores the full Krylov basis (n <= 20); `exact_spectrum` n <= 7.
 * `append_pauli_rotation` with a symbolic angle drops identity terms (global phase).
 * Permutation oracles cost O(transpositions x Hamming distance) multi-controlled X

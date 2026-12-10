@@ -38,26 +38,17 @@ the QPU stage).
 
 ## Architecture
 
-```
-problem.json --+--> (1) context pack: `qumo describe capabilities`, qumo_gpu_info, every
-               |        compatible algorithm built + qumo_estimate_resources for the QPU's
-               |        modality, QPU backends with cost class                (deterministic)
-               v
-          (2) planner.select_plan
-               |  model (OpenAI-compatible chat completions, JSON schema)  --or--  offline rules
-               |  -> validate: JSON schema (all enums, no extra fields) + algorithm allow-list
-               |     + cross-field rules (algorithm vs problem kind, stage tasks, caps, fp64 on Apple)
-               |  -> bounded corrective retries, then fall back to the rules (reason logged)
-               v
-          (3) build: qumo_build_circuit (build/qumo tool) or the Python twin builders (kernels.py)
-               v
-          (4) GPU stage   qumo_py.sample_device(..., "gpu") when GPU support is compiled in and
-               |          n >= the GPU threshold (or --force-gpu); otherwise CPU, with a note
-          (5) CPU stage   scipy optimiser on exact qumo_py.expectation; brute-force optimum; SVM
-          (6) QPU stage   qumo_hardware.runner.run(...) on the chosen backend (local = runs;
-               |          remote = dry run with the cost estimate unless --submit --yes --max-cost)
-               v
-          (7) report.json / report.md / plan.json + CHECK lines (examples/_checks.py)
+```mermaid
+flowchart TD
+  P([problem.json]) --> S1
+  S1["<b>1. Context pack</b> (deterministic)<br/>qumo describe capabilities, qumo_gpu_info,<br/>every compatible algorithm built + qumo_estimate_resources<br/>for the QPU's modality, QPU backends with cost class"]
+  S1 --> S2["<b>2. planner.select_plan</b><br/>model (OpenAI-compatible chat completions, JSON schema) or offline rules"]
+  S2 --> V["<b>Validate</b>: JSON schema (all enums, no extra fields) + algorithm allow-list<br/>+ cross-field rules (algorithm vs problem kind, stage tasks, caps, fp64 on Apple)<br/>bounded corrective retries, then fall back to the rules (reason logged)"]
+  V --> S3["<b>3. Build</b><br/>qumo_build_circuit (build/qumo tool) or the Python twin builders (kernels.py)"]
+  S3 --> S4["<b>4. GPU stage</b><br/>qumo_py.sample_device(..., gpu) when GPU support is compiled in<br/>and n >= the GPU threshold (or --force-gpu); otherwise CPU, with a note"]
+  S4 --> S5["<b>5. CPU stage</b><br/>scipy optimiser on exact qumo_py.expectation; brute-force optimum; SVM"]
+  S5 --> S6["<b>6. QPU stage</b><br/>qumo_hardware.runner.run(...) on the chosen backend: local runs;<br/>remote is a dry run with the cost estimate unless --submit --yes --max-cost"]
+  S6 --> S7([7. report.json, report.md, plan.json + CHECK lines])
 ```
 
 Algorithms dispatch through a dict (`stages.PIPELINES`); nothing the model
@@ -113,6 +104,13 @@ are placed over CPU and GPU. Shared helpers live in `hetero_common.py`
 (stage log, multi-QPU safety gate with the same `--allow-remote --submit
 --yes --max-cost` rules, HEFT, reports). Reports go to
 `build/hetero/<pipeline>/seed<N>/report.{json,md}`.
+
+## Verified discovery loop
+
+[`discovery_loop/`](discovery_loop/) is a different split: teams (a REINFORCE policy, and offline rules or a
+model) propose parallel-search programs, a separate verifier runs them in QUMO against a frozen specification,
+and only verified ones enter a shared wiki. After Shirobokov et al. ([arXiv:2611.09822](https://arxiv.org/abs/2611.09822));
+its README says what it does not reproduce.
 
 ## Choosing the model
 

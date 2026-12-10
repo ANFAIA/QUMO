@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QUMO Documentation</title>
+<link rel="icon" href="site/logo.svg" type="image/svg+xml">
+<meta name="claude:search" content="Reader for the documentation of QUMO, a quantum computing stack written in Mojo. A sidebar lists guides, reference, benchmarks and examples; a search box finds text across all of them; each page has its own table of contents.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* layout: fixed index on the left, one reading column, page outline on wide screens */
+:root{
+  --bg:#f5f6fb; --panel:#fff; --ink:#14172b; --muted:#545b7a; --line:#d8dbea; --accent:#3d3fd6; --mark:#ffe58a;
+  --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){--bg:#0e1020; --panel:#161930; --ink:#e8eaf8; --muted:#a0a6c8; --line:#2a2e4d; --accent:#9da0ff; --mark:#6b5a12; color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#0e1020; --panel:#161930; --ink:#e8eaf8; --muted:#a0a6c8; --line:#2a2e4d; --accent:#9da0ff; --mark:#6b5a12; color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--body)}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.shell{display:grid;grid-template-columns:290px minmax(0,1fr)}
+aside{background:var(--panel);border-right:1px solid var(--line);position:sticky;top:0;height:100vh;overflow-y:auto;padding:16px}
+.brand{font:600 15px var(--mono);margin:0 0 12px}
+.brand a{display:inline-flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none}
+#q{width:100%;padding:8px 10px;font:14px var(--body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
+#index h2{font:600 13px var(--body);color:var(--muted);margin:20px 0 4px}
+#index a{display:block;padding:3px 8px;border-radius:5px;text-decoration:none;color:var(--ink);font-size:14px;line-height:1.4}
+#index a:hover{background:var(--bg)}
+#index a[aria-current]{background:var(--accent);color:var(--bg)}
+#index small{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+#index a[aria-current] small{color:var(--bg)}
+#index details{margin-top:20px}
+#index summary{font:600 13px var(--body);color:var(--muted);cursor:pointer;margin-bottom:4px}
+mark{background:var(--mark);color:inherit}
+#menu{display:none}
+.page{display:grid;grid-template-columns:minmax(0,76ch) 220px;gap:40px;justify-content:center;padding:32px 24px 80px}
+.path{font:13px var(--mono);color:var(--muted);margin:0 0 8px;overflow-wrap:anywhere}
+article{min-width:0;overflow-wrap:break-word}
+article h1,article h2,article h3{line-height:1.25;text-wrap:balance}
+article h1{font-size:30px;margin:0 0 16px}
+article h2{font-size:22px;margin:40px 0 12px;padding-top:16px;border-top:1px solid var(--line)}
+article h3{font-size:17px;margin:28px 0 8px}
+code{font-family:var(--mono);font-size:.87em;background:var(--panel);padding:1px 4px;border-radius:4px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;line-height:1.5}
+pre code{background:none;padding:0}
+.wide{overflow-x:auto;margin:16px 0}
+table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel)}
+img{max-width:100%;height:auto}
+blockquote{margin:16px 0;padding:0 16px;border-left:3px solid var(--line);color:var(--muted)}
+nav.toc{position:sticky;top:24px;align-self:start;max-height:calc(100vh - 48px);overflow-y:auto;font-size:13px;line-height:1.4}
+nav.toc a{display:block;color:var(--muted);text-decoration:none;padding:3px 0}
+nav.toc a.l3{padding-left:12px}
+nav.toc a:hover{color:var(--accent)}
+.pager{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:48px;border-top:1px solid var(--line);padding-top:16px}
+@media (max-width:1150px){.page{grid-template-columns:minmax(0,76ch)} nav.toc{display:none}}
+@media (max-width:760px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}
+  #index{display:none;max-height:60vh;overflow-y:auto}
+  aside.open #index{display:block}
+  #menu{display:inline-block;margin-top:8px;font:14px var(--body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 12px}
+  .page{padding:20px 16px 60px}
+}
+pre{background:#06070f;color:#e8eaf8}
+code{background:var(--code-inline)}
+pre code{background:none}
+:root{--code-inline:#e6e8f4}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--code-inline:#06070f}}
+:root[data-theme="dark"]{--code-inline:#06070f}
+.codebox{position:relative;margin:16px 0}
+.codebox pre{margin:0;padding-bottom:56px}
+.copy{position:absolute;bottom:10px;right:10px;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:100px;padding:7px 14px;font:600 13px/18px var(--mono);color:#a0a6c8;background:#0e1020;border:1px solid #2a2e4d;border-radius:6px;cursor:pointer}
+.copy:hover{color:#e8eaf8;border-color:#9da0ff}
+.copy img{display:block;image-rendering:pixelated}
+/* one line for the logo and "docs", and one left edge for logo, search, group titles and page names */
+.brand{display:flex;align-items:center;gap:6px;line-height:22px;margin-bottom:16px}
+.brand source{display:none}
+.brand img{display:block}
+.brand a{gap:4px}
+.brand img.name{margin-top:3px;image-rendering:pixelated}
+#index a{margin-inline:-8px}
+#menu{margin-top:10px}
+/* index: one box per section, with its icon and page count */
+#index details{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
+#index summary{display:flex;align-items:center;gap:10px;margin:0;padding:11px 12px;list-style:none}
+#index summary::-webkit-details-marker{display:none}
+#index summary img{image-rendering:pixelated;flex:none}
+#index summary h2{flex:1;margin:0;font:600 14px var(--body);color:var(--ink)}
+#index summary:hover h2{color:var(--accent)}
+.count{font:600 11px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+#index details[open]>summary{background:var(--panel)}
+#index .pages{border-top:1px solid var(--line);padding:6px 8px 8px 12px}
+#index .pages a{margin:1px 0;padding:5px 8px;border-left:3px solid transparent;border-radius:0 6px 6px 0}
+#index .pages a:hover{background:var(--panel);border-left-color:var(--line)}
+#index .pages a[aria-current]{background:var(--panel);color:var(--ink);font-weight:600;border-left-color:#ffa36b}
+#index .pages a[aria-current] small{color:var(--muted)}
+.diagram{margin:20px 0;padding:24px 16px;border:1px solid var(--line);border-radius:10px;overflow-x:auto;text-align:center}
+.diagram svg{max-width:100%;height:auto}
+/* tables: full width, horizontal rules only, long code wraps inside its cell */
+.wide table{width:100%}
+.wide th,.wide td{border:0;border-bottom:1px solid var(--line);padding:10px 12px}
+td code{overflow-wrap:anywhere}
+.records{display:flex;flex-direction:column;gap:14px;margin:20px 0}
+.record{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:18px 20px}
+.record-title{display:flex;align-items:center;gap:12px;font-weight:600;overflow-wrap:anywhere}
+.badge{flex:none;min-width:26px;text-align:center;font:600 13px/18px var(--mono);color:#ffa36b;border:1px solid var(--line);border-radius:6px;padding:2px 6px;background:var(--bg)}
+.record-label{font:600 11px var(--mono);color:var(--muted);margin:14px 0 4px}
+.record .codebox{margin:0}
+.record pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.record pre code{white-space:pre-wrap}
+picture{display:contents}
+.tk-k{color:#9da0ff;font-weight:600}
+.tk-s{color:#ffa36b}
+.tk-n{color:#ffd0a8}
+.tk-c{color:#7c83a8;font-style:italic}
+.tk-f{color:#7fd8c4}
+.sdk{margin:20px 0 0;font-size:13px}
+.qumo{font-weight:700}
+.qu{color:var(--accent)}
+.mo{color:#c2410c}
+@media (prefers-color-scheme: dark){.mo{color:#ffa36b}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside id="side">
+    <p class="brand"><a href="site/"><picture><source media="(prefers-color-scheme: dark)" srcset="site/logo-dark.svg"><img src="site/logo-light.svg" alt="" width="22" height="22"></picture><picture><source media="(prefers-color-scheme: dark)" srcset="site/icons/wordmark-dark.svg"><img class="name" src="site/icons/wordmark.svg" alt="QUMO" width="60" height="18"></picture></a> docs</p>
+    <input id="q" type="search" placeholder="Search all documents" aria-label="Search all documents">
+    <button id="menu" type="button">All documents</button>
+    <div id="index"></div>
+    <p class="sdk"><a href="https://mojolang.org/docs/">Mojo SDK documentation</a></p>
+  </aside>
+  <main class="page">
+    <div>
+      <p class="path" id="path"></p>
+      <article id="doc">Loading the documentation.</article>
+      <div class="pager" id="pager"></div>
+    </div>
+    <nav class="toc" id="toc" aria-label="On this page"></nav>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script src="site/highlight.js"></script>
+<script>
+const REPO = 'https://github.com/ANFAIA/QUMO/blob/main/';
+// Left out: test fixtures, third-party licences, issue templates and agent prompts.
+const SKIP = /(^\.github\/|\/fixtures\/|\/LICENSES\/|\/prompts\/)/;
+// The sidebar, in order. Each entry is a path, or [path, title] when the document's own heading
+// is unclear in a list. A group with `true` after its list is folded. A listed file that does not exist is left out. Documents not listed here
+// stay searchable and appear, folded, under "All other files".
+const NAV = [
+  ['Start here', [
+    ['README.md', 'Overview'], ['docs/README.md', 'Documentation map'], 'docs/GETTING_STARTED.md',
+    ['docs/TUTORIAL.md', 'Tutorial: your first hour'], ['docs/PYTHON.md', 'QUMO from Python'],
+    'docs/FROM_QISKIT.md', ['examples/README.md', 'Examples'], ['examples/CATALOG.md', 'Examples by category'],
+  ]],
+  ['Guides', [
+    ['docs/ARCHITECTURE.md', 'Architecture'], ['docs/SIMULATION.md', 'Simulation'], ['docs/GPU.md', 'GPU'],
+    ['docs/COMPILER.md', 'Compiler'], ['docs/AI_TRANSPILER.md', 'AI transpiler'],
+    ['docs/CONTROL_FLOW.md', 'Control flow and classical variables'], ['docs/ALGORITHMS.md', 'Algorithms'],
+    ['docs/QML.md', 'Quantum machine learning'], ['docs/QEC.md', 'Error correction'],
+    ['docs/FT.md', 'Fault-tolerant programming'], ['docs/HARDWARE_PLUGINS.md', 'Hardware plugins'],
+    ['docs/EXTENDING.md', 'Extending QUMO'],
+  ]],
+  ['For AI agents', [
+    ['docs/AGENT_REFERENCE.md', 'Agent reference (one page)'], ['docs/AI_NATIVE.md', 'AI-native interface: MCP and CLI'],
+    ['llms.txt', 'llms.txt (index)'], ['qumo/llms.txt', 'Writing QUMO code (llms.txt)'],
+    ['docs/AGENTS.md', 'QUMO agents: how to use them'], ['agents/README.md', 'Agent layer'],
+    ['agents/mojo/README.md', 'Agents in Mojo'], ['agents/spec/README.md', 'Agent guard rules'],
+    ['examples/heterogeneous/AGENT_PLAYBOOK.md', 'Agent playbook: heterogeneous flow'],
+  ]],
+  ['Reference', [
+    ['docs/ERRORS.md', 'Error and warning codes'], ['docs/PASSES.md', 'Compiler passes'],
+    ['docs/MOJO_GUIDE.md', 'Mojo 1.2 guide'], ['CHANGELOG.md', 'Changelog'],
+  ]],
+  ['Benchmarks', [
+    ['docs/NEUTRAL_BENCHMARK_REPORT.md', 'Hardware-neutral compiler benchmark'],
+    ['docs/BENCHPRESS_RESULTS.md', 'Qiskit Benchpress results'],
+    ['docs/BENCHPRESS_BIAS_REPORT.md', 'Is Benchpress biased? An audit'],
+    ['bench/ai_vs_ibm/README.md', 'AI transpiler vs IBM AI transpiler'],
+    ['docs/BENCHMARKING_ON_CLOUD_GPUS.md', 'Benchmarking on cloud GPUs'],
+    ['examples/colab/README.md', 'Colab GPU notebooks'],
+  ]],
+  ['Benchmark result tables', [
+    ['bench/results/cloud/t4_vs_m5/t4_vs_m5.md', 'T4 vs M5 GPU'],
+    ['bench/results/neutral_default.md', 'Neutral, default level'],
+    ['bench/results/neutral_max.md', 'Neutral, max level'],
+    ['bench/results/neutral_pairwise.md', 'Neutral, pairwise'],
+    ['bench/results/neutral_third_party.md', 'Neutral, third-party'],
+    ['bench/results/ai_neutral.md', 'AI transpiler, neutral'],
+    ['bench/results/ai_neutral_default.md', 'AI transpiler, neutral default'],
+    ['bench/results/ai_neutral_max.md', 'AI transpiler, neutral max'],
+    ['bench/results/ai_stress.md', 'AI transpiler stress set'],
+    ['bench/results/ai_benchpress.md', 'AI transpiler on Benchpress'],
+    ['bench/results/ai_vs_ibm.md', 'AI vs IBM, raw tables'],
+    ['bench/results/benchpress_qumo_vs_qiskit.md', 'Benchpress, QUMO vs Qiskit'],
+    ['bench/results/charts/summary.md', 'Chart summary'],
+    ['bench/results/charts_2026-11-23_mean4/summary.md', 'Chart summary, 2026-11-23'],
+  ], true],
+  ['Example guides', [
+    ['examples/heterogeneous/README.md', 'CPU + GPU + QPU with an AI planner'],
+    ['examples/heterogeneous/web_mcp/README.md', 'QUMO over MCP in a web page'],
+    ['examples/heterogeneous/cutting/README.md', 'Circuit cutting'],
+    ['examples/heterogeneous/qaoa_escalation/README.md', 'QAOA with QPU escalation'],
+    ['examples/heterogeneous/realtime_qec/README.md', 'Real-time QEC decoding'],
+    ['examples/heterogeneous/sqd/README.md', 'SQD and SKQD'],
+    ['examples/qml/README.md', 'QML examples'], ['examples/hardware/README.md', 'Hardware examples'],
+    ['plugins/hardware/README.md', 'Hardware plugin package'],
+    ['plugins/hardware/native/README.md', 'Native vendor clients'],
+  ]],
+  ['Research and plans', [
+    ['docs/ANALYSIS.md', 'Analysis of 8 quantum frameworks'], ['docs/FRAMEWORK_UPDATES.md', 'Framework updates'],
+    ['docs/PROJECT_REVIEW.md', 'Project review'], ['docs/HARDWARE_LAYER_PLAN.md', 'Plan: hardware layer'],
+    ['docs/TSIM_BLOQADE_PLAN.md', 'Plan: tsim and bloqade-analog'], ['docs/QILISDK_MAPPING.md', 'qilisdk to QUMO mapping'],
+    ['rl/README.md', 'qrl: RL for synthesis and routing'], ['rl/docs/TRAINING.md', 'Training the AI transpiler'],
+  ]],
+  ['Contributing', [
+    ['CONTRIBUTING.md', 'Contributing'], ['AGENTS.md', 'Guide for coding agents'],
+    ['skills/qumo-mojo-development/SKILL.md', 'Skill: Mojo development'],
+    ['skills/qumo-examples-docs/SKILL.md', 'Skill: examples and docs'],
+    ['skills/qumo-benchmarking/SKILL.md', 'Skill: benchmarking'],
+    ['skills/qumo-optimize/SKILL.md', 'Skill: optimisation'],
+    ['skills/qumo-agent-layer/SKILL.md', 'Skill: agent layer'],
+    ['skills/qumo-research/SKILL.md', 'Skill: research'],
+    ['skills/qumo-sota-scout/SKILL.md', 'Skill: SOTA scouting'],
+  ]],
+];
+const NAV_INDEX = new Map();
+NAV.forEach(([, items], g) => items.forEach((it, i) => {
+  const [path, title] = Array.isArray(it) ? it : [it, null];
+  NAV_INDEX.set(path, {group: g, order: i, title});
+}));
+const OTHER = NAV.length;
+const D = {docs: []};
+const $ = id => document.getElementById(id);
+const byPath = new Map(), byId = new Map();
+const url = path => path.split('/').map(encodeURIComponent).join('/');
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const anchor = s => s.toLowerCase().trim().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
+let current = null;
+// Icon of each section (site/icons).
+const LOOK = {
+  'Start here': 'qubit', 'Guides': 'circuit', 'For AI agents': 'agent', 'Reference': 'docs',
+  'Benchmarks': 'benchmark', 'Benchmark result tables': 'simulator', 'Example guides': 'terminal',
+  'Research and plans': 'compiler', 'Contributing': 'python', 'All other files': 'search',
+};
+const openState = new Map();
+
+function resolve(base, rel) {
+  const out = base.split('/').slice(0, -1);
+  for (const part of rel.split('/')) {
+    if (part === '..') out.pop();
+    else if (part && part !== '.') out.push(part);
+  }
+  return out.join('/');
+}
+
+function rewriteLinks(root, doc) {
+  for (const a of root.querySelectorAll('a[href]')) {
+    const href = a.getAttribute('href');
+    if (/^[a-z]+:/i.test(href)) continue;
+    const [file, frag] = href.split('#');
+    let path = file ? resolve(doc.path, file) : doc.path;
+    if (!byPath.has(path) && byPath.has(path + '/README.md')) path += '/README.md';
+    const target = byPath.get(path);
+    if (target) {
+      a.setAttribute('href', '#' + target.id);
+      if (frag) a.dataset.frag = frag;
+    } else {
+      a.setAttribute('href', REPO + path + (frag ? '#' + frag : ''));
+    }
+  }
+}
+
+// Every code box gets a copy button. If the browser refuses the clipboard, the code is selected instead.
+function addCopyButtons(root) {
+  for (const pre of root.querySelectorAll('pre')) {
+    const box = document.createElement('div'), button = document.createElement('button');
+    box.className = 'codebox';
+    button.type = 'button'; button.className = 'copy';
+    button.setAttribute('aria-label', 'Copy this code'); button.setAttribute('aria-live', 'polite');
+    button.innerHTML = '<picture><source media="(prefers-color-scheme: dark)" srcset="site/icons/copy-dark.svg"><img src="site/icons/copy.svg" alt="" width="18" height="18"></picture><span>Copy</span>';
+    const label = button.querySelector('span');
+    button.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.textContent.replace(/\n$/, '')); label.textContent = 'Copied'; }
+      catch (e) { getSelection().selectAllChildren(pre); label.textContent = 'Selected'; }
+      setTimeout(() => { label.textContent = 'Copy'; }, 1600);
+    });
+    pre.replaceWith(box);
+    box.append(pre, button);
+  }
+}
+
+// ```mermaid blocks become diagrams in the site's colours. Without the library the source stays as code.
+async function drawDiagrams(root) {
+  const blocks = [...root.querySelectorAll('code.language-mermaid')];
+  if (!blocks.length || !window.mermaid) return;
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  mermaid.initialize({startOnLoad: false, securityLevel: 'strict', theme: 'base', themeVariables: {
+    fontFamily: '"IBM Plex Sans", system-ui, sans-serif', fontSize: '14px',
+    primaryColor: css('--panel'), primaryTextColor: css('--ink'), primaryBorderColor: css('--accent'),
+    lineColor: '#ffa36b', textColor: css('--ink'), edgeLabelBackground: css('--bg')}});
+  const nodes = blocks.map(code => {
+    const box = document.createElement('div');
+    box.className = 'diagram mermaid';
+    box.textContent = code.textContent;
+    (code.closest('.codebox') || code.parentElement).replaceWith(box);
+    return box;
+  });
+  try { await mermaid.run({nodes}); } catch (e) { console.error(e); }
+}
+
+// A table made of sentences (not of numbers) is hard to read in columns: show one card per row instead.
+// A command in a "Run" or "Command" column becomes a code box, so it gets a copy button.
+function cardTables(root) {
+  for (const table of root.querySelectorAll('table')) {
+    const heads = [...table.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    const rows = [...table.querySelectorAll('tbody tr')];
+    const cells = rows.flatMap(r => [...r.cells]);
+    if (!cells.length || heads.length < 3 || heads.length > 5 || rows.length > 12) continue;   // long ones are for looking up
+    const numeric = cells.filter(c => /^[\d.,x%+\-\s\/()]+( ?(s|ms|MB|GB))?$/.test(c.textContent.trim())).length;
+    if (!cells.some(c => c.textContent.length > 70) || numeric > cells.length * .35) continue;
+    const list = document.createElement('div');
+    list.className = 'records';
+    for (const row of rows) {
+      const card = document.createElement('div'), title = document.createElement('div');
+      card.className = 'record';
+      title.className = 'record-title';
+      card.append(title);
+      let cellList = [...row.cells].map((cell, i) => [heads[i], cell]);
+      if (cellList[0][0] === '#') {
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = cellList.shift()[1].textContent;
+        title.append(badge);
+      }
+      const first = document.createElement('span');
+      first.append(...cellList.shift()[1].childNodes);
+      title.append(first);
+      for (const [head, cell] of cellList) {
+        if (!cell.textContent.trim()) continue;
+        const label = document.createElement('div');
+        label.className = 'record-label';
+        label.textContent = head;
+        const only = cell.children.length === 1 && cell.firstElementChild.tagName === 'CODE' && cell.textContent.trim() === cell.firstElementChild.textContent.trim();
+        const value = document.createElement(only && /run|command/i.test(head) ? 'pre' : 'div');
+        value.append(...cell.childNodes);
+        card.append(label, value);
+      }
+      list.append(card);
+    }
+    (table.closest('.wide') || table).replaceWith(list);
+  }
+}
+
+// "Mojo" carries its flame in the text. Code, commands and drawings keep the exact word.
+function mojoFire(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let prev = null;   // the emoji eats part of the space after it: that space becomes one en space, even across element boundaries
+  while (walker.nextNode()) {
+    const n = walker.currentNode;
+    if (n.parentElement.closest('code, pre, script, style, svg, .mermaid')) { prev = null; continue; }
+    n.data = n.data.replace(/\bMojo\b(?![ \u00a0]*\u{1F525})/gu, 'Mojo\u00a0\u{1F525}')
+      .replace(/\u{1F525} /gu, '\u{1F525}\u2002');
+    if (prev && n.data.startsWith(' ')) n.data = '\u2002' + n.data.slice(1);
+    prev = n.data.trimEnd() === n.data && n.data.endsWith('\u{1F525}') ? n : null;
+  }
+}
+
+// The project name is set in bold wherever it appears in the text. Code, drawings and the logo are left alone.
+function boldName(root) {
+  mojoFire(root);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: n =>
+    /\bQUMO\b/.test(n.data) && !n.parentElement.closest('code, pre, b, strong, script, style, svg, .name, .mermaid, h1, h2, h3')
+      ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP});
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const parts = node.data.split(/\b(QUMO)\b/).map(part => {
+      if (part !== 'QUMO') return document.createTextNode(part);
+      const strong = document.createElement('strong');
+      strong.className = 'qumo';
+      strong.textContent = part;
+      return strong;
+    });
+    // one wrapper, so that flex containers still see a single child
+    const span = document.createElement('span');
+    span.append(...parts);
+    node.replaceWith(span);
+  }
+}
+
+function jump(frag) {
+  const el = frag && document.getElementById('h-' + frag);
+  if (el) el.scrollIntoView(); else scrollTo(0, 0);
+}
+
+function show(id, frag) {
+  const doc = byId.get(id) || D.docs[0];
+  if (doc !== current) {
+    current = doc;
+    const root = $('doc');
+    const md = doc.path.endsWith('.md') ? doc.md.replace(/^---\n[\s\S]*?\n---\n/, '') : '```\n' + doc.md + '\n```';
+    root.innerHTML = window.marked ? marked.parse(md) : '<pre>' + esc(doc.md) + '</pre>';
+    const seen = {};
+    const toc = [];
+    for (const h of root.querySelectorAll('h1,h2,h3,h4')) {
+      let a = anchor(h.textContent);
+      if (a in seen) a += '-' + (++seen[a]); else seen[a] = 0;
+      h.id = 'h-' + a;
+      if (h.tagName === 'H2' || h.tagName === 'H3') toc.push([a, h.tagName, h.textContent]);
+    }
+    for (const t of root.querySelectorAll('table')) {
+      const box = document.createElement('div');
+      box.className = 'wide';
+      t.replaceWith(box);
+      box.append(t);
+    }
+    rewriteLinks(root, doc);
+    boldName(root);
+    for (const img of root.querySelectorAll('img[src]')) {
+      const src = img.getAttribute('src');
+      if (!/^[a-z]+:/i.test(src)) img.setAttribute('src', url(resolve(doc.path, src)));
+    }
+    cardTables(root);
+    for (const code of root.querySelectorAll('pre code')) {
+      const name = (code.className.match(/language-(\S+)/) || [])[1] || '';
+      if (name !== 'mermaid' && window.highlightCode) highlightCode(code, name.toLowerCase());
+    }
+    for (const pre of root.querySelectorAll('.record pre code')) if (window.highlightCode) highlightCode(pre, 'shell');
+    drawDiagrams(root);
+    addCopyButtons(root);   // after the image paths: the icon is not part of the document
+    $('path').innerHTML = esc(doc.path) + ' · <a href="' + esc(REPO + doc.path) + '">on GitHub</a>';
+    $('toc').innerHTML = toc.map(([a, tag, text]) => '<a href="#' + doc.id + '" data-frag="' + esc(a) + '" class="' + (tag === 'H3' ? 'l3' : '') + '">' + esc(text) + '</a>').join('');
+    mojoFire($('toc'));
+    const i = D.docs.indexOf(doc);
+    const link = (d, label) => d ? '<a href="#' + d.id + '">' + label + esc(d.title) + '</a>' : '<span></span>';
+    $('pager').innerHTML = link(D.docs[i - 1], 'Previous: ') + link(D.docs[i + 1], 'Next: ');
+    document.title = 'QUMO Documentation';
+    list();
+  }
+  jump(frag);
+}
+
+function snippet(doc, q) {
+  const at = doc.md.toLowerCase().indexOf(q);
+  if (at < 0) return esc(doc.path);
+  const from = Math.max(0, at - 30);
+  return esc(doc.md.slice(from, at)) + '<mark>' + esc(doc.md.slice(at, at + q.length)) + '</mark>' + esc(doc.md.slice(at + q.length, at + q.length + 50));
+}
+
+function list() {
+  const q = $('q').value.trim().toLowerCase();
+  const item = (d, extra) => '<a href="#' + d.id + '"' + (d === current ? ' aria-current="page"' : '') + '>' + esc(d.title) + extra + '</a>';
+  let html = '';
+  if (q) {
+    const hits = D.docs.map(d => {
+      const n = d.md.toLowerCase().split(q).length - 1;
+      return [d, n + (d.title.toLowerCase().includes(q) ? 1000 : 0), n];
+    }).filter(h => h[1]).sort((a, b) => b[1] - a[1]);
+    html = '<h2>' + hits.length + ' documents match</h2>' + hits.map(([d]) => item(d, '<small>' + snippet(d, q) + '</small>')).join('');
+  } else {
+    // A section is open when the reader left it open, or by default unless NAV folds it.
+    const section = (g, name, folded, docs, extra) => {
+      const icon = LOOK[name] || 'docs';
+      const open = openState.has(g) ? openState.get(g) : !folded;
+      return '<details data-g="' + g + '"' + (open || (current && current.group === g) ? ' open' : '') + '>'
+        + '<summary><picture><source media="(prefers-color-scheme: dark)" srcset="site/icons/' + icon + '-dark.svg"><img src="site/icons/' + icon + '.svg" alt="" width="24" height="24"></picture><h2>' + esc(name) + '</h2><span class="count">' + docs.length + '</span></summary>'
+        + '<div class="pages">' + docs.map(d => item(d, extra ? '<small>' + esc(d.path) + '</small>' : '')).join('') + '</div></details>';
+    };
+    NAV.forEach(([name, , folded], g) => {
+      const docs = D.docs.filter(d => d.group === g);
+      // only the first section starts open, so the whole index fits on one screen
+      if (docs.length) html += section(g, name, folded || g > 0, docs, false);
+    });
+    const rest = D.docs.filter(d => d.group === OTHER);
+    if (rest.length) html += section(OTHER, 'All other files', true, rest, true);
+  }
+  $('index').innerHTML = html;
+  boldName($('index'));
+  for (const d of $('index').querySelectorAll('details')) {
+    d.addEventListener('toggle', () => openState.set(Number(d.dataset.g), d.open));
+  }
+}
+
+async function load() {
+  const get = async path => {
+    const r = await fetch(url(path));
+    if (!r.ok) throw new Error(path + ': HTTP ' + r.status);
+    return r;
+  };
+  const files = await (await get('files.json')).json();
+  const paths = files.filter(p => (p.endsWith('.md') || p === 'llms.txt' || p.endsWith('/llms.txt')) && !SKIP.test(p));
+  D.docs = await Promise.all(paths.map(async path => {
+    const md = await (await get(path)).text();
+    const heading = md.match(/^#\s+(.+)$/m);
+    const nav = NAV_INDEX.get(path);
+    const title = (nav && nav.title) || (heading ? heading[1].replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*]/g, '').trim() : path);
+    const id = 'd-' + path.toLowerCase().replace(/\.md$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return {path, id, title, md, group: nav ? nav.group : OTHER, order: nav ? nav.order : 0};
+  }));
+  D.docs.sort((a, b) => a.group - b.group || a.order - b.order || a.path.localeCompare(b.path));
+  for (const d of D.docs) { byPath.set(d.path, d); byId.set(d.id, d); }
+  show(location.hash.slice(1));
+}
+
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a) return;
+  e.preventDefault();
+  const id = a.getAttribute('href').slice(1);
+  $('side').classList.remove('open');
+  try { history.pushState(null, '', '#' + id); } catch (err) {}
+  show(id, a.dataset.frag);
+});
+addEventListener('hashchange', () => show(location.hash.slice(1)));
+addEventListener('popstate', () => show(location.hash.slice(1)));
+$('q').addEventListener('input', () => { $('side').classList.add('open'); list(); });
+$('menu').addEventListener('click', () => $('side').classList.toggle('open'));
+load().catch(err => {
+  $('doc').textContent = 'Could not read the documents (' + err.message + '). Start the server with "make docs" and open the address it prints.';
+});
+</script>
+<script>
+// Links that leave this site open in a new tab, including those inside the rendered documents.
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href]');
+  if (a && /^https?:/.test(a.href) && a.origin !== location.origin) { a.target = '_blank'; a.rel = 'noopener'; }
+}, true);
+</script>
+</body>
+</html>

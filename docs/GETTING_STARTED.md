@@ -19,7 +19,7 @@ The pinned toolchain (`mojo==1.2.0`, `max-core==26.7.0`) is published on PyPI fo
 | Platform | Status |
 |---|---|
 | macOS on Apple silicon (arm64) | Supported. The wheels are tagged macOS 13+; QUMO is developed and tested on macOS 15 and later. |
-| Linux x86-64 and aarch64, glibc 2.34 or newer (Ubuntu 22.04+, Debian 12+) | Toolchain available. QUMO's GPU benchmarks ran on Linux (Colab, see [BENCHMARKING_ON_CLOUD_GPUS.md](BENCHMARKING_ON_CLOUD_GPUS.md)); the full `make test` suite is not run regularly on Linux. |
+| Linux x86-64 and aarch64, glibc 2.34 or newer (Ubuntu 22.04+, Debian 12+) | Toolchain available. QUMO's GPU benchmarks ran on Linux (Colab, see [BENCHMARKING_ON_CLOUD_GPUS.md](BENCHMARKING_ON_CLOUD_GPUS.md)). On x86-64, CI runs `make cli` and the full `make test` suite on Ubuntu every night and on each push to `main` (Python extension, examples and GPU checks run on macOS only). aarch64 is not tested. |
 | Windows, through WSL2 | Works: a user has run QUMO on Windows with WSL. Use a recent Ubuntu in WSL2 and follow the Linux row above. There is no native Windows wheel, and the full `make test` suite has not been run under WSL by the project. |
 
 ### How long things take
@@ -102,7 +102,7 @@ Things to know:
 
 - **Help.** `build/qumo <command> --help` lists a command's options, defaults and examples.
 - **Options are strict.** An option the command does not declare is a usage error (QM-E921, exit code 2) with a suggestion; nothing is ignored silently. `build/qumo run bell.qasm --shot 10` answers `unknown option '--shot' for 'qumo run'` and `did you mean '--shots'?`. Options are written `--name value` or `--name=value`.
-- **Seeds.** Every random process takes a seed, and the same seed gives the same result. The defaults are the same in the CLI, the MCP tools, Mojo and Python: **1234** for sampling (`run`, `emulate`, `sample`, `sample_auto`), **7** for the compiler and VQE / QAOA (`transpile`, `vqe`), **1** for QEC experiments (`memory_experiment`). Pass `--seed` (or `seed=`) to choose.
+- **Seeds.** The same seed gives the same result. On the command line, `run` and `emulate` without `--seed` sample with a new seed each time and print it (`seed` in `--json`); pass it back with `--seed S` to repeat the run. Everything else has a fixed default: **1234** for sampling in the MCP tools, Mojo and Python (`sample`, `sample_auto`, `emulate`), **7** for the compiler and VQE / QAOA (`transpile`, `vqe`), **1** for QEC experiments (`memory_experiment`).
 - **Everything else is a tool.** The commands above cover the common tasks. Every other operation (QAOA, QEC experiments, resource estimation, density matrices, building algorithm circuits, ...) is a tool that takes one JSON object and prints JSON:
 
 ```bash
@@ -167,7 +167,7 @@ compiled 'circuit' for grid_2x2 [rz,sx,x,cz]: gates 3 -> 15, 2q 2 -> 2, depth 3 
 
 These names are re-exports and cost nothing at run time or at compile time (`from qumo.prelude import *`, the earlier spelling, still works). Everything else (variational algorithms, QEC, noise models, GPU, hardware clients) stays one explicit import away, for example `from qumo.algorithms.variational import vqe`; the tutorial and the module references use those deep imports. Result types print readably and have `to_json()`: `SampleResult`, `VQEResult`, `CompileResult`.
 
-`-I .` is how Mojo finds the `qumo` package, so run from the root or pass the root's path. `mojo run` compiles before it runs (see the timings above); `.venv/bin/mojo build -I . -o my my.mojo` builds a binary you can run instantly. The first output line, `Failed to initialize Crashpad. Crash reporting will not be available. ...`, is harmless: the crash reporter is not installed. The Mojo dialect QUMO uses is described in [MOJO_GUIDE.md](MOJO_GUIDE.md).
+`-I .` is how Mojo finds the `qumo` package, so run from the root or pass the root's path. `mojo run` compiles before it runs (see the timings above); `.venv/bin/mojo build -I . -o my my.mojo` builds a binary you can run instantly. The first output line, `Failed to initialize Crashpad. Crash reporting will not be available. ...`, is harmless: the crash reporter is not found (`export MODULAR_CRASH_REPORTING_ENABLED=false` hides it; `make` targets already do). On macOS, `ld: warning: object file ... was built for newer 'macOS' version` means `SDKROOT` or the Command Line Tools point to an SDK older than your system; the binary still works. The Mojo dialect QUMO uses is described in [MOJO_GUIDE.md](MOJO_GUIDE.md).
 
 ### Python
 

@@ -1,0 +1,17 @@
+# QUMO algorithms
+
+> Library circuits, variational algorithms, gradients, optimizers, Hamiltonians and Trotter error bounds. Mojo, compile with `-I .`. Parent: [llms.txt](../../llms.txt).
+
+## API
+
+- `qumo.algorithms.library`: `ghz`, `dicke_state`, `qft`, `grover`, `qpe`, `trotter`; `append_single_excitation_complex` / `append_double_excitation_complex` (complex-amplitude fermionic excitations, theta and phi parameters). MCP: `qumo_build_circuit`
+- `qumo.algorithms.variational`: `vqe`, `qaoa_maxcut`; `VQEResult.to_json()`. MCP: `qumo_vqe`, `qumo_qaoa_maxcut` (default seed 7, refuse width above `max_qubits` 24 with QM-E930)
+- `qumo.algorithms.gradients`: `gradient` (adjoint, parameter-shift, finite-difference)
+- `qumo.algorithms.optimizers`: `minimize` (bfgs, adam, gd, spsa, nelder-mead)
+- `qumo.algorithms.hamiltonians`: `transverse_field_ising`, `heisenberg_xxz`, `h2_sto3g`, `ground_state`
+- `qumo.algorithms.trotter_error`: `trotter_error(h, time, steps) -> TrotterError` (rigorous commutator bound and estimate for first-order `trotter()` circuits)
+
+## Docs and examples
+
+- [Algorithms](../../docs/ALGORITHMS.md), [QML](../../docs/QML.md)
+- [examples/algorithms/](../../examples/algorithms/), [examples/chemistry_and_physics/](../../examples/chemistry_and_physics/) ([trotter_error_bound.mojo](../../examples/chemistry_and_physics/trotter_error_bound.mojo), [complex_ucc_excitations.mojo](../../examples/chemistry_and_physics/complex_ucc_excitations.mojo), [vqe_ansatz.qasm](../../examples/chemistry_and_physics/vqe_ansatz.qasm)), [examples/optimization/](../../examples/optimization/), [examples/qml/](../../examples/qml/)
