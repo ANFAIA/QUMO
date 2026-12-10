@@ -1,7 +1,7 @@
 """SpeQtrum provider, native client (default): the protocol runs in Mojo (plugins/hardware/native/qumo_hw/speqtrum_api.mojo).
 
 Login, device list, execute, job status and result decoding (base64, refusal rule, strict JSON)
-all run in the qumo_py extension over QUMO's own HTTP/TLS stack (qumo/net). This adapter keeps
+all run in the qumo_hw_py extension over QUMO's own HTTP/TLS stack (qumo/net). This adapter keeps
 only configuration (credentials and URL from the environment or options, checked before any
 request), the explicit targets and the plugin API. The access token never leaves Mojo.
 
@@ -15,7 +15,7 @@ import warnings
 from typing import Any
 
 from .base import QUEUED, BackendInfo, JobHandle, check_confirmed
-from .compile import CompiledCircuit, load_qumo_py
+from .compile import CompiledCircuit, load_qumo_hw_py
 from .errors import E_INVALID_PAYLOAD, E_JOB, E_LIMIT, HINT_SHOTS, HardwareError
 from .speqtrum import SpeQtrumProvider, UnsafeFormatWarning
 
@@ -52,8 +52,8 @@ class SpeQtrumNativeProvider(SpeQtrumProvider):
         return base, username, api_key, self._audience
 
     @staticmethod
-    def _q():
-        return load_qumo_py()
+    def _hw():
+        return load_qumo_hw_py()
 
     # ------------------------------------------------------------ Provider API
     def list_backends(self, online: bool = False) -> list[BackendInfo]:
@@ -61,7 +61,7 @@ class SpeQtrumNativeProvider(SpeQtrumProvider):
         if not online:
             return list(rows.values())
         try:
-            items = self._q().speqtrum_devices(*self._auth())
+            items = self._hw().speqtrum_devices(*self._auth())
         except Exception as exc:
             raise _native_error(exc) from None
         for code, nq, status, notes in items:
@@ -78,7 +78,7 @@ class SpeQtrumNativeProvider(SpeQtrumProvider):
     def encode(self, compiled: CompiledCircuit, shots: int, backend: str) -> str:
         """qumo.payload.v1 document built natively (byte-identical to qumo_payload_yaml)."""
         mm = sorted((int(c), int(q)) for c, q in compiled.measure_map.items())
-        q = self._q()
+        q = self._hw()
         doc = str(q.speqtrum_payload_document(
             str(backend), int(shots), compiled.qasm, int(compiled.num_qubits), int(compiled.num_clbits),
             [int(v) for v in compiled.initial_layout], [int(v) for v in compiled.final_layout],
@@ -102,7 +102,7 @@ class SpeQtrumNativeProvider(SpeQtrumProvider):
         auth = self._auth()
         document = self.encode(compiled, shots, backend)
         try:
-            job_id = str(self._q().speqtrum_execute(*auth, str(backend), document, int(shots)))
+            job_id = str(self._hw().speqtrum_execute(*auth, str(backend), document, int(shots)))
         except Exception as exc:
             raise _native_error(exc) from None
         meta = compiled.result_meta()
@@ -113,7 +113,7 @@ class SpeQtrumNativeProvider(SpeQtrumProvider):
         if job.local:
             return job.status
         try:
-            return str(self._q().speqtrum_status(*self._auth(), str(job.job_id)))
+            return str(self._hw().speqtrum_status(*self._auth(), str(job.job_id)))
         except Exception as exc:
             raise _native_error(exc) from None
 
@@ -121,7 +121,7 @@ class SpeQtrumNativeProvider(SpeQtrumProvider):
         if job.local:
             return dict(job.counts or {})
         try:
-            counts = {str(k): int(v) for k, v in dict(self._q().speqtrum_result(*self._auth(),
+            counts = {str(k): int(v) for k, v in dict(self._hw().speqtrum_result(*self._auth(),
                                                                                   str(job.job_id))).items()}
         except Exception as exc:
             raise _native_error(exc) from None

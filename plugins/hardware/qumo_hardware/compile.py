@@ -30,7 +30,6 @@ from typing import Any, Iterable, Mapping, Sequence
 from .base import BIT_ORDER, TWO_QUBIT_GATES, TargetSpec
 from .errors import E_COMPILE, E_QUMO_PY, HardwareError
 
-_QUMO: Any = None
 
 # Basis presets, same names and contents as qumo.compiler.target.parse_basis.
 BASIS_PRESETS: dict[str, list[str]] = {
@@ -59,52 +58,71 @@ def repo_root() -> Path | None:
     return None
 
 
-def _candidate_paths() -> list[Path]:
-    """Files that may hold the QUMO extension, in priority order.
+def _candidate_paths(name: str = "qumo_py") -> list[Path]:
+    """Files that may hold the extension `name`, in priority order.
 
-    Security: only an explicit QUMO_PY_PATH (a .so file or a directory holding
-    qumo_py.so) and the `build/` directory of the checkout that contains this
-    package are considered. The current working directory and the rest of
+    Security: only an explicit QUMO_PY_PATH (a .so file, whose directory is then used, or a
+    directory holding the extensions) and the `build/` directory of the checkout that contains
+    this package are considered. The current working directory and the rest of
     sys.path are never searched, so running the CLI inside an untrusted
-    directory cannot load a planted qumo_py.so."""
+    directory cannot load a planted extension."""
     out: list[Path] = []
     env = os.environ.get("QUMO_PY_PATH")
     if env:
         p = Path(env).expanduser()
-        out.append(p if p.suffix in (".so", ".pyd", ".dylib") else p / "qumo_py.so")
+        if p.suffix in (".so", ".pyd", ".dylib"):
+            out.append(p if name == "qumo_py" else p.with_name(name + p.suffix))
+        else:
+            out.append(p / f"{name}.so")
     root = repo_root()
     if root is not None:
-        out.append(root / "build" / "qumo_py.so")
+        out.append(root / "build" / f"{name}.so")
     return out
 
 
-def load_qumo_py():
-    """Load the QUMO CPython extension from an explicit path (see _candidate_paths). Cached."""
-    global _QUMO
-    if _QUMO is not None:
-        return _QUMO
-    if "qumo_py" in sys.modules:  # already loaded by the host application
-        _QUMO = sys.modules["qumo_py"]
-        return _QUMO
-    tried = _candidate_paths()
+_EXTENSIONS: dict[str, Any] = {}
+_BUILD_TARGET = {"qumo_py": "make py", "qumo_hw_py": "make py-hw"}
+
+
+def _load_extension(name: str):
+    """Load the CPython extension `name` from an explicit path (see _candidate_paths). Cached."""
+    if name in _EXTENSIONS:
+        return _EXTENSIONS[name]
+    if name in sys.modules:  # already loaded by the host application
+        _EXTENSIONS[name] = sys.modules[name]
+        return _EXTENSIONS[name]
+    tried = _candidate_paths(name)
     path = next((p for p in tried if p.is_file()), None)
     if path is None:
         where = ", ".join(str(p) for p in tried) or "no candidate (package not inside a QUMO checkout)"
-        raise HardwareError(E_QUMO_PY, f"qumo_py.so not found (looked at: {where})")
+        raise HardwareError(E_QUMO_PY, f"{name}.so not found (looked at: {where})",
+                            f"run `{_BUILD_TARGET[name]}` at the repository root, or set QUMO_PY_PATH to the "
+                            f"directory containing {name}.so")
     try:
         import importlib.machinery
         import importlib.util
 
-        loader = importlib.machinery.ExtensionFileLoader("qumo_py", str(path))
-        spec = importlib.util.spec_from_file_location("qumo_py", str(path), loader=loader)
+        loader = importlib.machinery.ExtensionFileLoader(name, str(path))
+        spec = importlib.util.spec_from_file_location(name, str(path), loader=loader)
         module = importlib.util.module_from_spec(spec)
-        sys.modules["qumo_py"] = module
+        sys.modules[name] = module
         loader.exec_module(module)
     except Exception as exc:  # broken build, wrong Python ABI, ...
-        sys.modules.pop("qumo_py", None)
+        sys.modules.pop(name, None)
         raise HardwareError(E_QUMO_PY, f"cannot load {path} ({type(exc).__name__}: {exc})") from None
-    _QUMO = module
+    _EXTENSIONS[name] = module
     return module
+
+
+def load_qumo_py():
+    """The QUMO core extension (`build/qumo_py.so`, `make py`): circuits, compiler, simulators."""
+    return _load_extension("qumo_py")
+
+
+def load_qumo_hw_py():
+    """The native hardware clients (`build/qumo_hw_py.so`, `make py-hw`): the vendor protocols
+    in Mojo over QUMO's HTTP/TLS stack. Separate from the core extension, which names no vendor."""
+    return _load_extension("qumo_hw_py")
 
 
 def expand_basis(basis: str | Sequence[str]) -> list[str]:

@@ -67,6 +67,14 @@ def qumo():
     return load_qumo_py()
 
 
+@pytest.fixture(scope="session")
+def qumo_hw():
+    """The native hardware clients (build/qumo_hw_py.so, `make py-hw`)."""
+    from qumo_hardware.compile import load_qumo_hw_py
+
+    return load_qumo_hw_py()
+
+
 BELL = """OPENQASM 2.0;
 include "qelib1.inc";
 qreg q[2];

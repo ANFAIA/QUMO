@@ -8,6 +8,10 @@ QUMO is a research prototype. Its version string is `0.5.0` (`build/qumo version
 
 ### Changed
 
+- **The Python bindings of the hardware clients are their own extension.** `python/qumo_py.mojo` held the 31 functions of the native IonQ, IBM, Quantinuum, SpeQtrum and qBraid clients next to the core bindings, so `build/qumo_py.so` was built with `-I plugins/hardware/native`. They moved, unchanged, to `plugins/hardware/native/qumo_hw_py.mojo`, built by the new `make py-hw` as `build/qumo_hw_py.so`. `make py` and `make py-gpu` now build from `qumo/` alone and `qumo_py` exports no vendor function. **`qumo_py.ionq_*`, `ibm_*`, `quantinuum_*`, `speqtrum_*` and `qbraid_*` are now `qumo_hw_py.<same name>`**; the plugin (`qumo_hardware`) loads both, from the same places as before (`QUMO_PY_PATH`, else `build/`), and its commands and API are unchanged. Run `make py-hw` before the plugin's native clients or its tests.
+
+### Changed
+
 - **`qumo run` and `qumo emulate` without `--seed` now sample with a new seed each time** (it was always 1234), as most simulators do. The seed used is printed, and `--seed S` repeats a run; pass `--seed 1234` for the old counts. `transpile`, `vqe` and the Mojo, Python and MCP defaults are unchanged.
 - `make` targets set `MODULAR_CRASH_REPORTING_ENABLED=false`, which hides the `Failed to initialize Crashpad` line.
 

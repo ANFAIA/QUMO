@@ -120,7 +120,7 @@ def test_native_module_imports_neither_qnexus_nor_pytket():
 
 # ----------------------------------------------------------------- circuit and cost (no network)
 @pytest.mark.skipif(not have("pytket"), reason="pytket is only the reference here")
-def test_native_circuit_matches_pytket(qumo):
+def test_native_circuit_matches_pytket(qumo_hw):
     from qumo_hardware.qasm_bridge import to_pytket
     from qumo_hardware.quantinuum import native_gate_counts, to_native
 
@@ -128,7 +128,7 @@ def test_native_circuit_matches_pytket(qumo):
            'ry(-3.5) q[2];\nrzz(-1.5707963267948966) q[0],q[2];\nreset q[1];\nmeasure q[0] -> c[0];\n'
            'measure q[1] -> c[2];\nmeasure q[2] -> c[1];\n')
     ref = to_native(to_pytket(src))
-    js, nq, nc, n1, n2, nm, _ = qumo.quantinuum_native_circuit(src)
+    js, nq, nc, n1, n2, nm, _ = qumo_hw.quantinuum_native_circuit(src)
     ours, theirs = json.loads(js), ref.to_dict()
 
     def per_wire(d):
@@ -149,16 +149,16 @@ def test_native_circuit_matches_pytket(qumo):
     ("h q[0];\nmeasure q[0] -> c[0];\n", "not in the Quantinuum native basis"),
     ("rx(0.1) q[0];\n", "no measurements"),
 ])
-def test_payloads_the_native_client_refuses(qumo, body, what):
+def test_payloads_the_native_client_refuses(qumo_hw, body, what):
     src = 'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[2];\ncreg c[2];\n' + body
     with pytest.raises(Exception) as exc:
-        qumo.quantinuum_native_circuit(src)
+        qumo_hw.quantinuum_native_circuit(src)
     assert "QM-E955" in str(exc.value) and what in str(exc.value)
 
 
 @pytest.mark.skipif(not have("pytket"), reason="pytket is only the reference here")
 @pytest.mark.parametrize("n_cl, cond", [(2, True), (5, True), (33, False), (63, False), (64, False), (98, False)])
-def test_registers_and_conditions_match_the_python_client(qumo, n_cl, cond):
+def test_registers_and_conditions_match_the_python_client(qumo_hw, n_cl, cond):
     from qumo_hardware.qasm_bridge import to_pytket
     from qumo_hardware.quantinuum import clbit_registers, native_gate_counts, split_classical_register, to_native
 
@@ -169,7 +169,7 @@ def test_registers_and_conditions_match_the_python_client(qumo, n_cl, cond):
         lines += ["if(c==3) rx(0.5) q[1];", "if(c==2) rzz(0.25) q[0],q[1];", "if(c==1) measure q[1] -> c[1];"]
     src = "\n".join(lines) + "\n"
     ref = split_classical_register(to_native(to_pytket(src)), clbit_registers(n_cl, "H2"))
-    js, nq2, nc, n1, n2, nm, regs = qumo.quantinuum_native_circuit(src)
+    js, nq2, nc, n1, n2, nm, regs = qumo_hw.quantinuum_native_circuit(src)
     ours, theirs = json.loads(js), ref.to_dict()
 
     def norm(cmds):
@@ -193,22 +193,22 @@ def test_registers_and_conditions_match_the_python_client(qumo, n_cl, cond):
     assert (n1, n2, nm) == (counts["n1q"], counts["n2q"], counts["n_measure_reset"])
 
 
-def test_condition_over_a_split_register_is_refused(qumo):
+def test_condition_over_a_split_register_is_refused(qumo_hw):
     src = ('OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[2];\ncreg c[64];\nmeasure q[0] -> c[0];\n'
            'if(c==1) rx(0.5) q[1];\nmeasure q[1] -> c[63];\n')
     with pytest.raises(Exception, match="one register of at most 63 bits"):
-        qumo.quantinuum_native_circuit(src)
+        qumo_hw.quantinuum_native_circuit(src)
 
 
 @pytest.mark.parametrize("n_cl", [64, 98])
-def test_wide_results_round_trip(nexus, qumo, n_cl):
+def test_wide_results_round_trip(nexus, qumo_hw, n_cl):
     ones = {0, 1, 62, 63, n_cl - 1}
     readout = [1 if k in ones else 0 for k in range(n_cl)]
     d = backend_result([readout])
     # split layout, as the uploaded circuit declares it: c_0[0..62], c_1[...]
     d["bits"] = [[f"c_{k // 63}", [k % 63]] for k in range(n_cl)]
     nexus.update(backend_result=d)
-    counts = dict(qumo.quantinuum_result(JOB, n_cl))
+    counts = dict(qumo_hw.quantinuum_result(JOB, n_cl))
     (key,) = counts
     assert {n_cl - 1 - i for i, ch in enumerate(key) if ch == "1"} == ones
 
@@ -317,7 +317,7 @@ def test_end_to_end_run_and_counts(nexus):
 
 
 @pytest.mark.skipif(not have("pytket"), reason="pytket is only the reference here")
-def test_counts_match_pytket_backend_result(nexus, compiled, qumo):
+def test_counts_match_pytket_backend_result(nexus, compiled, qumo_hw):
     from pytket.backends.backendresult import BackendResult
 
     from qumo_hardware.quantinuum import counts_from_backend_result
@@ -326,15 +326,15 @@ def test_counts_match_pytket_backend_result(nexus, compiled, qumo):
     d = backend_result(readouts)
     nexus.update(backend_result=d)
     QuantinuumNativeProvider().submit(compiled, 10, "H2-1E", confirm=True)
-    ours = dict(qumo.quantinuum_result(JOB, 3))
+    ours = dict(qumo_hw.quantinuum_result(JOB, 3))
     assert ours == counts_from_backend_result(BackendResult.from_dict(d), 3)
 
 
-def test_counts_form_of_backend_result(nexus, compiled, qumo):
+def test_counts_form_of_backend_result(nexus, compiled, qumo_hw):
     nexus.update(backend_result={"bits": [["c", [0]], ["c", [1]]],
                                  "counts": [{"outcome": {"width": 2, "array": [[192]]}, "count": 7},
                                             {"outcome": {"width": 2, "array": [[0]]}, "count": 3}]})
-    assert dict(qumo.quantinuum_result(JOB, 2)) == {"11": 7, "00": 3}
+    assert dict(qumo_hw.quantinuum_result(JOB, 2)) == {"11": 7, "00": 3}
 
 
 def test_failed_job_reports_the_detail(nexus, compiled):
@@ -345,12 +345,12 @@ def test_failed_job_reports_the_detail(nexus, compiled):
     assert exc.value.code == E_JOB and "too many qubits" in str(exc.value)
 
 
-def test_unknown_and_malformed_job_ids(nexus, qumo):
+def test_unknown_and_malformed_job_ids(nexus, qumo_hw):
     with pytest.raises(Exception, match="QM-E958"):
-        qumo.quantinuum_status("0000aaaa-0000-4000-8000-000000000000")
+        qumo_hw.quantinuum_status("0000aaaa-0000-4000-8000-000000000000")
     before = len(nexus.requests())
     with pytest.raises(Exception, match="QM-E958"):
-        qumo.quantinuum_status("../results/v1beta3/x")
+        qumo_hw.quantinuum_status("../results/v1beta3/x")
     assert len(nexus.requests()) == before
 
 
@@ -377,14 +377,14 @@ def test_plain_http_nexus_url_to_a_remote_host_is_refused(nexus, compiled, monke
 @pytest.mark.skipif(not have("pytket"), reason="pytket is only the reference here")
 @pytest.mark.parametrize("gate", ["rx(0)", "rx(6.283185307179586)", "rx(12.566370614359172)", "ry(1e-13)",
                                   "rx(3.141592653589793)", "rz(0)", "rzz(6.283185307179586)"])
-def test_identity_rotations_are_counted_like_pytket(qumo, gate):
+def test_identity_rotations_are_counted_like_pytket(qumo_hw, gate):
     from qumo_hardware.qasm_bridge import to_pytket
     from qumo_hardware.quantinuum import native_gate_counts, to_native
 
     args = "q[0],q[1]" if gate.startswith("rzz") else "q[0]"
     src = f'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[2];\ncreg c[2];\n{gate} {args};\nmeasure q[0] -> c[0];\n'
     ref = native_gate_counts(to_native(to_pytket(src)))
-    _, _, _, n1, n2, nm, _ = qumo.quantinuum_native_circuit(src)
+    _, _, _, n1, n2, nm, _ = qumo_hw.quantinuum_native_circuit(src)
     assert (n1, n2, nm) == (ref["n1q"], ref["n2q"], ref["n_measure_reset"])
 
 
@@ -419,16 +419,16 @@ def test_a_qnexus_config_file_stops_it(nexus, compiled, monkeypatch, tmp_path):
     assert nexus.requests() == []
 
 
-def test_results_ignore_undeclared_registers_and_check_rows(nexus, qumo):
+def test_results_ignore_undeclared_registers_and_check_rows(nexus, qumo_hw):
     d = backend_result([[1, 0]])
     d["bits"].append(["extra", [0]])
     d["shots"]["width"] = 3
     d["shots"]["array"] = [[0b10100000]]
     nexus.update(backend_result=d)
-    assert dict(qumo.quantinuum_result(JOB, 2)) == {"01": 1}
+    assert dict(qumo_hw.quantinuum_result(JOB, 2)) == {"01": 1}
     nexus.update(backend_result={"bits": [["c", [j]] for j in range(9)], "shots": {"width": 9, "array": [[255]]}})
     with pytest.raises(Exception, match="QM-E959"):
-        qumo.quantinuum_result(JOB, 9)
+        qumo_hw.quantinuum_result(JOB, 9)
 
 
 def test_conditional_circuit_end_to_end(nexus):

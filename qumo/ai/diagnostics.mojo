@@ -520,7 +520,7 @@ def error_catalog() -> List[ErrorInfo]:
     _e(c, "QM-E940", "interface", "Unknown simulator device name (qumo.exec.dispatch.sample_on, qumo_run_device).", "Use 'auto', 'cpu' or 'gpu'.")
     _e(c, "QM-E941", "interface", "Unknown GPU precision selector: the 'precision' argument (sample_on, qumo_run_device, Device.gpu, qumo_py.sample_device, qumo run --precision) or the QUMO_GPU_PRECISION environment variable.", "Use 'auto' (QUMO_GPU_PRECISION when set, else the build default: fp32), 'fp32' or 'fp64'; QUMO_GPU_PRECISION accepts 'fp32' or 'fp64'.")
     # hardware plugins (Python; mirrors plugins/hardware/qumo_hardware/errors.py CATALOG)
-    _e(c, "QM-E950", "hardware", "The QUMO Python extension (build/qumo_py.so) could not be loaded.", "Run `make py` at the repository root, or set QUMO_PY_PATH to the directory containing qumo_py.so.")
+    _e(c, "QM-E950", "hardware", "A QUMO Python extension (build/qumo_py.so, or build/qumo_hw_py.so for the native provider clients) could not be loaded.", "Run `make py` (and `make py-hw` for the provider clients) at the repository root, or set QUMO_PY_PATH to the directory containing them.")
     _e(c, "QM-E951", "hardware", "A provider SDK needed for this operation is not installed.", "Install the extra: pip install 'qumo-hardware[ibm]' or 'qumo-hardware[quantinuum]'.")
     _e(c, "QM-E952", "hardware", "Provider credentials are missing, expired or rejected.", "IBM: export QISKIT_IBM_TOKEN (and QISKIT_IBM_INSTANCE) or QiskitRuntimeService.save_account(); Quantinuum: run qnexus.login() once.")
     _e(c, "QM-E953", "hardware", "Unknown provider or backend name, or the backend is not available to this account.", "List backends with `python -m qumo_hardware backends --provider <name>`.")

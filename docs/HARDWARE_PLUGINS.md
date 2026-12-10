@@ -9,7 +9,7 @@ are **IBM Quantum** (Qiskit Runtime / IBM Quantum Compute API),
 payloads offline, so you can test without an account.
 
 ```bash
-make py                                                    # build/qumo_py.so: the QUMO compiler used by the plugins
+make py py-hw                                              # build/qumo_py.so (the QUMO compiler) and build/qumo_hw_py.so (the native provider clients)
 export PYTHONPATH=plugins/hardware                         # or: pip install -e 'plugins/hardware[ibm,quantinuum]'
 python -m qumo_hardware run examples/foundations/bell.qasm             # QUMO simulator, all-to-all
 python -m qumo_hardware run examples/foundations/ghz.qasm -p ibm -b fake_torino            # IBM snapshot + Aer noise, no account
@@ -155,15 +155,16 @@ Each provider has up to two client implementations:
 
 The native clients are the Mojo package `qumo_hw` in `plugins/hardware/native`
 ([README](../plugins/hardware/native/README.md): build commands and environment variables). It is
-outside `qumo/` and no core module imports it (`make check-neutrality`); `make py` adds
-`-I plugins/hardware/native` so that `python/qumo_py.mojo` can bind them. They share one loopback test
+outside `qumo/` and no core module imports it (`make check-neutrality`); they have their own
+CPython extension, `build/qumo_hw_py.so` (`make py-hw`, from `plugins/hardware/native/qumo_hw_py.mojo`), so the core
+extension `build/qumo_py.so` is built from `qumo/` alone (`make py` has no `-I plugins/hardware/native`). They share one loopback test
 (`qumo_hw.common.loopback_host`: 127.0.0.1, localhost, ::1), the only hosts a client reaches over plain
 http. The package also holds a Pasqal Cloud client for analog programs (`pasqal_api`,
 `pasqal_pulser`), which has no provider in this plugin and is not bound: it is called from Mojo
 (`examples/hardware/pasqal_mis.mojo`).
 
-Native clients run the whole provider protocol inside the `qumo_py` extension
-(`make py`): request bodies, QUMO's HTTP/1.1 + TLS stack (`qumo/net`, OpenSSL 3
+Native clients run the whole provider protocol inside the `qumo_hw_py` extension
+(`make py-hw`): request bodies, QUMO's HTTP/1.1 + TLS stack (`qumo/net`, OpenSSL 3
 loaded at run time), JSON parsing (`qumo/core/json.mojo`), and results. Credentials
 are read in Mojo, and access tokens never leave the native call.
 
@@ -416,7 +417,7 @@ own HTTP/1.1 + TLS stack (`qumo/net`, OpenSSL 3 loaded at run time with `dlopen`
 `QUMO_LIBSSL` / `QUMO_LIBCRYPTO` select the library), parses the JSON with
 `qumo/core/json.mojo` and samples the counts with QUMO's seeded RNG.
 `plugins/hardware/qumo_hardware/ionq.py` only adapts it to the plugin API through
-the `qumo_py` extension (`make py`). qiskit-ionq is not needed. The previous
+the `qumo_hw_py` extension (`make py-hw`). qiskit-ionq is not needed. The previous
 qiskit-ionq client stays as the fallback (`--client python`, `ionq_sdk.py`;
 `pip install 'qiskit-ionq>=1.1.1'`); its counts are drawn by the SDK with numpy.
 
@@ -563,9 +564,9 @@ free).
   server-side cap: Quantinuum `max_cost` (`--max-cost`, else
   `1.25 × estimate + 1` HQC) and IBM `max_execution_time` (`--max-cost`, else
   `max(30 s, 2 × estimate)` QPU seconds).
-* `qumo_py.so` (the QUMO compiler) is loaded from an explicit path only:
-  `QUMO_PY_PATH` (a `.so` file or a directory that holds `qumo_py.so`), else
-  `build/qumo_py.so` of the checkout that contains the package. The current
+* `qumo_py.so` (the QUMO compiler) and `qumo_hw_py.so` (the native provider clients) are loaded from an
+  explicit path only: `QUMO_PY_PATH` (a directory that holds both, or the `qumo_py.so` file, whose directory
+  is then used for `qumo_hw_py.so`), else `build/` of the checkout that contains the package. The current
   directory and `sys.path` are never searched, so running the CLI inside an
   untrusted directory cannot load a planted extension. A non-editable
   `pip install` of the plugin therefore needs `QUMO_PY_PATH`.
@@ -601,7 +602,7 @@ New range **QM-E950–QM-E959** (inside QUMO's `QM-E9xx` interface range;
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| QM-E950 | `build/qumo_py.so` cannot be imported | `make py`, or `QUMO_PY_PATH=<dir>` |
+| QM-E950 | `build/qumo_py.so` or `build/qumo_hw_py.so` cannot be imported | `make py` / `make py-hw`, or `QUMO_PY_PATH=<dir>` |
 | QM-E951 | provider SDK missing | `pip install 'qumo-hardware[ibm]'` / `[quantinuum]` / `[ionq]` / `[helios]` / `[local-quantinuum]` |
 | QM-E952 | credentials missing, expired or rejected | IBM: `QISKIT_IBM_TOKEN` + `QISKIT_IBM_INSTANCE` or `save_account`; Quantinuum: `qnx.login()`; IonQ: `export IONQ_API_KEY` |
 | QM-E953 | unknown provider/backend, or not available to the account | `backends --provider P [--online]` |
@@ -707,8 +708,8 @@ native Mojo client:
    `qumo_hw.common.loopback_host` as the only exception to https. The file scan of
    `check-neutrality` takes the vendor names from the `*_api.mojo` files, so the new
    name is covered.
-2. Import it in `python/qumo_py.mojo` and register its functions there with
-   `m.def_function`. `make py` already has `-I plugins/hardware/native`.
+2. Import it in `plugins/hardware/native/qumo_hw_py.mojo` and register its functions there with
+   `m.def_function` (`make py-hw`). Nothing of a vendor goes into `python/qumo_py.mojo`.
 3. Add the provider class under `qumo_hardware/`, and its loaders in `registry.py`:
    `BUILTIN`, `NATIVE` and, if there is an SDK fallback, `PYTHON`.
 4. Test the client against a fake server on 127.0.0.1 (see `tests/test_ionq.py`), and
