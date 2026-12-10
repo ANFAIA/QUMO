@@ -20,12 +20,13 @@ from hardware import MAX_SHOTS, OFFLINE_TARGETS, DemoError, Hardware
 from mcp_client import McpClient, McpError
 from optimize import CHECK_SHOTS, METHODS, Failed, compile_best, same_distribution
 from scenarios import SCENARIOS
+import portfolio
 from shor import SHOR, run_report
 from stages import gate_counts, native_stage
 
 PAGE = Path(__file__).with_name("index.html")
 MAX_BODY = 20_000
-CSP = ("default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; connect-src 'self'; "
+CSP = ("default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
@@ -123,6 +124,8 @@ class Handler(BaseHTTPRequestHandler):
                 text = report(facts, **context)
                 if str(body.get("qasm", "")).strip() == SHOR.strip():  # only for the circuit it was derived from
                     text = run_report(clean_counts(body.get("counts"))) + "\n\n## Compared with the ideal circuit\n\n" + text
+                elif str(body.get("qasm", "")).strip() == portfolio.PORTFOLIO.strip():
+                    text = portfolio.run_report(clean_counts(body.get("counts"))) + "\n\n## Compared with the ideal circuit\n\n" + text
                 return self._json(200, {"facts": facts, "markdown": text})
             if self.path == "/api/narrate":
                 return self._narrate(body)

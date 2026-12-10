@@ -22,10 +22,11 @@ from typing import Callable
 
 ALLOWED_TOOLS = ("qumo_validate_qasm", "qumo_run_qasm", "qumo_draw", "qumo_statevector",
                  "qumo_circuit_info", "qumo_transpile", "qumo_describe", "qumo_qec_memory",
-                 "qumo_estimate_resources")
+                 "qumo_estimate_resources", "qumo_expectation", "qumo_vqe")
 # Ceilings for a tool whose cost grows with its arguments: the MCP server has one thread, so one
 # oversized call would stall the page for everyone watching.
-LIMITS = {"qumo_qec_memory": {"distance": 11, "rounds": 25, "shots": 200_000}}
+LIMITS = {"qumo_qec_memory": {"distance": 11, "rounds": 25, "shots": 200_000},
+          "qumo_vqe": {"num_qubits": 12, "layers": 6, "maxiter": 500}}
 # A circuit counts as the model's answer once one of these has accepted it.
 PROVING_TOOLS = ("qumo_run_qasm", "qumo_validate_qasm")
 MAX_STEPS = 12
@@ -50,6 +51,11 @@ Call qumo_qec_memory once per point, for example distances 3, 5 and 7 at one or 
 with 20000 shots each. The page draws the chart.
 
 C. What a circuit would cost on error-corrected hardware: call qumo_estimate_resources on it.
+
+D. An optimisation (choosing items, a portfolio, a schedule): write the cost as a Pauli sum of Z and ZZ terms,
+one qubit per item, and build a QAOA circuit for it (A applies). qumo_expectation gives the circuit's average
+cost and qumo_vqe the lowest; check small cases by trying every choice. You have no market or live data:
+say so, use clearly labelled illustrative numbers, and never present the result as financial advice.
 
 Finish with a short explanation in the person's language, in Markdown: what was done and what the numbers
 show. Use only numbers the tools returned.
