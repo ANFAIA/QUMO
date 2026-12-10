@@ -6,7 +6,7 @@ from std.testing import assert_equal, assert_true, assert_raises
 
 from qumo.compiler.pass_manager import conformance_error
 from qumo.compiler.program_compile import compile_program, compile_spec_program, compact_qubits, program_metrics, verify_program
-from qumo.compiler.target import Target
+from qumo.device.target import Target
 from qumo.ir.circuit import Circuit
 from qumo.ir.gates import Op, op_arity, op_is_unitary
 from qumo.ir.program import Program, StmtKind

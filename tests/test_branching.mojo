@@ -6,7 +6,7 @@ from qumo.ir.circuit import Circuit
 from qumo.ir.gates import Op
 from qumo.ir.pauli import PauliSum
 from qumo.sim.runner import evolve, sample
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.sim.branching import BranchingSimulator, sample_branching, _Key
 
 

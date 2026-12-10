@@ -4,7 +4,7 @@ from qumo.ir.pauli import parse_pauli_sum, PauliSum
 from qumo.sim.statevector import StateVector
 from qumo.sim.runner import evolve, sample, expectation, terminal_measure_map
 from qumo.sim.stabilizer import sample_stabilizer
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from std.testing import assert_equal, assert_true, assert_almost_equal
 from std.math import pi, sqrt
 

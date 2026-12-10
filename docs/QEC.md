@@ -497,9 +497,8 @@ stops after the first wave reaching `max_errors` (deterministic). Results:
 ## Characterization (`qumo.noise.characterization`)
 
 This code is in the package `qumo.noise` (it is used below QEC, by the simulators'
-callers, the algorithms and the execution layer). `qumo.qec.characterization` and
-`qumo.qec.mthree` still import the same names for one release; new code should use
-`qumo.noise.characterization` and `qumo.noise.mthree`.
+callers, the algorithms and the execution layer): import `qumo.noise.characterization` and
+`qumo.noise.mthree`.
 
 * `NoiseModel` (per-qubit T1, T2, readout P(1|0)/P(0|1), 1q gate error; 2q
   error; gate/measure/reset durations). `apply_noise_model(circuit, model)`:

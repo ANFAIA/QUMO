@@ -40,8 +40,8 @@ from qumo.sim.runner import SampleResult
 from qumo.sim.branching import sample_branching
 from qumo.sim.density import density_evolve
 from qumo.compiler.pbc import to_pbc
-from qumo.qec.characterization import ReadoutCalibration
-from qumo.qec.mthree import mitigate_counts_m3
+from qumo.noise.characterization import ReadoutCalibration
+from qumo.noise.mthree import mitigate_counts_m3
 from qumo.qec.codes import to_stim
 from qumo.qec.dem import detector_error_model
 from qumo.qec.decoders import MatchingGraph
@@ -59,7 +59,7 @@ from qumo.ir.qasm import draw_program, parse_qasm, load_any_with_warnings, load_
 from qumo.ir.qasm2 import to_qasm2
 from qumo.sim.program_runner import DEFAULT_MAX_ITERATIONS, sample_program
 from qumo.compiler.program_compile import compile_program
-from qumo.ai.describe import program_from_json, program_to_json
+from qumo.ir.json import program_from_json, program_to_json
 from qumo.core.json import parse_json
 from qumo.ai.diagnostics import diagnostic_from_error, lint_program
 from qumo.gpu.dispatch import sample_on
@@ -80,7 +80,7 @@ from std.sys.defines import is_defined
 from std.runtime import parallelism_level
 from max.algorithm import parallelize
 from qumo.sim.statevector import StateVector
-from qumo.compiler.target import Target, parse_target
+from qumo.device.target import Target, parse_target
 from qumo.ir.kraus import KrausChannel
 from qumo.noise.emulate import emulate
 from qumo.algorithms.variational import vqe, qaoa_maxcut

@@ -11,7 +11,7 @@ from qumo.ir.gates import Op
 from qumo.ir.pauli import PauliSum, PauliTerm, parse_pauli_sum
 from qumo.sim.statevector import StateVector
 from qumo.sim.runner import evolve, sample
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.algorithms.library import (
     ghz, qft, iqft, grover, grover_bitstrings, grover_optimal_iterations, grover_success_probability,
     num_mcz_ancillas, bernstein_vazirani, deutsch_jozsa, qpe, qpe_phase,

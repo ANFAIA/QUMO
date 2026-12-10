@@ -6,6 +6,10 @@ QUMO is a research prototype. Its version string is `0.5.0` (`build/qumo version
 
 ## [Unreleased]
 
+### Removed
+
+- **The re-export modules of the old import paths**, kept "for one release" since 0.2.0: `qumo.sim.rng` (import `qumo.core.rng`), `qumo.compiler.target` (`qumo.device.target`), `qumo.qec.characterization` and `qumo.qec.mthree` (`qumo.noise.characterization`, `qumo.noise.mthree`), `qumo.exec.dispatch` (`qumo.gpu.dispatch` for `sample_auto` / `sample_on` / `choose_method`, `qumo.sim.dispatch` for the CPU part), `qumo.exec.emulate` (`qumo.noise.emulate`) and `qumo.exec.resources` (`qumo.compiler.resources`). Also the re-exports by name: the circuit and program JSON functions from `qumo.ai.describe` (import `qumo.ir.json`) and `basis_str` / `fmt_num` from `qumo.compiler.common` (`qumo.device.format`). **Code on an old path stops compiling; change the import line, nothing else moved.** Every import in the repository (tests, `rl/qumo_bridge`, `python/qumo_py.mojo`, benchmarks, examples) and the hints of QM-E471, QM-E624 and QM-E940 use the new paths. `tests/test_exec_compat.mojo`, which tested the re-exports, is gone with them.
+
 ### Changed
 
 - **`qumo run` and `qumo emulate` without `--seed` now sample with a new seed each time** (it was always 1234), as most simulators do. The seed used is printed, and `--seed S` repeats a run; pass `--seed 1234` for the old counts. `transpile`, `vqe` and the Mojo, Python and MCP defaults are unchanged.

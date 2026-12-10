@@ -97,4 +97,4 @@ tests/         one test_<module>.mojo per module
 docs/          this documentation
 ```
 
-The package layering (which package may import which) and the old import paths that still work for one release (`qumo.sim.rng`, `qumo.compiler.target`, `qumo.qec.characterization`, `qumo.qec.mthree`, the JSON functions of `qumo.ai.describe`) are in [ARCHITECTURE](ARCHITECTURE.md#package-layering).
+The package layering (which package may import which) and where the modules that moved now live are in [ARCHITECTURE](ARCHITECTURE.md#package-layering).

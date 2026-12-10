@@ -27,8 +27,6 @@ from qumo.ir.gates import (
 from qumo.ir.param import Param
 from qumo.ir.circuit import Circuit, Instruction
 from qumo.ir.gateset import ANG_TOL, EXACT_TOL, GateSet, HALF_PI, QUARTER_PI
-# basis_str and fmt_num moved to qumo.device.format (the Target needs them without importing the compiler); re-exported here.
-from qumo.device.format import basis_str, fmt_num
 
 comptime TWO_PI = 6.283185307179586476925
 comptime FOUR_PI = 12.56637061435917295385

@@ -39,11 +39,11 @@ from std.runtime import parallelism_level
 from max.algorithm import parallelize
 from qrl.json import json_quote, json_number, pretty_json
 from qrl.model import ModelFile
-from qumo.compiler.target import Target
+from qumo.device.target import Target
 from qumo.compiler.ai_route import RProblem, Episode, episode_max_steps, _random_layout
 from qumo.ir.circuit import Circuit
 from qumo.ir.qasm import load_qasm
-from qumo.sim.rng import Rng as QumoRng
+from qumo.core.rng import Rng as QumoRng
 from qrl.rng import Rng
 from qrl.container import write_model_dir
 from qrl.tensor import FPtr, add_inplace, fill_f32

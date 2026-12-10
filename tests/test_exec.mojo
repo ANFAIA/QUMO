@@ -1,8 +1,7 @@
 from qumo.ir.circuit import Circuit
 from qumo.ir.pauli import parse_pauli_sum, PauliSum
 from qumo.exec.primitives import EstimatorPub, EstimatorResult, SamplerPub, run_estimator, run_sampler
-from qumo.exec.primitives import qwc_setting, qwc_group_stats, pop_parity  # old import path of the QWC helpers
-from qumo.sim.qwc import qwc_estimate, shots_for_precision
+from qumo.sim.qwc import qwc_setting, qwc_group_stats, pop_parity, qwc_estimate, shots_for_precision
 from qumo.sim.runner import sample, SampleResult
 from std.testing import assert_equal, assert_true, assert_almost_equal, assert_raises
 from std.math import cos, pi, sqrt
