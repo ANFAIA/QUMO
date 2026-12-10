@@ -81,7 +81,7 @@ Every example below is run and verified by `bench/.venv/bin/python examples/run_
 | [`compilation/`](compilation/) | 7 | Q# / Azure Quantum, QUMO, Qiskit (IBM), TKET (Quantinuum) | 7 / 0 |
 | [`simulation/`](simulation/) | 7 | Amazon Braket, CUDA-Q (NVIDIA), Q# / Azure Quantum, QUMO | 6 / 1 |
 | [`control_flow/`](control_flow/) | 2 | QUMO | 2 / 0 |
-| [`heterogeneous/`](heterogeneous/) | 7 | QUMO | 7 / 0 |
+| [`heterogeneous/`](heterogeneous/) | 8 | QUMO | 8 / 0 |
 
 Every example with its origin, its original and what it reproduces: [`CATALOG.md`](CATALOG.md).
 

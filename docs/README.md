@@ -11,6 +11,8 @@ Start with [Getting started](GETTING_STARTED.md). Then pick by what you want to 
 
 For research use: the reference by module below, [EXTENDING](EXTENDING.md), the benchmark reports, and [CITATION.cff](../CITATION.cff).
 
+Read all of it in the browser, with search: `make docs`, then open http://127.0.0.1:8791/read.
+
 ## I want to use QUMO
 
 | Goal | Read |
@@ -48,6 +50,8 @@ For research use: the reference by module below, [EXTENDING](EXTENDING.md), the 
 - [FRAMEWORK_UPDATES](FRAMEWORK_UPDATES.md): features tracked across frameworks (done, deferred, skipped).
 - [TSIM_BLOQADE_PLAN](TSIM_BLOQADE_PLAN.md): research on tsim and bloqade-analog and a proposed integration (nothing implemented).
 - [QILISDK_MAPPING](QILISDK_MAPPING.md): qilisdk to QUMO mapping.
+- [PROJECT_REVIEW](PROJECT_REVIEW.md): review of architecture, ease of use and performance (2026-11-12).
+- [HARDWARE_LAYER_PLAN](HARDWARE_LAYER_PLAN.md): plan to merge the two hardware layers into one (not implemented).
 
 ## Benchmarks
 

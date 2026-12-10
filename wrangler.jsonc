@@ -1,0 +1,7 @@
+// Static site (tools/build_site.py) on Cloudflare Workers.
+{
+  "name": "qumostack",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./build/web" },
+  "routes": [{ "pattern": "qumostack.com", "custom_domain": true }]
+}
