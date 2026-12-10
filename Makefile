@@ -295,6 +295,10 @@ examples-all:  ## every example tier
 examples-gpu: cli-gpu py-gpu  ## fast tier with GPU builds
 	$(PY) examples/run_examples.py --tier fast --gpu
 
+.PHONY: docs
+docs:  ## landing page and all the documentation in the browser (http://127.0.0.1:8791)
+	python3 tools/serve_docs.py
+
 install-py: py  ## install the Python package `qumo` (editable) into the environment of $(PY); docs/PYTHON.md
 	uv pip install --python $(PY) -e .
 
