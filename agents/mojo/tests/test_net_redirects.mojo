@@ -17,8 +17,8 @@ from qumo_agent.native.spawn import (
 from qumo_agent.native.fs import make_temp_dir, make_dirs, write_text, read_text_lossy, list_dir
 from qumo_agent.native.clock import monotonic_ms, sleep_ms
 from qumo_agent.native.rand import uuid4_hex
-from qumo_agent.net.url import parse_url
-from qumo_agent.net.http import (
+from qumo.net.url import parse_url
+from qumo.net.http import (
     HttpClient, HttpRequest, HttpOptions, HttpResponse, redirect_target, keeps_authorization,
     cross_origin_safe_header, check_redirect_body,
     REDIRECT_NONE, REDIRECT_URLLIB, REDIRECT_SAME_ORIGIN, REDIRECT_KEEP_METHOD,
@@ -40,7 +40,7 @@ def _mtime(path: String) raises -> Int:
 def _newest_source() raises -> Int:
     var newest = _mtime(_FIXTURE_SRC)
     newest = max(newest, _mtime("qumo/core/json.mojo"))
-    var dirs: List[String] = ["agents/mojo/qumo_agent/net", "agents/mojo/qumo_agent/native"]
+    var dirs: List[String] = ["qumo/net", "agents/mojo/qumo_agent/native"]
     for d in dirs:
         for name in list_dir(d):
             if name.endswith(".mojo"):
@@ -121,14 +121,14 @@ def _err_of_target(cur: String, loc: String, status: Int, mode: Int) -> String:
 def test_pure() raises:
     # https -> http is always refused, whatever the mode.
     assert_equal(_err_of_target("https://a.example/x", "http://a.example/y", 302, REDIRECT_URLLIB),
-                 "ERR QA-E104: refusing redirect from https to http")
+                 "ERR QM-E959: refusing redirect from https to http")
     assert_equal(_err_of_target("https://a.example/x", "http://b.example/", 307, REDIRECT_KEEP_METHOD),
-                 "ERR QA-E104: refusing redirect from https to http")
+                 "ERR QM-E959: refusing redirect from https to http")
     assert_equal(_err_of_target("https://a.example/x/y", "../z?q=1", 301, REDIRECT_URLLIB), "https://a.example/z?q=1")
     assert_equal(_err_of_target("http://a.example/x", "https://a.example/y", 308, REDIRECT_URLLIB), "https://a.example/y")
     assert_equal(_err_of_target("https://a.example/x", "//cdn.example/f", 302, REDIRECT_URLLIB), "https://cdn.example/f")
-    assert_true(_err_of_target("https://a.example/x", "/y", 302, REDIRECT_NONE).startswith("ERR QA-E104"))
-    assert_true(_err_of_target("https://a.example/x", "/y", 200, REDIRECT_URLLIB).startswith("ERR QA-E104"))
+    assert_true(_err_of_target("https://a.example/x", "/y", 302, REDIRECT_NONE).startswith("ERR QM-E959"))
+    assert_true(_err_of_target("https://a.example/x", "/y", 200, REDIRECT_URLLIB).startswith("ERR QM-E959"))
     # Authorization kept only when scheme, host and port are unchanged.
     var base = parse_url("https://api.github.com/repos/a/b")
     assert_true(keeps_authorization(base, parse_url("https://api.github.com/other")))
@@ -181,8 +181,8 @@ def test_hops_and_visits() raises:
     var fx = Fixture(script)
     var c = HttpClient(None)
     assert_equal(_get(c, fx.url("/h0"), REDIRECT_URLLIB), "200 ten hops")
-    assert_equal(_get(c, fx.url("/k0"), REDIRECT_URLLIB), "ERR QA-E104: redirect loop")
-    assert_equal(_get(c, fx.url("/a"), REDIRECT_URLLIB), "ERR QA-E104: redirect loop")
+    assert_equal(_get(c, fx.url("/k0"), REDIRECT_URLLIB), "ERR QM-E959: redirect loop")
+    assert_equal(_get(c, fx.url("/a"), REDIRECT_URLLIB), "ERR QM-E959: redirect loop")
     assert_equal(fx.finish(), 0)
     assert_equal(len(fx.log()), 11 + 11 + 9)
 
@@ -287,7 +287,7 @@ def test_cross_origin_body() raises:
             got = String(r.status) + " " + r.text()
         except e:
             got = "ERR " + String(e)
-        assert_equal(got, "ERR QA-E104: refusing to send the request body to another origin (redirect from "
+        assert_equal(got, "ERR QM-E959: refusing to send the request body to another origin (redirect from "
                      + fx.url("") + " to " + other.url("") + ")")
     assert_equal(fx.finish(), 0)
     _ = other.finish()
@@ -311,7 +311,7 @@ def test_pure_headers() raises:
         check_redirect_body(a, parse_url("https://other.example.test/x"), "{}")
     except e:
         why = String(e)
-    assert_equal(why, "QA-E104: refusing to send the request body to another origin (redirect from "
+    assert_equal(why, "QM-E959: refusing to send the request body to another origin (redirect from "
                  + "https://api.example.test to https://other.example.test)")
 
 

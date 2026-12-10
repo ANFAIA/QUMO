@@ -8,6 +8,10 @@ QUMO is a research prototype. Its version string is `0.5.0` (`build/qumo version
 
 ### Changed
 
+- Mojo agent harness: `agents/mojo/qumo_agent/net/` is gone. Its seven modules (`url`, `ossl`, `tls`, `socket`, `http`, `guard`, `sse`, 2,700 lines) were generated from `qumo/net` by text substitution only to carry the harness's error codes. The harness now imports `qumo.net` and translates `QM-E959` / `QM-E951` to `QA-E104` / `QA-E105` where it catches a network error (`net_text`, `from_net` in `qumo_agent/core/errors.mojo`); `error_code` reads an untranslated one the same way, so retries and exit code 3 do not depend on a call site. What a user or a model sees is unchanged. `tests/test_net_mirror.mojo` is replaced by `tests/test_net_single_source.mojo`. The agent tests that call the stack directly now expect its own codes.
+
+### Changed
+
 - **`qumo run` and `qumo emulate` without `--seed` now sample with a new seed each time** (it was always 1234), as most simulators do. The seed used is printed, and `--seed S` repeats a run; pass `--seed 1234` for the old counts. `transpile`, `vqe` and the Mojo, Python and MCP defaults are unchanged.
 - `make` targets set `MODULAR_CRASH_REPORTING_ENABLED=false`, which hides the `Failed to initialize Crashpad` line.
 

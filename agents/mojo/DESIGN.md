@@ -989,16 +989,24 @@ only its own lines); running out raises `QA-E170: replay file exhausted at '<at>
 
 ### 2.4 `net/` (owner N)
 
-The source of this package is `qumo/net` (repository root), which the hardware clients import
-with the codes `QM-E959`/`QM-E951`. `url`, `ossl`, `tls`, `socket`, `http`, `guard` and `sse`
-here are generated from it with this harness's imports and codes (`QA-E104`/`QA-E105`); they
-carry a "GENERATED" first line and are not edited. `fdutil` and `native/libc.mojo` re-export
-`qumo.net.fdutil` and `qumo.net.libc` (`fa_addchdir`, with `QA-E162`, is defined in
-`native/libc.mojo`). To change the stack: edit `qumo/net/<module>.mojo`, run
-`QUMO_UPDATE_NET=1 .venv/bin/mojo run -I . tests/test_net_mirror.mojo`, commit both. That test
-is part of `make test` and fails when a generated file differs from its source. The reason for
-two compiled copies instead of one import is the error code: retries (`should_retry`), exit
-codes and docs/ERRORS.md depend on `QA-E104`/`QA-E105`.
+There is no `qumo_agent/net` package: the harness imports `qumo.net` (repository root), the stack the
+hardware clients also use. `native/libc.mojo` re-exports `qumo.net.libc` and adds `fa_addchdir`
+(with `QA-E162`). The module sections below describe `qumo/net/<module>.mojo`.
+
+Error codes. `qumo.net` raises `QM-E959` (network failure) and `QM-E951` (TLS setup). Retries
+(`should_retry`, `_retryable_network_error`), exit codes and docs/ERRORS.md of the harness depend
+on `QA-E104` / `QA-E105`, so the harness translates at the boundary, in `core/errors.mojo`:
+
+* `net_text(text)` / `from_net(e)` replace the code at the start of a text. Every `except` around a
+  network call passes its text through one of them before it is raised, shown or matched:
+  `llm/client.mojo` (`complete`, the base URL check), `mcp/http_client.mojo` (`_transport_error`,
+  the URL check), `tools/research.mojo` (`py_net_error`), `app/env.mojo` (`ensure_tls`) and
+  `app/doctor.mojo`.
+* `error_code(e)` also reads an untranslated `QM-E959` / `QM-E951` as `QA-E104` / `QA-E105`, so
+  the retry rule and exit code 3 do not depend on each call site translating.
+
+Code that adds a network call wraps it the same way. Tests that call `qumo.net` directly
+(`tests/test_net_*.mojo`) expect its own codes; tests through the harness expect `QA-E104` / `QA-E105`.
 
 #### 2.4.1 `net/ossl.mojo`: OpenSSL 3 loader and bindings
 
@@ -3425,7 +3433,7 @@ of every caller, before code changes.
 | Id | Component | Owns |
 |---|---|---|
 | F | Foundation | `qumo_agent/native/*`, `qumo_agent/util/*`, `qumo_agent/core/*`; `tests/test_native_*.mojo`, `tests/test_util_*.mojo`, `tests/test_core_*.mojo`; `tests/fixtures/core/`; `tests/golden/gen_pyfmt.py`, `tests/golden/pyfmt.json` |
-| N | Network and LLM | `qumo_agent/net/*`, `qumo_agent/llm/*`; `tests/support/http_fixture_server.mojo`; `tests/test_net_*.mojo`, `tests/test_llm_*.mojo`; `tests/fixtures/net/` |
+| N | Network and LLM | `qumo/net/*` (repository root), `qumo_agent/llm/*`; `tests/support/http_fixture_server.mojo`; `tests/test_net_*.mojo`, `tests/test_llm_*.mojo`; `tests/fixtures/net/` |
 | M | MCP | `qumo_agent/mcp/*`; `tests/test_mcp_*.mojo`; `tests/fixtures/mcp/` |
 | H | Harness | `qumo_agent/harness/*`; `tests/golden/*` (except F's two files); `tests/test_harness_*.mojo` |
 | T | QUMO tools, config, Python export | `qumo_agent/tools/*`; `agents/qumo_agents/export.py`, `agents/qumo_agents/registry.py`, `agents/qumo_agents/tools/alphaxiv.py`, `agents/tests/test_agents.py`; regenerated `agents/prompts/*`; `tests/test_tools_*.mojo`; `tests/fixtures/tools/` |

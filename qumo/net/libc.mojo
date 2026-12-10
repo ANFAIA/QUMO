@@ -33,6 +33,9 @@ from std.ffi import external_call, c_int, c_char, get_errno, OwnedDLHandle, RTLD
 from std.sys import CompilationTarget
 from std.memory import OpaquePointer
 
+# aliased: `native/libc.mojo` of the agent harness re-exports this module with `import *`
+from qumo.net.errors import E_NETWORK as _E_NETWORK
+
 
 # ---------------------------------------------------------------------------
 # Platform constants (agents/mojo/DESIGN.md 4.2)
@@ -358,7 +361,7 @@ def fa_addchdir(fa: Int, path: Int) raises -> Int:
     Raises QM-E959 when this libc does not have it."""
     var h = OwnedDLHandle(RTLD.NOW)
     if not h.check_symbol("posix_spawn_file_actions_addchdir_np"):
-        raise Error("QM-E959: this libc has no posix_spawn chdir action. Hint: use glibc 2.29 or newer")
+        raise Error(_E_NETWORK + ": this libc has no posix_spawn chdir action. Hint: use glibc 2.29 or newer")
     return Int(h.get_function[c_int]("posix_spawn_file_actions_addchdir_np")(_p(fa), _p(path)))
 
 

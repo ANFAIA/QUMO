@@ -4,9 +4,9 @@
 
 from std.testing import assert_equal, assert_true, assert_false
 
-from qumo_agent.net.socket import ByteStream
-from qumo_agent.net.url import parse_url
-from qumo_agent.net.http import (
+from qumo.net.socket import ByteStream
+from qumo.net.url import parse_url
+from qumo.net.http import (
     HttpRequest, HttpOptions, HttpResponse, request_head, read_response,
     REDIRECT_NONE,
 )
@@ -132,17 +132,17 @@ def test_headers() raises:
 def test_errors() raises:
     var strict = _opts(1 << 20, False, False)
     _error_all_splits("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nabc", "GET", strict, False,
-                      "QA-E104: body truncated (7 bytes missing)")
+                      "QM-E959: body truncated (7 bytes missing)")
     _error_all_splits("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nab", "GET", strict, False,
-                      "QA-E104: body truncated (3 bytes missing)")
+                      "QM-E959: body truncated (3 bytes missing)")
     _error_all_splits("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nabcde\r\n", "GET", strict, False,
-                      "QA-E104: body truncated (chunked body ended before its last chunk)")
+                      "QM-E959: body truncated (chunked body ended before its last chunk)")
     _error_all_splits("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\n", "GET", strict, False,
-                      "QA-E104: invalid chunk size")
-    _error_all_splits("", "GET", strict, False, "QA-E104: connection closed before the response was received")
+                      "QM-E959: invalid chunk size")
+    _error_all_splits("", "GET", strict, False, "QM-E959: connection closed before the response was received")
     _error_all_splits("HTTP/1.1 200 OK\r\nContent-Le", "GET", strict, False,
-                      "QA-E104: connection closed inside the response headers")
-    _error_all_splits("SSH-2.0-OpenSSH\r\n\r\n", "GET", strict, False, "QA-E104: invalid HTTP status line: SSH-2.0-OpenSSH")
+                      "QM-E959: connection closed inside the response headers")
+    _error_all_splits("SSH-2.0-OpenSSH\r\n\r\n", "GET", strict, False, "QM-E959: invalid HTTP status line: SSH-2.0-OpenSSH")
     # A malformed status line with multi-byte characters is cut at a code point boundary
     # (a cut inside one used to abort the process).
     var accents = String()
@@ -152,18 +152,18 @@ def test_errors() raises:
     for _ in range(35):
         want_accents += "é"
     _error_all_splits("XTTP/1.1 " + accents + "\r\n\r\n", "GET", strict, False,
-                      "QA-E104: invalid HTTP status line: XTTP/1.1 " + want_accents)
+                      "QM-E959: invalid HTTP status line: XTTP/1.1 " + want_accents)
     _error_all_splits("HTTP/1.1 20" + accents + "\r\n\r\n", "GET", strict, False,
-                      "QA-E104: invalid HTTP status line: HTTP/1.1 20" + String("é") * 34)
+                      "QM-E959: invalid HTTP status line: HTTP/1.1 20" + String("é") * 34)
     var multibyte_reason = _read("HTTP/1.1 200é ok\r\nContent-Length: 0\r\n\r\n", 100, "GET", strict, False)
     assert_equal(multibyte_reason.status, 200)
     assert_equal(multibyte_reason.reason, "é ok")
     _error_all_splits("HTTP/1.1 200 OK\r\nContent-Length: 3\r\nContent-Length: 4\r\n\r\nabcd", "GET", strict, False,
-                      "QA-E104: conflicting Content-Length headers")
+                      "QM-E959: conflicting Content-Length headers")
     # Close-delimited body on a TLS stream that ended without close_notify (X15).
     var close_body = "HTTP/1.1 200 OK\r\n\r\npartial json"
     _error_all_splits(close_body, "GET", strict, True,
-                      "QA-E104: body truncated (TLS connection closed without close_notify)")
+                      "QM-E959: body truncated (TLS connection closed without close_notify)")
     var lenient = _read(close_body, 4, "GET", _opts(1 << 20, False, True), True)
     assert_equal(lenient.text(), "partial json")
     # A complete Content-Length or chunked body is fine even if the TLS EOF is ragged afterwards.
@@ -173,7 +173,7 @@ def test_errors() raises:
     var interim16 = String("HTTP/1.1 100 Continue\r\n\r\n") * 16
     _body_all_splits(interim16 + "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok", "GET", 200, "ok")
     _error_all_splits(interim16 + "HTTP/1.1 102 Processing\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok", "GET", strict, False,
-                      "QA-E104: more than 16 interim (1xx) responses")
+                      "QM-E959: more than 16 interim (1xx) responses")
     # Header caps: 100 lines allowed, 101 refused; 64 KiB block.
     var head100 = String("HTTP/1.1 200 OK\r\n")
     for i in range(99):
@@ -181,18 +181,18 @@ def test_errors() raises:
     var r100 = _read(head100 + "Content-Length: 1\r\n\r\nz", 1000, "GET", strict, False)
     assert_equal(r100.text(), "z")
     _error_all_splits(head100 + "X-Extra: 1\r\nContent-Length: 1\r\n\r\nz", "GET", strict, False,
-                      "QA-E104: more than 100 response header lines")
+                      "QM-E959: more than 100 response header lines")
     var big = String("HTTP/1.1 200 OK\r\nX-Big: ")
     for _ in range(70000):
         big += "a"
-    _error_all_splits(big + "\r\n\r\n", "GET", strict, False, "QA-E104: response header line longer than 65536 bytes")
+    _error_all_splits(big + "\r\n\r\n", "GET", strict, False, "QM-E959: response header line longer than 65536 bytes")
     var many = String("HTTP/1.1 200 OK\r\n")
     for i in range(20):
         many += "X-" + String(i) + ": "
         for _ in range(4000):
             many += "b"
         many += "\r\n"
-    _error_all_splits(many + "\r\n", "GET", strict, False, "QA-E104: response header block larger than 65536 bytes")
+    _error_all_splits(many + "\r\n", "GET", strict, False, "QM-E959: response header block larger than 65536 bytes")
 
 
 def test_body_cap() raises:
@@ -203,9 +203,9 @@ def test_body_cap() raises:
     var exact = _read(text, 3, "GET", _opts(12, False, False), False)
     assert_equal(exact.text(), "hello world!")
     assert_false(exact.truncated)
-    _error_all_splits(text, "GET", _opts(5, False, False), False, "QA-E104: response body larger than 5 bytes")
+    _error_all_splits(text, "GET", _opts(5, False, False), False, "QM-E959: response body larger than 5 bytes")
     _error_all_splits("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nc\r\nhello world!\r\n0\r\n\r\n", "GET",
-                      _opts(11, False, False), False, "QA-E104: response body larger than 11 bytes")
+                      _opts(11, False, False), False, "QM-E959: response body larger than 11 bytes")
 
 
 def test_request_head() raises:
@@ -240,7 +240,7 @@ def test_request_head() raises:
             _ = request_head(cases[i], parse_url("http://h/"))
         except e:
             got = String(e)
-        assert_equal(got, "QA-E104: header injection refused", "case " + String(i))
+        assert_equal(got, "QM-E959: header injection refused", "case " + String(i))
 
 
 def main() raises:

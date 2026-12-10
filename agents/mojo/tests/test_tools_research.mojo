@@ -25,7 +25,7 @@ from qumo_agent.native.fs import make_temp_dir, make_dirs, write_text, read_text
 from qumo_agent.native.clock import monotonic_ms, sleep_ms
 from qumo_agent.native.rand import uuid4_hex
 from std.os import stat
-from qumo_agent.net.http import HttpClient
+from qumo.net.http import HttpClient
 from qumo_agent.tools.config import Modules, LocalToolsCatalog
 from qumo_agent.tools.research import (
     ResearchTools, research_get, arxiv_query_url, pypi_info_json, github_releases_json,
@@ -57,7 +57,7 @@ def _mtime(path: String) raises -> Int:
 def _newest_source() raises -> Int:
     var newest = _mtime(_FIXTURE_SRC)
     newest = max(newest, _mtime("qumo/core/json.mojo"))
-    var dirs: List[String] = ["agents/mojo/qumo_agent/net", "agents/mojo/qumo_agent/native"]
+    var dirs: List[String] = ["qumo/net", "agents/mojo/qumo_agent/native"]
     for d in dirs:
         for name in list_dir(d):
             if name.endswith(".mojo"):

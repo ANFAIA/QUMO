@@ -44,7 +44,7 @@ def _mtime(path: String) raises -> Int:
 def _newest_source() raises -> Int:
     var newest = _mtime(_FIXTURE_SRC)
     newest = max(newest, _mtime("qumo/core/json.mojo"))
-    var dirs: List[String] = ["agents/mojo/qumo_agent/net", "agents/mojo/qumo_agent/native"]
+    var dirs: List[String] = ["qumo/net", "agents/mojo/qumo_agent/native"]
     for d in dirs:
         for name in list_dir(d):
             if name.endswith(".mojo"):

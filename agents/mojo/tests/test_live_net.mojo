@@ -9,8 +9,8 @@ from std.testing import assert_true
 
 from std.memory import ArcPointer
 
-from qumo_agent.net.tls import TlsContext
-from qumo_agent.net.http import HttpClient, HttpOptions, HttpRequest, REDIRECT_URLLIB
+from qumo.net.tls import TlsContext
+from qumo.net.http import HttpClient, HttpOptions, HttpRequest, REDIRECT_URLLIB
 
 from live import skip_reason, report_skip, run_live, fail_text
 

@@ -5,6 +5,8 @@ ends with `Hint: ...` when a fix exists (QUMO convention; texts in DESIGN.md
 Appendix B.2). The codes are listed in docs/ERRORS.md.
 """
 
+from qumo.net.errors import E_NETWORK as _NET_NETWORK, E_TLS_SETUP as _NET_TLS_SETUP
+
 comptime E_MODEL_HTTP = "QA-E101"       # model endpoint answered non-2xx after retries
 comptime E_CONTEXT_OVERFLOW = "QA-E102" # 400/413/422 with an overflow marker (2.5)
 comptime E_MODEL_RESPONSE = "QA-E103"   # 200 with "error", missing/null/empty choices (B5)
@@ -31,11 +33,31 @@ def qa_error(code: String, message: String, hint: String) -> Error:
     return Error(text)
 
 
+def net_text(text: String) -> String:
+    """`text` with the code of the network stack (`qumo.net`: QM-E959, QM-E951) replaced by
+    the harness code for the same failure (QA-E104, QA-E105); any other text is returned
+    unchanged. The harness imports `qumo.net` as it is, so every text that leaves an
+    `except` around a network call goes through here (or `from_net`)."""
+    if text.startswith(_NET_NETWORK + ":"):
+        return E_NETWORK + String(text[byte=_NET_NETWORK.byte_length():text.byte_length()])
+    if text.startswith(_NET_TLS_SETUP + ":"):
+        return E_TLS_SETUP + String(text[byte=_NET_TLS_SETUP.byte_length():text.byte_length()])
+    return text
+
+
+def from_net(e: Error) -> Error:
+    """The error of a `qumo.net` call under the harness codes (see `net_text`)."""
+    return Error(net_text(String(e)))
+
+
 def _is_digit(c: Int) -> Bool:
     return c >= 0x30 and c <= 0x39
 
 
-def _code_of(text: String) -> String:
+def _code_of(raw: String) -> String:
+    # A network error that reached a reader untranslated is still read as QA-E104 / QA-E105:
+    # the retry rule and the exit code must not depend on every call site translating it.
+    var text = net_text(raw)
     var bs = text.as_bytes()
     if len(bs) < 8:
         return String()
