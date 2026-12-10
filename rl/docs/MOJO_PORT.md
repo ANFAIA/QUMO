@@ -5,15 +5,6 @@ component agents read it, they do not edit it (a signature change is requested f
 and bumps the revision line at the bottom). Revision r2 applies the review of r1; each objection and its
 disposition are listed in section 20.
 
-> Layout note (after the port): the stack became the independent package `rl/` (rl/README.md). Paths in this document
-> were updated to that layout: `qumo/rl` is `rl/qrl` (package `qrl`), the modules that need QUMO's compiler
-> (`export_route`, `route_ppo`, `eval_blocks`, and the circuit / target half of `jobs`) are in `rl/qumo_bridge`, the
-> drivers are in `rl/drivers` and `rl/qumo_bridge/drivers`, the tests in `rl/tests` and `rl/qumo_bridge/tests`
-> (`test_rl_e2e`, `test_rl_eval_blocks`, `test_rl_export_route`, `test_rl_route_ppo` became `test_bridge_*`), the
-> fixtures in `rl/tests/fixtures`. qrl carries its own copies of the QUMO pieces it used (`qrl.json`, `qrl.rng`,
-> `qrl.gates`, `qrl.model` for the container reader and `MLPPolicy`, `qrl.env_core` for `PolicyEnv` / `greedy_trace`);
-> mentions of `qumo.compiler.policy` / `policy_synth` below as used *by training* now mean those copies.
-
 Request that triggered this work (user, verbatim): "convierte todas las dependencias de RL para los AI transpiler
 passes to Mojo (desde Python o Rust)."
 

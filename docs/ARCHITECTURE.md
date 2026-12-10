@@ -6,29 +6,24 @@ same `Circuit` value and the same error-code, seeding and JSON conventions. The 
 packages are in [Package layering](#package-layering). Vendor code (the clients of hardware services and
 their wire formats) is not in `qumo/`: see [Vendor code](#4c-vendor-code-outside-qumo).
 
-```
-            ┌────────────────────────────── front ends ──────────────────────────────┐
-            │  cli/main.mojo (qumo CLI)   qumo mcp (MCP stdio)   python/qumo_py.so     │
-            └──────────────┬──────────────────────┬───────────────────────┬────────────┘
-                           │  qumo.ai: JSON, tool registry, diagnostics, describe        │
-   ┌───────────────────────┴───────────┐  ┌───────┴─────────────┐  ┌──────┴────────────┐
-   │ qumo.algorithms                   │  │ qumo.exec           │  │ qumo.qec          │
-   │ kernels, gradients, optimizers,   │  │ PUB primitives,     │  │ codes, DEM,       │
-   │ VQE/QAOA, Hamiltonians            │  │ HEFT orchestrator   │  │ decoders, sweeps, │
-   └───────────────┬───────────────────┘  │                     │  │ characterization  │
-                   │                      └───────┬─────────────┘  └──────┬────────────┘
-   ┌───────────────┴──────────────────────────────┴───────────────────────┴────────────┐
-   │ qumo.compiler: pass pipeline (text spec), routing, synthesis (targets: qumo.device)│
-   ├───────────────────────────────────────────────────────────────────────────────────┤
-   │ qumo.noise: NoiseModel, characterization, M3  │ qumo.device: Target (data)        │
-   ├───────────────────────────────────────────────────────────────────────────────────┤
-   │ qumo.sim: state vector (SIMD + threads), tableau, Pauli frames, runner            │
-   ├───────────────────────────────────────────────────────────────────────────────────┤
-   │ qumo.ir: gates (opcodes + metadata + matrices), Param, Circuit, Pauli, QASM 2/3,  │
-   │          circuit and program JSON, QIR export (Base Profile)                      │
-   ├───────────────────────────────────────────────────────────────────────────────────┤
-   │ qumo.core: JSON writer and parser, Rng (imports nothing from QUMO)                │
-   └───────────────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+  F["<b>Front ends</b><br/>cli/main.mojo (qumo CLI) · qumo mcp (MCP stdio) · python/qumo_py.so"]
+  F --> AI["<b>qumo.ai</b>: JSON, tool registry, diagnostics, describe"]
+  AI --> ALG["<b>qumo.algorithms</b><br/>kernels, gradients, optimizers,<br/>VQE/QAOA, Hamiltonians"]
+  AI --> EXE["<b>qumo.exec</b><br/>PUB primitives,<br/>HEFT orchestrator"]
+  AI --> QEC["<b>qumo.qec</b><br/>codes, DEM, decoders,<br/>sweeps, characterization"]
+  ALG --> C
+  EXE --> C
+  QEC --> C
+  C["<b>qumo.compiler</b>: pass pipeline (text spec), routing, synthesis (targets: qumo.device)"]
+  C --> N["<b>qumo.noise</b>: NoiseModel, characterization, M3"]
+  C --> D["<b>qumo.device</b>: Target (data)"]
+  N --> SIM
+  D --> SIM
+  SIM["<b>qumo.sim</b>: state vector (SIMD + threads), tableau, Pauli frames, runner"]
+  SIM --> IR["<b>qumo.ir</b>: gates (opcodes, metadata, matrices), Param, Circuit, Pauli, QASM 2/3,<br/>circuit and program JSON, QIR export (Base Profile)"]
+  IR --> CORE["<b>qumo.core</b>: JSON writer and parser, Rng (imports nothing from QUMO)"]
 ```
 
 ## Package layering

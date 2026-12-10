@@ -25,25 +25,20 @@ QUMO stays hardware neutral: **QUMO compiles for every provider**, and a
 provider only describes its devices as data and ships an already-compiled
 circuit.
 
-```
- OpenQASM 2/3 ──► qumo_py.load_qasm ──► measure-all if needed (logical order)
-                                │
- provider.target(backend) ──► TargetSpec {num_qubits, edges, basis, errors, durations, max_shots, all_to_all}
-                                │
-                                ▼
-           select_region (best-calibrated connected qubits, optional)
-                                │
-            qumo_py.transpile(circ, n, edges, basis, level, seed)  ──► physical circuit + initial/final layout
-                                │
-                                ▼
-           CompiledCircuit (OpenQASM 2, measure_map clbit→physical, layouts)
-                                │
- provider.prepare ──► 1:1 SDK object (Qiskit ISA QuantumCircuit │ pytket native Circuit │ HUGR)
- provider.validate ─► the provider's own checks (is_isa_circuit / GatesInBasis │ QuantinuumBackend predicates)
- provider.estimate_cost ─► CostEstimate (QPU-seconds │ HQC │ eHQC │ free)
-                                │   safety gate: remote ⇒ confirm=True / --yes
- provider.submit ──► JobHandle ──► local job store ($QUMO_HARDWARE_HOME/jobs)
- provider.status / provider.result ──► counts in the user's clbit order
+```mermaid
+flowchart TD
+  Q([OpenQASM 2/3]) --> L["qumo_py.load_qasm"] --> M["measure-all if needed (logical order)"]
+  T["provider.target(backend)"] --> TS["TargetSpec: num_qubits, edges, basis, errors,<br/>durations, max_shots, all_to_all"]
+  M --> R["select_region (best-calibrated connected qubits, optional)"]
+  TS --> R
+  R --> X["qumo_py.transpile(circ, n, edges, basis, level, seed)<br/>physical circuit + initial/final layout"]
+  X --> CC["CompiledCircuit (OpenQASM 2, measure_map clbit→physical, layouts)"]
+  CC --> PR["<b>provider.prepare</b>: 1:1 SDK object<br/>(Qiskit ISA QuantumCircuit, pytket native Circuit or HUGR)"]
+  PR --> VA["<b>provider.validate</b>: the provider's own checks<br/>(is_isa_circuit / GatesInBasis, QuantinuumBackend predicates)"]
+  VA --> CO["<b>provider.estimate_cost</b>: CostEstimate (QPU-seconds, HQC, eHQC or free)"]
+  CO --> G{"Safety gate<br/>remote needs confirm=True / --yes"}
+  G --> SU["<b>provider.submit</b>: JobHandle, local job store ($QUMO_HARDWARE_HOME/jobs)"]
+  SU --> RE["<b>provider.status / provider.result</b>: counts in the user's clbit order"]
 ```
 
 Rules every provider follows:

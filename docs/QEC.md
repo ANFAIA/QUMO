@@ -7,14 +7,15 @@ Everything shares the one QUMO `Circuit` IR (noise channels, `DETECTOR`,
 `OBSERVABLE`, measurement records), so there is no Cirq↔Stim↔Qiskit
 conversion step anywhere.
 
-```
-qumo.qec.codes ──► Circuit (+coords) ──► qumo.qec.dem ──► DetectorErrorModel ──► qumo.qec.decoders
-     │                 │                                   (Stim-exact)            MatchingGraph ──► qumo.qec.sparse_blossom
-     │                 ├──► qumo.sim.stabilizer  (tableau: reference sample, exact trajectories)
-     │                 └──► qumo.sim.frame       (bit-packed Pauli frames: 512 shots / SIMD op)
-     │                                │
-     └──────────► qumo.qec.experiments (fused parallel sample+decode, Sinter-style stopping)
-qumo.noise.characterization: NoiseModel(T1,T2,gates,readout) → apply_noise_model → any of the above
+```mermaid
+flowchart LR
+  CO["qumo.qec.codes"] --> CI["Circuit (+coords)"] --> DEM["qumo.qec.dem"] --> M["DetectorErrorModel<br/>(Stim-exact)"] --> DEC["qumo.qec.decoders"]
+  DEC --> MG["MatchingGraph"] --> SB["qumo.qec.sparse_blossom"]
+  CI --> ST["qumo.sim.stabilizer<br/>tableau: reference sample, exact trajectories"]
+  CI --> FR["qumo.sim.frame<br/>bit-packed Pauli frames: 512 shots / SIMD op"]
+  CO --> EX["qumo.qec.experiments<br/>fused parallel sample+decode, Sinter-style stopping"]
+  FR --> EX
+  NM["qumo.noise.characterization<br/>NoiseModel(T1, T2, gates, readout) → apply_noise_model"] -->|any of the above| CI
 ```
 
 Run the tests / examples / benchmarks:
