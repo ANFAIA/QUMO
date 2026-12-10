@@ -342,8 +342,9 @@ and harm the same patterns, so their eps(p) agree; the harmful counts are 28, 56
 weights 2, 4 and 6, and eps(0.001) = 2.806e-5.
 
 Not checked: the paper's optimality and lower-bound claims (from code searches), the 36- and
-48-input CCZ factories, and the 15-to-1 figure 35 p^3. The p_out = 35 p_in^3 used by
-`qumo.compiler.resources` is unchanged and is not tested by this example.
+48-input CCZ factories, and the 15-to-1 figure 35 p^3 (checked instead by `examples/ft/magic_prep_sign_faults.mojo`: 35 harmful
+triples of sign faults on the 15-to-1 circuit, leading coefficient 35). The p_out = 35 p_in^3 used by
+`qumo.compiler.resources` is unchanged.
 
 ## Decoders (`qumo.qec.decoders`)
 

@@ -940,6 +940,11 @@ Fix: Encode noiseless, QEC-agnostic, bound circuits; add noise with qumo.ft.emul
 **Input outside the scope of the exact fault-tolerance check (qumo.ft.faults): non-CSS code or state, more than 64 qubits or measurements, a conditioned or unsupported operation, a random verification measurement, a state group too large, or more fault sets than max_fault_sets.**  
 Fix: Use a CSS code and a one-block preparation of reset, measure, H, S, SDG, X, Y, Z, CX, CZ whose verification measurements are deterministic; lower t or raise max_fault_sets.
 
+### QM-E743
+
+**Input outside the scope of the sign-fault enumeration of magic-state preparations (qumo.ft.magic_faults): a code with k != 1, fewer than n or more than 24 qubits, max_weight < 1, a conditioned gate, a noise channel or unbound parameter, a gate that is neither a named Clifford gate nor a rotation by a multiple of pi/2, nor T, T^dag or an X/Y/Z rotation by an odd multiple of pi/4 (a Clifford written as u(...) or cp(...) is also refused: rewrite it with named gates), a reset of a qubit in superposition, a fault-free run that is never accepted or does not prepare Rz(theta)|+>_L, or more fault sets than max_fault_sets.**  
+Fix: Pass an unconditioned k = 1 preparation of Clifford gates, T-type gates, measurements and resets that valid_magic_state_preparation accepts; lower max_weight or raise max_fault_sets.
+
 ## QM-E8xx — Algorithms
 
 ### QM-E801
