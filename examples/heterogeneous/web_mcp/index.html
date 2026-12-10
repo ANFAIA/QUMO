@@ -4,33 +4,70 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QUMO + MCP</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=IBM+Plex+Sans:wght@400;600;700&amp;family=IBM+Plex+Mono:wght@400;600&amp;display=swap">
 <style nonce="__NONCE__">
-:root{--layers:#1baf7a;--depth:#2a78d6;--twoq:#eb6834;--bg:#f5f6f8;--card:#fff;--ink:#14171f;--soft:#5a6273;--line:#d9dce4;--accent:#4338ca;--accent-ink:#fff;--ok:#0f7b46;--bad:#b42318;--code:#eef0f5}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--layers:#199e70;--depth:#3987e5;--twoq:#d95926;--bg:#0e1016;--card:#171a23;--ink:#eceef4;--soft:#a2abbd;--line:#2c3140;--accent:#8b83ff;--accent-ink:#0e1016;--ok:#46d28a;--bad:#ff8a7a;--code:#10131b}}
-:root[data-theme=dark]{--layers:#199e70;--depth:#3987e5;--twoq:#d95926;--bg:#0e1016;--card:#171a23;--ink:#eceef4;--soft:#a2abbd;--line:#2c3140;--accent:#8b83ff;--accent-ink:#0e1016;--ok:#46d28a;--bad:#ff8a7a;--code:#10131b}
+/* The look follows qumostack.com: indigo for Quantum and orange for AI, Space Grotesk headings, IBM Plex
+   text, cards with thin borders, and the pixel logo. The three chart colours are data colours and stay apart
+   from the accent. Each step has its own surface, so it is easy to tell where one ends. */
+:root{color-scheme:light;--layers:#1baf7a;--depth:#2a78d6;--twoq:#eb6834;--bg:#f5f6fb;--ink:#14172b;--soft:#545b7a;--line:#d8dbea;--tint:#eceef8;--accent:#3d3fd6;--label:#3d3fd6;--hot:#c2410c;--bad:#b42318;--solid:#3d3fd6;--solid-ink:#f5f6fb;--panel:#06070f;--panel-ink:#e8eaf8;--panel-line:#2a2e4d;--s1:#ffffff;--s1t:#f0f1f9;--s1l:#d8dbea;--s2:#14172b;--s2t:#1d2140;--s2l:#2f3456;--s3:#e8e9fa;--s3t:#dcdef6;--s3l:#c6c9ee;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--display:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,"SF Mono",SFMono-Regular,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--layers:#199e70;--depth:#3987e5;--twoq:#d95926;--bg:#0e1020;--ink:#e8eaf8;--soft:#a0a6c8;--line:#2a2e4d;--tint:#1d2140;--accent:#9da0ff;--label:#9da0ff;--hot:#ffa36b;--bad:#ff8a7a;--solid:#9da0ff;--solid-ink:#0e1020;--panel:#06070f;--panel-ink:#e8eaf8;--panel-line:#2a2e4d;--s1:#161930;--s1t:#1f2340;--s1l:#2a2e4d;--s2:#1c2040;--s2t:#262b50;--s2l:#363c66;--s3:#1d1b42;--s3t:#282654;--s3l:#3a3770}}
+/* `.night` and step 2 are dark bands inside a light page. */
+:root[data-theme=dark],.night,.s2{color-scheme:dark;--layers:#199e70;--depth:#3987e5;--twoq:#d95926;--bg:#0e1020;--ink:#e8eaf8;--soft:#a0a6c8;--line:#2a2e4d;--tint:#1d2140;--accent:#9da0ff;--label:#9da0ff;--hot:#ffa36b;--bad:#ff8a7a;--solid:#9da0ff;--solid-ink:#0e1020;--panel:#06070f;--panel-ink:#e8eaf8;--panel-line:#2a2e4d}
+:root[data-theme=dark]{--s1:#161930;--s1t:#1f2340;--s1l:#2a2e4d;--s2:#1c2040;--s2t:#262b50;--s2l:#363c66;--s3:#1d1b42;--s3t:#282654;--s3l:#3a3770}
+.s1{--bg:var(--s1);--tint:var(--s1t);--line:var(--s1l)}
+.s2{--bg:var(--s2);--tint:var(--s2t);--line:var(--s2l)}
+.s3{--bg:var(--s3);--tint:var(--s3t);--line:var(--s3l)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-header{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--card)}
-h1{font-size:1.35rem;margin:0}
-h2{font-size:1.1rem;margin:0 0 10px}
-h3{font-size:1rem;margin:20px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased;accent-color:var(--accent)}
+::selection{background:var(--accent);color:var(--solid-ink)}
+.night{background:var(--bg);color:var(--ink)}
+header{display:flex;gap:24px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;padding:32px max(48px,calc((100% - 1680px)/2 + 48px)) 20px}
+.brand{display:flex;align-items:center;gap:10px;margin:0 0 22px;font:700 20px var(--display)}
+.brand svg{width:28px;height:28px;display:block}
+.brand .eyebrow{margin:0 0 0 6px;padding-left:16px;border-left:1px solid var(--line);color:var(--soft)}
+.qu,.mark .quantum{color:var(--accent);fill:var(--accent)}
+.mo,.mark .ai{color:var(--hot);fill:var(--hot)}
+.mark .ink{fill:var(--ink)}
+.mark .bg{fill:var(--bg)}
+h1,h2,h3,.md h4{font-family:var(--display);font-weight:700;margin:0;text-wrap:balance}
+h1{font-size:clamp(2.1rem,4vw,3.6rem);line-height:1.05;letter-spacing:-.02em}
+h2{font-size:clamp(1.5rem,2.2vw,1.9rem);line-height:1.1;letter-spacing:-.01em}
+h3{font-size:1.2rem;letter-spacing:-.01em;margin:34px 0 0;padding-top:22px;border-top:1px solid var(--line)}
+.acc{color:var(--hot)}
+.eyebrow,label,.tag,.stage-tag,.tile .name,th,button.clear{font:600 .72rem/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.eyebrow{color:var(--label);letter-spacing:.14em;margin:0 0 14px}
 .sub{color:var(--soft);font-size:.9rem}
-main{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:18px;padding:18px 22px;align-items:start}
-@media (max-width:960px){main{grid-template-columns:minmax(0,1fr);padding:16px}}
-section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
-label{display:block;font-size:.85rem;color:var(--soft);margin:10px 0 4px}
-select,input,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+#server{font:400 .8rem/1.4 var(--mono);margin:18px 0 0}
+main{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:24px;padding:28px 48px 72px;align-items:start;max-width:1680px;margin:0 auto}
+section{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:32px 34px 36px;margin-bottom:24px}
+aside section{padding:26px 26px 16px;border:1px solid var(--line)}
+@media (max-width:960px){main{grid-template-columns:minmax(0,1fr);gap:0;padding:16px 12px 48px}header{padding:28px 20px 24px}section{border-radius:16px;padding:24px 18px 26px;margin-bottom:16px}}
+@media (prefers-reduced-motion:no-preference){
+  header>*,main section{animation:rise .6s backwards}
+  main>div>section:nth-child(2),aside section{animation-delay:.1s}
+  main>div>section:nth-child(3){animation-delay:.2s}
+}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+label{display:block;color:var(--soft);margin:18px 0 6px}
+select,input,textarea,button{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 select,input[type=text],textarea{width:100%}
+select,input[type=text],textarea{border-color:color-mix(in srgb,var(--soft) 60%,transparent)}
+select:hover,input[type=text]:hover,textarea:hover{border-color:var(--ink)}
 textarea{resize:vertical}
-textarea.code,pre{font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code)}
-button{cursor:pointer}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
-button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+textarea.code,textarea.code:hover,pre{font:14px/1.5 var(--mono);background:var(--panel);color:var(--panel-ink);border:1px solid var(--panel-line);border-radius:12px}
+textarea.code{padding:16px 18px}
+button{cursor:pointer;border-color:var(--accent);color:var(--accent);border-radius:8px;padding:10px 18px;font-weight:600}
+button:hover:not(:disabled){background:var(--tint)}
+button.primary{background:var(--solid);border-color:var(--solid);color:var(--solid-ink)}
+button.primary:hover:not(:disabled){background:var(--solid);opacity:.88}
+#ask{margin-top:6px}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:end}
 .row>*{flex:1 1 160px}
 .row>button{flex:0 0 auto}
-.actions{margin-top:12px}
+.actions{margin-top:18px}
 .qec{margin-top:14px}
 .qec svg{display:block;width:100%;height:auto;max-width:680px}
 .qec .ax{fill:var(--soft);font-size:12px}
@@ -39,129 +76,138 @@ button:disabled{opacity:.45;cursor:default}
 .qec .grid{stroke:var(--line);stroke-width:1}
 .qec .line{fill:none;stroke-width:2}
 .qec .bar{stroke-width:1.5}
-.qec .dot{stroke:var(--card);stroke-width:2}
+.qec .dot{stroke:var(--bg);stroke-width:2}
 .qec .hit{fill:transparent}
 .qec .s0{stroke:var(--depth)} .qec .f0{fill:var(--depth)} .key.c0{background:var(--depth)}
 .qec .s1{stroke:var(--twoq)} .qec .f1{fill:var(--twoq)} .key.c1{background:var(--twoq)}
 .qec .s2{stroke:var(--layers)} .qec .f2{fill:var(--layers)} .key.c2{background:var(--layers)}
-.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.9rem;margin:6px 0}
-.trend{margin:4px 0;font-size:.95rem}
-.head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
-.head h2{margin:0;padding-top:3px}
-button.clear{flex:0 0 auto;font-size:.82rem;padding:4px 12px;color:var(--soft)}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.9rem;margin:8px 0}
+.trend{margin:6px 0;font-size:.95rem}
+.head{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;margin-bottom:8px}
+button.clear{flex:0 0 auto;border:0;border-radius:4px;padding:4px 0;color:var(--soft)}
+button.clear:hover:not(:disabled){background:none;color:var(--ink)}
 .md{margin-top:6px;line-height:1.6;overflow-wrap:anywhere}
 .event.answer .md{margin-top:10px}
 .md>*{margin:0 0 .7em}
 .md>:last-child{margin-bottom:0}
-.md h4{font-size:1.08rem;margin:1.2em 0 .5em;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.md h4{font-size:1.3rem;letter-spacing:-.015em;line-height:1.2;margin:1.3em 0 .5em}
 .md h5{font-size:1rem;margin:1em 0 .4em}
 .md>h4:first-child,.md>h5:first-child{margin-top:0}
-.md ul,.md ol{padding-left:1.4em}
+.md ul,.md ol{padding-left:1.3em}
 .md li{margin:.3em 0}
-.md code{font:.88em ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);border:1px solid var(--line);border-radius:5px;padding:0 5px}
-.md blockquote{border-left:3px solid var(--line);padding-left:12px;color:var(--soft);margin-left:0}
+.md li::marker{color:var(--soft)}
+.md code{font:.86em var(--mono);background:var(--tint);border-radius:4px;padding:1px 5px}
+.md blockquote{border-left:3px solid var(--accent);padding-left:16px;margin-left:0}
 .md hr{border:0;border-top:1px solid var(--line)}
 .table-wrap{overflow-x:auto}
-.md table{border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums;min-width:100%}
-.md th,.md td{padding:6px 10px;border:1px solid var(--line);vertical-align:top;overflow-wrap:normal}
-.md th{background:var(--code);font-weight:600}
-.status{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:600}
-.status .sub{margin-left:auto;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
-.spinner{flex:0 0 auto;width:20px;height:20px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{color:var(--soft);border-bottom:1px solid var(--ink);vertical-align:bottom}
+.md table{font-size:.92rem;min-width:100%}
+.md th,.md td{padding:8px 16px 8px 0;vertical-align:top;overflow-wrap:normal}
+.md td{border-bottom:1px solid var(--line)}
+.status{display:flex;align-items:center;gap:12px;margin-top:18px;font-weight:500}
+.status .sub{margin-left:auto;font:400 .8rem var(--mono);white-space:nowrap}
+.spinner{flex:0 0 auto;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spinner{animation-duration:3s}}
 #stream{max-height:230px;white-space:pre-wrap;overflow-wrap:anywhere}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin:12px 0}
-.tile{border:1px solid var(--line);border-top-width:4px;border-radius:10px;padding:10px 12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:28px 64px;margin:24px 0 18px}
+.tile{border-top:2px solid var(--line);padding-top:14px;min-width:0}
 .tile.depth{border-top-color:var(--depth)}
 .tile.layers{border-top-color:var(--layers)}
 .tile.twoq{border-top-color:var(--twoq)}
-.tile .name{font-size:.85rem;color:var(--soft)}
-.tile .big{font-size:1.75rem;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums}
-.tile .big .from{color:var(--soft);font-weight:500}
-.tile .big .mid{color:var(--accent)}
+.tile .name{color:var(--soft)}
+/* One line always: the script shrinks the numbers when they do not fit the tile (fitLine). */
+.tile .big{font:500 2.1rem/1.15 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;margin:8px 0 6px}
+.tile .big .from{color:var(--soft)}
+.tile .big .mid{color:var(--label)}
 .tile .note{font-size:.82rem;color:var(--soft)}
-.toggle{display:flex;gap:8px;align-items:center;margin:10px 0 0;font-size:.9rem;color:var(--ink)}
+.toggle{display:flex;gap:8px;align-items:center;margin:14px 0 0;font:400 .9rem/1.4 var(--sans);letter-spacing:0;text-transform:none;color:var(--ink)}
 .chart-wrap{overflow-x:auto}
-.evolution{width:100%;min-width:480px;border-collapse:collapse;table-layout:fixed;font-size:.95rem;margin-top:8px}
-.evolution th{text-align:left;font-weight:700;padding:6px 10px 8px 0;border-bottom:2px solid var(--line);vertical-align:bottom}
+.evolution{width:100%;min-width:480px;table-layout:fixed;font-size:.95rem;margin-top:10px}
+.evolution th{text-align:left;padding:6px 10px 10px 0}
 .evolution th:first-child{width:28%}
-.evolution td{padding:7px 6px 7px 0;border-bottom:1px solid var(--line);vertical-align:middle}
-.evolution td:first-child{line-height:1.3;padding-left:6px}
-.evolution tbody tr:hover,.evolution tbody tr:focus{background:var(--code)}
+.evolution td{padding:8px 6px 8px 0;border-bottom:1px solid var(--line);vertical-align:middle}
+.evolution td:first-child{line-height:1.3}
+.evolution tbody tr:hover,.evolution tbody tr:focus{background:var(--tint)}
 .evolution .changed td:first-child{font-weight:600}
 .evolution .same td:first-child{color:var(--soft)}
 .evolution .same .metric i{opacity:.38}
 .evolution .same .metric .value{color:var(--soft);font-weight:400}
-.evolution .edge{background:var(--code)}
-.evolution .edge td{font-weight:700}
+.evolution .edge td{font-weight:600}
 .evolution.changes-only .same{display:none}
+.evolution tr.native td{border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);background:var(--tint);font-weight:600}
+.evolution tr.native td:first-child{padding-left:12px}
+.evolution tr.native .metric i{opacity:1}
+.evolution tr.native .metric .value{color:var(--ink);font-weight:700}
 .metric{display:flex;align-items:center;gap:7px;white-space:nowrap}
-.metric i{flex:0 0 auto;height:18px;border-radius:0 4px 4px 0;min-width:3px}
+.metric i{flex:0 0 auto;height:14px;min-width:3px}
 .metric.depth i{background:var(--depth)}
 .metric.layers i{background:var(--layers)}
 .metric.twoq i{background:var(--twoq)}
 .metric .value{font-weight:700;font-variant-numeric:tabular-nums}
-.metric .delta{font-size:.78rem;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:0 6px;background:var(--card)}
-.key{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.metric .delta{font:600 .7rem var(--mono);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.key{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px}
 .key.depth{background:var(--depth)}
 .key.layers{background:var(--layers)}
 .key.twoq{background:var(--twoq)}
-#tip{position:fixed;z-index:9;max-width:340px;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:.85rem;white-space:pre-line;box-shadow:0 6px 20px rgba(0,0,0,.25)}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.chips button{font-size:.85rem;padding:4px 12px;border-radius:99px}
-#stageTabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
-.counts span{font:.85rem ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;padding:2px 9px;background:var(--code)}
+#tip{position:fixed;z-index:9;max-width:340px;pointer-events:none;background:var(--panel);color:var(--panel-ink);border:1px solid var(--panel-line);border-radius:10px;padding:10px 13px;font-size:.82rem;line-height:1.45;white-space:pre-line;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chips button{font:600 .8rem/1.4 var(--mono);padding:6px 12px;border-radius:6px;border-color:var(--line);color:var(--soft)}
+.chips button:hover:not(:disabled){border-color:var(--accent);color:var(--ink);background:none}
+#stageTabs button[aria-pressed=true]{background:var(--solid);border-color:var(--solid);color:var(--solid-ink);font-weight:600}
+.counts span{font:.8rem var(--mono);border:1px solid var(--line);border-radius:6px;padding:2px 10px}
 #compiled{max-height:340px}
-.evolution tr.native td{border-top:2px solid var(--accent);border-bottom:2px solid var(--accent);font-weight:700}
-.evolution tr.native td:first-child{box-shadow:inset 4px 0 0 var(--accent);padding-left:10px}
-.evolution tr.native .metric i{opacity:1}
-.evolution tr.native .metric .value{color:var(--ink);font-weight:700}
-.stage-tag{display:block;font-size:.75rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.03em}
-.flow{font-size:.85rem;color:var(--soft);margin:12px 0 0}
-.verdict{border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:10px;padding:12px 14px;margin:12px 0}
+.stage-tag{display:block;color:var(--label);margin-bottom:2px}
+.flow{font-size:.85rem;color:var(--soft);margin:14px 0 0}
+.verdict{border-left:3px solid var(--accent);padding:2px 0 2px 20px;margin:20px 0}
 .verdict p{margin:0 0 8px}
 .verdict p:last-child{margin-bottom:0}
-.verdict .good{color:var(--ok);font-weight:600}
-.verdict details{margin:8px 0 0}
-.compare{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums;margin:6px 0}
-.compare th,.compare td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right}
-.compare th:first-child,.compare td:first-child{text-align:left}
+.verdict .good{color:var(--label);font-weight:600}
+.compare{width:100%;font-size:.9rem;margin:8px 0}
+.compare th,.compare td{padding:7px 8px;text-align:right}
+.compare td{border-bottom:1px solid var(--line)}
+.compare th:first-child,.compare td:first-child{text-align:left;padding-left:0}
 .compare.text th,.compare.text td{text-align:left}
-.compare tr.chosen{background:var(--code);font-weight:700}
-.evidence{font:.8rem/1.45 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;margin:4px 0}
-pre{border-radius:8px;padding:11px;overflow:auto;white-space:pre;margin:8px 0 0}
+.compare tr.chosen{background:var(--tint);font-weight:600}
+.compare tr.chosen td:first-child{padding-left:8px}
+.evidence{font:.8rem/1.45 var(--mono);overflow-wrap:anywhere;margin:4px 0}
+pre{padding:16px 18px;overflow:auto;white-space:pre;margin:10px 0 0}
 pre:empty{display:none}
 #planInfo pre{white-space:pre-wrap}
-.event{border-left:3px solid var(--line);padding:4px 0 4px 12px;margin:10px 0}
-.event.ok{border-color:var(--ok)}
+.event{border-left:3px solid var(--line);padding:2px 0 2px 16px;margin:14px 0}
+.event.ok{border-color:var(--accent)}
+.event.answer .tag,.event.ok .tag{color:var(--accent)}
 .event.bad{border-color:var(--bad)}
-.event.answer{border-color:var(--accent);font-size:1.05rem}
-.tag{display:inline-block;font-size:.75rem;border:1px solid var(--line);border-radius:99px;padding:1px 9px;margin-right:6px;color:var(--soft)}
+.event.answer{border-color:var(--ink);font-size:1.05rem}
+.tag{display:inline-block;color:var(--label);margin-right:10px}
+.event.bad .tag{color:var(--bad)}
 .warn{color:var(--bad);font-weight:600}
-.bar{display:grid;grid-template-columns:minmax(0,12ch) minmax(0,1fr) 7ch;gap:10px;align-items:center;font:14px ui-monospace,Menlo,monospace;margin:5px 0}
+.bar{display:grid;grid-template-columns:minmax(0,12ch) minmax(0,1fr) 7ch;gap:12px;align-items:center;font:14px var(--mono);margin:6px 0}
 .bar span:first-child{overflow:hidden;text-overflow:ellipsis}
-.bar i{display:block;height:16px;background:var(--accent);border-radius:4px;min-width:2px}
+.bar i{display:block;height:14px;background:var(--accent);min-width:2px}
 .bar b{font-weight:400;text-align:right;font-variant-numeric:tabular-nums}
-#traffic{max-height:calc(100vh - 200px);overflow:auto}
-@media (min-width:961px){aside{position:sticky;top:14px}}
-details{margin:6px 0;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
-summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
+#traffic{max-height:calc(100vh - 250px);overflow:auto;margin-top:12px}
+@media (min-width:961px){aside{position:sticky;top:24px}}
+details{border-top:1px solid var(--line);padding:9px 0}
+.verdict details{margin-top:10px;padding-bottom:0}
+summary{cursor:pointer;font:13px/1.5 var(--mono)}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>QUMO + MCP: from a sentence to an executed circuit</h1>
-    <div class="sub" id="server">Connecting to the MCP server…</div>
+    <p class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="9 11 23 23" shape-rendering="crispEdges" class="mark" aria-hidden="true" focusable="false"><rect class="ai" x="17" y="13" width="8" height="1"/><rect class="ai" x="15" y="14" width="12" height="1"/><rect class="ai" x="14" y="15" width="14" height="1"/><rect class="ai" x="13" y="16" width="11" height="1"/><rect class="quantum" x="24" y="16" width="1" height="1"/><rect class="ai" x="25" y="16" width="1" height="1"/><rect class="quantum" x="26" y="16" width="1" height="1"/><rect class="ai" x="27" y="16" width="1" height="1"/><rect class="quantum" x="28" y="16" width="1" height="1"/><rect class="ai" x="12" y="17" width="13" height="1"/><rect class="quantum" x="25" y="17" width="1" height="1"/><rect class="ai" x="26" y="17" width="4" height="1"/><rect class="ai" x="12" y="18" width="6" height="1"/><rect class="quantum" x="18" y="18" width="1" height="1"/><rect class="ai" x="19" y="18" width="1" height="1"/><rect class="quantum" x="20" y="18" width="1" height="1"/><rect class="ai" x="21" y="18" width="1" height="1"/><rect class="quantum" x="22" y="18" width="1" height="1"/><rect class="ai" x="23" y="18" width="1" height="1"/><rect class="quantum" x="24" y="18" width="1" height="1"/><rect class="ai" x="25" y="18" width="1" height="1"/><rect class="quantum" x="26" y="18" width="1" height="1"/><rect class="ai" x="27" y="18" width="1" height="1"/><rect class="quantum" x="28" y="18" width="1" height="1"/><rect class="ai" x="29" y="18" width="1" height="1"/><rect class="ai" x="11" y="19" width="12" height="1"/><rect class="quantum" x="23" y="19" width="1" height="1"/><rect class="ai" x="24" y="19" width="1" height="1"/><rect class="quantum" x="25" y="19" width="1" height="1"/><rect class="ai" x="26" y="19" width="1" height="1"/><rect class="quantum" x="27" y="19" width="1" height="1"/><rect class="ai" x="28" y="19" width="1" height="1"/><rect class="quantum" x="29" y="19" width="1" height="1"/><rect class="ai" x="30" y="19" width="1" height="1"/><rect class="ai" x="11" y="20" width="5" height="1"/><rect class="quantum" x="16" y="20" width="1" height="1"/><rect class="ai" x="17" y="20" width="1" height="1"/><rect class="quantum" x="18" y="20" width="1" height="1"/><rect class="ai" x="19" y="20" width="1" height="1"/><rect class="quantum" x="20" y="20" width="1" height="1"/><rect class="ai" x="21" y="20" width="1" height="1"/><rect class="quantum" x="22" y="20" width="1" height="1"/><rect class="ai" x="23" y="20" width="1" height="1"/><rect class="quantum" x="24" y="20" width="3" height="1"/><rect class="ai" x="27" y="20" width="1" height="1"/><rect class="quantum" x="28" y="20" width="3" height="1"/><rect class="ai" x="11" y="21" width="8" height="1"/><rect class="quantum" x="19" y="21" width="1" height="1"/><rect class="ai" x="20" y="21" width="1" height="1"/><rect class="quantum" x="21" y="21" width="1" height="1"/><rect class="ai" x="22" y="21" width="1" height="1"/><rect class="quantum" x="23" y="21" width="1" height="1"/><rect class="ai" x="24" y="21" width="1" height="1"/><rect class="quantum" x="25" y="21" width="1" height="1"/><rect class="ai" x="26" y="21" width="1" height="1"/><rect class="quantum" x="27" y="21" width="1" height="1"/><rect class="ai" x="28" y="21" width="1" height="1"/><rect class="quantum" x="29" y="21" width="1" height="1"/><rect class="ai" x="30" y="21" width="1" height="1"/><rect class="ai" x="11" y="22" width="3" height="1"/><rect class="quantum" x="14" y="22" width="1" height="1"/><rect class="ai" x="15" y="22" width="1" height="1"/><rect class="quantum" x="16" y="22" width="1" height="1"/><rect class="ai" x="17" y="22" width="1" height="1"/><rect class="quantum" x="18" y="22" width="1" height="1"/><rect class="ai" x="19" y="22" width="1" height="1"/><rect class="quantum" x="20" y="22" width="1" height="1"/><rect class="ai" x="21" y="22" width="1" height="1"/><rect class="quantum" x="22" y="22" width="9" height="1"/><rect class="ai" x="11" y="23" width="8" height="1"/><rect class="quantum" x="19" y="23" width="1" height="1"/><rect class="ai" x="20" y="23" width="1" height="1"/><rect class="quantum" x="21" y="23" width="1" height="1"/><rect class="ai" x="22" y="23" width="1" height="1"/><rect class="quantum" x="23" y="23" width="1" height="1"/><rect class="ai" x="24" y="23" width="1" height="1"/><rect class="quantum" x="25" y="23" width="3" height="1"/><rect class="ai" x="28" y="23" width="1" height="1"/><rect class="quantum" x="29" y="23" width="1" height="1"/><rect class="ai" x="30" y="23" width="1" height="1"/><rect class="ai" x="11" y="24" width="3" height="1"/><rect class="quantum" x="14" y="24" width="1" height="1"/><rect class="ai" x="15" y="24" width="1" height="1"/><rect class="quantum" x="16" y="24" width="1" height="1"/><rect class="ai" x="17" y="24" width="1" height="1"/><rect class="quantum" x="18" y="24" width="13" height="1"/><rect class="ai" x="11" y="25" width="6" height="1"/><rect class="quantum" x="17" y="25" width="1" height="1"/><rect class="ai" x="18" y="25" width="1" height="1"/><rect class="quantum" x="19" y="25" width="1" height="1"/><rect class="ai" x="20" y="25" width="1" height="1"/><rect class="quantum" x="21" y="25" width="1" height="1"/><rect class="ai" x="22" y="25" width="1" height="1"/><rect class="quantum" x="23" y="25" width="7" height="1"/><rect class="ai" x="30" y="25" width="1" height="1"/><rect class="ai" x="11" y="26" width="3" height="1"/><rect class="quantum" x="14" y="26" width="1" height="1"/><rect class="ai" x="15" y="26" width="1" height="1"/><rect class="quantum" x="16" y="26" width="1" height="1"/><rect class="ai" x="17" y="26" width="1" height="1"/><rect class="quantum" x="18" y="26" width="13" height="1"/><rect class="ai" x="12" y="27" width="3" height="1"/><rect class="quantum" x="15" y="27" width="1" height="1"/><rect class="ai" x="16" y="27" width="1" height="1"/><rect class="quantum" x="17" y="27" width="1" height="1"/><rect class="ai" x="18" y="27" width="1" height="1"/><rect class="quantum" x="19" y="27" width="1" height="1"/><rect class="ai" x="20" y="27" width="1" height="1"/><rect class="quantum" x="21" y="27" width="9" height="1"/><rect class="ai" x="12" y="28" width="2" height="1"/><rect class="quantum" x="14" y="28" width="1" height="1"/><rect class="ai" x="15" y="28" width="1" height="1"/><rect class="quantum" x="16" y="28" width="14" height="1"/><rect class="ai" x="13" y="29" width="2" height="1"/><rect class="quantum" x="15" y="29" width="1" height="1"/><rect class="ai" x="16" y="29" width="1" height="1"/><rect class="quantum" x="17" y="29" width="1" height="1"/><rect class="ai" x="18" y="29" width="1" height="1"/><rect class="quantum" x="19" y="29" width="10" height="1"/><rect class="quantum" x="14" y="30" width="1" height="1"/><rect class="ai" x="15" y="30" width="1" height="1"/><rect class="quantum" x="16" y="30" width="1" height="1"/><rect class="ai" x="17" y="30" width="1" height="1"/><rect class="quantum" x="18" y="30" width="10" height="1"/><rect class="quantum" x="15" y="31" width="1" height="1"/><rect class="ai" x="16" y="31" width="1" height="1"/><rect class="quantum" x="17" y="31" width="1" height="1"/><rect class="ai" x="18" y="31" width="1" height="1"/><rect class="quantum" x="19" y="31" width="1" height="1"/><rect class="ai" x="20" y="31" width="1" height="1"/><rect class="quantum" x="21" y="31" width="6" height="1"/><rect class="quantum" x="17" y="32" width="8" height="1"/></svg><span><span class="qu">QU</span><span class="mo">MO</span></span><span class="eyebrow">MCP · Web demo</span></p>
+    <h1>From a sentence to an executed circuit<span class="acc">.</span></h1>
+    <p class="sub" id="server">Connecting to the MCP server…</p>
   </div>
   <button id="theme" type="button">Light / dark</button>
 </header>
 <main>
 <div>
-  <section>
-    <div class="head"><h2>1 · Ask the AI for a circuit and simulate it</h2><button id="clear1" type="button" class="clear" aria-label="Clear section 1">Clear</button></div>
+  <section class="s1">
+    <div class="head"><div><p class="eyebrow">01 · Ask</p><h2>Ask the AI for a circuit and simulate it<span class="acc">.</span></h2></div><button id="clear1" type="button" class="clear" aria-label="Clear section 1">Clear</button></div>
     <div class="row">
       <div><label for="mode">Who writes the code</label><select id="mode"></select></div>
       <div id="scenarioBox"><label for="scenario">Script</label><select id="scenario"></select></div>
@@ -185,8 +231,8 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
     <div id="simCounts"></div>
   </section>
 
-  <section>
-    <div class="head"><h2>2 · Compile for a chip</h2><button id="clear2" type="button" class="clear" aria-label="Clear section 2">Clear</button></div>
+  <section class="s2">
+    <div class="head"><div><p class="eyebrow">02 · Compile</p><h2>Compile for a chip<span class="acc">.</span></h2></div><button id="clear2" type="button" class="clear" aria-label="Clear section 2">Clear</button></div>
     <div class="row">
       <div><label for="chip">Topology and native gates</label>
         <select id="chip">
@@ -207,7 +253,6 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
     <div id="transpileInfo" aria-live="polite"></div>
     <div id="methodResult"></div>
     <div id="evolution"></div>
-    <div id="tip" role="tooltip" hidden></div>
     <div id="viewer" hidden>
       <h3>The circuit at each stage</h3>
       <div id="stageTabs" class="chips" role="group" aria-label="Compiler stage"></div>
@@ -216,8 +261,8 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
     </div>
   </section>
 
-  <section>
-    <div class="head"><h2>3 · Run on a service</h2><button id="clear3" type="button" class="clear" aria-label="Clear section 3">Clear</button></div>
+  <section class="s3">
+    <div class="head"><div><p class="eyebrow">03 · Run</p><h2>Run on a service<span class="acc">.</span></h2></div><button id="clear3" type="button" class="clear" aria-label="Clear section 3">Clear</button></div>
     <p class="sub">The AI has no tool for this step. A person decides.</p>
     <div class="row">
       <div><label for="target">Target</label><select id="target"></select></div>
@@ -252,13 +297,14 @@ summary{cursor:pointer;font:14px ui-monospace,Menlo,monospace}
   </section>
 </div>
 <aside>
-  <section>
-    <div class="head"><h2>Live MCP traffic</h2><button id="clearTraffic" type="button" class="clear" aria-label="Clear the MCP traffic">Clear</button></div>
-    <p class="sub">JSON-RPC 2.0 between this page and <code>qumo mcp</code>.</p>
+  <section class="night">
+    <div class="head"><div><p class="eyebrow">● Live · JSON-RPC 2.0</p><h2>Live MCP traffic<span class="acc">.</span></h2></div><button id="clearTraffic" type="button" class="clear" aria-label="Clear the MCP traffic">Clear</button></div>
+    <p class="sub">Every message between this page and <code>qumo mcp</code>.</p>
     <div id="traffic"></div>
   </section>
 </aside>
 </main>
+<div id="tip" role="tooltip" hidden></div>
 <script nonce="__NONCE__">
 const TOKEN = "__TOKEN__";
 const $ = id => document.getElementById(id);
@@ -528,6 +574,8 @@ function onEvent(event) {
     if (problem) { text += `: ${problem.code} ${problem.message}` + (problem.hint ? ` · Hint: ${problem.hint}` : ""); cls = "bad"; }
     else if (event.tool === "qumo_validate_qasm") text += ": valid circuit";
     else if (event.tool === "qumo_run_qasm" && result.timing_ms) text += `: ok · ${result.shots} shots on ${result.num_qubits} qubits simulated in ${result.timing_ms.simulate < 10 ? result.timing_ms.simulate.toFixed(1) : Math.round(result.timing_ms.simulate)} ms`;
+    else if (event.tool === "qumo_expectation" && typeof result.expectation === "number") text += `: average energy ${result.expectation.toFixed(2)}`;
+    else if (event.tool === "qumo_vqe" && typeof result.energy === "number") text += `: lowest energy found ${result.energy.toFixed(2)} (${result.iterations} iterations, ${result.converged ? "converged" : "not converged"})`;
     else if (event.tool === "qumo_qec_memory" && event.ok) text += `: distance ${result.distance}, p = ${percent(result.p)} → logical error ${percent(result.logical_error_rate)} (${result.errors} of ${result.shots} shots)`;
     else text += ": ok";
     logLine(text, cls, "MCP");
@@ -644,6 +692,16 @@ function metric(kind, value, previous, max) {
   cell.append(box);
   return cell;
 }
+// Shrinks a one-line value until its text fits its box, again whenever the box changes width.
+const fitLine = new ResizeObserver(entries => {
+  for (const {target} of entries) {
+    target.style.fontSize = "";
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    const wide = range.getBoundingClientRect().width, room = target.clientWidth;
+    if (wide > room) target.style.fontSize = (parseFloat(getComputedStyle(target).fontSize) * room / wide * 0.96) + "px";
+  }
+});
 // The answer first: where each measure started and ended, and how high it went on the way.
 function tiles(rows, nativeRow) {
   const grid = el("div", undefined, "tiles");
@@ -654,6 +712,7 @@ function tiles(rows, nativeRow) {
     big.append(el("span", from + " → ", "from"));
     if (mid !== undefined) big.append(el("span", String(mid), "mid"), el("span", " → ", "from"));
     big.append(el("span", String(to)));
+    fitLine.observe(big);
     const change = (a, b) => a === b ? "no change" : `${b > a ? "▲" : "▼"} ${Math.abs(b - a)}`;
     let note = mid === undefined ? `${change(from, to)} from the original` : `Translation: ${change(from, mid)} · optimization after it: ${change(mid, to)}`;
     if (peak > Math.max(from, to, mid ?? 0)) note += ` · peak ${peak}`;
@@ -1006,7 +1065,7 @@ async function start() {
   for (const [provider, live] of Object.entries(config.live)) $("mode").append(new Option(names[provider] + (live.ready ? "" : " · not set up"), provider));
   $("mode").append(new Option("Recorded demo (no network)", "scripted"));
   $("mode").value = Object.keys(config.live).find(p => config.live[p].ready) || "scripted";
-  for (const [label, text] of [["Error correction", "Measure the logical error rate of a surface-code memory at distances 3, 5 and 7, for physical error rates of 0.3% and 2%, and explain what the threshold is."], ["Quantum adder", "Add 11 and 14 with a Draper (Fourier transform) adder using 5 qubits per number, run it and explain the result."], ["Shor: factor 15", "Factor 15 with Shor's algorithm using a = 7, with 4 counting qubits and 4 work qubits. Run it and show how the measured values give the factors."], ["W state", "Build a 3-qubit W state and show that exactly one qubit is 1 in every shot."]]) {
+  for (const [label, text] of [["Error correction", "Measure the logical error rate of a surface-code memory at distances 3, 5 and 7, for physical error rates of 0.3% and 2%, and explain what the threshold is."], ["Quantum adder", "Add 11 and 14 with a Draper (Fourier transform) adder using 5 qubits per number, run it and explain the result."], ["Portfolio", "Find the optimal stock selection based on the market, following Microsoft, Google, Amazon and Anthropic. Pick two of the four."], ["Shor: factor 15", "Factor 15 with Shor's algorithm using a = 7, with 4 counting qubits and 4 work qubits. Run it and show how the measured values give the factors."], ["W state", "Build a 3-qubit W state and show that exactly one qubit is 1 in every shot."]]) {
     const chip = el("button", label);
     chip.type = "button";
     chip.onclick = () => { $("prompt").value = text; $("prompt").focus(); };

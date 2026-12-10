@@ -5,6 +5,8 @@
     python -m qumo_hardware backends [--provider ibm] [--online]
     python -m qumo_hardware target --provider ibm --backend fake_torino
     python -m qumo_hardware status JOB      |  result JOB [--wait]  |  jobs  |  errors
+    python -m qumo_hardware schedule plan jobs.json     |  schedule run jobs.json [--yes] [--wait]
+    python -m qumo_hardware schedule status SCHED       |  schedule resume SCHED  |  schedule result SCHED
 
 Every command accepts --json (machine output on stdout, errors as
 {"error": {...}} like the qumo CLI). Exit codes: 0 ok, 1 error (also: the
@@ -27,6 +29,7 @@ from pathlib import Path
 
 from . import jobs as job_store
 from . import runner
+from . import schedule as sched
 from .base import CANCELLED, ERROR, TargetSpec
 from .errors import E_COMPILE, E_CONFIRM, E_INVALID_PAYLOAD, HardwareError, catalog, redact_text
 from .registry import get_provider, provider_names
@@ -146,6 +149,25 @@ def build_parser() -> argparse.ArgumentParser:
     j = sub.add_parser("jobs", help="jobs in the local job store")
     j.add_argument("--limit", type=int, default=20)
     j.add_argument("--json", action="store_true")
+
+    sc = sub.add_parser("schedule", help="several jobs over several backends (a qumo.schedule.v1 manifest)")
+    sc_sub = sc.add_subparsers(dest="action", required=True)
+    sp = sc_sub.add_parser("plan", help="place, compile and price every job (never submits)")
+    sp.add_argument("manifest")
+    sp.add_argument("--json", action="store_true")
+    sr = sc_sub.add_parser("run", help="plan, then submit; remote jobs need --yes and a max_cost per device")
+    sr.add_argument("manifest")
+    sr.add_argument("--yes", "-y", action="store_true", help="confirm submission to the remote backends of the plan")
+    for name, text in (("status", "refresh and show the jobs of a schedule (submits nothing)"),
+                       ("resume", "submit the jobs whose dependencies have finished"),
+                       ("result", "counts of the finished jobs")):
+        x = sc_sub.add_parser(name, help=text)
+        x.add_argument("schedule_id")
+        x.add_argument("--json", action="store_true")
+    for x in (sr, sc_sub.choices["resume"]):
+        x.add_argument("--wait", action="store_true", help="keep submitting and polling until every job is final")
+        x.add_argument("--timeout", type=float, default=600.0, help="seconds to wait with --wait")
+    sr.add_argument("--json", action="store_true")
 
     er = sub.add_parser("errors", help="QM-E95x error catalogue")
     er.add_argument("--json", action="store_true")
@@ -320,6 +342,58 @@ def cmd_jobs(args) -> int:
     return EXIT_OK
 
 
+def _human_schedule(d: dict) -> None:
+    if d.get("schedule_id"):
+        print(f"schedule {d['schedule_id']}" + ("" if d.get("confirmed") or not d.get("requires_confirmation") else " (remote submission not confirmed)"))
+    for j in d["jobs"]:
+        where = "local" if not j["remote"] else "REMOTE"
+        pin = "pinned" if j["pinned"] else "placed"
+        after = f" after {', '.join(j['deps'])}" if j["deps"] else ""
+        line = (f"  {j['name']:<16} {j['state']:<9} {j['device']} ({j['provider']} / {j['backend']}, {where}, {pin})"
+                f"  {j['shots']} shots  {j['cost_summary']}{after}")
+        print(line + (f"  job {j['job_id']}" if j.get("job_id") else ""))
+        if j.get("message"):
+            print(f"  {'':<16} {j['message']}")
+    for t in d["totals"]:
+        if t["remote"]:
+            cap = "no max_cost" if t["max_cost"] is None else f"max_cost {t['max_cost']:g}"
+            est = f"{t['amount']:.4g} {t['unit']}" if t["priced"] else "no estimate"
+            print(f"  total on {t['device']}: {t['jobs']} job(s), {est} ({cap})")
+    for n in d.get("placement_notes", []):
+        print(f"  note: {n}")
+
+
+def cmd_schedule(args) -> int:
+    if args.action == "plan":
+        plan = sched.plan_schedule(args.manifest)
+        _emit(sched.public(plan), args.json, _human_schedule)
+        if not args.json:
+            print("plan only: nothing submitted")
+        return EXIT_OK
+    if args.action == "result":
+        out = sched.results(sched.load_record(args.schedule_id))
+
+        def human(d):
+            for row in d["jobs"]:
+                print(f"{row['name']}: {row['state']}" + (f" ({row['message']})" if row.get("message") else ""))
+                if row.get("counts") is not None:
+                    _human_counts(row["counts"])
+
+        _emit(out, args.json, human)
+        return EXIT_OK
+    if args.action == "run":
+        record = sched.start(args.manifest, confirm=args.yes)
+    else:
+        record = sched.advance(sched.load_record(args.schedule_id), submit=args.action == "resume")
+    if getattr(args, "wait", False):
+        record = sched.wait(record, timeout=args.timeout)
+    _emit(sched.public(record), args.json, _human_schedule)
+    if not args.json and not sched.is_final(record):
+        print(f"not finished; continue with: python -m qumo_hardware schedule resume {record['schedule_id']} --wait")
+    failed = any(j["state"] in (sched.FAILED, sched.SKIPPED) for j in record["jobs"])
+    return EXIT_ERR if failed else EXIT_OK
+
+
 def cmd_errors(args) -> int:
     _emit({"errors": catalog()}, args.json,
           lambda d: [print(f"{e['code']}  {e['summary']}\n         Hint: {e['hint']}") for e in d["errors"]])
@@ -338,7 +412,7 @@ def main(argv: list[str] | None = None) -> int:
     as_json = getattr(args, "json", False)
     handlers = {"run": cmd_run, "estimate": lambda a: cmd_run(a, estimate_only=True), "backends": cmd_backends,
                 "target": cmd_target, "status": cmd_status, "result": cmd_result, "jobs": cmd_jobs,
-                "errors": cmd_errors}
+                "errors": cmd_errors, "schedule": cmd_schedule}
     try:
         return handlers[args.cmd](args)
     except HardwareError as exc:
@@ -346,7 +420,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"error": exc.to_dict()}, indent=1, default=str))
         else:
             if exc.code == E_CONFIRM and "plan" in exc.details:
-                _human_plan(exc.details["plan"])
+                (_human_schedule if "totals" in exc.details["plan"] else _human_plan)(exc.details["plan"])
             print(f"error: {exc}", file=sys.stderr)
         return EXIT_CONFIRM if exc.code == E_CONFIRM else EXIT_ERR
     except KeyboardInterrupt:
