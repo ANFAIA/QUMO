@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 114 28" width="114" height="28" shape-rendering="crispEdges" role="img" aria-label="QUMO">
+  <!-- orange: AI. blue: Quantum. The mark and the pixel wordmark of qumostack.com, side by side as in the site header. -->
+  <style>
+    .quantum{fill:#3d3fd6}.ai{fill:#c2410c}
+    @media (prefers-color-scheme:dark){.quantum{fill:#9da0ff}.ai{fill:#ffa36b}}
+  </style>
+  <g transform="scale(1.2173913043478262) translate(-9 -11)">
+    <rect class="ai" x="17" y="13" width="8" height="1"/>
+    <rect class="ai" x="15" y="14" width="12" height="1"/>
+    <rect class="ai" x="14" y="15" width="14" height="1"/>
+    <rect class="ai" x="13" y="16" width="11" height="1"/>
+    <rect class="quantum" x="24" y="16" width="1" height="1"/>
+    <rect class="ai" x="25" y="16" width="1" height="1"/>
+    <rect class="quantum" x="26" y="16" width="1" height="1"/>
+    <rect class="ai" x="27" y="16" width="1" height="1"/>
+    <rect class="quantum" x="28" y="16" width="1" height="1"/>
+    <rect class="ai" x="12" y="17" width="13" height="1"/>
+    <rect class="quantum" x="25" y="17" width="1" height="1"/>
+    <rect class="ai" x="26" y="17" width="4" height="1"/>
+    <rect class="ai" x="12" y="18" width="6" height="1"/>
+    <rect class="quantum" x="18" y="18" width="1" height="1"/>
+    <rect class="ai" x="19" y="18" width="1" height="1"/>
+    <rect class="quantum" x="20" y="18" width="1" height="1"/>
+    <rect class="ai" x="21" y="18" width="1" height="1"/>
+    <rect class="quantum" x="22" y="18" width="1" height="1"/>
+    <rect class="ai" x="23" y="18" width="1" height="1"/>
+    <rect class="quantum" x="24" y="18" width="1" height="1"/>
+    <rect class="ai" x="25" y="18" width="1" height="1"/>
+    <rect class="quantum" x="26" y="18" width="1" height="1"/>
+    <rect class="ai" x="27" y="18" width="1" height="1"/>
+    <rect class="quantum" x="28" y="18" width="1" height="1"/>
+    <rect class="ai" x="29" y="18" width="1" height="1"/>
+    <rect class="ai" x="11" y="19" width="12" height="1"/>
+    <rect class="quantum" x="23" y="19" width="1" height="1"/>
+    <rect class="ai" x="24" y="19" width="1" height="1"/>
+    <rect class="quantum" x="25" y="19" width="1" height="1"/>
+    <rect class="ai" x="26" y="19" width="1" height="1"/>
+    <rect class="quantum" x="27" y="19" width="1" height="1"/>
+    <rect class="ai" x="28" y="19" width="1" height="1"/>
+    <rect class="quantum" x="29" y="19" width="1" height="1"/>
+    <rect class="ai" x="30" y="19" width="1" height="1"/>
+    <rect class="ai" x="11" y="20" width="5" height="1"/>
+    <rect class="quantum" x="16" y="20" width="1" height="1"/>
+    <rect class="ai" x="17" y="20" width="1" height="1"/>
+    <rect class="quantum" x="18" y="20" width="1" height="1"/>
+    <rect class="ai" x="19" y="20" width="1" height="1"/>
+    <rect class="quantum" x="20" y="20" width="1" height="1"/>
+    <rect class="ai" x="21" y="20" width="1" height="1"/>
+    <rect class="quantum" x="22" y="20" width="1" height="1"/>
+    <rect class="ai" x="23" y="20" width="1" height="1"/>
+    <rect class="quantum" x="24" y="20" width="3" height="1"/>
+    <rect class="ai" x="27" y="20" width="1" height="1"/>
+    <rect class="quantum" x="28" y="20" width="3" height="1"/>
+    <rect class="ai" x="11" y="21" width="8" height="1"/>
+    <rect class="quantum" x="19" y="21" width="1" height="1"/>
+    <rect class="ai" x="20" y="21" width="1" height="1"/>
+    <rect class="quantum" x="21" y="21" width="1" height="1"/>
+    <rect class="ai" x="22" y="21" width="1" height="1"/>
+    <rect class="quantum" x="23" y="21" width="1" height="1"/>
+    <rect class="ai" x="24" y="21" width="1" height="1"/>
+    <rect class="quantum" x="25" y="21" width="1" height="1"/>
+    <rect class="ai" x="26" y="21" width="1" height="1"/>
+    <rect class="quantum" x="27" y="21" width="1" height="1"/>
+    <rect class="ai" x="28" y="21" width="1" height="1"/>
+    <rect class="quantum" x="29" y="21" width="1" height="1"/>
+    <rect class="ai" x="30" y="21" width="1" height="1"/>
+    <rect class="ai" x="11" y="22" width="3" height="1"/>
+    <rect class="quantum" x="14" y="22" width="1" height="1"/>
+    <rect class="ai" x="15" y="22" width="1" height="1"/>
+    <rect class="quantum" x="16" y="22" width="1" height="1"/>
+    <rect class="ai" x="17" y="22" width="1" height="1"/>
+    <rect class="quantum" x="18" y="22" width="1" height="1"/>
+    <rect class="ai" x="19" y="22" width="1" height="1"/>
+    <rect class="quantum" x="20" y="22" width="1" height="1"/>
+    <rect class="ai" x="21" y="22" width="1" height="1"/>
+    <rect class="quantum" x="22" y="22" width="9" height="1"/>
+    <rect class="ai" x="11" y="23" width="8" height="1"/>
+    <rect class="quantum" x="19" y="23" width="1" height="1"/>
+    <rect class="ai" x="20" y="23" width="1" height="1"/>
+    <rect class="quantum" x="21" y="23" width="1" height="1"/>
+    <rect class="ai" x="22" y="23" width="1" height="1"/>
+    <rect class="quantum" x="23" y="23" width="1" height="1"/>
+    <rect class="ai" x="24" y="23" width="1" height="1"/>
+    <rect class="quantum" x="25" y="23" width="3" height="1"/>
+    <rect class="ai" x="28" y="23" width="1" height="1"/>
+    <rect class="quantum" x="29" y="23" width="1" height="1"/>
+    <rect class="ai" x="30" y="23" width="1" height="1"/>
+    <rect class="ai" x="11" y="24" width="3" height="1"/>
+    <rect class="quantum" x="14" y="24" width="1" height="1"/>
+    <rect class="ai" x="15" y="24" width="1" height="1"/>
+    <rect class="quantum" x="16" y="24" width="1" height="1"/>
+    <rect class="ai" x="17" y="24" width="1" height="1"/>
+    <rect class="quantum" x="18" y="24" width="13" height="1"/>
+    <rect class="ai" x="11" y="25" width="6" height="1"/>
+    <rect class="quantum" x="17" y="25" width="1" height="1"/>
+    <rect class="ai" x="18" y="25" width="1" height="1"/>
+    <rect class="quantum" x="19" y="25" width="1" height="1"/>
+    <rect class="ai" x="20" y="25" width="1" height="1"/>
+    <rect class="quantum" x="21" y="25" width="1" height="1"/>
+    <rect class="ai" x="22" y="25" width="1" height="1"/>
+    <rect class="quantum" x="23" y="25" width="7" height="1"/>
+    <rect class="ai" x="30" y="25" width="1" height="1"/>
+    <rect class="ai" x="11" y="26" width="3" height="1"/>
+    <rect class="quantum" x="14" y="26" width="1" height="1"/>
+    <rect class="ai" x="15" y="26" width="1" height="1"/>
+    <rect class="quantum" x="16" y="26" width="1" height="1"/>
+    <rect class="ai" x="17" y="26" width="1" height="1"/>
+    <rect class="quantum" x="18" y="26" width="13" height="1"/>
+    <rect class="ai" x="12" y="27" width="3" height="1"/>
+    <rect class="quantum" x="15" y="27" width="1" height="1"/>
+    <rect class="ai" x="16" y="27" width="1" height="1"/>
+    <rect class="quantum" x="17" y="27" width="1" height="1"/>
+    <rect class="ai" x="18" y="27" width="1" height="1"/>
+    <rect class="quantum" x="19" y="27" width="1" height="1"/>
+    <rect class="ai" x="20" y="27" width="1" height="1"/>
+    <rect class="quantum" x="21" y="27" width="9" height="1"/>
+    <rect class="ai" x="12" y="28" width="2" height="1"/>
+    <rect class="quantum" x="14" y="28" width="1" height="1"/>
+    <rect class="ai" x="15" y="28" width="1" height="1"/>
+    <rect class="quantum" x="16" y="28" width="14" height="1"/>
+    <rect class="ai" x="13" y="29" width="2" height="1"/>
+    <rect class="quantum" x="15" y="29" width="1" height="1"/>
+    <rect class="ai" x="16" y="29" width="1" height="1"/>
+    <rect class="quantum" x="17" y="29" width="1" height="1"/>
+    <rect class="ai" x="18" y="29" width="1" height="1"/>
+    <rect class="quantum" x="19" y="29" width="10" height="1"/>
+    <rect class="quantum" x="14" y="30" width="1" height="1"/>
+    <rect class="ai" x="15" y="30" width="1" height="1"/>
+    <rect class="quantum" x="16" y="30" width="1" height="1"/>
+    <rect class="ai" x="17" y="30" width="1" height="1"/>
+    <rect class="quantum" x="18" y="30" width="10" height="1"/>
+    <rect class="quantum" x="15" y="31" width="1" height="1"/>
+    <rect class="ai" x="16" y="31" width="1" height="1"/>
+    <rect class="quantum" x="17" y="31" width="1" height="1"/>
+    <rect class="ai" x="18" y="31" width="1" height="1"/>
+    <rect class="quantum" x="19" y="31" width="1" height="1"/>
+    <rect class="ai" x="20" y="31" width="1" height="1"/>
+    <rect class="quantum" x="21" y="31" width="6" height="1"/>
+    <rect class="quantum" x="17" y="32" width="8" height="1"/>
+  </g>
+  <g transform="translate(34 4) scale(2)">
+    <path class="quantum" d="M0 2h1v1h-1zM0 3h1v1h-1zM0 4h1v1h-1zM0 5h1v1h-1zM0 6h1v1h-1zM0 7h1v1h-1zM1 2h1v1h-1zM1 3h1v1h-1zM1 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM2 0h1v1h-1zM2 1h1v1h-1zM2 8h1v1h-1zM2 9h1v1h-1zM3 0h1v1h-1zM3 1h1v1h-1zM3 8h1v1h-1zM3 9h1v1h-1zM4 0h1v1h-1zM4 1h1v1h-1zM4 8h1v1h-1zM4 9h1v1h-1zM5 0h1v1h-1zM5 1h1v1h-1zM5 8h1v1h-1zM5 9h1v1h-1zM6 2h1v1h-1zM6 3h1v1h-1zM6 4h1v1h-1zM6 5h1v1h-1zM6 6h1v1h-1zM6 7h1v1h-1zM6 10h1v1h-1zM6 11h1v1h-1zM7 2h1v1h-1zM7 3h1v1h-1zM7 4h1v1h-1zM7 5h1v1h-1zM7 6h1v1h-1zM7 7h1v1h-1zM7 10h1v1h-1zM7 11h1v1h-1zM10 0h1v1h-1zM10 1h1v1h-1zM10 2h1v1h-1zM10 3h1v1h-1zM10 4h1v1h-1zM10 5h1v1h-1zM10 6h1v1h-1zM10 7h1v1h-1zM11 0h1v1h-1zM11 1h1v1h-1zM11 2h1v1h-1zM11 3h1v1h-1zM11 4h1v1h-1zM11 5h1v1h-1zM11 6h1v1h-1zM11 7h1v1h-1zM12 9h1v1h-1zM13 8h1v1h-1zM13 9h1v1h-1zM14 9h1v1h-1zM15 8h1v1h-1zM15 9h1v1h-1zM16 1h1v1h-1zM16 3h1v1h-1zM16 5h1v1h-1zM16 7h1v1h-1zM17 0h1v1h-1zM17 2h1v1h-1zM17 3h1v1h-1zM17 4h1v1h-1zM17 6h1v1h-1zM17 7h1v1h-1zM20 1h1v1h-1zM20 3h1v1h-1zM20 5h1v1h-1zM20 7h1v1h-1zM20 9h1v1h-1zM21 2h1v1h-1zM21 6h1v1h-1zM22 3h1v1h-1zM24 5h1v1h-1z"/>
+    <path class="ai" d="M12 8h1v1h-1zM14 8h1v1h-1zM16 0h1v1h-1zM16 2h1v1h-1zM16 4h1v1h-1zM16 6h1v1h-1zM17 1h1v1h-1zM17 5h1v1h-1zM20 0h1v1h-1zM20 2h1v1h-1zM20 4h1v1h-1zM20 6h1v1h-1zM20 8h1v1h-1zM21 0h1v1h-1zM21 1h1v1h-1zM21 3h1v1h-1zM21 4h1v1h-1zM21 5h1v1h-1zM21 7h1v1h-1zM21 8h1v1h-1zM21 9h1v1h-1zM22 2h1v1h-1zM23 2h1v1h-1zM23 3h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM25 5h1v1h-1zM26 2h1v1h-1zM26 3h1v1h-1zM27 2h1v1h-1zM27 3h1v1h-1zM28 0h1v1h-1zM28 1h1v1h-1zM28 2h1v1h-1zM28 3h1v1h-1zM28 4h1v1h-1zM28 5h1v1h-1zM28 6h1v1h-1zM28 7h1v1h-1zM28 8h1v1h-1zM28 9h1v1h-1zM29 0h1v1h-1zM29 1h1v1h-1zM29 2h1v1h-1zM29 3h1v1h-1zM29 4h1v1h-1zM29 5h1v1h-1zM29 6h1v1h-1zM29 7h1v1h-1zM29 8h1v1h-1zM29 9h1v1h-1zM32 2h1v1h-1zM32 3h1v1h-1zM32 4h1v1h-1zM32 5h1v1h-1zM32 6h1v1h-1zM32 7h1v1h-1zM33 2h1v1h-1zM33 3h1v1h-1zM33 4h1v1h-1zM33 5h1v1h-1zM33 6h1v1h-1zM33 7h1v1h-1zM34 0h1v1h-1zM34 1h1v1h-1zM34 8h1v1h-1zM34 9h1v1h-1zM35 0h1v1h-1zM35 1h1v1h-1zM35 8h1v1h-1zM35 9h1v1h-1zM36 0h1v1h-1zM36 1h1v1h-1zM36 8h1v1h-1zM36 9h1v1h-1zM37 0h1v1h-1zM37 1h1v1h-1zM37 8h1v1h-1zM37 9h1v1h-1zM38 2h1v1h-1zM38 3h1v1h-1zM38 4h1v1h-1zM38 5h1v1h-1zM38 6h1v1h-1zM38 7h1v1h-1zM39 2h1v1h-1zM39 3h1v1h-1zM39 4h1v1h-1zM39 5h1v1h-1zM39 6h1v1h-1zM39 7h1v1h-1z"/>
+  </g>
+</svg>
