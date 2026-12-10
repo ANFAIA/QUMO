@@ -1,0 +1,12 @@
+{
+  "format": "qumo.schedule.v1",
+  "devices": [
+    {"name": "ideal", "provider": "local", "backend": "qumo-sim:line:8/sc_cz"},
+    {"name": "noisy", "provider": "local", "backend": "qumo-sim:line:8/sc_cz+noise:superconducting"}
+  ],
+  "jobs": [
+    {"name": "bell", "circuit": "../../foundations/bell.qasm", "shots": 500, "device": "ideal"},
+    {"name": "ghz_ideal", "circuit": "../../foundations/ghz.qasm", "shots": 500, "device": "ideal", "deps": ["bell"]},
+    {"name": "ghz_noisy", "circuit": "../../foundations/ghz.qasm", "shots": 500, "device": "noisy", "deps": ["bell"]}
+  ]
+}

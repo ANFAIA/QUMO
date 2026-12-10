@@ -29,7 +29,7 @@ Browser zoom 125 to 150 %, light or dark with the theme button, one terminal wit
 |---|---|
 | Point at the header and the traffic panel; open `tools/list` | MCP is a standard way to give an AI tools. QUMO ships its own server. This is everything the AI knows about QUMO. |
 | Script **1 · GHZ** → *Generate* | Watch the red line. The AI used a gate that does not exist. QUMO answers with a code and a hint, not a crash. |
-| Wait for the green lines | It reads the hint, fixes the gate and runs. Errors are data a model can act on. |
+| Wait for the indigo lines | It reads the hint, fixes the gate and runs. Errors are data a model can act on. |
 | Show the circuit and the counts; open one `tools/call` | Three entangled qubits: only 000 and 111. Everything that crossed the protocol is on the right. |
 
 ## Act 2 · One circuit, any chip (4 min)
@@ -39,7 +39,7 @@ Browser zoom 125 to 150 %, light or dark with the theme button, one terminal wit
 | *Clear*, script **2 · Quantum adder** → *Generate* | 11 + 14 on 10 qubits. You can check the answer yourselves: 25, every time on the ideal simulator. |
 | Step 2: heavy-hex, *Transpile* | Real chips connect only neighbours and have their own gates. Follow the three stages: original, hardware native gates, optimized. Translation makes it much bigger; optimization wins part back. |
 | Change the chip to trapped ions, *Transpile* | Same circuit, another kind of machine: every pair is connected, so no SWAPs and far fewer gates. No vendor is a default in QUMO. |
-| Back to heavy-hex, method **Maximum search**, *Transpile* | It tries 19 compilations, heuristic and AI, and keeps the one with the fewest 2-qubit gates. Name any trade-off the page shows. The green line is an output check on the simulator. |
+| Back to heavy-hex, method **Maximum search**, *Transpile* | It tries 19 compilations, heuristic and AI, and keeps the one with the fewest 2-qubit gates. Name any trade-off the page shows. The indigo line is an output check on the simulator. |
 | Step 3: `fake_torino` → *Review plan* → *Run*; scroll to **Result explanation** | A plan first, then the run: the AI has no tool for this button. With noise, 25 is still the most common answer, but far from always. |
 
 ## Act 3 · Error correction (2 min)
@@ -58,6 +58,7 @@ Browser zoom 125 to 150 %, light or dark with the theme button, one terminal wit
 | If | Then |
 |---|---|
 | General audience | Replace act 2's first row with **Optional · Shor**: it factors 15. Say that half the shots give 3 × 5, then show the cost card. Keep the compile and run rows. |
+| Business audience | After act 2, **Optional · Portfolio**: two of Microsoft, Google, Amazon and Anthropic. Say first that the figures are made up and Anthropic is not traded. Point at the VQE line that stops at −8.10: the AI notices a local minimum and runs it again. Then the table: the best pair is not the two highest returns. |
 | Someone asks about AI in the compiler | **Optional · Teleportation**, heavy-hex, *Standard* then *AI hybrid*: here the AI passes cut the 2-qubit gates. On the adder they do not, and the page says so. The compiler keeps an AI proposal only when it is verified and cheaper. |
 | You want a live model | Switch to *My prompt*, press an example button or type, *Generate*. Say that this one is live. |
 | You want real hardware | Start with `--allow-hardware --max-cost 30`. *Remote service*, review the plan, type the backend name. Submit early: queues take minutes to hours. Or show the job you ran beforehand and say so. |
@@ -83,6 +84,7 @@ claude mcp add qumo -- /absolute/path/to/QUMO/build/qumo mcp
 - **That AI beat the heuristics** unless the page says its proposal was kept.
 - **Vendor rankings.** The offline targets are noise models, not today's machines.
 - **Real error correction.** Act 3 is a simulation with a simple noise model.
+- **Investment advice or market insight** (portfolio). The figures are illustrative, Anthropic shares are not publicly traded, and six choices need no quantum computer.
 - **A threat to encryption** (Shor). 15 is a teaching size and its multiplication circuit is built by hand. A published estimate for RSA-2048 is under a million noisy qubits running for under a week (Gidney, 2025, [arXiv:2505.15917](https://arxiv.org/abs/2505.15917)).
 
 ## Likely questions

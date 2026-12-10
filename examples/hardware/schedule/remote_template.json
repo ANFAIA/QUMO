@@ -1,0 +1,11 @@
+{
+  "format": "qumo.schedule.v1",
+  "devices": [
+    {"name": "sim", "provider": "local", "backend": "qumo-sim:line:3/sc_cz"},
+    {"name": "qpu", "provider": "PROVIDER", "backend": "BACKEND", "max_cost": 0}
+  ],
+  "jobs": [
+    {"name": "check", "circuit": "../../foundations/bell.qasm", "shots": 200, "device": "sim"},
+    {"name": "bell_qpu", "circuit": "../../foundations/bell.qasm", "shots": 100, "device": "qpu", "deps": ["check"]}
+  ]
+}
