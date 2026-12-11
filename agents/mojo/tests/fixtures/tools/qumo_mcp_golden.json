@@ -297,7 +297,7 @@
   },
   {
    "name": "qumo_convert",
-   "description": "Use when you need canonical OpenQASM 3 or circuit JSON from another form.\n\nConvert OpenQASM 2/3 (or circuit JSON) to canonical OpenQASM 3 (to='qasm3', round-trip exact, readable pi fractions), to portable OpenQASM 2 (to='qasm2': qelib1.inc plus exact gate definitions, loads in qiskit.qasm2 strict and legacy modes, pytket and Cirq; needs bound parameters, pass 'params' to bind) or to QUMO circuit JSON (to='json'). A program with runtime control flow goes to OpenQASM 3 or to program JSON (qumo.program.v1); OpenQASM 2 cannot hold it (QM-E585). 'params' binds 'input float' parameters of a circuit before converting.",
+   "description": "Use when you need canonical OpenQASM 3 or circuit JSON from another form.\n\nConvert OpenQASM 2/3 (or circuit JSON) to canonical OpenQASM 3 (to='qasm3', round-trip exact, readable pi fractions), to portable OpenQASM 2 (to='qasm2': qelib1.inc plus exact gate definitions, loads in qiskit.qasm2 strict and legacy modes, pytket and Cirq; needs bound parameters, pass 'params' to bind), to QUMO circuit JSON (to='json') or to QIR (to='qir': QIR 1.0 Base Profile as LLVM text; checked with pyqir and llvm-as and run on qir-runner and the QDK simulator, not tried on Azure Quantum targets; needs bound parameters, each qubit measured at most once and after its last gate, no reset after first use and no condition (QM-E590); noise channels and the global phase become comments; at most 2^20 lines of calls and comments (QM-E592), so 'qir' is below about 231 MB and the response holds it twice, in 'qir' and in the content text; returns 'qir', 'profile', 'qir_version', 'num_qubits', 'num_results'). A program with runtime control flow goes to OpenQASM 3 or to program JSON (qumo.program.v1); OpenQASM 2 and QIR cannot hold it (QM-E585). 'params' binds 'input float' parameters of a circuit before converting.",
    "parameters": {
     "type": "object",
     "properties": {
@@ -318,7 +318,8 @@
       "enum": [
        "qasm3",
        "qasm2",
-       "json"
+       "json",
+       "qir"
       ],
       "default": "qasm3"
      },
