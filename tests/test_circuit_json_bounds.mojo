@@ -9,7 +9,7 @@ test_conditions.mojo, and the cases at the end of this file).
 
 from std.testing import assert_equal, assert_true
 
-from qumo.ai.describe import circuit_from_json, circuit_to_json
+from qumo.ir.json import circuit_from_json, circuit_to_json
 from qumo.core.json import parse_json
 from qumo.ir.circuit import Circuit
 

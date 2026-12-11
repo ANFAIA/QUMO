@@ -9,7 +9,7 @@ from std.testing import assert_true, assert_equal
 from qumo.ir.circuit import Instruction
 from qumo.ir.gates import Op
 from qumo.core.json import parse_json, JsonValue
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.compiler.blockalg import (
     SubGraph, BlockKind, Perm, GF2Mat, SympTab, PauliNet, dense_equiv,
 )

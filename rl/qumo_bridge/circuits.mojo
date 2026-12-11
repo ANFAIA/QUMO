@@ -8,7 +8,7 @@ from std.collections import List
 from qrl.json import JsonValue
 from qumo.ir.circuit import Circuit
 from qumo.ir.qasm import load_qasm
-from qumo.compiler.target import Target
+from qumo.device.target import Target
 
 
 def circuit_from_json(cj: JsonValue) raises -> Circuit:

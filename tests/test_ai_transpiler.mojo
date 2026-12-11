@@ -18,8 +18,8 @@ from qumo.ir.gates import Op, op_arity, op_num_params
 from qumo.ir.param import Param
 from qumo.sim.runner import evolve
 from qumo.sim.statevector import StateVector
-from qumo.sim.rng import Rng
-from qumo.compiler.target import Target, parse_target
+from qumo.core.rng import Rng
+from qumo.device.target import Target, parse_target
 from qumo.compiler.pass_manager import (
     CompileResult, PassId, parse_pipeline, pipeline_to_string, describe_passes, pass_name,
     preset_pipeline, preset_pipeline_ai, transpile, transpile_ai, compile_spec,
