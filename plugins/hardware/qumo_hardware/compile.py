@@ -32,7 +32,7 @@ from .errors import E_COMPILE, E_QUMO_PY, HardwareError
 
 _QUMO: Any = None
 
-# Basis presets, same names and contents as qumo.compiler.target.parse_basis.
+# Basis presets, same names and contents as qumo.device.target.parse_basis.
 BASIS_PRESETS: dict[str, list[str]] = {
     "any": [],
     "generic": ["u", "cx"],

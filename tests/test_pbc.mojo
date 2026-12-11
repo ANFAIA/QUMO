@@ -5,10 +5,10 @@ from std.testing import assert_equal, assert_true
 from qumo.ir.circuit import Circuit
 from qumo.ir.gates import Op
 from qumo.sim.runner import evolve, sample
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.compiler.pbc import to_pbc
 from qumo.compiler.pass_manager import compile_spec, transpile
-from qumo.compiler.target import Target, parse_target
+from qumo.device.target import Target, parse_target
 
 
 def random_clifford_t(n: Int, gates: Int, seed: UInt64) -> Circuit:

@@ -6,6 +6,9 @@ QUMO is a research prototype. Its version string is `0.5.0` (`build/qumo version
 
 ## [Unreleased]
 
+### Removed
+
+- **The re-export modules of the old import paths**, kept "for one release" since 0.2.0: `qumo.sim.rng` (import `qumo.core.rng`), `qumo.compiler.target` (`qumo.device.target`), `qumo.qec.characterization` and `qumo.qec.mthree` (`qumo.noise.characterization`, `qumo.noise.mthree`), `qumo.exec.dispatch` (`qumo.gpu.dispatch` for `sample_auto` / `sample_on` / `choose_method`, `qumo.sim.dispatch` for the CPU part), `qumo.exec.emulate` (`qumo.noise.emulate`) and `qumo.exec.resources` (`qumo.compiler.resources`). Also the re-exports by name: the circuit and program JSON functions from `qumo.ai.describe` (import `qumo.ir.json`) and `basis_str` / `fmt_num` from `qumo.compiler.common` (`qumo.device.format`). **Code on an old path stops compiling; change the import line, nothing else moved.** Every import in the repository (tests, `rl/qumo_bridge`, `python/qumo_py.mojo`, benchmarks, examples) and the hints of QM-E471, QM-E624 and QM-E940 use the new paths. `tests/test_exec_compat.mojo`, which tested the re-exports, is gone with them.
 ### Added
 
 - `tests/test_rydberg.mojo`: the analog Rydberg program model (`qumo.ir.analog`) and its simulator (`qumo.sim.rydberg`) had no test, and their only user was an example under `examples/hardware/`, which `make examples` skips. The simulator is now checked against closed forms (resonant and detuned Rabi oscillation, a Ramsey sequence for the signs of phase and detuning, the sqrt(2) frequency of two blockaded atoms, independent far atoms) and against a dense propagator of the full Hamiltonian written in the test (three unequal atoms, time-dependent waveforms), plus the waveforms, limits, bit order and sampler. Five deliberate faults in the simulator (sign of the detuning, sign of the phase, r^4 for r^6, reversed bit order, first-order splitting) each make it fail.

@@ -12,7 +12,7 @@ from std.os import listdir
 from std.sys import argv
 
 from qumo.compiler.program_compile import compact_qubits, compile_program
-from qumo.compiler.target import parse_target
+from qumo.device.target import parse_target
 from qumo.ir.qasm import load_any
 from qumo.sim.program_runner import sample_program
 from qumo.sim.runner import bitstring

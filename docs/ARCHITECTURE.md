@@ -29,7 +29,7 @@ flowchart TD
 ## Package layering
 
 A package imports only from packages on lower rows. The right column is what each package imports
-today (`qumo/*/*.mojo`, `from qumo.X` lines; the re-export shims for old paths are not counted).
+today (`qumo/*/*.mojo`, `from qumo.X` lines).
 
 | Row | Package | Role | Imports |
 |---|---|---|---|
@@ -58,17 +58,14 @@ the precision-to-shots rule) is `qumo/sim/qwc.mojo`, which `exec.primitives` and
 `algorithms/mitigation.mojo` both call. One import goes sideways inside the stack and closes no cycle:
 `compiler` imports `sim` (for `program_compile` and `resynth`).
 
-Old import paths are kept for one release as one-line re-exports: `qumo.sim.rng` (now `qumo.core.rng`),
-`qumo.compiler.target` and the `basis_str` / `fmt_num` names of `qumo.compiler.common` (now `qumo.device`),
-`qumo.qec.characterization` and `qumo.qec.mthree` (now `qumo.noise`), and the circuit and program JSON
-functions of `qumo.ai.describe` (now `qumo.ir.json`), and `qwc_setting`, `qwc_group_stats`, `pop_parity` and
-`MAX_ESTIMATOR_SHOTS` of `qumo.exec.primitives` (now `qumo.sim.qwc`). `qumo.exec.tools` and `qumo.ft.tools` have no
-re-export: one inside `exec` or `ft` would import `ai` again. Import `qumo.ai.exec_tools` and
-`qumo.ai.ft_tools`.
+The modules that moved have no re-export at their old path: import `qumo.core.rng` (was `qumo.sim.rng`),
+`qumo.device.target` (was `qumo.compiler.target`), `qumo.device.format` for `basis_str` / `fmt_num`,
+`qumo.noise.characterization` and `qumo.noise.mthree` (were under `qumo.qec`), `qumo.ir.json` for the circuit
+and program JSON functions (were in `qumo.ai.describe`), `qumo.sim.qwc` for the QWC helpers, and
+`qumo.ai.exec_tools` / `qumo.ai.ft_tools` (were `qumo.exec.tools` / `qumo.ft.tools`).
 
 `exec` holds orchestration only (`primitives`, `orchestrator`). What else was there went to the package
-its imports put it in, and `qumo.exec.dispatch`, `qumo.exec.emulate` and `qumo.exec.resources` are
-re-exports for one release (none closes a cycle; they are not counted in the table):
+its imports put it in (the old `qumo.exec.dispatch`, `qumo.exec.emulate` and `qumo.exec.resources` paths are gone):
 
 | Was | Is | Why there |
 |---|---|---|
@@ -122,7 +119,7 @@ The IR is self-contained: `qumo/ir` imports nothing from the simulators, the com
   input, register, gate, gate parameter or loop variable (QM-E522).
 * **JSON**: `qumo/ir/json.mojo` writes and reads `qumo.circuit.v1` and `qumo.program.v1`
   (`circuit_to_json`, `circuit_from_json`, `program_to_json`, `program_from_json`);
-  `qumo.ai.describe` keeps only the agent-facing descriptions and re-exports these for one release.
+  `qumo.ai.describe` keeps only the agent-facing descriptions.
 * **Shared utilities**: `qumo/core` (JSON writer and parser, the seeded `Rng`, and the complex one-sided Jacobi SVD `qumo.core.svd`) imports nothing from QUMO and is
   used by every layer above the IR. `GateSet` and the multi-qubit rewrite rules (`expand_rule`)
   live in `qumo/ir/gateset.mojo`, so the simulator does not depend on the compiler.
@@ -166,7 +163,7 @@ The IR is self-contained: `qumo/ir` imports nothing from the simulators, the com
 
 ## 3. Compiler (`qumo/compiler`)
 
-* **`Target`** (defined in `qumo/device/target.mojo`, so the simulators, `noise` and `exec` can use it without importing the compiler; `qumo.compiler.target` re-exports it) is data: qubits, undirected edges, basis opcodes, per-gate
+* **`Target`** (defined in `qumo/device/target.mojo`, so the simulators, `noise` and `exec` can use it without importing the compiler) is data: qubits, undirected edges, basis opcodes, per-gate
   errors/durations, T1/T2. Presets are named by modality and topology (heavy-hex,
   grid, iSWAP grid, trapped ion, neutral atom, line, ring, torus, tree) and
   **none is a default**; `parse_target("grid:4x4/sc_cz")` gives one-line specs.
@@ -314,8 +311,10 @@ detector error model → swappable decoders → Sinter-style statistics.
 
 * **Tool registry**: every agent-facing operation is a tool (JSON Schema input,
   JSON output) available identically through MCP (`qumo mcp`), the CLI
-  (`qumo tool <name> '<json>'`) and tests. The tools over `exec`, `algorithms` and `ft` are
-  `qumo/ai/exec_tools.mojo`, `algorithm_tools.mojo` and `ft_tools.mojo`, added in `qumo/ai/registry.mojo`.
+  (`qumo tool <name> '<json>'`) and tests. The tools for compilation, emulation, QEC and VQE / QAOA
+  (`qumo/ai/exec_tools.mojo`; the name is historical, it uses nothing of `exec`), for the algorithms
+  (`algorithm_tools.mojo`) and for fault tolerance (`ft_tools.mojo`) are added in `qumo/ai/registry.mojo`.
+  The PUB primitives and the `Workflow` orchestrator of `exec` have no agent tool.
 * **Diagnostics**: every error is `QM-Exxx: message. Hint: …`; the registry
   turns them into structured `Diagnostic` JSON (`docs/ERRORS.md`).
 * **Self-description**: `qumo describe gates|errors|capabilities`, `llms.txt`.
@@ -332,3 +331,22 @@ detector error model → swappable decoders → Sinter-style statistics.
 | Randomness | explicit `seed` everywhere; identical inputs → identical outputs |
 | Neutrality | no vendor default; modality presets; benchmarks weigh all modalities; nothing under `qumo/` imports a vendor module (`make check-neutrality`) |
 | Mojo dialect | pinned in [MOJO_GUIDE.md](MOJO_GUIDE.md) |
+
+## 8. Decisions on record
+
+Things a review keeps finding. Each was looked at on 2026-12-10 and is recorded here with
+its status, so the next reader, human or agent, does not have to rediscover it. "Deliberate"
+means: do not open a change to remove it without the owner asking.
+
+| What a review sees | Status | Why, and what would change it |
+|---|---|---|
+| `rl/qrl` has its own `gates`, `json` and `rng` | Deliberate | The training package never imports `qumo` (`make check-independence`); parity tests in `rl/qumo_bridge/tests` keep the copies equal. Removing them means giving up that independence |
+| Two agent harnesses: `agents/qumo_agents` (Python) and `agents/mojo` | Deliberate, owner's call | Python is the single source of the agent definitions, Mojo runs them natively (`agents/mojo/DESIGN.md`). The security rules are specified once, in `agents/spec/guard_rules.json`, and tested in both. Only retiring one harness removes the duplication |
+| Native and Python clients per provider in `plugins/hardware/qumo_hardware` (`*_native.py` and `*.py`) | Deliberate | Native Mojo is the default; the vendor SDK stays as an explicit fallback (`--client python`) |
+| `python/qumo_py.mojo` exports the vendor clients (`qumo_hw`) next to the core bindings, in one extension | Open | Works, and `qumo/` itself imports no vendor code. A separate hardware extension would keep vendor code out of the core's build unit; it costs a second build target and a second load path in the plugin. Not started |
+| `agents/mojo/qumo_agent/net` is generated from `qumo/net` by text substitution (`tests/test_net_mirror.mojo`) | Kept; looked at and not changed | The copy exists to raise QA-E104 / QA-E105 instead of QM-E959 / QM-E951 (about 3000 generated lines, checked by the test). Two replacements were weighed. A build define that switches the codes in `qumo/net` must reach every command line that compiles agent code: the Makefile, `app/testing.mojo`, the toolsmith's build of generated tools and the fixture builds; one missed line gives a binary whose exit codes and retry rules silently disagree with its errors. Translating at the agent boundary means wrapping every raising function and method of seven modules. Neither is clearly safer than a mirror a test keeps exact. Revisit if Mojo gains a way to parameterise a package at import |
+| `qumo/ai/exec_tools.mojo` does not use `qumo.exec` | Known, name kept | The name is historical (it was `qumo/exec/tools.mojo`). It holds the compile, emulate, QEC and VQE / QAOA tools. Renaming it is churn without a behaviour gain |
+| `Workflow` and the PUB primitives of `qumo.exec` have no agent tool | Open | Python has `schedule(jobs, devices)` (plan only). Nobody has asked for an MCP tool yet |
+| `Workflow.run()` runs QPU jobs on the local emulator (`JobResult.emulated`) | Deliberate | The core holds no vendor client (`make check-neutrality`), so it cannot submit. Real submission belongs to the hardware plugin (`plugins/hardware`, [HARDWARE_PLUGINS.md](HARDWARE_PLUGINS.md)), which has the confirmation and cost-cap gates. No executor callback is planned in `Workflow.run()` |
+| Old import paths (`qumo.sim.rng`, `qumo.compiler.target`, `qumo.exec.dispatch`, ...) | Removed | The one-release re-exports are gone; the paragraph under [Package layering](#package-layering) lists where each module lives |
+| `qumo run` and `qumo emulate` draw a new seed, the libraries default to 1234 | Deliberate | The command line behaves like other simulators; scripts and tests stay reproducible. See [GETTING_STARTED.md](GETTING_STARTED.md#cli) |

@@ -984,7 +984,7 @@ def sample_gpu[dt: DType = GPU_DEFAULT_DTYPE](circuit: Circuit, shots: Int, seed
     if circuit.num_measurements == 0:
         raise Error("QM-E402: circuit has no measurements. Hint: call measure_all() or use evolve()/expectation().")
     if circuit.is_dynamic() or circuit.has_noise():
-        raise Error("QM-E471: the GPU sampler runs static circuits only (terminal measurements, no noise). Hint: use qumo.exec.dispatch.sample_auto, which falls back to CPU trajectories.")
+        raise Error("QM-E471: the GPU sampler runs static circuits only (terminal measurements, no noise). Hint: use qumo.gpu.dispatch.sample_auto, which falls back to CPU trajectories.")
     var rng = Rng(seed)
     var sv = GpuStateVector[dt](circuit.num_qubits, emulate)
     sv.evolve(circuit, params)

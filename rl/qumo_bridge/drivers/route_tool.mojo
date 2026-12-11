@@ -59,7 +59,7 @@ from qrl.json import parse_json, JsonValue
 from qumo.ir.circuit import Circuit, Instruction
 from qumo.ir.gates import Op
 from qumo.ir.qasm import load_qasm
-from qumo.compiler.target import Target
+from qumo.device.target import Target
 from qumo.compiler.routing import RouteOptions, route_circuit
 from qumo.compiler.basis import unroll_3q
 from qumo.compiler.ai_route import (
@@ -67,7 +67,7 @@ from qumo.compiler.ai_route import (
     episode_max_steps, reversed_ops, MODE_POLICY, MODE_HEURISTIC, MODE_SCORED, NUM_ACTIVE_SWAPS, OBS_SIZE,
     _random_layout, _complete,
 )
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from max.algorithm import parallelize
 from qrl.jobs import put_i16, put_f32, build_jobs, eval_sets, summarize
 from qumo_bridge.circuits import circuit_from_json, target_from_json

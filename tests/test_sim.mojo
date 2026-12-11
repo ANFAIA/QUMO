@@ -7,7 +7,7 @@ from qumo.sim.runner import (
     execute_plan, PLAN_CHUNK_OPS, KernelKind,
 )
 from qumo.sim.stabilizer import sample_stabilizer
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from std.testing import assert_equal, assert_true, assert_almost_equal
 from std.math import pi, sqrt
 
