@@ -172,7 +172,8 @@ def main():
         "record": "meta", "command": "bench/polypus/run_polypus.py " + " ".join(sys.argv[1:]),
         "date": time.strftime("%Y-%m-%d"), "commit": git("rev-parse", "--short", "HEAD"),
         "tree_dirty_outside_bench_polypus": bool([l for l in git("status", "--porcelain").splitlines()
-                                                  if "bench/polypus" not in l and "bench/results/polypus" not in l]),
+                                                  if "bench/polypus" not in l and "bench/results/polypus" not in l
+                                                  and l[3:] != ".claude/"]),  # local Claude Code config, not code
         "machine": platform.machine(), "os": platform.platform(), "cpus": os.cpu_count(),
         "cpu": subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True).stdout.strip(),
         "python": platform.python_version(), "polypus": version("polypus", "polypus-quantum"),

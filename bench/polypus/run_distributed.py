@@ -137,7 +137,8 @@ def main():
             "polypus_examples_commit": "04d658f", "precision": "fp64", "threads": "SDK default (all cores)",
             "quick": a.quick, **hostinfo.machine_meta(a.allow_stale),
             "tree_dirty_outside_bench_polypus": bool([l for l in git("status", "--porcelain").splitlines()
-                                                      if "bench/polypus" not in l and "bench/results/polypus" not in l])}
+                                                      if "bench/polypus" not in l and "bench/results/polypus" not in l
+                                                      and l[3:] != ".claude/"])}  # local Claude Code config, not code
     widths = [12, 16] if a.quick else [12, 16, 20, 24]
     qpus = [1, 16] if a.quick else [1, 4, 16, 64]
     seeds = [1] if a.quick else [1, 2, 3]
