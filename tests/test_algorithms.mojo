@@ -33,7 +33,7 @@ from qumo.algorithms.optimizers import (
 )
 from qumo.algorithms.variational import (
     vqe, vqe_with, qaoa_maxcut, parameter_sweep, landscape_2d, linspace, VQEObjective,
-    CVaRObjective, cvar_of_energies,
+    CVaRObjective, cvar_of_energies, _qaoa_starts, QAOADiagObjective, maxcut_cut_table,
 )
 
 
@@ -533,6 +533,111 @@ def test_vqe() raises:
     print("  vqe H2: adam/param-shift err=", r2.energy - exact, " nm err=", r3.energy - exact, " spsa err=", r4.energy - exact, " hea-2q err=", r5.energy - exact)
 
 
+def test_qaoa_restarts() raises:
+    """qaoa_maxcut runs its restarts side by side on small circuits. The result must be the one of a
+    serial loop over the same starts and seeds, to the last bit, and a restart must stop at the
+    rounding floor of the objective instead of spending its 200 iterations there."""
+    var g = Graph(8)
+    for a in range(8):
+        for b in range(a + 1, 8):
+            if (a * 5 + b * 3) % 4 != 0:
+                g.add_edge(a, b)
+    var p = 3
+    var r = qaoa_maxcut(g, p, seed=11)
+    var obj = QAOADiagObjective(g.num_nodes, p, maxcut_cut_table(g))
+    var starts = _qaoa_starts(p, 4, 11)
+    var best_f = 1e300
+    var best_x = List[Float64]()
+    var nfev = 0
+    for i in range(len(starts)):
+        var opt = minimize(obj, starts[i], "bfgs", 200, 1e-8, 0.05, 11 + UInt64(i))
+        nfev += opt.nfev
+        assert_true(opt.nit < 200, "restart " + String(i) + " stops before maxiter: " + opt.message)
+        if opt.fun < best_f:
+            best_f = opt.fun
+            best_x = opt.x.copy()
+    assert_equal(r.energy, best_f, "energy of the parallel restarts = serial loop")
+    assert_equal(r.nfev, nfev, "evaluations of the parallel restarts = serial loop")
+    for l in range(p):
+        assert_equal(r.gammas[l], best_x[l])
+        assert_equal(r.betas[l], best_x[p + l])
+    # the complete graph on 12 nodes at p = 1: every restart reaches the optimum of the 2-parameter landscape
+    var k = Graph(12)
+    for a in range(12):
+        for b in range(a + 1, 12):
+            k.add_edge(a, b)
+    var rk = qaoa_maxcut(k, 1, seed=1)
+    assert_almost_equal(rk.approx_ratio, 0.98520858, atol=1e-7)
+    assert_true(rk.nfev < 2000, "4 restarts of a 2-parameter problem: " + String(rk.nfev) + " evaluations")
+
+
+def _diag_against_circuit(g: Graph, p: Int, x: List[Float64], what: String) raises:
+    """QAOADiagObjective against two references that share no code with it: the gate-by-gate
+    ansatz with the Pauli-sum Hamiltonian (value and adjoint gradient), and central differences
+    of that circuit's energy."""
+    var ref_obj = VQEObjective(qaoa_maxcut_ansatz(g, p), maxcut(g))
+    var d = QAOADiagObjective(g.num_nodes, p, maxcut_cut_table(g))
+    var gr = List[Float64]()
+    var gd = List[Float64]()
+    var er = ref_obj.value_and_gradient(x, gr)
+    var ed = d.value_and_gradient(x, gd)
+    assert_almost_equal(ed, er, atol=1e-11, msg=what + ": energy")
+    assert_almost_equal(d.value(x), er, atol=1e-11, msg=what + ": value()")
+    assert_equal(len(gd), 2 * p)
+    var step = 1e-5
+    for k in range(2 * p):
+        assert_almost_equal(gd[k], gr[k], atol=1e-10, msg=what + ": gradient " + String(k))
+        var xp = x.copy()
+        var xm = x.copy()
+        xp[k] += step
+        xm[k] -= step
+        var fd = (ref_obj.value(xp) - ref_obj.value(xm)) / (2.0 * step)
+        assert_almost_equal(gd[k], fd, atol=1e-6, msg=what + ": central difference " + String(k))
+    assert_equal(d.nfev, 2)
+    assert_equal(d.ngrad, 1)
+
+
+def test_qaoa_diagonal_objective() raises:
+    """The diagonal-cost objective qaoa_maxcut trains on is the circuit's energy and gradient."""
+    var x3: List[Float64] = [0.37, -0.81, 1.9, 0.55, 2.4, -0.13]
+    var x1: List[Float64] = [0.4, 0.8]
+    var g = Graph(7)  # unweighted: cuts on the integer grid, shared cos/sin
+    for a in range(7):
+        for b in range(a + 1, 7):
+            if (a * 3 + b) % 3 != 0:
+                g.add_edge(a, b)
+    _diag_against_circuit(g, 3, x3, "unweighted p=3")
+    _diag_against_circuit(g, 1, x1, "unweighted p=1")
+    var w = Graph(5)  # real weights, one negative: phase computed per amplitude
+    w.add_edge(0, 1, 0.7)
+    w.add_edge(1, 2, 1.3)
+    w.add_edge(2, 3, -0.45)
+    w.add_edge(3, 4, 2.1)
+    w.add_edge(4, 0, 0.9)
+    w.add_edge(1, 3, 0.33)
+    _diag_against_circuit(w, 3, x3, "weighted p=3")
+    var iw = Graph(4)  # integer weights with a negative one: grid with a negative lowest cut
+    iw.add_edge(0, 1, 2.0)
+    iw.add_edge(1, 2, -3.0)
+    iw.add_edge(2, 3, 1.0)
+    iw.add_edge(0, 3, -1.0)
+    _diag_against_circuit(iw, 1, x1, "integer weights p=1")
+    var e = Graph(3)  # no edge: energy 0, zero gradient
+    _diag_against_circuit(e, 1, x1, "no edges")
+    # qaoa_maxcut: the default (diagonal objective) and a path through the circuit agree on the optimum
+    var rd = qaoa_maxcut(g, 2, seed=5)
+    var rc = qaoa_maxcut(g, 2, seed=5, grad_method=Grad.PARAM_SHIFT)
+    assert_almost_equal(rd.energy, rc.energy, atol=1e-7)
+    var bad = False
+    try:
+        var d = QAOADiagObjective(3, 1, x1)
+        _ = d.num_params()
+    except err:
+        bad = String(err).startswith("QM-E804")
+    assert_true(bad, "cut table of the wrong length is QM-E804")
+    print("ok qaoa diagonal objective")
+
+
 def test_qaoa() raises:
     var g = Graph.ring(6)
     var r = qaoa_maxcut(g, 2, shots=2000, seed=5)
@@ -732,5 +837,7 @@ def main() raises:
     test_vqe()
     test_cvar()
     test_qaoa()
+    test_qaoa_restarts()
+    test_qaoa_diagonal_objective()
     test_errors()
     print("test_algorithms OK")

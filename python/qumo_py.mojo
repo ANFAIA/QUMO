@@ -53,7 +53,7 @@ from qumo.core.json import JsonWriter
 from std.collections import Dict
 from qumo.ir.gates import Op, op_name, op_arity, op_is_unitary, op_from_name
 from qumo.ir.pauli import parse_pauli_sum, PauliSum
-from qumo.sim.runner import sample, evolve
+from qumo.sim.runner import sample, sample_split, evolve
 from qumo.ir.program import Program
 from qumo.ir.qasm import draw_program, parse_qasm, load_any_with_warnings, load_qasm, to_qasm
 from qumo.ir.qasm2 import to_qasm2
@@ -1241,6 +1241,25 @@ def py_sample(circ: PythonObject, shots: PythonObject, seed: PythonObject) raise
     return d
 
 
+def py_sample_split(circ: PythonObject, batches: PythonObject, seed: PythonObject,
+                    var **kwargs: PythonObject) raises -> PythonObject:
+    """Counts of each batch of shots -> list of dicts (one evolution for a static circuit)."""
+    var params = List[Float64]()
+    for kv in kwargs.items():
+        if kv.key == "params":
+            params = _floats(kv.value)
+        else:
+            raise Error("QM-E913: sample_split() got an unexpected keyword argument '" + kv.key + "'. Hint: the only keyword argument is params=[...].")
+    var sizes = List[Int]()
+    for b in batches:
+        sizes.append(_int_arg(b, "sample_split", "batches"))
+    var rs = sample_split(PyCircuit._get(circ)[].c, sizes, UInt64(_int_arg(seed, "sample_split", "seed")), params)
+    var out = Python.list()
+    for r in rs:
+        out.append(_counts_dict(r))
+    return out
+
+
 def py_sample_device(circ: PythonObject, shots: PythonObject, seed: PythonObject, device: PythonObject,
                      var **kwargs: PythonObject) raises -> PythonObject:
     """Sample on an explicit device -> (counts, method, note).
@@ -2287,6 +2306,7 @@ def PyInit_qumo_py() abi("C") -> PythonObject:
         m.def_function[py_compile_spec_full]("compile_spec_full", docstring="compile_spec_full(circuit, num_qubits, edges, basis, spec, seed) -> (circuit, initial_layout, final_layout, report_json)")
         m.def_function[py_transpile_ai_report]("transpile_ai_report", docstring="transpile_ai_report(circuit, num_qubits, edges, basis, level, seed) -> (circuit, initial_layout, final_layout, report_json)")
         m.def_function[py_sample]("sample", docstring="sample(circuit, shots, seed) -> dict\n\nCounts {bitstring: count} from the CPU state-vector simulator (static sampling, or per-shot trajectories for dynamic and noisy circuits). Bit c of the register is character -1-c of the key. Limit 32 qubits (QM-E404): sample_device(circuit, shots, seed, 'auto') picks the stabilizer or Pauli-frame simulator for Clifford circuits of any width.\nErrors: QM-E402 no measurements, QM-E101 unbound parameters, QM-E911 when shots or seed is not an int.\n\n    c = qumo_py.load_qasm('OPENQASM 3.0; qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;')\n    qumo_py.sample(c, 1024, 1234)   # {'00': 520, '11': 504}")
+        m.def_function[py_sample_split]("sample_split", docstring="sample_split(circuit, batches, seed, params=[]) -> list\n\nCounts of each batch of shots, one dict per batch: batch i is sample(circuit, batches[i], seed + i). A static noiseless circuit is evolved once and every batch samples that state; a dynamic or noisy one runs its batches as trajectories. A batch may be 0 (empty dict).\nErrors: QM-E913 for no batch or a negative one, QM-E911 when a batch or the seed is not an int, and those of sample.\n\n    qumo_py.sample_split(c, [512, 512], 7)   # [{'00': 262, '11': 250}, {'00': 249, '11': 263}]")
         m.def_function[py_expectation]("expectation", docstring="expectation(circuit, observable, params=[]) -> float\n\n<psi|H|psi> from the state vector. Noise channels and measurements are skipped: use density_expectation for a noisy circuit. observable: a Pauli-sum str ('0.5 * Z0 Z1 - X0' or 'ZZI + 0.5*XIX') or a list of (label, coeff) pairs; a dense label reads left to right from the highest qubit. params: values of the symbolic parameters.")
         m.def_function[py_sample_device]("sample_device", docstring="sample_device(circuit, shots, seed, device, precision='auto', params=[], counts=None) -> (counts, method, note)\n\nSample on a device. device: 'auto' (state vector, stabilizer or Pauli frames, GPU when built with -D QUMO_GPU and worth it) | 'cpu' | 'gpu' (falls back to the CPU and says why in `note`). precision: 'auto' | 'fp32' | 'fp64' for GPU state vectors. params: values of the symbolic parameters. counts: a dict (or dict subclass) to fill and return.\nErrors: QM-E940 unknown device, QM-E941 unknown precision, QM-E472 fp64 on an Apple GPU, QM-E911 when shots or seed is not an int.")
         m.def_function[py_gpu_info]("gpu_info", docstring="gpu_info() -> dict\n\ncompiled, available, name, api, vendor, precision, precisions, precision_note, ...")

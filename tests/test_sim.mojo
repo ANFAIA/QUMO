@@ -2,7 +2,10 @@ from qumo.ir.circuit import Circuit
 from qumo.ir.gates import Op, matrix_1q
 from qumo.ir.pauli import parse_pauli_sum, PauliSum
 from qumo.sim.statevector import StateVector
-from qumo.sim.runner import evolve, sample, expectation, terminal_measure_map
+from qumo.sim.runner import (
+    evolve, sample, sample_split, expectation, terminal_measure_map, SampleResult, bitstring, apply_instruction, build_plan,
+    execute_plan, PLAN_CHUNK_OPS, KernelKind,
+)
 from qumo.sim.stabilizer import sample_stabilizer
 from qumo.sim.rng import Rng
 from std.testing import assert_equal, assert_true, assert_almost_equal
@@ -177,6 +180,257 @@ def test_evolve_refuses_non_unitary() raises:
     assert_almost_equal(expectation(other, parse_pauli_sum("Z1")), -1.0)
 
 
+def _same_counts(a: SampleResult, b: SampleResult, what: String) raises:
+    assert_equal(a.shots, b.shots, what + ": shots")
+    assert_equal(a.method, b.method, what + ": method")
+    assert_equal(len(a.counts), len(b.counts), what + ": number of outcomes")
+    for kv in a.counts.items():
+        assert_equal(b.counts.get(kv.key, -1), kv.value, what + ": count of " + kv.key)
+
+
+def _split_refuses(batches: List[Int]) -> Bool:
+    """sample_split must refuse `batches` with QM-E913 and a hint."""
+    var c = Circuit(1)
+    c.h(0)
+    c.measure(0, 0)
+    try:
+        _ = sample_split(c, batches, 5)
+    except e:
+        var msg = String(e)
+        return msg.startswith("QM-E913") and msg.find("Hint:") >= 0
+    return False
+
+
+def test_record_all_matches_record() raises:
+    """SampleResult.record_all and record_count give what one record() per shot gives: same
+    counts, same key order, same memory."""
+    var cregs: List[Int] = [5, 0, 5, 7, 0, 5, 2, 7, 5, 1 << 40]
+    var one = SampleResult(41, len(cregs), "t")
+    for c in cregs:
+        one.record(c)
+    var all = SampleResult(41, len(cregs), "t")
+    all.record_all(cregs)
+    assert_equal(len(all.memory), len(one.memory))
+    for i in range(len(cregs)):
+        assert_equal(all.memory[i], one.memory[i])
+    var ka = List[String]()
+    for k in all.counts.keys():
+        ka.append(k)
+    var ko = List[String]()
+    for k in one.counts.keys():
+        ko.append(k)
+    assert_equal(len(ka), len(ko))
+    for i in range(len(ko)):
+        assert_equal(ka[i], ko[i])
+        assert_equal(all.counts.get(ka[i], 0), one.counts.get(ko[i], -1))
+    all.record_all(cregs)  # accumulates over calls
+    all.record_count(5, 3)
+    all.record_count(9, 0)
+    assert_equal(all.counts.get(bitstring(5, 41), 0), 11)
+    assert_equal(all.counts.get(bitstring(9, 41), 0), 0)
+    assert_equal(len(all.memory), 23)
+    print("ok record_all matches record")
+
+
+def test_sample_split() raises:
+    """Batch i of sample_split is sample(circuit, batches[i], seed + i), for a static circuit (one
+    evolution shared by the batches) and for a dynamic one (trajectories)."""
+    var c = Circuit(5)
+    for q in range(5):
+        c.ry(0.3 + 0.4 * Float64(q), q)
+    for q in range(4):
+        c.cx(q, q + 1)
+    for q in range(5):
+        c.rx(0.7 - 0.1 * Float64(q), q)
+    c.measure_all()
+    var batches: List[Int] = [300, 0, 200, 524]
+    var parts = sample_split(c, batches, 11)
+    assert_equal(len(parts), 4)
+    var total = 0
+    for i in range(4):
+        _same_counts(parts[i], sample(c, batches[i], 11 + UInt64(i)), "static batch " + String(i))
+        for kv in parts[i].counts.items():
+            total += kv.value
+    assert_equal(total, 1024, "shots are conserved")
+    assert_equal(len(parts[1].counts), 0, "a zero-shot batch is empty")
+    # parametric circuit
+    var pc = Circuit(2)
+    pc.ry(pc.parameter("t"), 0)
+    pc.cx(0, 1)
+    pc.measure_all()
+    var pv: List[Float64] = [1.1]
+    var pb: List[Int] = [100, 150]
+    var pp = sample_split(pc, pb, 3, pv)
+    for i in range(2):
+        _same_counts(pp[i], sample(pc, pb[i], 3 + UInt64(i), pv), "parametric batch " + String(i))
+    # dynamic circuit: measurement, then a conditioned gate
+    var d = Circuit(2)
+    d.h(0)
+    d.measure(0, 0)
+    d.x(1)
+    d.c_if(0, 1)
+    d.measure(1, 1)
+    var db: List[Int] = [40, 60]
+    var dp = sample_split(d, db, 9)
+    for i in range(2):
+        _same_counts(dp[i], sample(d, db[i], 9 + UInt64(i)), "dynamic batch " + String(i))
+        assert_equal(dp[i].method, "statevector:trajectories")
+    assert_true(_split_refuses(List[Int]()), "no batch: QM-E913")
+    var neg: List[Int] = [10, -1]
+    assert_true(_split_refuses(neg), "negative batch: QM-E913")
+
+
+def _long_circuit(n: Int, ops: Int) -> Circuit:
+    """`ops` gates: runs of 1q rotations that straddle the plan chunks, CX, CZ, RZZ and a dense 2q gate."""
+    var c = Circuit(n)
+    var i = 0
+    while len(c.ops) < ops:
+        var q = i % n
+        var r = (i * 7 + 3) % n
+        c.ry(0.11 + 0.001 * Float64(i % 97), q)
+        c.rz(0.07 * Float64((i % 13) + 1), r)
+        if i % 3 == 0 and q != r:
+            c.cx(q, r)
+        elif i % 3 == 1 and q != r:
+            c.rzz(0.05 * Float64((i % 5) + 1), q, r)
+        elif q != r:
+            c.cz(q, r)
+        if i % 11 == 0:
+            c.h((q + 1) % n)
+        i += 1
+    return c^
+
+
+def test_long_circuit_is_planned_in_chunks() raises:
+    """A circuit longer than PLAN_CHUNK_OPS runs through evolve() in several plans. It must give the
+    state of one whole plan (same ops, same order: equal amplitudes) and of gate-by-gate application
+    without any plan (an independent path)."""
+    var n = 6
+    var c = _long_circuit(n, 2 * PLAN_CHUNK_OPS + 1234)
+    assert_true(len(c.ops) > 2 * PLAN_CHUNK_OPS, "the circuit spans three chunks")
+    var sv = evolve(c)
+    var whole = StateVector(n)
+    var plan = build_plan(c, List[Float64]())
+    execute_plan(whole, plan)
+    var gates = StateVector(n)
+    for g in c.ops:
+        apply_instruction(gates, g, List[Float64]())
+    for i in range(sv.size()):
+        assert_equal(sv.re[i], whole.re[i], "chunked plan = whole plan, re " + String(i))
+        assert_equal(sv.im[i], whole.im[i], "chunked plan = whole plan, im " + String(i))
+    assert_almost_equal(gates.fidelity(sv), 1.0, atol=1e-9)
+    assert_almost_equal(sv.norm_sq(), 1.0, atol=1e-9)
+
+
+def _mixed_circuit(n: Int, layers: Int, seed: UInt64) -> Circuit:
+    """Every 2q kernel kind in both operand orders, 1q gates before, between and after, a 3q gate."""
+    var rng = Rng(seed)
+    var c = Circuit(n)
+    for _ in range(layers):
+        for q in range(n):
+            var w = rng.below(4)
+            if w == 0:
+                c.u(3.0 * rng.uniform(), 3.0 * rng.uniform(), 3.0 * rng.uniform(), q)
+            elif w == 1:
+                c.rz(3.0 * rng.uniform(), q)
+            elif w == 2:
+                c.h(q)
+        for _ in range(n):
+            var a = rng.below(n)
+            var b = rng.below(n)
+            if a == b:
+                continue
+            var kind = rng.below(10)
+            var t = 3.0 * rng.uniform()
+            if kind == 0:
+                c.cx(a, b)
+            elif kind == 1:
+                c.cz(a, b)
+            elif kind == 2:
+                c.cp(t, a, b)
+            elif kind == 3:
+                c.rzz(t, a, b)
+            elif kind == 4:
+                c.swap(a, b)
+            elif kind == 5:
+                c.cry(t, a, b)
+            elif kind == 6:
+                c.crz(t, a, b)
+            elif kind == 7:
+                c.ecr(a, b)
+            elif kind == 8:
+                c.cx(a, b)
+                c.rz(t, b)
+                c.cx(a, b)
+            else:
+                var d = rng.below(n)
+                if d != a and d != b:
+                    c.ccx(a, b, d)
+            if rng.below(3) == 0:
+                c.ry(t, a)
+    return c^
+
+
+def test_two_qubit_fusion() raises:
+    """A fused plan (build_plan with fuse2q) holds dense 4x4 ops for gates on a pair of wires. Its state must be the one of
+    gate-by-gate application (no plan at all), on every wire position: the SIMD lane bits 0..2, the
+    wires above them, and the cache-blocked executor from 19 qubits."""
+    var widths: List[Int] = [2, 3, 5, 9, 12]
+    for n in widths:
+        for seed in range(4):
+            var c = _mixed_circuit(n, 6, UInt64(100 * n + seed))
+            var sv = StateVector(n)
+            var fused = build_plan(c, List[Float64](), True)
+            execute_plan(sv, fused)
+            var gates = StateVector(n)
+            for g in c.ops:
+                apply_instruction(gates, g, List[Float64]())
+            assert_almost_equal(gates.fidelity(sv), 1.0, atol=1e-10, msg="fused plan = gate by gate, n=" + String(n) + " seed=" + String(seed))
+            assert_almost_equal(sv.norm_sq(), 1.0, atol=1e-10)
+            # the amplitudes, not only the overlap: a fused op must not lose a global phase
+            for i in range(sv.size()):
+                assert_almost_equal(sv.re[i], gates.re[i], atol=1e-10)
+                assert_almost_equal(sv.im[i], gates.im[i], atol=1e-10)
+    var big = _mixed_circuit(19, 3, 7)
+    var bs = StateVector(19)
+    var bplan = build_plan(big, List[Float64](), True)
+    execute_plan(bs, bplan)
+    var bg = StateVector(19)
+    for g in big.ops:
+        apply_instruction(bg, g, List[Float64]())
+    assert_almost_equal(bg.fidelity(bs), 1.0, atol=1e-10, msg="fused plan on the cache-blocked executor")
+    # what is fused: u3 u3 cx and cx rz cx on wires above the lane bits become one dense op each; the
+    # same cx rz cx on wires 0 and 1 does not; a CP after an H stays diagonal
+    var f = Circuit(8)
+    f.u(0.1, 0.2, 0.3, 4)
+    f.u(0.4, 0.5, 0.6, 6)
+    f.cx(4, 6)
+    f.cx(3, 7)
+    f.rz(0.7, 7)
+    f.cx(3, 7)
+    f.cx(0, 1)
+    f.rz(0.7, 1)
+    f.cx(0, 1)
+    f.h(5)
+    f.cp(0.3, 2, 5)
+    var plan = build_plan(f, List[Float64](), True)
+    var dense = 0
+    var cx = 0
+    var cphase = 0
+    for op in plan:
+        if op.kind == KernelKind.TWO:
+            dense += 1
+        elif op.kind == KernelKind.CX:
+            cx += 1
+        elif op.kind == KernelKind.CPHASE:
+            cphase += 1
+    assert_equal(dense, 2, "the two components on wires above the lane bits are fused")
+    assert_equal(cx, 2, "cx rz cx on wires 0 and 1 (SIMD lane bits) is left as it is")
+    assert_equal(cphase, 1, "the CP stays diagonal")
+    assert_equal(len(plan), 7, "11 gates in 7 kernel ops (2 dense, CX RZ CX, H, CP)")
+    assert_equal(len(build_plan(f, List[Float64]())), 11, "the default plan, which evolve and the GPU path take, is not fused")
+
+
 def main() raises:
     # Bell state
     var c = Circuit(2)
@@ -257,4 +511,8 @@ def main() raises:
     assert_equal(sample(nz, 10).counts.get("1", 0), 10)
     test_repeated_clbit_last_write_wins()
     test_evolve_refuses_non_unitary()
+    test_record_all_matches_record()
+    test_sample_split()
+    test_long_circuit_is_planned_in_chunks()
+    test_two_qubit_fusion()
     print("test_sim OK")

@@ -30,11 +30,13 @@ ideal value on purpose, `circuit.without_noise()` returns a copy with the channe
 | Layer | Where | What |
 |---|---|---|
 | Kernels | `qumo.sim.statevector` (`k1_range`, `kcx_range`, `kswap_range`, ...) | One gate on an index range of any amplitude array. Pair/quad index enumeration with `insert_zero`, `W = 8` SIMD lanes; gates on qubits 0..2 use in-vector lane shuffles / masks (qsim's low-qubit kernels). |
-| Drivers | `StateVector.apply_1q`, `apply_cx`, `apply_swap`, ... | One parallel pass (`run_chunks`) per gate over the whole state. Public, stable. |
+| Drivers | `StateVector.apply_1q`, `apply_cx`, `apply_swap`, ... | One pass (`run_chunks`) per gate over the whole state: on one thread below `PAR_MIN_QUBITS` = 17 qubits, split over the cores from there (handing a sweep to the thread pool costs more than the sweep on a small state; measured in the comment at the constant). Public, stable. |
 | Bit swaps | `StateVector.apply_swap_layer(qa, qb)` | Exchanges several pairs of amplitude-index bits in one in-place pass. |
 | Plan | `runner.build_plan` -> `List[KOp]` | Unitary part of a circuit; runs of 1-qubit gates are fused per wire into one 2x2 matrix. Also executed by the GPU backend. |
-| Executor | `runner.execute_plan` | n < 19: one parallel pass per op. n >= 19: `execute_plan_reordered` (below). |
+| Executor | `runner.execute_plan` | n < 19: one pass per op (parallel from 17 qubits). n >= 19: `execute_plan_reordered` (below). |
 | Entry points | `evolve`, `evolve_into`, `sample`, `expectation` | Static circuits evolve once and sample all shots; dynamic or noisy circuits run per-shot trajectories (gate by gate, `apply_instruction`). |
+| Long circuits | `PlanBuilder`, `PLAN_CHUNK_OPS` | `evolve_into` plans and runs 65,536 instructions at a time, so the plan (640 bytes per kernel op) stays under 42 MB whatever the gate count; runs of 1q gates still fuse across the cut. `build_plan` returns the whole plan, as the GPU path needs. |
+| Shots in batches | `sample_split(circuit, shot_batches, seed)` | One `SampleResult` per batch, as when a job is spread over several devices. A static circuit is evolved once and one sweep of the amplitudes serves every batch; batch i equals `sample(circuit, shot_batches[i], seed + i)` count for count. Dynamic or noisy circuits run each batch as trajectories. Example: `examples/simulation/split_shots_over_qpus.mojo`. |
 
 ### 1.1 Classical bits written more than once
 

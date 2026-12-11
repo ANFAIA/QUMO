@@ -22,7 +22,7 @@ from qumo.ir.kraus import KrausChannel
 from qumo.ir.pauli import PauliSum
 from qumo.sim.statevector import (
     StateVector, FPtr, LOGW, k1_range, kdiag_range, kx_range, kc1_range, kcx_range,
-    kcphase_range, krzz_range, kswap_range, k2_range, kscale_range,
+    kcphase_range, krzz_range, kswap_range, k2_range, kscale_range, PAR_MIN_QUBITS,
 )
 from qumo.core.rng import Rng
 from qumo.ir.pauli_noise import draw_pauli_noise, draw_pauli_channel_2, correlated_error_fires
@@ -47,6 +47,35 @@ struct SampleResult(Copyable, Writable):
         self.memory.append(creg)
         var key = bitstring(creg, self.num_clbits)
         self.counts[key] = self.counts.get(key, 0) + 1
+
+    def record_count(mut self, creg: Int, n: Int):
+        """`n` shots with the same register: `record(creg)` n times, the key built once."""
+        if n <= 0:
+            return
+        for _ in range(n):
+            self.memory.append(creg)
+        var key = bitstring(creg, self.num_clbits)
+        self.counts[key] = self.counts.get(key, 0) + n
+
+    def record_all(mut self, cregs: List[Int]):
+        """`record` of every register in `cregs`, in order. Same counts, same key order and same
+        `memory` as that loop; the bitstring of each distinct register is built once, not per shot."""
+        var seen = Dict[Int, Int]()  # register -> position in `order`
+        var order = List[Int]()
+        var tally = List[Int]()
+        self.memory.reserve(len(self.memory) + len(cregs))
+        for c in cregs:
+            self.memory.append(c)
+            var at = seen.get(c, -1)
+            if at < 0:
+                seen[c] = len(order)
+                order.append(c)
+                tally.append(1)
+            else:
+                tally[at] += 1
+        for j in range(len(order)):
+            var key = bitstring(order[j], self.num_clbits)
+            self.counts[key] = self.counts.get(key, 0) + tally[j]
 
     def probability(self, key: String) -> Float64:
         return Float64(self.counts.get(key, 0)) / Float64(max(self.shots, 1))
@@ -253,43 +282,215 @@ def _to_kop(g: Instruction, params: List[Float64]) -> KOp:
     return KOp.make(KernelKind.OTHER, max(g.q0, max(g.q1, g.q2)), -1, g)
 
 
-def build_plan(circuit: Circuit, params: List[Float64]) raises -> List[KOp]:
-    """Unitary part of `circuit` as kernel ops, runs of 1q gates fused per wire."""
-    var plan = List[KOp]()
-    var n = circuit.num_qubits
-    var pending = List[M2](length=n, fill=M2.identity())
-    var has = List[Bool](length=n, fill=False)
-    var dummy = Instruction.make(Op.U, 0)
+def _swap_m4(m: M4) -> M4:
+    """The same 2q unitary with its two qubits exchanged (index bit 0 <-> bit 1)."""
+    var out = M4()
+    for r in range(4):
+        for c in range(4):
+            var pr = ((r & 1) << 1) | (r >> 1)
+            var pc = ((c & 1) << 1) | (c >> 1)
+            out.set(r, c, m.re[pr * 4 + pc], m.im[pr * 4 + pc])
+    return out^
+
+
+def _is_diagonal_2q(g: Instruction, params: List[Float64]) -> Bool:
+    var k = g.kind
+    if k == Op.CZ or k == Op.CP or k == Op.RZZ:
+        return True
+    if op_is_controlled_1q(k):
+        return matrix_1q(op_base_1q(k), g.p0.resolve(params)).is_diagonal()
+    return False
+
+
+struct _Component(Movable):
+    """Gates on one pair of wires that may become one dense 4x4 (PlanBuilder, fuse2q)."""
+    var a: Int  # matrix index = b(a) + 2 b(b)
+    var b: Int
+    var acc: M4
+    var ops: List[KOp]  # the same gates as kernel ops, 1q runs fused per wire: emitted when fusing does not pay
+    var pa: M2
+    var pb: M2
+    var has_a: Bool
+    var has_b: Bool
+    var inst: Instruction
+
+    def __init__(out self, g: Instruction):
+        self.a = g.q0
+        self.b = g.q1
+        self.acc = M4.identity()
+        self.ops = List[KOp]()
+        self.pa = M2.identity()
+        self.pb = M2.identity()
+        self.has_a = False
+        self.has_b = False
+        self.inst = g
+
+    def add_1q(mut self, m: M2, q: Int):
+        self.acc = M4.from_1q(m, q == self.b) @ self.acc
+        if q == self.a:
+            self.pa = (m @ self.pa) if self.has_a else m
+            self.has_a = True
+        else:
+            self.pb = (m @ self.pb) if self.has_b else m
+            self.has_b = True
+
+    def settle_1q(mut self, dummy: Instruction):
+        if self.has_a:
+            var op = KOp.make(KernelKind.ONE, self.a, -1, dummy)
+            op.m = self.pa
+            self.ops.append(op)
+            self.has_a = False
+        if self.has_b:
+            var op = KOp.make(KernelKind.ONE, self.b, -1, dummy)
+            op.m = self.pb
+            self.ops.append(op)
+            self.has_b = False
+
+    def add_2q(mut self, g: Instruction, params: List[Float64], dummy: Instruction):
+        var m = matrix_2q(g.kind, g.p0.resolve(params))
+        self.acc = (m if g.q0 == self.a else _swap_m4(m)) @ self.acc
+        self.settle_1q(dummy)
+        self.ops.append(_to_kop(g, params))
+
+
+comptime FUSE_MIN_OPS_HIGH = 2  # kernel ops a pair of wires above the SIMD lane bits must hold to become one dense 4x4
+
+
+struct PlanBuilder(Movable):
+    """Turns instructions into kernel ops, fusing runs of 1q gates per wire.
+
+    `add` appends to `plan` what an instruction settles; a 1q gate is only folded into the pending
+    matrix of its wire, and reaches the plan when a later gate on that wire, or `finish`, flushes it.
+    A pending matrix commutes with every op emitted after it (none of them touches its wire), so a
+    caller may execute the plan it has so far, clear it and go on: `evolve_into` does, to keep the
+    plan of a long circuit bounded.
+
+    With `fuse2q` a non-diagonal 2q gate opens a component on its pair of wires: the 1q matrices
+    pending on them, the gate, and every later gate on those two wires only are multiplied into one
+    4x4. The component closes when another gate touches one of its wires (or at `finish`) and is
+    emitted as ONE dense op when that replaces at least FUSE_MIN_OPS_HIGH kernel ops and both wires
+    are above the SIMD lane bits, where the dense kernel is vectorized (about 1.2 passes of a 1q
+    kernel, against 2.2 below them); otherwise as the ops it holds, unchanged. So u3 u3 cx, or
+    cx rz cx, is one pass over the state instead of three. Diagonal 2q gates (CZ, CP,
+    RZZ, a controlled phase) never open a component: alone they are cheap and may keep their
+    control on a global bit of the cache-blocked executor.
+    """
+    var pending: List[M2]
+    var has: List[Bool]
+    var dummy: Instruction
+    var fuse2q: Bool
+    var comp_of: List[Int]  # wire -> index into comps, or -1
+    var comps: List[_Component]
+    var free: List[Int]
+
+    def __init__(out self, n: Int, fuse2q: Bool = False):
+        self.pending = List[M2](length=n, fill=M2.identity())
+        self.has = List[Bool](length=n, fill=False)
+        self.dummy = Instruction.make(Op.U, 0)
+        self.fuse2q = fuse2q
+        self.comp_of = List[Int](length=n, fill=-1)
+        self.comps = List[_Component]()
+        self.free = List[Int]()
 
     @always_inline
-    def flush(q: Int, mut plan: List[KOp], mut has: List[Bool], pending: List[M2]) {imm dummy}:
-        if has[q]:
-            var op = KOp.make(KernelKind.ONE, q, -1, dummy)
-            op.m = pending[q]
+    def _flush(mut self, q: Int, mut plan: List[KOp]):
+        if self.has[q]:
+            var op = KOp.make(KernelKind.ONE, q, -1, self.dummy)
+            op.m = self.pending[q]
             plan.append(op)
-            has[q] = False
+            self.has[q] = False
 
-    for g in circuit.ops:
+    def _close(mut self, q: Int, mut plan: List[KOp]):
+        """Emit the component on wire q, if any."""
+        var ci = self.comp_of[q]
+        if ci < 0:
+            return
+        self.comps[ci].settle_1q(self.dummy)
+        var a = self.comps[ci].a
+        var b = self.comps[ci].b
+        var count = len(self.comps[ci].ops)
+        if count >= FUSE_MIN_OPS_HIGH and min(a, b) >= LOGW:
+            var op = KOp.make(KernelKind.TWO, a, b, self.comps[ci].inst)
+            op.m4 = self.comps[ci].acc
+            plan.append(op)
+        else:
+            for k in range(count):
+                plan.append(self.comps[ci].ops[k])
+        self.comps[ci].ops.clear()
+        self.comp_of[a] = -1
+        self.comp_of[b] = -1
+        self.free.append(ci)
+
+    def _open(mut self, g: Instruction):
+        var ci = len(self.comps)
+        if len(self.free) > 0:
+            ci = self.free.pop()
+            self.comps[ci] = _Component(g)
+        else:
+            self.comps.append(_Component(g))
+        self.comp_of[g.q0] = ci
+        self.comp_of[g.q1] = ci
+        # the 1q matrices pending on the two wires come first
+        if self.has[g.q0]:
+            self.comps[ci].add_1q(self.pending[g.q0], g.q0)
+            self.has[g.q0] = False
+        if self.has[g.q1]:
+            self.comps[ci].add_1q(self.pending[g.q1], g.q1)
+            self.has[g.q1] = False
+        self.comps[ci].settle_1q(self.dummy)
+
+    def add(mut self, g: Instruction, params: List[Float64], mut plan: List[KOp]) raises:
         var k = g.kind
         if not op_is_unitary(k):
-            continue
+            return
         if g.cond >= 0:
             raise Error("QM-E401: evolve() cannot apply classically-conditioned gates. Hint: use sample(), which runs trajectories for dynamic circuits.")
         var a = op_arity(k)
         if a == 1:
             if k != Op.I:
                 var m = gate_matrix_1q(g, params)
-                if has[g.q0]:
-                    pending[g.q0] = m @ pending[g.q0]
+                var ci = self.comp_of[g.q0]
+                if ci >= 0:
+                    self.comps[ci].add_1q(m, g.q0)
+                elif self.has[g.q0]:
+                    self.pending[g.q0] = m @ self.pending[g.q0]
                 else:
-                    pending[g.q0] = m
-                    has[g.q0] = True
-            continue
+                    self.pending[g.q0] = m
+                    self.has[g.q0] = True
+            return
+        if self.fuse2q and a == 2:
+            var ci = self.comp_of[g.q0]
+            if ci >= 0 and ci == self.comp_of[g.q1]:
+                self.comps[ci].add_2q(g, params, self.dummy)
+                return
+            self._close(g.q0, plan)
+            self._close(g.q1, plan)
+            if not _is_diagonal_2q(g, params):
+                self._open(g)
+                self.comps[self.comp_of[g.q0]].add_2q(g, params, self.dummy)
+                return
+        else:
+            for j in range(a):
+                self._close(g.qubit(j), plan)
         for j in range(a):
-            flush(g.qubit(j), plan, has, pending)
+            self._flush(g.qubit(j), plan)
         plan.append(_to_kop(g, params))
-    for q in range(n):
-        flush(q, plan, has, pending)
+
+    def finish(mut self, mut plan: List[KOp]):
+        for q in range(len(self.has)):
+            self._close(q, plan)
+            self._flush(q, plan)
+
+
+def build_plan(circuit: Circuit, params: List[Float64], fuse2q: Bool = False) raises -> List[KOp]:
+    """Unitary part of `circuit` as kernel ops, runs of 1q gates fused per wire; with `fuse2q`, gates
+    on a pair of wires fused into dense 4x4 ops where that saves passes (see PlanBuilder). The GPU
+    path takes the default, which is the plan it was tuned on."""
+    var plan = List[KOp]()
+    var pb = PlanBuilder(circuit.num_qubits, fuse2q)
+    for g in circuit.ops:
+        pb.add(g, params, plan)
+    pb.finish(plan)
     return plan^
 
 
@@ -911,13 +1112,40 @@ def execute_plan_reordered_stats(mut sv: StateVector, plan: List[KOp], nb: Int) 
 def evolve_into(mut sv: StateVector, circuit: Circuit, params: List[Float64]) raises:
     """Apply all unitary instructions (fused, cache-blocked). Non-unitaries are
     skipped (callers decide measurement semantics)."""
-    var plan = build_plan(circuit, params)
-    execute_plan(sv, plan)
+    if len(circuit.ops) <= PLAN_CHUNK_OPS:
+        var plan = build_plan(circuit, params, FUSE_2Q and circuit.num_qubits < BLOCK_MIN_QUBITS)
+        execute_plan(sv, plan)
+    else:
+        # A long circuit: build and run the plan PLAN_CHUNK_OPS instructions at a time, so its size
+        # (640 bytes per op) stays bounded instead of growing with the circuit. Same ops in the same
+        # order (1q runs still fuse across the cut: PlanBuilder keeps them pending).
+        var pb = PlanBuilder(circuit.num_qubits, FUSE_2Q and circuit.num_qubits < BLOCK_MIN_QUBITS)
+        var plan = List[KOp](capacity=PLAN_CHUNK_OPS)
+        var done = 0
+        var total = len(circuit.ops)
+        while done < total:
+            var hi = min(done + PLAN_CHUNK_OPS, total)
+            for i in range(done, hi):
+                pb.add(circuit.ops[i], params, plan)
+            if hi == total:
+                pb.finish(plan)
+            execute_plan(sv, plan)
+            plan.clear()
+            done = hi
     sv.apply_global_phase(circuit.global_phase)
 
 
+# evolve_into can fuse gates on a pair of wires into dense 4x4 ops (PlanBuilder, fuse2q). OFF: measured on an
+# Apple M5 (bench_sv, 21 repetitions) it gives 1.2x to 1.5x on layered and random circuits at 14 to 18 qubits,
+# within run-to-run noise on QFT, and it costs time at 12 qubits (planning) and from 19 qubits, where a dense
+# op needs both wires inside a cache block (0.73x to 0.94x at 20 to 26 qubits), so it is also limited to
+# circuits below BLOCK_MIN_QUBITS when on. Kept for further work; build_plan(circuit, params, True) builds it.
+comptime FUSE_2Q = False
+comptime PLAN_CHUNK_OPS = 65536  # instructions planned at a time by evolve_into (<= 42 MB of plan)
+
+
 comptime MAX_SV_QUBITS = 32
-comptime PAR_SHOTS_MAX_QUBITS = 14  # above, shots run in series and kernels in parallel
+comptime PAR_SHOTS_MAX_QUBITS = PAR_MIN_QUBITS - 1  # above, shots run in series and kernels in parallel
 
 
 def check_statevector_size(n: Int) raises:
@@ -1157,8 +1385,9 @@ def sample(circuit: Circuit, shots: Int, seed: UInt64 = 1234,
         # clbit <- qubit, last MEASURE into a clbit wins (as in the loop below)
         var mm = terminal_measure_map(circuit)
         var outs = sv.sample(shots, rng)
-        for o in outs:
-            res.record(mm.pack(o))
+        for j in range(len(outs)):
+            outs[j] = mm.pack(outs[j])
+        res.record_all(outs)
         return res^
     # trajectories
     var res = SampleResult(circuit.num_clbits, shots, "statevector:trajectories")
@@ -1173,3 +1402,84 @@ def sample(circuit: Circuit, shots: Int, seed: UInt64 = 1234,
         run_trajectory_ops(circuit, 0, nops, params, sv, fz, srng, creg, chain_fired)
         res.record(creg)
     return res^
+
+
+def sample_split(circuit: Circuit, shot_batches: List[Int], seed: UInt64 = 1234,
+                 params: List[Float64] = List[Float64]()) raises -> List[SampleResult]:
+    """Sample one circuit in several batches of shots: one SampleResult per batch.
+
+    Batch i is, count for count, `sample(circuit, shot_batches[i], seed + i, params)`: the batches are
+    independent runs with consecutive seeds, as when the shots of one job are spread over several
+    devices. A static noiseless circuit is evolved ONCE and every batch samples that state, so the
+    cost is one evolution plus the sampling, whatever the number of batches. A dynamic or noisy
+    circuit has no state to share: its batches run as trajectories, one after the other.
+
+    A batch may hold zero shots (an empty result). `memory` of a static batch lists its outcomes in
+    ascending basis-state order, not in shot order (`sample` shuffles them); the counts are the same. Raises QM-E913 for no batch or a negative one, and
+    whatever `sample` raises for the circuit.
+    """
+    if len(shot_batches) == 0:
+        raise Error("QM-E913: sample_split() got no shot batch. Hint: pass one number of shots per batch, e.g. [512, 512].")
+    for b in shot_batches:
+        check_shots(b)
+    var out = List[SampleResult]()
+    if circuit.is_dynamic() or circuit.has_noise():
+        for i in range(len(shot_batches)):
+            out.append(sample(circuit, shot_batches[i], seed + UInt64(i), params))
+        return out^
+    # the checks of sample(), once
+    check_finite_values(params)
+    circuit.validate()
+    check_statevector_size(circuit.num_qubits)
+    if len(params) != circuit.num_params():
+        raise Error("QM-E101: circuit has " + String(circuit.num_params()) + " parameters " + circuit.param_names_str() + " but " + String(len(params)) + " values were given.")
+    if circuit.num_clbits > 62:
+        raise Error("QM-E406: the sampler packs classical registers into 62 bits; circuit has " + String(circuit.num_clbits) + " clbits. Hint: measure fewer bits or split the register.")
+    if circuit.num_measurements == 0:
+        raise Error("QM-E402: circuit has no measurements. Hint: call measure_all() or use evolve()/expectation().")
+    var sv = StateVector(circuit.num_qubits)
+    evolve_into(sv, circuit, params)
+    var mm = terminal_measure_map(circuit)
+    # StateVector.sample for every batch in ONE sweep of the amplitudes. Each batch draws and sorts its
+    # own uniforms (the draws of sample() with that batch's seed); the sweep keeps the running sum that
+    # sample() keeps and hands amplitude i to every pending draw below it, so each batch gets the
+    # outcomes sample() would give it. Only their order differs, which counts do not see.
+    var nb = len(shot_batches)
+    var total = sv.norm_sq()
+    var us = List[List[Float64]]()
+    var pos = List[Int](length=nb, fill=0)
+    var inf = 1e300
+    var nxt = inf  # smallest pending target over the batches
+    for i in range(nb):
+        var rng = Rng(seed + UInt64(i))
+        var u = List[Float64](capacity=shot_batches[i])
+        for _ in range(shot_batches[i]):
+            u.append(rng.uniform() * total)
+        sort(u)
+        if len(u) > 0 and u[0] < nxt:
+            nxt = u[0]
+        us.append(u^)
+        out.append(SampleResult(circuit.num_clbits, shot_batches[i], "statevector:static"))
+    if nxt == inf:  # every batch is empty
+        return out^
+    var n = sv.size()
+    var acc = 0.0
+    for i in range(n):
+        var hi = acc + sv.re[i] * sv.re[i] + sv.im[i] * sv.im[i]
+        var last = i == n - 1
+        if hi > nxt or last:
+            var key = mm.pack(i)
+            nxt = inf
+            for b in range(nb):
+                var k = pos[b]
+                var cnt = len(us[b])
+                while k < cnt and (hi > us[b][k] or last):
+                    k += 1
+                out[b].record_count(key, k - pos[b])
+                pos[b] = k
+                if k < cnt and us[b][k] < nxt:
+                    nxt = us[b][k]
+            if nxt == inf:
+                break
+        acc = hi
+    return out^
