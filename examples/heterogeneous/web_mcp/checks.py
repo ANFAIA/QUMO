@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import os
@@ -19,6 +20,7 @@ from explain import ExplainError, analyse, clean_counts, ideal_counts, report
 from hardware import OFFLINE_TARGETS, DemoError, Hardware, IsolatedHardware
 from mcp_client import McpClient
 from optimize import METHODS, for_simulation, same_distribution, score
+import portfolio
 from scenarios import ADDER, GHZ, SCENARIOS, TELEPORT, draper_adder
 from server import Demo, make_server
 from shor import RANDOM_SHARE, SHOR, multiply, read_outcome, success_share
@@ -101,7 +103,7 @@ def run_checks(qumo: Path) -> int:
     mcp = McpClient(qumo)
     demo = Demo(mcp, Hardware(), {}, {})
     offered = [t["function"]["name"] for t in llm_tools(mcp.tools)]
-    log.check("MCP handshake lists the tools", len(mcp.tools) >= 20 and len(offered) == 9,
+    log.check("MCP handshake lists the tools", len(mcp.tools) >= 20 and len(offered) == 11,
               f"server={len(mcp.tools)} offered={len(offered)}")
 
     circuit, events = _scripted(demo, "ghz")
@@ -128,6 +130,27 @@ def run_checks(qumo: Path) -> int:
               events.append)
     log.check("an oversized experiment is refused before it runs", any(e["type"] == "refused" for e in events)
               and not any(e["type"] == "tool" for e in events))
+    circuit, events = _scripted(demo, "portfolio")
+    ranked = portfolio.ranking()
+    brute = min(itertools.product((0, 1), repeat=portfolio.N), key=portfolio.cost)
+    log.check("the portfolio energy is lowest at the best pair of stocks, by trying every choice",
+              "".join(map(str, reversed(brute))) == portfolio.BEST["bits"] == ranked[0]["bits"]
+              and len(ranked) == 6, portfolio.BEST["name"])
+    vqe = [e["result"] for e in events if e["type"] == "tool" and e["tool"] == "qumo_vqe"]
+    log.check("VQE's last answer is the best portfolio's energy, and the first stopped above it",
+              len(vqe) == 2 and abs(vqe[1]["energy"] + portfolio.BEST["score"]) < 1e-6
+              and vqe[0]["energy"] > vqe[1]["energy"] + 0.5, str([round(v["energy"], 3) for v in vqe]))
+    expect = [e["result"] for e in events if e["type"] == "tool" and e["tool"] == "qumo_expectation"][0]
+    exact = sum(portfolio.cost(tuple(int(b) for b in reversed(bits))) * n for bits, n in
+                _counts(events).items()) / 1024
+    log.check("the circuit's average energy agrees with its samples", abs(expect["expectation"] - exact) < 0.6,
+              f"{expect['expectation']:.2f} vs {exact:.2f}")
+    counts = _counts(events)
+    log.check("QAOA measures the best portfolio most often", max(counts, key=counts.get) == portfolio.BEST["bits"]
+              and counts[portfolio.BEST["bits"]] > 0.45 * 1024 and circuit == portfolio.PORTFOLIO,
+              f"{counts[portfolio.BEST['bits']]} of 1024")
+    log.check("the portfolio report reads the run", "Microsoft + Anthropic" in portfolio.run_report(counts)
+              and "the right answer" in portfolio.run_report(counts))
     _, events = _scripted(demo, "teleport")
     counts = _counts(events)
     p_one = sum(n for bits, n in counts.items() if bits.replace(" ", "")[0] == "1") / 1024
@@ -354,6 +377,11 @@ def run_checks(qumo: Path) -> int:
     text = json.loads(body)["markdown"]
     log.check("the explanation of a Shor run works out the factors", "60.0% of the shots" in text
               and "15 = 3 × 5" in text, text[:60])
+    status, body = _status(base + "/api/explain", {"qasm": portfolio.PORTFOLIO, "target_name": "t",
+                                                   "counts": {"1001": 500, "1010": 300, "0111": 200}}, good)
+    text = json.loads(body)["markdown"]
+    log.check("the explanation of a portfolio run names the portfolio", "50.0% of the shots" in text
+              and "Microsoft + Anthropic" in text and "not investment advice" in text, text[:60])
     status, body = _status(base + "/api/transpile", {"qasm": SHOR, "target": "heavy_hex:3/rz,sx,x,cz",
                                                      "method": "search"}, good)
     data = json.loads(body)

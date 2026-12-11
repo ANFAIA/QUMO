@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from conftest import BELL, have
 
-from qumo_hardware import runner
+from qumo_hardware import cli, runner
 from qumo_hardware.base import CANCELLED, DONE, ERROR, QUEUED, RUNNING
 from qumo_hardware.compile import compile_for_target, load_qumo_py
 from qumo_hardware.errors import (
@@ -238,6 +238,42 @@ def test_end_to_end_run_and_counts(ibm):
     assert out["submitted"] and out["job_id"] == "d3fakejob0001"
     res = runner.job_result("d3fakejob0001")
     assert res["counts"] == {"00": 2, "11": 3, "01": 1}
+
+
+def test_result_completes_before_usage_and_caches_final_zero(ibm, capsys):
+    out = runner.run(BELL, "ibm", BACKEND, shots=6, max_cost=5, confirm=True, wait=False)
+    job_id = out["job_id"]
+    metrics_path = f"/api/v1/jobs/{job_id}/metrics"
+    assert ibm.requests(metrics_path) == []
+    ibm.update(metrics={"usage": {"status": "pending", "qpu_charge_time_seconds": 0}})
+    assert cli.main(["result", job_id]) == 0
+    assert "IBM-reported QPU usage: unavailable" in capsys.readouterr().out
+
+    ibm.update(metrics={"circuits_execution_time_ns": 500, "usage": {
+        "status": "complete", "qpu_charge_time_seconds": 0, "value": 6.25}})
+    assert cli.main(["result", job_id, "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["counts"] == {"00": 2, "11": 3, "01": 1}
+    assert result["qpu_usage"] == {"estimated_seconds": out["cost"]["amount"],
+                                   "requested_limit_seconds": 5, "reported_seconds": 0}
+    assert cli.main(["result", job_id]) == 0
+    output = capsys.readouterr().out
+    assert "Requested QPU limit   : 5 s" in output
+    assert "IBM-reported QPU usage: 0 s" in output
+    assert [request["method"] for request in ibm.requests(metrics_path)] == ["GET", "GET"]
+
+
+@pytest.mark.parametrize("status, metrics", [
+    (403, {"errors": [{"message": "metrics not permitted"}]}),
+    (200, {"usage": {"status": "complete", "value": 0.028795}}),
+    (200, {"usage": {"status": "complete", "qpu_charge_time_seconds": True}}),
+    (200, {"usage": {"status": "complete", "qpu_charge_time_seconds": -1}}),
+])
+def test_metrics_failure_preserves_counts(ibm, status, metrics):
+    ibm.update(metrics_status=status, metrics=metrics)
+    result = runner.run(BELL, "ibm", BACKEND, shots=6, confirm=True, wait=True)
+    assert result["status"] == DONE and sum(result["counts"].values()) == 6
+    assert result["qpu_usage"]["reported_seconds"] is None
 
 
 def test_failed_job_reports_the_reason(ibm, compiled):
