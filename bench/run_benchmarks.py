@@ -35,6 +35,7 @@ Suites (each optional; failures and timeouts are recorded, never fatal):
     baseline_aer       Qiskit Aer statevector, CPU (fp64 + fp32) and (qiskit-aer-gpu) GPU
     baseline_cudaq     NVIDIA CUDA-Q, target nvidia (option fp32 / fp64), optional qpp-cpu
     baseline_lightning PennyLane Lightning: lightning.qubit / .gpu (NVIDIA) / .amdgpu (AMD) / .kokkos
+    baseline_polypus   Polypus native Rust state vector (CPU fp64; QUMO_POLYPUS_PYTHON)
     neutral            small subset of the hardware-neutral compiler benchmark (bench/neutral)
     qec                small subset of bench/bench_qec.py (QUMO vs Stim + PyMatching)
     tests              make test / make test-gpu (or a list of test files): pass counts
@@ -53,7 +54,7 @@ strongest baseline that runs on it.
 The runner itself is stdlib-only (psutil used when present). Baselines run in
 worker subprocesses (`--worker <name>`) with the interpreter named in the config
 or in QUMO_BENCH_PYTHON / QUMO_AER_GPU_PYTHON / QUMO_CUDAQ_PYTHON /
-QUMO_LIGHTNING_PYTHON, so e.g. qiskit-aer-gpu (pins cuquantum-cu12) and CUDA-Q live
+QUMO_LIGHTNING_PYTHON / QUMO_POLYPUS_PYTHON, so e.g. qiskit-aer-gpu (pins cuquantum-cu12) and CUDA-Q live
 in their own virtual environments. Error codes QM-E960..QM-E969 (docs/ERRORS.md).
 """
 
@@ -937,7 +938,7 @@ VENDOR_NAMES = {"nvidia": "NVIDIA", "amd": "AMD", "apple": "Apple", "none": "non
 
 
 def label_for(engine, device, precision, extra=""):
-    names = {"qumo": "QUMO", "aer": "Aer", "cudaq": "CUDA-Q", "lightning": "Lightning"}
+    names = {"qumo": "QUMO", "aer": "Aer", "cudaq": "CUDA-Q", "lightning": "Lightning", "polypus": "Polypus"}
     s = f"{names.get(engine, engine)} {device.upper()} {precision}"
     return s + (f" ({extra})" if extra else "")
 
@@ -1031,6 +1032,9 @@ TIMED_REGION = {
            "width; `aer_internal_seconds` = Aer's own results[0].time_taken",
     "lightning": "QNode call returning <Z0> from Python: tape construction, state allocation + init, gates, reduction; "
                  "one warm-up call per width",
+    "polypus": "polypus.statevector(circuit) from Python on a circuit parsed beforehand: state allocation + init, "
+               "Polypus' gate fusion, all gates, AND the copy of the 2^n amplitudes into a NumPy complex128 array "
+               "(Polypus has no call that leaves the state in the engine); one warm-up call per width",
 }
 
 
@@ -1044,6 +1048,8 @@ FUSION = {
                                                 "ops per state sweep (tile runs; `launches` = sweeps per evolve) "
                                                 "instead of building wider fused matrices"},
     "lightning": {"dense_max_qubits": None, "plan": "no gate-fusion option exposed by PennyLane Lightning; unknown"},
+    "polypus": {"dense_max_qubits": None, "plan": "polypus.statevector(fusion=True), its default; fused widths are "
+                                                  "chosen by polypus-sim and not reported"},
 }
 
 
@@ -1740,6 +1746,16 @@ def suite_baseline_lightning(ctx, s):
     return res
 
 
+def suite_baseline_polypus(ctx, s):
+    """Polypus' native Rust state-vector simulator: CPU and fp64 only (it has no GPU back end and no fp32)."""
+    py = ctx.python_for(s, "python", "QUMO_POLYPUS_PYTHON")
+    p = _grid_params(ctx, s, "qubits", "cpu", "fp64")
+    p["families"] = list(s.get("families") or ["layered"])
+    if not p["qubits"]:
+        return result("skipped", reason=err(E_BASELINE, "no width of the Polypus grid fits in host RAM"))
+    return _baseline_suite(ctx, s, "polypus", [("cpu", "fp64", py, p)])
+
+
 def suite_neutral(ctx, s):
     py = ctx.python_for(s, "python")
     so = os.path.join(ROOT, "build", "qumo_py.so")
@@ -1849,6 +1865,7 @@ SUITES = {  # execution order
     "baseline_aer": (suite_baseline_aer, "Qiskit Aer statevector, CPU and GPU (qiskit-aer-gpu, NVIDIA only)"),
     "baseline_cudaq": (suite_baseline_cudaq, "NVIDIA CUDA-Q target nvidia fp32/fp64 (+ optional qpp-cpu)"),
     "baseline_lightning": (suite_baseline_lightning, "PennyLane Lightning: qubit (CPU), gpu (NVIDIA), amdgpu (AMD)"),
+    "baseline_polypus": (suite_baseline_polypus, "Polypus native Rust state vector, CPU fp64 (polypus-quantum; it has no GPU back end)"),
     "neutral": (suite_neutral, "hardware-neutral compiler benchmark subset (bench/neutral)"),
     "qec": (suite_qec, "QEC cross-validation subset (bench/bench_qec.py vs Stim + PyMatching)"),
     "tests": (suite_tests, "make test / make test-gpu (or listed files): pass/fail counts"),
@@ -1866,6 +1883,7 @@ FRESHNESS_PACKAGES = {
     "QUMO_AER_GPU_PYTHON": ["qiskit", "qiskit-aer-gpu"],
     "QUMO_CUDAQ_PYTHON": ["cuda-quantum-cu12", "cuda-quantum-cu13"],
     "QUMO_LIGHTNING_PYTHON": ["pennylane", "pennylane-lightning", "pennylane-lightning-gpu"],
+    "QUMO_POLYPUS_PYTHON": ["polypus-quantum"],
 }
 
 
@@ -2281,7 +2299,53 @@ def worker_lightning(p):
     emit(type="done")
 
 
-WORKERS = {"aer": worker_aer, "cudaq": worker_cudaq, "lightning": worker_lightning}
+def worker_polypus(p):
+    """Polypus native simulator on the circuits of bench/polypus/run_polypus.py (the OpenQASM 2 twins of
+    bench/bench_sv.mojo: `layered` is gate for gate layered_ops)."""
+    import importlib.util
+    import numpy as np
+    import polypus
+    spec = importlib.util.spec_from_file_location("qumo_bench_polypus", os.path.join(ROOT, "bench", "polypus", "run_polypus.py"))
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    if not hasattr(polypus, "statevector"):  # bench/polypus/ is importable as an empty namespace package
+        raise ImportError("polypus-quantum is not installed in this interpreter (pip install polypus-quantum)")
+    makers = {"layered": lambda n: gen.layered(n, p["depth"]), "qft": gen.qft, "random": lambda n: gen.random_pairs(n, p["depth"])}
+    calib = {k: v for k, v in polypus.calibrate_parallel_threshold().items() if k != "cache_path"} \
+        if hasattr(polypus, "calibrate_parallel_threshold") else None
+    emit(type="meta", engine="polypus", versions=_dist_versions("polypus-quantum", "numpy"), calibration=calib)
+
+    def circuit(family, n):
+        lines = makers[family](n)
+        return polypus.Circuit.from_qasm2(gen.HEAD + f"qreg q[{n}];\n" + "\n".join(lines) + "\n"), len(lines)
+    vq = p["verify_qubits"]
+    fid, order = state_fidelity(reference_state(vq, p["depth"]), polypus.statevector(circuit("layered", vq)[0]))
+    emit(type="meta", verify={"qubits": vq, "fidelity": fid, "order": order})
+    for family in p.get("families", ["layered"]):
+        if family not in makers:
+            emit(type="error", error=f"unknown family {family!r} for Polypus (layered | qft | random)")
+            continue
+        for n in p["qubits"]:
+            c, gates = circuit(family, n)
+            psi = polypus.statevector(c)  # warm-up per width, as for every other engine
+            if psi.dtype != np.complex128:
+                emit(type="error", error=f"Polypus returned {psi.dtype}, expected complex128")
+            del psi
+            times = []
+            for _ in range(p["reps"]):
+                t0 = time.perf_counter()
+                polypus.statevector(c)
+                times.append(time.perf_counter() - t0)
+            t = median(times)
+            emit(type="row", row={"kind": "statevector", "engine": "polypus", "device": "cpu", "precision": "fp64",
+                                  "precision_requested": p["precision"], "family": family, "qubits": n, "gates": gates,
+                                  "seconds": t, "gates_per_sec": gates / t, "reps": p["reps"], "times": times,
+                                  "timed_region": TIMED_REGION["polypus"], "fusion": FUSION["polypus"],
+                                  "series": label_for("polypus", "cpu", "fp64")})
+    emit(type="done")
+
+
+WORKERS = {"aer": worker_aer, "cudaq": worker_cudaq, "lightning": worker_lightning, "polypus": worker_polypus}
 
 
 def worker_main(name, params_json):

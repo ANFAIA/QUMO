@@ -14,7 +14,7 @@ SHARDS ?= 1
 SHARD ?= 1
 FILES ?= $(TESTS)
 
-.PHONY: provider-watch all help setup setup-py setup-py-locked test test-shard test-gpu-fallback cli py bench-sv bench-neutral bench-charts clean examples examples-all examples-gpu test-py test-python install-py docker-test
+.PHONY: provider-watch all help setup setup-py setup-py-locked test test-shard test-gpu-fallback cli py bench-sv bench-neutral bench-polypus bench-charts clean examples examples-all examples-gpu test-py test-python install-py docker-test
 
 all: cli py
 
@@ -79,6 +79,13 @@ bench-sv:  ## state-vector throughput vs Qiskit Aer
 	@mkdir -p build
 	$(MOJO) build -I . -o build/bench_sv bench/bench_sv.mojo && ./build/bench_sv 26
 	$(PY) bench/bench_sv_aer.py 26
+
+bench-polypus: py  ## against Polypus: CPU state-vector simulation, shots over QPUs, QAOA training (setup in bench/polypus/run_polypus.py)
+	@test -x bench/polypus/.venv/bin/python || { $(PY) -m venv bench/polypus/.venv && bench/polypus/.venv/bin/pip install -q polypus-quantum numpy; }
+	$(PY) bench/polypus/run_polypus.py --out bench/results/polypus/polypus.jsonl
+	$(PY) bench/polypus/report.py bench/results/polypus/polypus.jsonl > docs/POLYPUS_BENCHMARK_REPORT.md
+	$(PY) bench/polypus/run_distributed.py --out bench/results/polypus/distributed.jsonl
+	$(PY) bench/polypus/report_distributed.py bench/results/polypus/distributed.jsonl > docs/POLYPUS_DISTRIBUTED_REPORT.md
 
 bench-neutral: py  ## hardware-neutral compiler benchmark (QUMO, Qiskit, TKET, Cirq)
 	$(PY) bench/neutral/run_neutral.py --circuits bench/neutral/circuits --out bench/results/neutral.jsonl

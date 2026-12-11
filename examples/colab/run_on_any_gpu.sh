@@ -177,6 +177,7 @@ if [ "$BASELINES" = 1 ]; then
     *)
       mkvenv lightning QUMO_LIGHTNING_PYTHON pennylane pennylane-lightning numpy ;;
   esac
+  mkvenv polypus QUMO_POLYPUS_PYTHON polypus-quantum numpy  # CPU engine, every vendor
 fi
 
 # ---------------------------------------------------------------- build + run

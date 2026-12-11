@@ -5,6 +5,8 @@ audience sees a stable QM-E code with a hint come back through MCP and the fix t
 error-correction scenario writes no circuit: it calls QUMO's memory experiment once per point.
 """
 
+from portfolio import BEST, PORTFOLIO, hamiltonian, inputs
+from portfolio import table as portfolio_table
 from shor import SHOR, table
 
 HEAD = 'OPENQASM 3.0;\ninclude "stdgates.inc";\n'
@@ -122,6 +124,42 @@ SCENARIOS = {
                        "adding qubits pays off.\n\n### What this is\n- A simulation: the same error rate on "
                        "every operation, decoded by minimum-weight perfect matching. No device was used.\n- An "
                        "experiment, not a circuit to run: steps 2 and 3 of the page do not apply to it."},
+        ],
+    },
+    "portfolio": {
+        "title": "Optional · Portfolio: pick two of four stocks",
+        "prompt": "Find the optimal stock selection based on the market, following Microsoft, Google, Amazon and "
+                  "Anthropic.",
+        "steps": [
+            {"say": "I have no tool for market data, so I cannot read today's prices, and Anthropic is not listed on "
+                    "a stock exchange: it has no share price. I use **illustrative** yearly figures instead, and "
+                    "say so in the answer:\n\n" + inputs() + "\n\nThe question becomes: which **two** of the four "
+                    "give the best return for their risk? Each qubit is a stock, 1 means buy. I write the score "
+                    "(return minus risk, with a penalty unless exactly two are chosen) as an energy, and build a "
+                    "QAOA circuit of depth 2 that makes low energies likely. I validate it.",
+             "tool": "qumo_validate_qasm", "arguments": {"qasm": PORTFOLIO}},
+            _run(PORTFOLIO, "Valid: 4 qubits and 24 CX. I run it 1024 times. The rightmost bit is Microsoft, the "
+                            "leftmost Anthropic."),
+            {"say": "`1001`, Microsoft + Anthropic, comes out most often. QAOA gives a distribution, not one answer, so "
+                    "I check its average energy too.",
+             "tool": "qumo_expectation", "arguments": {"qasm": PORTFOLIO, "observable": hamiltonian()}},
+            {"say": "The average is well above the lowest energy: QAOA samples good answers, it does not sit on the "
+                    "best one. A second method, VQE, searches for the lowest energy directly.",
+             "tool": "qumo_vqe", "arguments": {"hamiltonian": hamiltonian(), "num_qubits": 4}},
+            {"say": "VQE stopped at −8.10. That is Google + Anthropic, and the samples already contain a better "
+                    "portfolio: a local minimum. I start it again from another point.",
+             "tool": "qumo_vqe", "arguments": {"hamiltonian": hamiltonian(), "num_qubits": 4, "seed": 1}},
+            {"answer": f"## {BEST['name']}\n\nWith these figures, **{BEST['name']}** has the best return for its "
+                       f"risk. Three methods agree: it is the most frequent QAOA outcome, VQE's lowest energy "
+                       f"(−{BEST['score']:.2f}) is its score, and trying all six pairs on a normal computer gives:\n\n"
+                       + portfolio_table() + "\n\n**Why not the two highest returns?** Amazon + Anthropic earns "
+                       "more but swings more: Microsoft moves least with Anthropic (correlation 0.10), so the pair "
+                       "cancels part of each other's risk.\n\n### What this is not\n- **Not market data and not "
+                       "advice.** The figures are made up for the demo, and Anthropic shares are not publicly "
+                       "traded.\n- **No quantum advantage.** Six choices are trivial for a laptop; the same method "
+                       "matters only for many assets with constraints, and even then it is an open research "
+                       "question.\n\nCompile it in **step 2** and run it with noise in **step 3**: the page "
+                       "reads the portfolio from that run's counts."},
         ],
     },
     "shor": {

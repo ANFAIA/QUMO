@@ -9,7 +9,7 @@ from std.testing import assert_true, assert_almost_equal, assert_equal
 from qumo.ir.circuit import Circuit
 from qumo.ir.pauli import PauliSum
 from qumo.sim.runner import evolve
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.algorithms.library import (
     append_controlled_permutation, modmul_permutation, append_controlled_modmul, order_finding,
     continued_fraction_convergents, order_from_phase, num_mcz_ancillas,

@@ -21,7 +21,7 @@ from qumo.sim.runner import (
     execute_plan_reordered, execute_plan_reordered_stats, ReorderStats,
     BLOCK_BITS, MIN_BLOCKS_LOG2,
 )
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from std.testing import assert_true, assert_equal, assert_almost_equal
 
 
