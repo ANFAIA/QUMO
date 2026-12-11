@@ -24,12 +24,24 @@ bench/.venv/bin/python examples/hardware/quantinuum_ghz.py --backend selene --ru
 bench/.venv/bin/python examples/hardware/compare_providers.py --qv 5 --provider-compilers
 ```
 
+Several jobs from one manifest ([Schedules](../../docs/HARDWARE_PLUGINS.md#schedules)):
+
+```bash
+python -m qumo_hardware schedule run examples/hardware/schedule/local_then_noisy.json   # three local jobs, runs now
+python -m qumo_hardware schedule plan my_schedule.json                                  # placement and cost, never submits
+```
+
+`schedule/local_then_noisy.json` runs a Bell pair, then an 8-qubit GHZ state on an ideal
+and on a noisy local device. `schedule/remote_template.json` is a starting point for a real
+device: set `provider`, `backend` and `max_cost`, look at `schedule plan`, and only then
+`schedule run ... --yes`.
+
 Two examples are Mojo only. They use the vendor clients of
 [plugins/hardware/native](../../plugins/hardware/native/README.md), so they need the second `-I`:
 
 | Example | Without credentials | With credentials |
 |---|---|---|
-| `pasqal_mis.mojo` | analog Rydberg sweep (maximum independent set), simulated locally | `--submit [DEVICE]` sends it to Pasqal Cloud (`EMU_FREE` by default; needs `PASQAL_USERNAME` / `PASQAL_PASSWORD` and `PASQAL_PROJECT_ID`) |
+| `pasqal_mis.mojo` | analog Rydberg sweep (maximum independent set), simulated locally (the local part alone, explained and run by `make examples`, is `examples/simulation/rydberg_mis.mojo`) | `--submit [DEVICE]` sends it to Pasqal Cloud (`EMU_FREE` by default; needs `PASQAL_USERNAME` / `PASQAL_PASSWORD` and `PASQAL_PROJECT_ID`) |
 | `qbraid_all.mojo` | none: it needs `QBRAID_API_KEY` and the network, also with `--list` | lists the devices; without `--list`, runs a Bell pair on each free one |
 
 ```bash

@@ -16,7 +16,7 @@ from std.testing import assert_true, assert_equal
 
 from qumo.ir.circuit import Circuit
 from qumo.ir.pauli import PauliSum, parse_pauli_sum
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.algorithms.gradients import ExpectationEngine, Grad
 from qumo.algorithms.gradients_device import (
     gpu_value_and_gradient, value_and_gradient_on, expectations_on, expectations_emulated_gpu, DeviceGradient,

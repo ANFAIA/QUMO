@@ -94,6 +94,16 @@ encodes this table in `gpu_supported()` and stores the verdict for every detecte
   GPUs also have, as `lightning.amdgpu`): `pennylane-lightning-gpu` 0.45.0, manylinux_2_28
   x86_64 / aarch64, Python >= 3.11 ([pypi.org/project/pennylane-lightning-gpu](https://pypi.org/project/pennylane-lightning-gpu/)).
 
+### Polypus (every vendor, CPU)
+
+* **Polypus** (`polypus-quantum`, Bahía Software with CESGA; EUPL-1.2) is a library that distributes shots and
+  optimizer populations across QPUs. Its local simulator is a native Rust state vector on the CPU, in fp64; it has
+  no GPU back end, so on a GPU machine it is one more CPU reference: QUMO GPU against Polypus compares a GPU with a
+  CPU, and the like-for-like pair is QUMO CPU against Polypus. The notebook and `run_on_any_gpu.sh` install it in
+  its own environment (`QUMO_POLYPUS_PYTHON`); the `baseline_polypus` suite runs the families of `sv_cpu` from the
+  OpenQASM 2 twins in `bench/polypus/run_polypus.py`. Local run with real-world circuits, sampling and memory:
+  [POLYPUS_BENCHMARK_REPORT.md](POLYPUS_BENCHMARK_REPORT.md).
+
 ### AMD GPUs and baselines
 
 * **Where:** the [AMD Developer Cloud](https://www.amd.com/en/developer/resources/technical-articles/2025/how-to-get-started-on-the-amd-developer-cloud-.html)
@@ -127,6 +137,7 @@ encodes this table in `gpu_supported()` and stores the verdict for every detecte
 | `baseline_aer` | Qiskit Aer statevector: CPU fp64 (same families as `sv_cpu`) and fp32 (`layered`, the like-for-like reference of the fp32 GPU series), GPU in the run's GPU precisions (fp32; + fp64 with `--fp64`; `layered`); optional labelled `variants` (other `AerSimulator` options) | seconds per width, Aer's own `time_taken`, the fusion Aer reports it applied |
 | `baseline_cudaq` | CUDA-Q `nvidia` target in the run's GPU precisions (`option="fp32"`; + `"fp64"` with `--fp64`; optional `qpp-cpu`); optional labelled `variants` (`CUDAQ_*` environment, e.g. no fusion) | seconds per width, `CUDAQ_*` fusion settings, compile-time gate count |
 | `baseline_lightning` | PennyLane `lightning.qubit` (fp64) / `.gpu` / `.amdgpu` (the run's GPU precisions) | seconds per width |
+| `baseline_polypus` | [Polypus](https://github.com/Bahia-Software/polypus) native Rust state vector, CPU fp64 (same families as `sv_cpu`). Polypus has no GPU back end and no fp32, so its series is a CPU reference next to QUMO CPU and Aer CPU fp64 | seconds per width (the timed call returns the 2^n amplitudes to NumPy; Polypus has no call that leaves the state in the engine), its parallel-threshold calibration |
 | `neutral` | a small subset of the hardware-neutral compiler benchmark (`bench/neutral`): QUMO, Qiskit, TKET on superconducting, trapped-ion and neutral-atom targets | per SDK: status counts, median compile time, 2q gates, ESP |
 | `qec` | `bench/bench_qec.py --part A` with few shots (QUMO vs Stim + PyMatching) | the markdown tables, parsed |
 | `tests` | `make test` / `make test-gpu`, or a list of test files | PASS/FAIL per file |

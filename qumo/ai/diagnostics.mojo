@@ -258,7 +258,7 @@ def error_ranges() -> List[ErrorRange]:
     _r(r, "QM-E3xx", "pauli", "Pauli observables", "Pauli strings / observables (qumo.ir.pauli)", 300, 399)
     _r(r, "QM-E4xx", "simulation", "Simulation and execution", "CPU state-vector simulation, sampling and execution (qumo.sim, qumo.exec)", 400, 499)
     _r(r, "QM-E47x", "gpu", "GPU acceleration", "GPU state vector and GPU Pauli frames (qumo.gpu; builds made with -D QUMO_GPU)", 470, 479,
-       "See [GPU.md](GPU.md). Only GPU entry points raise these codes. The MCP tool `qumo_run_device` and `qumo.exec.dispatch.sample_on(..., \"gpu\")` never fail because the GPU is missing: they run on the CPU and report warning QM-W020. They do fail with QM-E472 when precision 'fp64' is requested on an Apple GPU, which has no fp64.")
+       "See [GPU.md](GPU.md). Only GPU entry points raise these codes. The MCP tool `qumo_run_device` and `qumo.gpu.dispatch.sample_on(..., \"gpu\")` never fail because the GPU is missing: they run on the CPU and report warning QM-W020. They do fail with QM-E472 when precision 'fp64' is requested on an Apple GPU, which has no fp64.")
     _r(r, "QM-E5xx", "qasm", "OpenQASM", "OpenQASM 2/3 parsing and export (qumo.ir.qasm, qumo.ir.qasm2)", 500, 599)
     _r(r, "QM-E59x", "qir", "QIR export", "QIR export, Base Profile (qumo.ir.qir)", 590, 599,
        "Raised by `qumo.ir.qir.to_qir` (CLI `qumo convert --to qir`, MCP `qumo_convert` with `to: \"qir\"`). The checks run before any text is written, in this order: `Circuit.validate()` (QM-E001 to QM-E003), unbound parameters (QM-E102), register sizes (QM-E592), a non-finite global phase (QM-E591), then the first offending instruction in program order, then clbits that no measurement writes, then the global phase comment against the line limit. QM-E593 is an internal error. The contract is in the docstring of qumo/ir/qir.mojo.")
@@ -352,7 +352,7 @@ def error_catalog() -> List[ErrorInfo]:
     _e(c, "QM-E464", "execution", "A workflow job is pinned to a device that cannot run it (more qubits than max_qubits, or a non-Clifford circuit on a Clifford-only device).", "Pin it to a larger / general device, or unpin it so HEFT places it.")
     # gpu
     _e(c, "QM-E470", "gpu", "GPU support is not compiled into this build.", "Rebuild with -D QUMO_GPU (make cli-gpu / py-gpu / test-gpu); on macOS install Xcode and run 'xcodebuild -downloadComponent MetalToolchain' first.")
-    _e(c, "QM-E471", "gpu", "Dynamic or noisy circuit given to the GPU state-vector sampler (it runs static circuits: terminal measurements, no noise).", "Use qumo.exec.dispatch.sample_auto or sample_on, which fall back to CPU trajectories.")
+    _e(c, "QM-E471", "gpu", "Dynamic or noisy circuit given to the GPU state-vector sampler (it runs static circuits: terminal measurements, no noise).", "Use qumo.gpu.dispatch.sample_auto or sample_on, which fall back to CPU trajectories.")
     _e(c, "QM-E472", "gpu", "float64 requested on an Apple GPU (Metal has no double precision): precision 'fp64' (argument or QUMO_GPU_PRECISION) or GpuStateVector[DType.float64].", "Use precision 'fp32' or 'auto' (GpuStateVector[DType.float32], the default on every GPU), or the CPU simulators, which run in fp64.")
     _e(c, "QM-E473", "gpu", "Sampling a GPU state with zero norm.", "Check the circuit and the initial state.")
     _e(c, "QM-E474", "gpu", "Circuit or host state is wider than the allocated GPU state.", "Allocate GpuStateVector(circuit.num_qubits).")
@@ -517,7 +517,7 @@ def error_catalog() -> List[ErrorInfo]:
     _e(c, "QM-E920", "interface", "Cannot read input file.", "Check the path; use '-' to read from stdin.")
     _e(c, "QM-E921", "interface", "Invalid command-line usage.", "Run 'qumo help'.")
     _e(c, "QM-E930", "interface", "Circuit too large for dense state-vector output.", "Use sampling, fewer qubits, or raise max_qubits explicitly.")
-    _e(c, "QM-E940", "interface", "Unknown simulator device name (qumo.exec.dispatch.sample_on, qumo_run_device).", "Use 'auto', 'cpu' or 'gpu'.")
+    _e(c, "QM-E940", "interface", "Unknown simulator device name (qumo.gpu.dispatch.sample_on, qumo_run_device).", "Use 'auto', 'cpu' or 'gpu'.")
     _e(c, "QM-E941", "interface", "Unknown GPU precision selector: the 'precision' argument (sample_on, qumo_run_device, Device.gpu, qumo_py.sample_device, qumo run --precision) or the QUMO_GPU_PRECISION environment variable.", "Use 'auto' (QUMO_GPU_PRECISION when set, else the build default: fp32), 'fp32' or 'fp64'; QUMO_GPU_PRECISION accepts 'fp32' or 'fp64'.")
     # hardware plugins (Python; mirrors plugins/hardware/qumo_hardware/errors.py CATALOG)
     _e(c, "QM-E950", "hardware", "A QUMO Python extension (build/qumo_py.so, or build/qumo_hw_py.so for the native provider clients) could not be loaded.", "Run `make py` (and `make py-hw` for the provider clients) at the repository root, or set QUMO_PY_PATH to the directory containing them.")

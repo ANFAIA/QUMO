@@ -1,7 +1,7 @@
 """Quantinuum Nexus client in native Mojo for System Model H2 devices (pytket circuit programs).
 
 Native counterpart of plugins/hardware/qumo_hardware/quantinuum.py (the Python fallback, built
-on qnexus + pytket). The wire protocol is the one qnexus 0.51 uses; Nexus has no published
+on qnexus + pytket). The wire protocol is the one qnexus 0.51 and 0.52 use; Nexus has no published
 REST reference, so the request bodies were taken from qnexus itself (captured with an httpx
 mock transport) and the offline tests compare against them:
 
@@ -485,15 +485,19 @@ def _targets_emulator(name: String) -> Bool:
 
 
 def _backend_config(device: String) -> String:
-    """QuantinuumConfig(device_name=...).model_dump(exclude_none=True, mode="json") as qnexus 0.51 sends it."""
+    """QuantinuumConfig(device_name=...).model_dump(exclude_none=True, mode="json") as qnexus 0.52 sends it.
+
+    quantinuum-schemas 8 deleted `postprocess` from QuantinuumConfig (7.8.2, with qnexus 0.51.2, still wrote
+    `"postprocess":false`, its default), so it is not sent here; the rest is the same in both.
+    """
     # emulators and syntax checkers carry the simulator fields; hardware does not (quantinuum_schemas:
     # re.search(r"(?:-Emulator|-simulator|-E|-\d+E|-\d+LE|-\d+E-lite)$", name) or name.endswith("SC"))
     var sim = _targets_emulator(device) or device.endswith("SC")
     return ("{\"type\":\"QuantinuumConfig\",\"device_name\":" + json_quote(device)
             + (",\"simulator\":\"state-vector\"" if sim else "")
             + ",\"machine_debug\":false,\"attempt_batching\":false,\"allow_implicit_swaps\":true,"
-            + "\"postprocess\":false" + (",\"noisy_simulation\":true" if sim else "")
-            + ",\"no_opt\":true,\"allow_2q_gate_rebase\":false,"
+            + ("\"noisy_simulation\":true," if sim else "")
+            + "\"no_opt\":true,\"allow_2q_gate_rebase\":false,"
             + "\"leakage_detection\":false,\"simplify_initial\":false}")
 
 

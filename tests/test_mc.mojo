@@ -9,7 +9,7 @@ from qumo.ir.mc import (
 )
 from qumo.ir.qasm import parse_qasm, to_qasm
 from qumo.sim.runner import evolve
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.sim.statevector import StateVector
 
 

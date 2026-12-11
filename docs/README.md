@@ -58,6 +58,8 @@ Read all of it in the browser, with search: `make docs`, then open http://127.0.
 - [BENCHPRESS_RESULTS](BENCHPRESS_RESULTS.md): QUMO on Qiskit Benchpress.
 - [BENCHPRESS_BIAS_REPORT](BENCHPRESS_BIAS_REPORT.md): audit of Benchpress for bias.
 - [NEUTRAL_BENCHMARK_REPORT](NEUTRAL_BENCHMARK_REPORT.md): hardware-neutral compiler comparison.
+- [POLYPUS_BENCHMARK_REPORT](POLYPUS_BENCHMARK_REPORT.md): CPU state-vector simulation against Polypus.
+- [POLYPUS_DISTRIBUTED_REPORT](POLYPUS_DISTRIBUTED_REPORT.md): shots over simulated QPUs and QAOA training, QUMO and Polypus.
 - [SIMULATION](SIMULATION.md), [GPU](GPU.md): simulator and GPU numbers.
 - [BENCHMARKING_ON_CLOUD_GPUS](BENCHMARKING_ON_CLOUD_GPUS.md): Colab, ROCm and any GPU host.
 
@@ -101,4 +103,4 @@ tests/         one test_<module>.mojo per module
 docs/          this documentation
 ```
 
-The package layering (which package may import which) and the old import paths that still work for one release (`qumo.sim.rng`, `qumo.compiler.target`, `qumo.qec.characterization`, `qumo.qec.mthree`, the JSON functions of `qumo.ai.describe`) are in [ARCHITECTURE](ARCHITECTURE.md#package-layering).
+The package layering (which package may import which) and where the modules that moved now live are in [ARCHITECTURE](ARCHITECTURE.md#package-layering).

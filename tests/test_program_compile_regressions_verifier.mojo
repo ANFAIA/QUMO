@@ -8,7 +8,7 @@ from std.testing import assert_equal, assert_true
 from qumo.compiler.common import reduce_angle
 from qumo.compiler.pass_manager import transpile
 from qumo.compiler.program_compile import ProgramCompileResult, compact_qubits, compile_program, verify_program
-from qumo.compiler.target import Target
+from qumo.device.target import Target
 from qumo.ir.classical import CNodeOp
 from qumo.ir.gates import Op
 from qumo.ir.param import Param

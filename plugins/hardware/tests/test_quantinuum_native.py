@@ -261,7 +261,13 @@ def test_backend_config_is_what_qnexus_sends(nexus, compiled, device):
 
     QuantinuumNativeProvider().submit(compiled, 10, device, confirm=True, max_cost=50)
     d = json.loads(nexus.requests("/api/jobs")[0]["body"])["data"]["attributes"]["definition"]
-    assert d["backend_config"] == qnx.QuantinuumConfig(device_name=device).model_dump(exclude_none=True, mode="json")
+    want = qnx.QuantinuumConfig(device_name=device).model_dump(exclude_none=True, mode="json")
+    # quantinuum-schemas 8 (qnexus >= 0.51.3) deleted `postprocess` from QuantinuumConfig; 7.8.2 (qnexus 0.51.2) dumps its
+    # default, False. The native client follows the newer schema and never sends the field, so that default is the
+    # one difference allowed here; every other field must match whichever qnexus is installed, key for key.
+    assert want.pop("postprocess", False) is False
+    assert "postprocess" not in d["backend_config"]
+    assert d["backend_config"] == want
     assert d["items"][0]["max_cost"] == 50
 
 
