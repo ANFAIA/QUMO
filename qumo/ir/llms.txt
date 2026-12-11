@@ -1,0 +1,36 @@
+# QUMO circuits and IR
+
+> The circuit IR, OpenQASM 2/3 parsing and emission, QIR export, programs with classical control flow, Pauli sums and JSON formats. Mojo, compile with `-I .`. Parent: [llms.txt](../../llms.txt).
+
+## API
+
+- `qumo.ir.circuit`: `Circuit(n_qubits, n_clbits=0)` with methods `h x y z s t sx rx ry rz p u cx cz cp crx rzz swap ccx ...`, `measure(q, c)`, `measure_all()` (adds its own clbits), `reset`, `c_if(bit, val)`, `parameter(name)`, `bind(values)`, `inverse()`, `controlled(q)`, `power(k)`, `compose`, `depth()`, `t_count()`, `is_clifford()`, `validate()`, `draw()`, `without_noise()`
+- `qumo.ir.gates`: opcodes `Op.*` and metadata (`op_name`, `op_arity`, `op_num_params`, `op_is_clifford`, `matrix_1q`, `matrix_2q`)
+- `qumo.ir.qasm`: `parse_qasm(text) -> Circuit`, `parse_qasm_with_warnings(text, warnings)`, `load_qasm(path)`, `to_qasm(circuit) -> String` (OpenQASM 3)
+- `qumo.ir.qasm2`: `to_qasm2(circuit) -> String`, portable OpenQASM 2 (original `qelib1.inc` plus exact gate definitions; loads in Qiskit strict and legacy modes, pytket and Cirq)
+- `qumo.ir.qir`: `to_qir(circuit) -> String`, QIR 1.0 Base Profile as LLVM text (`.ll`); `export_qir(circuit) -> QirExport` (`.text`, `.num_qubits`, `.num_results`); `qir_gate_set()`, `qir_lower_gate(gate, out) -> phase`. Runs on qir-runner and the QDK simulator. Rules: bound parameters, each qubit measured at most once after its last gate, no reset after use, no condition (QM-E590), every clbit measured (QM-E591), at most 2^20 qubits and 2^20 lines (QM-E592)
+- `qumo.ir.pauli`: `parse_pauli_sum(text) -> PauliSum`. A dense label has at most 64 characters (QM-E302); a qubit repeated inside one term (`"X0 Z0"`) or a sign with no term after it (`"Z0 +"`) is QM-E301
+- `qumo.ir.mc`: `append_mcx`, `append_mcp`, `controlled_by` for any number of controls. `qumo.ir.draw`. `qumo.ir.kraus`: Kraus channels
+- `qumo.ir.json`: `circuit_to_json`, `circuit_from_json` (checks sizes and values, QM-E911), `program_to_json`, `program_from_json`
+- `qumo` (package root): `from qumo import *` re-exports `Circuit`, `Op`, `parse_qasm`, `to_qasm`, `PauliSum`, `parse_pauli_sum`, `sample_auto`, `sample`, `evolve`, `statevector`, `expectation`, `SampleResult`, `StateVector`, `Target`, `parse_target`, `transpile`, `CompileResult`
+
+## Programs (control flow)
+
+- `while`, `break`, `continue`, classical variables and gate angles computed during the shot go through `load_any(text) -> Program` / `parse_qasm_program(text)`, not `parse_qasm` (QM-E504). `to_qasm(program)`, `draw_program(program, width, style)`
+- `qumo.ir.program`: `Program`, `ProgramBuilder`, `cfg_of`
+- `qumo.sim.program_runner`: `sample_program(program, shots, seed, params, max_iterations, method) -> ProgramResult` (`.sample`, `.int_output(name)`, `.iterations`)
+- `qumo.compiler.program_compile`: `compile_program(program, target, level, seed)`, `verify_program`, `program_metrics`
+- Programs run and compile on the CPU. `statevector` and `expectation` refuse them (QM-E585); a loop past `max_iterations` is QM-E480 (default 65536). Nothing of the kind runs on hardware or the GPU yet.
+
+## OpenQASM details
+
+- Size limits: what a source expands to (gate calls, unrolled loops, broadcasts, `pow`) is capped at 8 million items plus its length in bytes (QM-E506); at most 4096 wires beyond 3 per operation (QM-E507). `pow(k) @` of gates of known period folds to `k mod period`.
+- A `gate` definition with the name of a built-in gate is used as written when its body differs (warning QM-W056). Slices take negative bounds (`q[-3:-1]`); a range that selects nothing (`q[2:1]`) is QM-E521.
+
+## Docs and examples
+
+- [AI-native interface design](../../docs/AI_NATIVE.md): the OpenQASM subset and diagnostics
+- [Control flow and classical variables](../../docs/CONTROL_FLOW.md): `Program`, semantics, `qumo.program.v1` JSON, limits
+- [Architecture](../../docs/ARCHITECTURE.md): package layering
+- [examples/foundations/bell.qasm](../../examples/foundations/bell.qasm), [ghz.qasm](../../examples/foundations/ghz.qasm), [teleport.qasm](../../examples/foundations/teleport.qasm), [bell_qasm2.qasm](../../examples/foundations/bell_qasm2.qasm), [qir_export.mojo](../../examples/foundations/qir_export.mojo)
+- [examples/control_flow/repeat_until_success.mojo](../../examples/control_flow/repeat_until_success.mojo), [iterative_phase_estimation.mojo](../../examples/control_flow/iterative_phase_estimation.mojo)

@@ -255,6 +255,16 @@ Fix: Lower max_bond or the number of qubits; cutoff is relative to the largest s
 **An MPS query or gate got an invalid argument: a qubit outside the state, the same qubit twice, a bit list or Pauli label of the wrong length or with a bad character, a basis index out of range, or a state truncated to zero norm.**  
 Fix: Pass one bit (0/1) or one Pauli (I/X/Y/Z, label leftmost = qubit n-1) per qubit, and distinct qubits 0 .. n-1.
 
+### QM-E435
+
+**Pauli propagation (propagate_pauli) cannot take the circuit: more than 64 qubits, a classically conditioned gate, a reset, a mid-circuit measurement, a Kraus channel, PAULI_CHANNEL_2 or a correlated error.**  
+Fix: It takes unitary gates, terminal measurements and X/Y/Z_ERROR, PAULI_CHANNEL_1, DEPOLARIZE1/2 noise; use density_evolve() or sample() for the rest.
+
+### QM-E436
+
+**Pauli propagation holds more Pauli strings than max_terms (default 2^22), or max_terms < 1.**  
+Fix: Truncate with min_abs_coeff or max_weight and read the reported error bound, or raise max_terms if memory allows (up to about 140 bytes per string of max_terms at the peak).
+
 ### QM-E408
 
 **Invalid cache-block size for execute_plan_reordered (need 1 <= nb <= num_qubits).**  

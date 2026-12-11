@@ -25,25 +25,20 @@ QUMO stays hardware neutral: **QUMO compiles for every provider**, and a
 provider only describes its devices as data and ships an already-compiled
 circuit.
 
-```
- OpenQASM 2/3 ──► qumo_py.load_qasm ──► measure-all if needed (logical order)
-                                │
- provider.target(backend) ──► TargetSpec {num_qubits, edges, basis, errors, durations, max_shots, all_to_all}
-                                │
-                                ▼
-           select_region (best-calibrated connected qubits, optional)
-                                │
-            qumo_py.transpile(circ, n, edges, basis, level, seed)  ──► physical circuit + initial/final layout
-                                │
-                                ▼
-           CompiledCircuit (OpenQASM 2, measure_map clbit→physical, layouts)
-                                │
- provider.prepare ──► 1:1 SDK object (Qiskit ISA QuantumCircuit │ pytket native Circuit │ HUGR)
- provider.validate ─► the provider's own checks (is_isa_circuit / GatesInBasis │ QuantinuumBackend predicates)
- provider.estimate_cost ─► CostEstimate (QPU-seconds │ HQC │ eHQC │ free)
-                                │   safety gate: remote ⇒ confirm=True / --yes
- provider.submit ──► JobHandle ──► local job store ($QUMO_HARDWARE_HOME/jobs)
- provider.status / provider.result ──► counts in the user's clbit order
+```mermaid
+flowchart TD
+  Q([OpenQASM 2/3]) --> L["qumo_py.load_qasm"] --> M["measure-all if needed (logical order)"]
+  T["provider.target(backend)"] --> TS["TargetSpec: num_qubits, edges, basis, errors,<br/>durations, max_shots, all_to_all"]
+  M --> R["select_region (best-calibrated connected qubits, optional)"]
+  TS --> R
+  R --> X["qumo_py.transpile(circ, n, edges, basis, level, seed)<br/>physical circuit + initial/final layout"]
+  X --> CC["CompiledCircuit (OpenQASM 2, measure_map clbit→physical, layouts)"]
+  CC --> PR["<b>provider.prepare</b>: 1:1 SDK object<br/>(Qiskit ISA QuantumCircuit, pytket native Circuit or HUGR)"]
+  PR --> VA["<b>provider.validate</b>: the provider's own checks<br/>(is_isa_circuit / GatesInBasis, QuantinuumBackend predicates)"]
+  VA --> CO["<b>provider.estimate_cost</b>: CostEstimate (QPU-seconds, HQC, eHQC or free)"]
+  CO --> G{"Safety gate<br/>remote needs confirm=True / --yes"}
+  G --> SU["<b>provider.submit</b>: JobHandle, local job store ($QUMO_HARDWARE_HOME/jobs)"]
+  SU --> RE["<b>provider.status / provider.result</b>: counts in the user's clbit order"]
 ```
 
 Rules every provider follows:
@@ -133,6 +128,7 @@ Every command takes `--json` (machine output on stdout; failures as
 | `backends [-p P] [--online]` | static/offline list; `--online` also asks the provider (credentials) |
 | `target -p P -b B [--full]` | the neutral `TargetSpec` |
 | `status JOB` / `result JOB [--wait]` / `jobs` | job store and provider queries |
+| `schedule plan FILE` / `schedule run FILE [--yes] [--wait]` / `schedule status ID` / `schedule resume ID [--wait]` / `schedule result ID` | several jobs over several backends, from one manifest ([Schedules](#schedules)) |
 | `errors` | the QM-E95x catalogue |
 
 Exit codes: `0` ok, `1` error (QM-E95x; also when `run` waited for a job that
@@ -144,6 +140,61 @@ Plan notes (for example `--fractional ignored: ...`) are printed as `note`
 lines and returned in `notes`.
 `CIRCUIT` may be `-` (stdin). IBM options: `--channel`, `--instance`, `--account`;
 Quantinuum: `--project` (Nexus project, default `qumo-hardware`).
+
+## Schedules
+
+`schedule` runs several jobs over several backends from one JSON manifest
+(`qumo.schedule.v1`). It places each job on a device, compiles it, prices it with the
+provider's estimate, and submits in dependency order.
+
+```json
+{"format": "qumo.schedule.v1",
+ "devices": [{"name": "sim", "provider": "local", "backend": "qumo-sim:line:3/sc_cz"},
+             {"name": "h2", "provider": "quantinuum", "backend": "H2-1", "max_cost": 40}],
+ "jobs": [{"name": "calib", "circuit": "calib.qasm", "shots": 200, "device": "sim"},
+          {"name": "main", "circuit": "main.qasm", "shots": 100, "deps": ["calib"]}]}
+```
+
+```bash
+python -m qumo_hardware schedule plan examples/hardware/schedule/local_then_noisy.json   # never submits
+python -m qumo_hardware schedule run  examples/hardware/schedule/local_then_noisy.json   # local devices: runs now
+python -m qumo_hardware schedule result sched-0123456789ab
+```
+
+| Key | Meaning |
+|---|---|
+| device `name`, `provider`, `backend` | a name for the jobs to refer to, and the backend it stands for |
+| device `max_cost` | cap on the sum of the estimates placed on the device, in the provider's unit (HQC, QPU-seconds, credits). **Required for every remote device that receives a job** |
+| device `queue_s`, `shot_time_s`, `cost_per_task`, `cost_per_shot` | what the planner assumes about a remote device when it places unpinned jobs. They steer placement only; the cost that is checked is the provider's estimate |
+| device `options` | `client` and the identifiers the provider accepts (IBM `instance`, Nexus `project`). An endpoint or a credential is refused |
+| job `name`, `circuit` (a file, relative to the manifest) or `qasm` (the text), `shots`, `level`, `seed` | as for `run` |
+| job `device` | pins the job; without it QUMO's HEFT planner (`qumo.exec.orchestrator`) chooses among the devices the circuit fits |
+| job `deps` | names of earlier jobs that must be DONE before this one is submitted |
+| `cost_weight` | 0 (default) minimises finish time; larger values trade time for the planner's cost figures |
+
+What it does, and does not:
+
+* `deps` order the submissions. A job whose dependency failed is `skipped`. No result is
+  passed from one job to the next: this is a queue with dependencies, not a feed-forward workflow.
+* Nothing leaves the machine without `--yes`. Without it `schedule run` prints the plan and
+  exits with code 3, and no job runs, local ones included.
+* A remote device without `max_cost`, or whose estimates exceed it, stops the schedule
+  before anything is sent (QM-E956). So does a provider that gives no estimate (cost
+  "unknown"): it cannot be capped, so run those jobs one at a time with `run`. Each
+  submission also carries what is left of the cap as the provider's own limit, where
+  the provider has one.
+* `schedule run` stores a record ($QUMO_HARDWARE_HOME/schedules) with the circuit texts
+  and the caps as approved. Remote queues take minutes to hours: `schedule status ID`
+  refreshes the states and submits nothing, `schedule resume ID` submits the jobs whose
+  dependencies have finished, and `--wait` keeps doing that until every job is final.
+* States: `planned`, `submitted`, `done`, `error`, `skipped`. Exit code 1 when a job
+  ended in `error` or `skipped`.
+
+From Python: `qumo_hardware.schedule.plan_schedule`, `start`, `advance`, `wait`, `results`.
+
+Tested with the local providers and with a fake remote provider
+(`plugins/hardware/tests/test_schedule.py`). No schedule has been submitted to a real
+device from this repository.
 
 ## 3b. Clients: native Mojo by default, vendor Python SDK as fallback
 
@@ -688,6 +739,29 @@ mocked qnexus and IBM submissions/status/results; provider-level confirmation;
 `qumo_py.so` never loaded from the working directory; CLI JSON, exit codes
 (including failed jobs and Ctrl-C), refusal without `--yes`, credential errors
 without tracebacks, no `fake_nighthawk` warning.
+
+## Weekly provider watch
+
+`.github/workflows/provider-watch.yml` runs every Monday (and on demand). It uses no credentials and submits nothing.
+
+| Provider | Published API spec | Unauthenticated endpoint | Vendor client (release and protocol modules) |
+|---|---|---|---|
+| IBM Quantum | yes | yes | `qiskit-ibm-runtime` |
+| Quantinuum Nexus | yes | yes | `qnexus` |
+| qBraid | yes | yes | `qbraid` |
+| IonQ | none found | yes, with field names | `qiskit-ionq` |
+| Pasqal | none found | yes | `pasqal-cloud` |
+| SpeQtrum | none found | no default URL | `qilisdk` |
+
+It also runs the plugin tests against the newest vendor SDKs, ignoring the upper bounds in `pyproject.toml`. A failure opens, or comments on, one issue labelled `provider-watch`.
+
+To handle a report: read the listed change in the reference (spec or SDK source), patch the native client and the Python fallback, add or adjust the fake-server test, then run `make provider-watch` and accept the new state:
+
+```bash
+python3 plugins/hardware/watch/provider_watch.py --update
+```
+
+What it does not see: behaviour behind authentication (job submission, result formats) is only covered as far as the spec or the vendor client describes it. Nothing here runs against a real account.
 
 ## 9. Adding a provider (Braket, IQM, ...)
 
