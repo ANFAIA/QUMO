@@ -8,6 +8,13 @@ QUMO is a research prototype. Its version string is `0.5.0` (`build/qumo version
 
 ### Added
 
+- `tests/test_rydberg.mojo`: the analog Rydberg program model (`qumo.ir.analog`) and its simulator (`qumo.sim.rydberg`) had no test, and their only user was an example under `examples/hardware/`, which `make examples` skips. The simulator is now checked against closed forms (resonant and detuned Rabi oscillation, a Ramsey sequence for the signs of phase and detuning, the sqrt(2) frequency of two blockaded atoms, independent far atoms) and against a dense propagator of the full Hamiltonian written in the test (three unequal atoms, time-dependent waveforms), plus the waveforms, limits, bit order and sampler. Five deliberate faults in the simulator (sign of the detuning, sign of the phase, r^4 for r^6, reversed bit order, first-order splitting) each make it fail.
+- `examples/simulation/rydberg_mis.mojo`: maximum independent set on a 5-atom chain by an adiabatic sweep, with core modules only, so it runs in `make examples`. `examples/hardware/pasqal_mis.mojo` keeps the submission to Pasqal Cloud.
+- `docs/SIMULATION.md`, section 11: the analog program model, the simulator, its limits and measured accuracy.
+
+### Changed
+
+- `qumo/ir/analog.mojo` and `qumo/sim/rydberg.mojo` no longer describe themselves through one vendor's library (comments only; no behaviour change). The two C6 values still cite the table they come from.
 - IBM hardware results show the estimate, the requested QPU limit, and finalized IBM-reported QPU usage in seconds. Pending or unavailable metrics do not block measurement counts.
 - Hardware plugin: `python -m qumo_hardware schedule` runs several jobs over several backends from one manifest (`qumo.schedule.v1`). Jobs are placed by QUMO's HEFT planner (or pinned), compiled and priced with each provider's estimate, and submitted in dependency order; `status`, `resume` and `result` work from a stored record, since remote queues take hours. Remote submission needs `--yes` and a `max_cost` on every remote device that receives a job; a provider without estimates cannot be scheduled. The core is unchanged: `Workflow.run()` still emulates QPU jobs. Example manifests in `examples/hardware/schedule/`; docs in `docs/HARDWARE_PLUGINS.md#schedules`. Tested with the local providers and a fake remote one, not on a real device.
 
