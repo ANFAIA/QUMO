@@ -30,7 +30,7 @@ from qumo.sim.ptsbe import sample_ptsbe, plan_trajectories
 from qumo.ir.noise_inject import inject_noise
 from qumo_hw.qbraid_api import qbraid_devices, qbraid_device, qbraid_cost_estimate, qbraid_submit, qbraid_job, qbraid_result_counts, qbraid_cancel, QbraidDevice
 from qumo_hw.quantinuum_api import qtm_native_circuit, qtm_hqc, qtm_submit, qtm_status, qtm_result, qtm_devices
-from qumo_hw.ibm_api import ibm_backends, ibm_target, ibm_isa_payload, ibm_submit, ibm_status, ibm_result
+from qumo_hw.ibm_api import ibm_backends, ibm_target, ibm_isa_payload, ibm_submit, ibm_status, ibm_result, ibm_job_usage_seconds
 from qumo_hw.speqtrum_api import (
     SpeQtrumAuth, checked_base, payload_document, unsafe_construct, decode_result,
     speqtrum_devices, speqtrum_execute, speqtrum_status, speqtrum_result,
@@ -940,6 +940,10 @@ def py_ibm_status(account: PythonObject, instance: PythonObject, job_id: PythonO
 def py_ibm_result(account: PythonObject, instance: PythonObject, job_id: PythonObject,
                   num_clbits: PythonObject) raises -> PythonObject:
     return _py_counts(ibm_result(String(py=account), String(py=instance), String(py=job_id), Int(py=num_clbits)))
+
+
+def py_ibm_job_usage_seconds(account: PythonObject, instance: PythonObject, job_id: PythonObject) raises -> PythonObject:
+    return PythonObject(ibm_job_usage_seconds(String(py=account), String(py=instance), String(py=job_id)))
 
 
 def py_qtm_native_circuit(qasm: PythonObject) raises -> PythonObject:
@@ -2255,6 +2259,7 @@ def PyInit_qumo_py() abi("C") -> PythonObject:
         m.def_function[py_ibm_submit]("ibm_submit", docstring="ibm_submit(account, instance, backend, qasm3, shots, cap) -> str\n\nSubmit; returns the job id.")
         m.def_function[py_ibm_status]("ibm_status", docstring="ibm_status(account, instance, job_id) -> (state, reason)")
         m.def_function[py_ibm_result]("ibm_result", docstring="ibm_result(account, instance, job_id, num_clbits) -> dict")
+        m.def_function[py_ibm_job_usage_seconds]("ibm_job_usage_seconds", docstring="ibm_job_usage_seconds(account, instance, job_id) -> float (-1 if not reported)")
         m.def_function[py_qtm_native_circuit]("quantinuum_native_circuit", docstring="quantinuum_native_circuit(qasm2_text) -> (pytket_json, n_qubits, n_clbits, n1q, n2q, n_measure_reset, registers)")
         m.def_function[py_qtm_submit]("quantinuum_submit", docstring="quantinuum_submit(device, project, name, qasm, shots, max_cost) -> (job_id, project_id, circuit_id)")
         m.def_function[py_qtm_status]("quantinuum_status", docstring="quantinuum_status(job_id) -> (state, detail)")
