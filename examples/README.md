@@ -79,8 +79,7 @@ Every example below is run and verified by `bench/.venv/bin/python examples/run_
 | [`ft/`](ft/) | 8 | Guppy FT (Quantinuum), QUMO | 7 / 1 |
 | [`noise_and_mitigation/`](noise_and_mitigation/) | 9 | Amazon Braket, CUDA-Q (NVIDIA), Cirq (Google), Classiq, QUMO, Qiskit (IBM) | 8 / 1 |
 | [`compilation/`](compilation/) | 7 | Q# / Azure Quantum, QUMO, Qiskit (IBM), TKET (Quantinuum) | 7 / 0 |
-| [`simulation/`](simulation/) | 8 | Amazon Braket, CUDA-Q (NVIDIA), Polypus (Bahia Software, CESGA), Q# / Azure Quantum, QUMO | 7 / 1 |
-| [`simulation/`](simulation/) | 8 | Amazon Braket, CUDA-Q (NVIDIA), Pulser (Pasqal), Q# / Azure Quantum, QUMO | 7 / 1 |
+| [`simulation/`](simulation/) | 9 | Amazon Braket, CUDA-Q (NVIDIA), Polypus (Bahia Software, CESGA), Pulser (Pasqal), Q# / Azure Quantum, QUMO | 8 / 1 |
 | [`control_flow/`](control_flow/) | 2 | QUMO | 2 / 0 |
 | [`heterogeneous/`](heterogeneous/) | 8 | QUMO | 8 / 0 |
 
