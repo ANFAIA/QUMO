@@ -27,7 +27,7 @@ Pauli-frame samplers exact. An unknown selector raises QM-E941. With
 `device="gpu"`, "fp64" on an Apple GPU raises QM-E472 (Metal has no double
 precision); automatic dispatch instead keeps such a circuit on the CPU (fp64).
 
-This file was `qumo/exec/dispatch.mojo` (re-exported there for one release).
+This file was `qumo/exec/dispatch.mojo`.
 The CPU-only part (`choose_method_cpu`, `sample_frame`,
 `counts_from_measurements`) is `qumo.sim.dispatch`; the part here needs
 `qumo.gpu`, which imports `qumo.sim`, so it lives next to the GPU back ends.

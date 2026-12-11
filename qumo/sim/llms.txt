@@ -10,7 +10,7 @@
 
 ## API
 
-- `qumo.sim.runner`: `sample(circuit, shots, seed, params) -> SampleResult` (`.counts`, `.method`, `.to_json()`), `evolve(circuit, params) -> StateVector`, `expectation(circuit, H, params)`; the last two raise QM-E416 for a reset, a noise channel or a mid-circuit measurement (`circuit.without_noise()` removes channels on purpose)
+- `qumo.sim.runner`: `sample(circuit, shots, seed, params) -> SampleResult` (`.counts`, `.method`, `.to_json()`), `sample_split(circuit, shot_batches, seed, params) -> List[SampleResult]` (one evolution for all the batches of a static circuit; batch i = `sample` with `seed + i`), `evolve(circuit, params) -> StateVector`, `expectation(circuit, H, params)`; the last two raise QM-E416 for a reset, a noise channel or a mid-circuit measurement (`circuit.without_noise()` removes channels on purpose)
 - `qumo.gpu.dispatch`: `sample_auto(circuit, shots, seed)` (Pauli frame / tableau / CPU or GPU state vector); `sample_on(circuit, shots, seed, params, device, note, precision="auto")` with device `auto`, `cpu` or `gpu` and precision `auto`, `fp32` or `fp64`
 - `qumo.gpu`: `query_gpu()`, `GpuStateVector` (fp32 by default; fp64 on NVIDIA / AMD via `-D QUMO_GPU_FP64`, `QUMO_GPU_PRECISION=fp64` or `precision`), `GpuFrameSampler`. Build with `-D QUMO_GPU`. Errors QM-E470..QM-E477
 - `qumo.sim.stabilizer`: `sample_stabilizer(circuit, shots, seed)` for Clifford circuits. `qumo.sim.frame`: Pauli-frame batch sampling

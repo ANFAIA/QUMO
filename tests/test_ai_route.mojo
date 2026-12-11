@@ -14,9 +14,9 @@ from std.os.path import exists
 from qumo.ir.circuit import Circuit
 from qumo.ir.gates import Op, op_arity, op_is_unitary
 from qumo.sim.runner import evolve
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.core.json import parse_json
-from qumo.compiler.target import Target
+from qumo.device.target import Target
 from qumo.compiler.routing import RouteOptions, route_circuit
 from qumo.compiler.ai_route import (
     AIRouteOptions, ai_route, ai_route_with_model, routed_cost, RouteModel, load_route_model,

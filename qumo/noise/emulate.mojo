@@ -6,8 +6,7 @@ turns the target's calibration into channels, and the cheapest exact sampler
 runs. Unused physical qubits are dropped first, so a few-qubit circuit compiled
 for a 127-qubit device simulates in 2^k, not 2^127.
 
-Nothing here touches a real device. This file was `qumo/exec/emulate.mojo`
-(re-exported there for one release).
+Nothing here touches a real device. This file was `qumo/exec/emulate.mojo`.
 """
 
 from qumo.ir.gates import Op, op_arity, op_is_unitary, op_is_noise

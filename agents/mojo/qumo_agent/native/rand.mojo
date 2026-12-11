@@ -1,7 +1,7 @@
 """Randomness from the operating system (DESIGN.md 2.1.7): /dev/urandom, uuid4.
 
 These are for identifiers (uuid4 session ids, temp names) and retry jitter, not for
-reproducible simulations (QUMO's seeded `qumo.sim.rng` is for those).
+reproducible simulations (QUMO's seeded `qumo.core.rng` is for those).
 """
 
 comptime _HEX = "0123456789abcdef"

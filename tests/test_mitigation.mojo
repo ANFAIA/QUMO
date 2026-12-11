@@ -10,7 +10,7 @@ from qumo.ir.gates import Op
 from qumo.ir.pauli import PauliSum
 from qumo.sim.statevector import StateVector
 from qumo.sim.runner import evolve
-from qumo.qec.characterization import NoiseModel
+from qumo.noise.characterization import NoiseModel
 from qumo.algorithms.library import ghz
 from qumo.algorithms.mitigation import (
     fold_gates_global, fold_gates_from_left, fold_gates_at_random, fold_gates, folded_scale,

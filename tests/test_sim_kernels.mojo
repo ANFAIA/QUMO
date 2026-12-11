@@ -4,7 +4,7 @@ scalar paths) against a naive dense reference, on every qubit (pair)."""
 from std.math import cos, sin
 from qumo.ir.gates import Op, M2, M4, matrix_1q, matrix_2q
 from qumo.sim.statevector import StateVector
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from std.testing import assert_true
 
 

@@ -13,7 +13,7 @@ from std.tempfile import mkdtemp
 from std.testing import assert_true, assert_equal, assert_false
 from qumo.ir.circuit import Circuit
 from qumo.core.json import parse_json
-from qumo.compiler.target import Target, parse_target
+from qumo.device.target import Target, parse_target
 from qumo.compiler.pass_manager import compile_spec
 from qumo.compiler.routing import RouteOptions
 from qumo.compiler.blockalg import SubGraph, BlockKind
