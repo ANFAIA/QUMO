@@ -9,7 +9,7 @@ from std.testing import assert_equal, assert_true, assert_raises
 from qumo.compiler.blockalg import dense_equiv
 from qumo.compiler.pass_manager import conformance_error, transpile
 from qumo.compiler.program_compile import compact_qubits, compile_program, compile_spec_program, verify_program
-from qumo.compiler.target import Target
+from qumo.device.target import Target
 from qumo.ir.gates import Op
 from qumo.ir.program import Program, StmtKind
 from qumo.ir.qasm import parse_qasm, parse_qasm_program

@@ -290,7 +290,11 @@ def tokenize_qasm(src: String) raises -> List[Token]:
     line's tokens and a synthetic `;`."""
     var bs = src.as_bytes()
     var n = len(bs)
-    var toks = List[Token](capacity=n // 3 + 8)
+    # One slot per source byte: a token takes at least one byte, so the list never grows (a growth
+    # step holds the old and the new buffer at once: 800 MB for the 6.5 M tokens of an 8 MB file,
+    # against the 310 MB the tokens need). Slots that stay unused are never touched, so they cost
+    # address space, not memory; past 2^26 bytes of source the list grows as usual.
+    var toks = List[Token](capacity=min(n, 1 << 26) + 8)
     var i = 0
     var line = 1
     var line_has_tok = False

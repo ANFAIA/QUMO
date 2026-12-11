@@ -255,6 +255,16 @@ Fix: Lower max_bond or the number of qubits; cutoff is relative to the largest s
 **An MPS query or gate got an invalid argument: a qubit outside the state, the same qubit twice, a bit list or Pauli label of the wrong length or with a bad character, a basis index out of range, or a state truncated to zero norm.**  
 Fix: Pass one bit (0/1) or one Pauli (I/X/Y/Z, label leftmost = qubit n-1) per qubit, and distinct qubits 0 .. n-1.
 
+### QM-E435
+
+**Pauli propagation (propagate_pauli) cannot take the circuit: more than 64 qubits, a classically conditioned gate, a reset, a mid-circuit measurement, a Kraus channel, PAULI_CHANNEL_2 or a correlated error.**  
+Fix: It takes unitary gates, terminal measurements and X/Y/Z_ERROR, PAULI_CHANNEL_1, DEPOLARIZE1/2 noise; use density_evolve() or sample() for the rest.
+
+### QM-E436
+
+**Pauli propagation holds more Pauli strings than max_terms (default 2^22), or max_terms < 1.**  
+Fix: Truncate with min_abs_coeff or max_weight and read the reported error bound, or raise max_terms if memory allows (up to about 140 bytes per string of max_terms at the peak).
+
 ### QM-E408
 
 **Invalid cache-block size for execute_plan_reordered (need 1 <= nb <= num_qubits).**  
@@ -317,7 +327,7 @@ Fix: Pin it to a larger / general device, or unpin it so HEFT places it.
 
 ## QM-E47x — GPU acceleration
 
-See [GPU.md](GPU.md). Only GPU entry points raise these codes. The MCP tool `qumo_run_device` and `qumo.exec.dispatch.sample_on(..., "gpu")` never fail because the GPU is missing: they run on the CPU and report warning QM-W020. They do fail with QM-E472 when precision 'fp64' is requested on an Apple GPU, which has no fp64.
+See [GPU.md](GPU.md). Only GPU entry points raise these codes. The MCP tool `qumo_run_device` and `qumo.gpu.dispatch.sample_on(..., "gpu")` never fail because the GPU is missing: they run on the CPU and report warning QM-W020. They do fail with QM-E472 when precision 'fp64' is requested on an Apple GPU, which has no fp64.
 
 ### QM-E470
 
@@ -327,7 +337,7 @@ Fix: Rebuild with -D QUMO_GPU (make cli-gpu / py-gpu / test-gpu); on macOS insta
 ### QM-E471
 
 **Dynamic or noisy circuit given to the GPU state-vector sampler (it runs static circuits: terminal measurements, no noise).**  
-Fix: Use qumo.exec.dispatch.sample_auto or sample_on, which fall back to CPU trajectories.
+Fix: Use qumo.gpu.dispatch.sample_auto or sample_on, which fall back to CPU trajectories.
 
 ### QM-E472
 
@@ -1136,7 +1146,7 @@ Fix: Use sampling, fewer qubits, or raise max_qubits explicitly.
 
 ### QM-E940
 
-**Unknown simulator device name (qumo.exec.dispatch.sample_on, qumo_run_device).**  
+**Unknown simulator device name (qumo.gpu.dispatch.sample_on, qumo_run_device).**  
 Fix: Use 'auto', 'cpu' or 'gpu'.
 
 ### QM-E941

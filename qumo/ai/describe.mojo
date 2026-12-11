@@ -10,9 +10,7 @@ cannot drift from the implementation. Output is deterministic (fixed key
 order, sorted maps) to keep agent transcripts diffable and cacheable.
 
 Circuit and program JSON (`qumo.circuit.v1`, `qumo.program.v1`) are IR serialisation and
-live in `qumo/ir/json.mojo`; `write_circuit_json`, `circuit_to_json`, `circuit_from_json`,
-`write_param_json`, `write_program_json`, `program_to_json` and `program_from_json` are
-re-exported here for one release (kept so `from qumo.ai.describe import ...` keeps working).
+live in `qumo/ir/json.mojo`.
 """
 
 from std.math import isinf, isnan, pi
@@ -29,17 +27,12 @@ from qumo.ir.classical import CFunc, CNodeOp, CNode, CTypeKind, CType, type_name
 from qumo.ir.program import CReg, CVar, ForRangeField, MAX_NESTING, Program, StmtKind, Stmt, TapeBuilder, check_program
 from qumo.ir.qasm import builtin_gate_table, format_param
 from qumo.core.json import JsonWriter, JsonValue, JsonKind, parse_json
-# circuit and program JSON moved to qumo.ir.json; re-exported here for one release
-from qumo.ir.json import (
-    write_param_json, write_circuit_json, circuit_to_json, circuit_from_json,
-    write_program_json, program_to_json, program_from_json,
-)
 from qumo.ai.diagnostics import error_catalog, error_ranges, range_index_of
 from qumo.compiler.pass_manager import PassId, pass_decl, pass_description, arg_kind_name, ArgForm
 from std.os import getenv
 from std.os.path import exists
 
-comptime QUMO_VERSION = "0.4.0"
+comptime QUMO_VERSION = "0.5.0"
 
 
 # ---------------------------------------------------------------------------

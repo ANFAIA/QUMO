@@ -300,8 +300,9 @@ cannot drift from the implementation:
 
 ## 4. Determinism
 
-* Every random process takes an explicit seed (default 1234), so identical
-  input gives identical counts. This is tested at the tool level.
+* Every random process takes a seed. The tools default to 1234, so identical
+  input gives identical counts; this is tested at the tool level. The CLI's `run`
+  and `emulate` draw a new seed unless given `--seed`.
 * JSON key order is fixed, maps (counts, op tallies) are sorted, and floats
   use the shortest round-trip representation.
 * The only nondeterministic field is `timing_ms`, which is clearly separated
@@ -482,7 +483,7 @@ or in `.mcp.json` / Claude Desktop / any MCP client:
 
 ```
 -> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"x","version":"1"}}}
-<- {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"qumo","title":"QUMO quantum toolkit","version":"0.4.0"},"instructions":"..."}}
+<- {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"qumo","title":"QUMO quantum toolkit","version":"0.5.0"},"instructions":"..."}}
 -> {"jsonrpc":"2.0","method":"notifications/initialized"}
 -> {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"qumo_run_qasm","arguments":{"qasm":"OPENQASM 3.0; include \"stdgates.inc\"; qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;","shots":1000,"seed":7}}}
 <- {"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"counts\":{\"00\":484,\"11\":516},...}"}],"structuredContent":{"counts":{"00":484,"11":516},"shots":1000,"seed":7,"method":"statevector:static",...},"isError":false}}
@@ -571,7 +572,8 @@ A key in the JSON that the tool's schema does not declare is QM-E801 with exit
 code 1, the same refusal as over MCP.
 
 **Seeds.** Defaults are stated once in
-[GETTING_STARTED.md](GETTING_STARTED.md#cli): 1234 for sampling and `emulate`,
+[GETTING_STARTED.md](GETTING_STARTED.md#cli): 1234 for sampling and `emulate`
+in the tools and libraries (the CLI draws a new one),
 7 for `transpile` and `vqe`, 1 for QEC experiments.
 
 ---

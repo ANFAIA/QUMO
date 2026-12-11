@@ -28,7 +28,7 @@ from std.testing import assert_equal, assert_true, assert_almost_equal
 from qumo.ir.gates import Op, M2, M4, matrix_1q, matrix_2q, u3_matrix
 from qumo.ir.circuit import Circuit
 from qumo.ir.pauli import PauliSum, parse_pauli_sum
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.sim.statevector import StateVector
 from qumo.sim.runner import evolve, sample, build_plan
 from qumo.gpu.kernels import (

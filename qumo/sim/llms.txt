@@ -1,0 +1,32 @@
+# QUMO simulation
+
+> Simulators, automatic dispatch, GPU, execution primitives and noisy emulation. Mojo, compile with `-I .`. Parent: [llms.txt](../../llms.txt).
+
+## Which simulator
+
+- Any gates, up to about 28 qubits: state vector (`sample`, `evolve`). Clifford circuits at any width: stabilizer or Pauli frame. `sample_auto` picks for you and reports the choice in `.method`.
+- Exact with noise: `qumo.sim.density` (up to 15 qubits through MCP). Wide with low entanglement: MPS. One observable on a wide shallow circuit: Pauli propagation.
+- Sampling a circuit without measurements is QM-E402 in every simulator.
+
+## API
+
+- `qumo.sim.runner`: `sample(circuit, shots, seed, params) -> SampleResult` (`.counts`, `.method`, `.to_json()`), `sample_split(circuit, shot_batches, seed, params) -> List[SampleResult]` (one evolution for all the batches of a static circuit; batch i = `sample` with `seed + i`), `evolve(circuit, params) -> StateVector`, `expectation(circuit, H, params)`; the last two raise QM-E416 for a reset, a noise channel or a mid-circuit measurement (`circuit.without_noise()` removes channels on purpose)
+- `qumo.gpu.dispatch`: `sample_auto(circuit, shots, seed)` (Pauli frame / tableau / CPU or GPU state vector); `sample_on(circuit, shots, seed, params, device, note, precision="auto")` with device `auto`, `cpu` or `gpu` and precision `auto`, `fp32` or `fp64`
+- `qumo.gpu`: `query_gpu()`, `GpuStateVector` (fp32 by default; fp64 on NVIDIA / AMD via `-D QUMO_GPU_FP64`, `QUMO_GPU_PRECISION=fp64` or `precision`), `GpuFrameSampler`. Build with `-D QUMO_GPU`. Errors QM-E470..QM-E477
+- `qumo.sim.stabilizer`: `sample_stabilizer(circuit, shots, seed)` for Clifford circuits. `qumo.sim.frame`: Pauli-frame batch sampling
+- `qumo.sim.mps`: `mps_evolve(circuit, max_bond=64, cutoff=1e-14, params) -> MPS` for noiseless circuits beyond the state-vector limit; `mps_memory_bound(n, max_bond)`; the result carries a truncation error bound
+- `qumo.sim.pauli_prop`: `propagate_pauli(circuit, observable, PropagationOptions(), params) -> PropagationResult`, Heisenberg-picture expectation in |0^n> on up to 64 qubits; `discarded_abs_sum` bounds |exact - expectation|
+- `qumo.sim.qwc`: `qwc_estimate(run, circuit, h, shots, seed) -> (value, standard error)`, `qwc_setting`, `qwc_group_stats`, `shots_for_precision`
+- `qumo.sim.cseq`: `adaptive_expectation(run, circuit, h, eps, delta, batch, max_shots, seed) -> AdaptiveEstimate`, stops when an empirical-Bernstein confidence sequence is 2 eps wide; `EBConfidenceSequence`, `hoeffding_shots(eps, delta)`
+- `qumo.sim.density`, `qumo.sim.ptsbe`, `qumo.sim.branching`: opt-in simulators
+- `qumo.noise.emulate`: `emulate(circuit, target, shots)`, a circuit under a target's T1/T2, gate and readout errors
+- `qumo.exec.primitives`: `run_sampler` / `run_estimator` (PUBs with parameter broadcasting; `EstimatorPub(..., precision)`: 0 is exact, `precision > 0` is the standard error to stay under, at most 10000000 shots, QM-E913 past it)
+- `qumo.exec.orchestrator`: `Workflow` (HEFT scheduling over CPU / GPU / QPU pools)
+- `qumo.core.svd`: `svd(CMatrix) -> SVDResult` (complex thin SVD, one-sided Jacobi), used for Schmidt decompositions
+- `qumo.core.rng`: `Rng` (seeded; `rng.split(k)` per worker)
+
+## Docs and examples
+
+- [Simulation](../../docs/SIMULATION.md), [GPU acceleration](../../docs/GPU.md)
+- [examples/simulation/](../../examples/simulation/): [mps_wide_states.mojo](../../examples/simulation/mps_wide_states.mojo), [pauli_propagation.mojo](../../examples/simulation/pauli_propagation.mojo), [schmidt_svd.mojo](../../examples/simulation/schmidt_svd.mojo), [ghz_cpu_gpu.mojo](../../examples/simulation/ghz_cpu_gpu.mojo)
+- [examples/noise_and_mitigation/adaptive_stopping.mojo](../../examples/noise_and_mitigation/adaptive_stopping.mojo), [noisy_bell.qasm](../../examples/noise_and_mitigation/noisy_bell.qasm)

@@ -134,7 +134,7 @@ several of them in one expression: `var r = parity_dataset(4); var X = r[0].copy
 | API | Notes |
 |---|---|
 | `ExpectationEngine.set_initial_state(sv)` (QM-E804 on width mismatch), `clear_initial_state()` | every evaluation and all three gradient methods start from `sv` instead of \|0...0> |
-| `batch_value_and_gradient(circuit, h, param_sets, method=Grad.ADJOINT, initial_states=[]) -> (values, grads)` | parallel over sets with one engine per worker for <= 14 qubits; identical to the sequential per-set result; `initial_states` empty or one per set |
+| `batch_value_and_gradient(circuit, h, param_sets, method=Grad.ADJOINT, initial_states=[]) -> (values, grads)` | parallel over sets with one engine per worker for <= 16 qubits; identical to the sequential per-set result; `initial_states` empty or one per set |
 | `batch_gradient(...)` | now the gradient part of `batch_value_and_gradient` (parallel; same results) |
 
 ### `qml_train.mojo` (QM-E833, QM-E831)

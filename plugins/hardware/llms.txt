@@ -1,0 +1,19 @@
+# QUMO hardware plugins
+
+> Run QUMO-compiled circuits on quantum hardware. Kept outside `qumo/` so the core stays vendor-neutral. Parent: [llms.txt](../../llms.txt).
+
+## Rules
+
+- Never submit without the user's explicit approval. Submission needs `--yes`; without it a plugin only compiles and reports.
+- No provider is the default. A `local` provider runs offline.
+
+## API
+
+- Python package `qumo_hardware` (in this directory): compiles with QUMO and submits to IBM Quantum, Quantinuum, IonQ (simulator), qBraid or SpeQtrum. Errors QM-E95x.
+- Native Mojo clients: package `qumo_hw` in [native/](native/), compile with `-I . -I plugins/hardware/native`.
+- Credentials come from the environment; never write them into files or output.
+
+## Docs and examples
+
+- [Hardware plugins](../../docs/HARDWARE_PLUGINS.md), [this package's README](README.md)
+- [examples/hardware/](../../examples/hardware/)

@@ -9,9 +9,9 @@ from qumo.ir.circuit import Circuit
 from qumo.ir.pauli import parse_pauli_sum
 from qumo.sim.runner import sample
 from qumo.sim.branching import sample_branching, BranchingSimulator
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.sim.stabilizer import TableauSimulator
-from qumo.ai.describe import circuit_to_json, circuit_from_json
+from qumo.ir.json import circuit_to_json, circuit_from_json
 from qumo.core.json import parse_json
 from qumo.exec.primitives import EstimatorPub, run_estimator
 

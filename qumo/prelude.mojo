@@ -44,7 +44,7 @@ from qumo.ir.gates import Op
 from qumo.ir.pauli import PauliSum, parse_pauli_sum
 from qumo.ir.qasm import parse_qasm, to_qasm
 from qumo.sim.statevector import StateVector
-from qumo.sim.runner import SampleResult, sample, evolve, expectation
+from qumo.sim.runner import SampleResult, sample, sample_split, evolve, expectation
 from qumo.gpu.dispatch import sample_auto
 from qumo.device.target import Target, parse_target
 from qumo.compiler.pass_manager import CompileResult, transpile

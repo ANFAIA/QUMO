@@ -11,7 +11,7 @@ error codes.
 from std.testing import assert_true, assert_equal
 
 from qumo.ir.pauli import PauliSum, parse_pauli_sum
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.algorithms.hamiltonians import heisenberg_xxz, ground_energy, subspace_ground_energy
 from qumo.algorithms.sqd import subspace_ground_state, product_basis
 

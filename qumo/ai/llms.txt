@@ -1,0 +1,40 @@
+# QUMO agent interfaces
+
+> How an LLM agent drives QUMO: the MCP server, the JSON CLI, and the `qumo.ai` Mojo package behind them. Parent: [llms.txt](../../llms.txt).
+
+## MCP server
+
+- Run `build/qumo mcp` (MCP 2025-06-18, stdio). Build with `make cli` (CPU only) or `make cli-gpu` (`-D QUMO_GPU`, for NVIDIA CUDA, AMD ROCm or Apple Metal).
+- Client config: `{"mcpServers":{"qumo":{"command":"/abs/path/QUMO/build/qumo","args":["mcp"]}}}`, or `claude mcp add qumo -- /abs/path/QUMO/build/qumo mcp`
+- Circuit input: exactly one of `qasm`, `circuit` (JSON `qumo.circuit.v1`), `program` (JSON `qumo.program.v1`). The server does not read files.
+- Inspect: `qumo_validate_qasm` (every error the parser can reach: `errors[]` plus `errors_complete`, false when an error in a declaration or block header stopped the check), `qumo_circuit_info` (depth, gate counts, T-count, flags, lint), `qumo_draw` (text drawing), `qumo_describe` (gates, errors, capabilities, passes, models; `format: "markdown"` for the error catalogue)
+- Build and convert: `qumo_build_circuit` (`kind` ghz, qft, iqft, grover, bernstein_vazirani, deutsch_jozsa, qaoa_maxcut, hea, uccsd, h2_ansatz, trotter, reuploading_classifier, angle_kernel), `qumo_convert` (canonical QASM 3, portable QASM 2 with `to: "qasm2"`, QIR 1.0 Base Profile with `to: "qir"`, or circuit JSON)
+- Simulate: `qumo_run_qasm` (counts), `qumo_statevector`, `qumo_expectation`, `qumo_density` (exact density matrix, up to 15 qubits), `qumo_emulate` (a compiled circuit under a target's noise), `qumo_run_device` (`device` auto, cpu or gpu and `precision` auto, fp32 or fp64; GPU state vectors run fp32 by default; fp64 on an Apple GPU is QM-E472; falls back to the CPU with warning QM-W020), `qumo_gpu_info`
+- Compile: `qumo_transpile` (target spec like `grid:4x4/sc_cz`, `trapped_ion:11`, or edges + basis), `qumo_estimate_resources` (logical, NISQ per modality, fault-tolerant), `qumo_to_pbc` (Pauli-based form)
+- Algorithms: `qumo_vqe`, `qumo_qaoa_maxcut` (`graph` like `"0-1,1-2,2-0"`); both refuse a width above `max_qubits` (default 24) with QM-E930
+- QEC: `qumo_qec_memory` (surface/repetition code logical error rate; decoders `mwpm` = sparse blossom (default), `sparse_blossom`, `mwpm_correlated` (opt-in, use at d >= 5), `mwpm_dense`, `uf`, `lookup`), `qumo_qec_dem` (Stim-format detector error model), `qumo_stim_import` (Stim text in, missing detectors)
+- Fault tolerance: `qumo_ft_codes`, `qumo_ft_encode`, `qumo_ft_verify`
+- Limits: the server refuses `max_iterations` above 1000000 (QM-E913).
+
+## CLI
+
+- `qumo run|statevector|expect|transpile|emulate|vqe|validate|info|draw|describe|convert|tool|mcp|version|help`. Add `--json` for machine output: it is exactly the `structuredContent` of the matching MCP tool. Exit codes: 0 ok, 1 failed, 2 usage.
+- `qumo <command> --help` lists a command's options. Options are strict: an undeclared option is QM-E921 with exit code 2 and a "did you mean" hint; an unknown command is QM-E912. Options are written `--name value` or `--name=value`. Input files may be OpenQASM 3.0 or 2.0; `-` is stdin.
+- Examples: `qumo transpile x.qasm --target grid:2x2/sc_cz [--level 0-3] [--seed S] [--basis rz,sx,x,cz] [--pipeline SPEC] [-o out.qasm] [--qasm]`; `qumo emulate x.qasm --target superconducting_grid:2x2 [--shots N] [--seed S] [--compile|--no-compile]`; `qumo vqe "Z0 Z1 + 0.5*X0" [--layers N] [--optimizer bfgs] [--gradient adjoint]`; `qumo expect x.qasm --observable "Z0 Z1" --observable "X0"`; `qumo convert x.qasm --to qir -o x.ll`; `qumo run x.qasm --device gpu --precision fp64`
+- Any tool from the CLI: `qumo tool list`; `qumo tool <name> --help` prints the arguments, defaults and an example; `qumo tool <name> '<json>'` or `-` for stdin. The `qumo_` prefix is optional, and a tool that takes `"qasm"` also takes `"file": "path"` here.
+- Self-description: `qumo describe gates|gate <name>|errors|error <code>|capabilities|passes|models --json` (generated from the implementation)
+
+## Mojo package `qumo.ai`
+
+- `diagnostics`: `Diagnostic`, `diagnostic_from_error`, `lint`, `error_catalog` (new codes are added here)
+- `describe`: `describe_*_json`, `circuit_summary_json`
+- `tools`: `ToolRegistry`, `default_registry`; `registry`: `full_registry` = core + module tools
+- `mcp`: `McpServer.handle`, `serve_stdio`
+- `qumo.core.json`: `JsonWriter`, `parse_json`
+
+## Docs
+
+- [Agent reference](../../docs/AGENT_REFERENCE.md): one-page summary of this file with recipes
+- [AI-native interface design](../../docs/AI_NATIVE.md): diagnostics, MCP tools, CLI, determinism, how to register new tools and commands
+- [Error and warning codes](../../docs/ERRORS.md)
+- [QUMO's own agents](../../docs/AGENTS.md): the deepagents harness that drives QUMO through this server

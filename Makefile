@@ -1,5 +1,8 @@
 # QUMO build & test entry points.
 MOJO ?= .venv/bin/mojo
+# The pip toolchain does not find its crash handler and says "Failed to initialize
+# Crashpad" on every call; turn crash reporting off so make output reads clean.
+export MODULAR_CRASH_REPORTING_ENABLED ?= false
 PY ?= bench/.venv/bin/python
 # vendor clients (Mojo package qumo_hw): on the import path of the qumo_py extension only, never of the core
 HW_NATIVE := plugins/hardware/native
@@ -11,7 +14,7 @@ SHARDS ?= 1
 SHARD ?= 1
 FILES ?= $(TESTS)
 
-.PHONY: all help setup setup-py setup-py-locked test test-shard test-gpu-fallback cli py bench-sv bench-neutral bench-charts clean examples examples-all examples-gpu test-py test-python install-py docker-test
+.PHONY: provider-watch all help setup setup-py setup-py-locked test test-shard test-gpu-fallback cli py bench-sv bench-neutral bench-polypus bench-charts clean examples examples-all examples-gpu test-py test-python install-py docker-test
 
 all: cli py
 
@@ -76,6 +79,13 @@ bench-sv:  ## state-vector throughput vs Qiskit Aer
 	@mkdir -p build
 	$(MOJO) build -I . -o build/bench_sv bench/bench_sv.mojo && ./build/bench_sv 26
 	$(PY) bench/bench_sv_aer.py 26
+
+bench-polypus: py  ## against Polypus: CPU state-vector simulation, shots over QPUs, QAOA training (setup in bench/polypus/run_polypus.py)
+	@test -x bench/polypus/.venv/bin/python || { $(PY) -m venv bench/polypus/.venv && bench/polypus/.venv/bin/pip install -q polypus-quantum numpy; }
+	$(PY) bench/polypus/run_polypus.py --out bench/results/polypus/polypus.jsonl
+	$(PY) bench/polypus/report.py bench/results/polypus/polypus.jsonl > docs/POLYPUS_BENCHMARK_REPORT.md
+	$(PY) bench/polypus/run_distributed.py --out bench/results/polypus/distributed.jsonl
+	$(PY) bench/polypus/report_distributed.py bench/results/polypus/distributed.jsonl > docs/POLYPUS_DISTRIBUTED_REPORT.md
 
 bench-neutral: py  ## hardware-neutral compiler benchmark (QUMO, Qiskit, TKET, Cirq)
 	$(PY) bench/neutral/run_neutral.py --circuits bench/neutral/circuits --out bench/results/neutral.jsonl
@@ -292,6 +302,10 @@ examples-all:  ## every example tier
 examples-gpu: cli-gpu py-gpu  ## fast tier with GPU builds
 	$(PY) examples/run_examples.py --tier fast --gpu
 
+.PHONY: docs
+docs:  ## landing page and all the documentation in the browser (http://127.0.0.1:8791)
+	python3 tools/serve_docs.py
+
 install-py: py  ## install the Python package `qumo` (editable) into the environment of $(PY); docs/PYTHON.md
 	uv pip install --python $(PY) -e .
 
@@ -299,6 +313,9 @@ test-python: py  ## tests of the Python package `qumo` (python/tests; needs nump
 	PYTHONPATH=python $(PY) -m pytest -q python/tests
 
 # two pytest runs: python/tests and plugins/hardware/tests both have a conftest.py and a test_compile.py
+provider-watch:  ## compare the hardware providers' published APIs and SDKs with plugins/hardware/watch/snapshot.json
+	python3 plugins/hardware/watch/provider_watch.py
+
 test-py:  ## every Python test: the `qumo` package, examples runner, heterogeneous example, hardware plugins
 	PYTHONPATH=python $(PY) -m pytest -q python/tests
 	PYTHONPATH=build:plugins/hardware $(PY) -m pytest -q examples/heterogeneous examples/test_run_examples.py plugins/hardware/tests

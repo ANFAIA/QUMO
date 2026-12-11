@@ -131,7 +131,7 @@ def simulate_analog(prog: AnalogProgram, c6: Float64, step_ns: Float64 = 1.0) ra
 
 
 def bitstring_of(index: Int, n: Int) -> String:
-    """Basis index -> Pulser bitstring: atom 0 is the leftmost character."""
+    """Basis index -> bitstring in register order: atom 0 is the leftmost character."""
     var s = String()
     for i in range(n):
         s += "1" if ((index >> i) & 1) == 1 else "0"

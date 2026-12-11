@@ -7,14 +7,15 @@ Everything shares the one QUMO `Circuit` IR (noise channels, `DETECTOR`,
 `OBSERVABLE`, measurement records), so there is no Cirq↔Stim↔Qiskit
 conversion step anywhere.
 
-```
-qumo.qec.codes ──► Circuit (+coords) ──► qumo.qec.dem ──► DetectorErrorModel ──► qumo.qec.decoders
-     │                 │                                   (Stim-exact)            MatchingGraph ──► qumo.qec.sparse_blossom
-     │                 ├──► qumo.sim.stabilizer  (tableau: reference sample, exact trajectories)
-     │                 └──► qumo.sim.frame       (bit-packed Pauli frames: 512 shots / SIMD op)
-     │                                │
-     └──────────► qumo.qec.experiments (fused parallel sample+decode, Sinter-style stopping)
-qumo.noise.characterization: NoiseModel(T1,T2,gates,readout) → apply_noise_model → any of the above
+```mermaid
+flowchart LR
+  CO["qumo.qec.codes"] --> CI["Circuit (+coords)"] --> DEM["qumo.qec.dem"] --> M["DetectorErrorModel<br/>(Stim-exact)"] --> DEC["qumo.qec.decoders"]
+  DEC --> MG["MatchingGraph"] --> SB["qumo.qec.sparse_blossom"]
+  CI --> ST["qumo.sim.stabilizer<br/>tableau: reference sample, exact trajectories"]
+  CI --> FR["qumo.sim.frame<br/>bit-packed Pauli frames: 512 shots / SIMD op"]
+  CO --> EX["qumo.qec.experiments<br/>fused parallel sample+decode, Sinter-style stopping"]
+  FR --> EX
+  NM["qumo.noise.characterization<br/>NoiseModel(T1, T2, gates, readout) → apply_noise_model"] -->|any of the above| CI
 ```
 
 Run the tests / examples / benchmarks:
@@ -498,9 +499,8 @@ stops after the first wave reaching `max_errors` (deterministic). Results:
 ## Characterization (`qumo.noise.characterization`)
 
 This code is in the package `qumo.noise` (it is used below QEC, by the simulators'
-callers, the algorithms and the execution layer). `qumo.qec.characterization` and
-`qumo.qec.mthree` still import the same names for one release; new code should use
-`qumo.noise.characterization` and `qumo.noise.mthree`.
+callers, the algorithms and the execution layer): import `qumo.noise.characterization` and
+`qumo.noise.mthree`.
 
 * `NoiseModel` (per-qubit T1, T2, readout P(1|0)/P(0|1), 1q gate error; 2q
   error; gate/measure/reset durations). `apply_noise_model(circuit, model)`:

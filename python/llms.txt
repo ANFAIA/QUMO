@@ -1,0 +1,17 @@
+# QUMO Python package
+
+> `import qumo`: a Python API over the compiled Mojo core. Install with `make py && pip install -e .`. Parent: [llms.txt](../llms.txt).
+
+## API
+
+- `qumo.Circuit(n).h(0).cx(0, 1).measure_all()`; `qumo.load(path_or_qasm)`
+- `qumo.sample(c, shots=1024, seed=1234)`: a dict of counts with `.method`
+- `qumo.statevector(c)`, `qumo.probabilities(c)` (NumPy); `qumo.expectation(c, "Z0 Z1")`
+- `qumo.transpile(c, "grid:2x2/sc_cz", level=2)`: `.circuit`, `.initial_layout`, `.final_layout`, `.metrics`
+- `qumo.vqe`, `qumo.qaoa_maxcut`, `qumo.memory_experiment`, `qumo.threshold_sweep`
+- Failures raise `qumo.QumoError` with `.code`, `.message`, `.hint`
+- Low level, `qumo.native` / `build/qumo_py.so`: `load_qasm`, `transpile(circ, n, edges, basis, level, seed)`, `sample`, `expectation`, benchmark generators; programs: `load_program`, `sample_program(prog, shots, seed, params=[], max_iterations=65536, method="auto")`, `transpile_program`, `draw_program`, `program_from_json`
+
+## Docs
+
+- [QUMO from Python](../docs/PYTHON.md), [From Qiskit, Cirq or PennyLane](../docs/FROM_QISKIT.md)
