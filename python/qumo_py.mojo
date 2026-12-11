@@ -30,7 +30,7 @@ from qumo.sim.ptsbe import sample_ptsbe, plan_trajectories
 from qumo.ir.noise_inject import inject_noise
 from qumo_hw.qbraid_api import qbraid_devices, qbraid_device, qbraid_cost_estimate, qbraid_submit, qbraid_job, qbraid_result_counts, qbraid_cancel, QbraidDevice
 from qumo_hw.quantinuum_api import qtm_native_circuit, qtm_hqc, qtm_submit, qtm_status, qtm_result, qtm_devices
-from qumo_hw.ibm_api import ibm_backends, ibm_target, ibm_isa_payload, ibm_submit, ibm_status, ibm_result
+from qumo_hw.ibm_api import ibm_backends, ibm_target, ibm_isa_payload, ibm_submit, ibm_status, ibm_result, ibm_job_usage_seconds
 from qumo_hw.speqtrum_api import (
     SpeQtrumAuth, checked_base, payload_document, unsafe_construct, decode_result,
     speqtrum_devices, speqtrum_execute, speqtrum_status, speqtrum_result,
@@ -40,8 +40,8 @@ from qumo.sim.runner import SampleResult
 from qumo.sim.branching import sample_branching
 from qumo.sim.density import density_evolve
 from qumo.compiler.pbc import to_pbc
-from qumo.qec.characterization import ReadoutCalibration
-from qumo.qec.mthree import mitigate_counts_m3
+from qumo.noise.characterization import ReadoutCalibration
+from qumo.noise.mthree import mitigate_counts_m3
 from qumo.qec.codes import to_stim
 from qumo.qec.dem import detector_error_model
 from qumo.qec.decoders import MatchingGraph
@@ -53,13 +53,13 @@ from qumo.core.json import JsonWriter
 from std.collections import Dict
 from qumo.ir.gates import Op, op_name, op_arity, op_is_unitary, op_from_name
 from qumo.ir.pauli import parse_pauli_sum, PauliSum
-from qumo.sim.runner import sample, evolve
+from qumo.sim.runner import sample, sample_split, evolve
 from qumo.ir.program import Program
 from qumo.ir.qasm import draw_program, parse_qasm, load_any_with_warnings, load_qasm, to_qasm
 from qumo.ir.qasm2 import to_qasm2
 from qumo.sim.program_runner import DEFAULT_MAX_ITERATIONS, sample_program
 from qumo.compiler.program_compile import compile_program
-from qumo.ai.describe import program_from_json, program_to_json
+from qumo.ir.json import program_from_json, program_to_json
 from qumo.core.json import parse_json
 from qumo.ai.diagnostics import diagnostic_from_error, lint_program
 from qumo.gpu.dispatch import sample_on
@@ -80,7 +80,7 @@ from std.sys.defines import is_defined
 from std.runtime import parallelism_level
 from max.algorithm import parallelize
 from qumo.sim.statevector import StateVector
-from qumo.compiler.target import Target, parse_target
+from qumo.device.target import Target, parse_target
 from qumo.ir.kraus import KrausChannel
 from qumo.noise.emulate import emulate
 from qumo.algorithms.variational import vqe, qaoa_maxcut
@@ -942,6 +942,10 @@ def py_ibm_result(account: PythonObject, instance: PythonObject, job_id: PythonO
     return _py_counts(ibm_result(String(py=account), String(py=instance), String(py=job_id), Int(py=num_clbits)))
 
 
+def py_ibm_job_usage_seconds(account: PythonObject, instance: PythonObject, job_id: PythonObject) raises -> PythonObject:
+    return PythonObject(ibm_job_usage_seconds(String(py=account), String(py=instance), String(py=job_id)))
+
+
 def py_qtm_native_circuit(qasm: PythonObject) raises -> PythonObject:
     """Compiled OpenQASM 2 -> (pytket circuit JSON, n_qubits, n_clbits, n1q, n2q, n_measure_reset)."""
     var c = qtm_native_circuit(String(py=qasm))
@@ -1235,6 +1239,25 @@ def py_sample(circ: PythonObject, shots: PythonObject, seed: PythonObject) raise
     for kv in r.counts.items():
         d[kv.key] = kv.value
     return d
+
+
+def py_sample_split(circ: PythonObject, batches: PythonObject, seed: PythonObject,
+                    var **kwargs: PythonObject) raises -> PythonObject:
+    """Counts of each batch of shots -> list of dicts (one evolution for a static circuit)."""
+    var params = List[Float64]()
+    for kv in kwargs.items():
+        if kv.key == "params":
+            params = _floats(kv.value)
+        else:
+            raise Error("QM-E913: sample_split() got an unexpected keyword argument '" + kv.key + "'. Hint: the only keyword argument is params=[...].")
+    var sizes = List[Int]()
+    for b in batches:
+        sizes.append(_int_arg(b, "sample_split", "batches"))
+    var rs = sample_split(PyCircuit._get(circ)[].c, sizes, UInt64(_int_arg(seed, "sample_split", "seed")), params)
+    var out = Python.list()
+    for r in rs:
+        out.append(_counts_dict(r))
+    return out
 
 
 def py_sample_device(circ: PythonObject, shots: PythonObject, seed: PythonObject, device: PythonObject,
@@ -2255,6 +2278,7 @@ def PyInit_qumo_py() abi("C") -> PythonObject:
         m.def_function[py_ibm_submit]("ibm_submit", docstring="ibm_submit(account, instance, backend, qasm3, shots, cap) -> str\n\nSubmit; returns the job id.")
         m.def_function[py_ibm_status]("ibm_status", docstring="ibm_status(account, instance, job_id) -> (state, reason)")
         m.def_function[py_ibm_result]("ibm_result", docstring="ibm_result(account, instance, job_id, num_clbits) -> dict")
+        m.def_function[py_ibm_job_usage_seconds]("ibm_job_usage_seconds", docstring="ibm_job_usage_seconds(account, instance, job_id) -> float (-1 if not reported)")
         m.def_function[py_qtm_native_circuit]("quantinuum_native_circuit", docstring="quantinuum_native_circuit(qasm2_text) -> (pytket_json, n_qubits, n_clbits, n1q, n2q, n_measure_reset, registers)")
         m.def_function[py_qtm_submit]("quantinuum_submit", docstring="quantinuum_submit(device, project, name, qasm, shots, max_cost) -> (job_id, project_id, circuit_id)")
         m.def_function[py_qtm_status]("quantinuum_status", docstring="quantinuum_status(job_id) -> (state, detail)")
@@ -2282,6 +2306,7 @@ def PyInit_qumo_py() abi("C") -> PythonObject:
         m.def_function[py_compile_spec_full]("compile_spec_full", docstring="compile_spec_full(circuit, num_qubits, edges, basis, spec, seed) -> (circuit, initial_layout, final_layout, report_json)")
         m.def_function[py_transpile_ai_report]("transpile_ai_report", docstring="transpile_ai_report(circuit, num_qubits, edges, basis, level, seed) -> (circuit, initial_layout, final_layout, report_json)")
         m.def_function[py_sample]("sample", docstring="sample(circuit, shots, seed) -> dict\n\nCounts {bitstring: count} from the CPU state-vector simulator (static sampling, or per-shot trajectories for dynamic and noisy circuits). Bit c of the register is character -1-c of the key. Limit 32 qubits (QM-E404): sample_device(circuit, shots, seed, 'auto') picks the stabilizer or Pauli-frame simulator for Clifford circuits of any width.\nErrors: QM-E402 no measurements, QM-E101 unbound parameters, QM-E911 when shots or seed is not an int.\n\n    c = qumo_py.load_qasm('OPENQASM 3.0; qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;')\n    qumo_py.sample(c, 1024, 1234)   # {'00': 520, '11': 504}")
+        m.def_function[py_sample_split]("sample_split", docstring="sample_split(circuit, batches, seed, params=[]) -> list\n\nCounts of each batch of shots, one dict per batch: batch i is sample(circuit, batches[i], seed + i). A static noiseless circuit is evolved once and every batch samples that state; a dynamic or noisy one runs its batches as trajectories. A batch may be 0 (empty dict).\nErrors: QM-E913 for no batch or a negative one, QM-E911 when a batch or the seed is not an int, and those of sample.\n\n    qumo_py.sample_split(c, [512, 512], 7)   # [{'00': 262, '11': 250}, {'00': 249, '11': 263}]")
         m.def_function[py_expectation]("expectation", docstring="expectation(circuit, observable, params=[]) -> float\n\n<psi|H|psi> from the state vector. Noise channels and measurements are skipped: use density_expectation for a noisy circuit. observable: a Pauli-sum str ('0.5 * Z0 Z1 - X0' or 'ZZI + 0.5*XIX') or a list of (label, coeff) pairs; a dense label reads left to right from the highest qubit. params: values of the symbolic parameters.")
         m.def_function[py_sample_device]("sample_device", docstring="sample_device(circuit, shots, seed, device, precision='auto', params=[], counts=None) -> (counts, method, note)\n\nSample on a device. device: 'auto' (state vector, stabilizer or Pauli frames, GPU when built with -D QUMO_GPU and worth it) | 'cpu' | 'gpu' (falls back to the CPU and says why in `note`). precision: 'auto' | 'fp32' | 'fp64' for GPU state vectors. params: values of the symbolic parameters. counts: a dict (or dict subclass) to fill and return.\nErrors: QM-E940 unknown device, QM-E941 unknown precision, QM-E472 fp64 on an Apple GPU, QM-E911 when shots or seed is not an int.")
         m.def_function[py_gpu_info]("gpu_info", docstring="gpu_info() -> dict\n\ncompiled, available, name, api, vendor, precision, precisions, precision_note, ...")

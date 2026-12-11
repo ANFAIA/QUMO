@@ -52,7 +52,7 @@ from qumo.ir.gates import (
 )
 from qumo.ir.param import Param
 from qumo.ir.pauli import PauliSum
-from qumo.sim.statevector import StateVector, PAR_MIN_ITEMS
+from qumo.sim.statevector import StateVector, PAR_MIN_ITEMS, PAR_MIN_QUBITS
 from qumo.sim.runner import evolve_into, apply_instruction, check_statevector_size
 from qumo.algorithms.hamiltonians import PauliOperator, check_fits
 from qumo.algorithms.linalg import sv_dot, sv_assign
@@ -492,7 +492,7 @@ def batch_expectation(circuit: Circuit, h: PauliSum, param_sets: List[List[Float
     return out^
 
 
-comptime BATCH_GRAD_PAR_MAX_QUBITS = 14
+comptime BATCH_GRAD_PAR_MAX_QUBITS = PAR_MIN_QUBITS - 1
 
 
 def batch_value_and_gradient(circuit: Circuit, h: PauliSum, param_sets: List[List[Float64]],

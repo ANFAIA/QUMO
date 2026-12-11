@@ -327,7 +327,7 @@ Fix: Pin it to a larger / general device, or unpin it so HEFT places it.
 
 ## QM-E47x — GPU acceleration
 
-See [GPU.md](GPU.md). Only GPU entry points raise these codes. The MCP tool `qumo_run_device` and `qumo.exec.dispatch.sample_on(..., "gpu")` never fail because the GPU is missing: they run on the CPU and report warning QM-W020. They do fail with QM-E472 when precision 'fp64' is requested on an Apple GPU, which has no fp64.
+See [GPU.md](GPU.md). Only GPU entry points raise these codes. The MCP tool `qumo_run_device` and `qumo.gpu.dispatch.sample_on(..., "gpu")` never fail because the GPU is missing: they run on the CPU and report warning QM-W020. They do fail with QM-E472 when precision 'fp64' is requested on an Apple GPU, which has no fp64.
 
 ### QM-E470
 
@@ -337,7 +337,7 @@ Fix: Rebuild with -D QUMO_GPU (make cli-gpu / py-gpu / test-gpu); on macOS insta
 ### QM-E471
 
 **Dynamic or noisy circuit given to the GPU state-vector sampler (it runs static circuits: terminal measurements, no noise).**  
-Fix: Use qumo.exec.dispatch.sample_auto or sample_on, which fall back to CPU trajectories.
+Fix: Use qumo.gpu.dispatch.sample_auto or sample_on, which fall back to CPU trajectories.
 
 ### QM-E472
 
@@ -1141,7 +1141,7 @@ Fix: Use sampling, fewer qubits, or raise max_qubits explicitly.
 
 ### QM-E940
 
-**Unknown simulator device name (qumo.exec.dispatch.sample_on, qumo_run_device).**  
+**Unknown simulator device name (qumo.gpu.dispatch.sample_on, qumo_run_device).**  
 Fix: Use 'auto', 'cpu' or 'gpu'.
 
 ### QM-E941

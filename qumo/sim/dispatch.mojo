@@ -11,7 +11,7 @@
 `counts_from_measurements` turn Pauli-frame records into counts. The selection
 that also knows the GPU (`sample_auto`, `sample_on`, `choose_method`) is
 `qumo.gpu.dispatch`: `qumo.gpu` imports `qumo.sim`, so it cannot be here. Both
-were `qumo/exec/dispatch.mojo`, which re-exports them for one release.
+were `qumo/exec/dispatch.mojo`.
 """
 
 from qumo.ir.circuit import Circuit

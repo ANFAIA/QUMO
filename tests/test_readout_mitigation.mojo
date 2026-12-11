@@ -1,4 +1,4 @@
-"""Tests for T-REX (qumo.algorithms.mitigation) and M3 (qumo.qec.mthree)."""
+"""Tests for T-REX (qumo.algorithms.mitigation) and M3 (qumo.noise.mthree)."""
 
 from std.math import pi, sqrt
 from std.collections import Dict
@@ -6,10 +6,10 @@ from std.testing import assert_equal, assert_true, assert_almost_equal
 from qumo.ir.circuit import Circuit
 from qumo.ir.pauli import parse_pauli_sum
 from qumo.sim.runner import evolve, sample, SampleResult
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.algorithms.mitigation import trex_expectation
-from qumo.qec.characterization import ReadoutCalibration, mitigate_counts
-from qumo.qec.mthree import mitigate_counts_m3
+from qumo.noise.characterization import ReadoutCalibration, mitigate_counts
+from qumo.noise.mthree import mitigate_counts_m3
 
 
 struct Readout(Copyable):

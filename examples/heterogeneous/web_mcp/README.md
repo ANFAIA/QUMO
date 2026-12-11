@@ -15,6 +15,7 @@ The recorded scripts are in the order of the talk. Each shows a different part o
 | 1 · GHZ | The AI loop: a wrong gate comes back as `QM-E510` with a hint, and the script fixes it |
 | 2 · Quantum adder (11 + 14, 10 qubits) | The compiler on a large circuit: chips, stages, methods; then a noisy run |
 | 3 · Error correction | `qumo_qec_memory`: surface-code logical error against distance, below and above the threshold. No circuit, so steps 2 and 3 do not apply |
+| Optional · Portfolio | An optimisation: pick two of Microsoft, Google, Amazon and Anthropic with QAOA, checked with `qumo_expectation`, `qumo_vqe` (which first stops in a local minimum) and by trying every pair. Illustrative figures, not market data |
 | Optional · Shor (factor 15) | A known algorithm, its classical step, and `qumo_estimate_resources` for its error-corrected cost |
 | Optional · Teleportation | A small circuit where the AI compiler passes cut the 2-qubit gates |
 
@@ -61,6 +62,8 @@ Model replies are rendered from Markdown (headings, lists, tables, emphasis, cod
 
 **Shor.** `shor.py` builds the order-finding circuit and does the classical step (continued fractions, then gcd). The page's result explanation applies that step to the counts of whatever target ran it: the share of shots that give 3 × 5 on their own, against about 50% on a perfect machine and 12.5% for random values. The multiplications mod 15 are hand-built (the self-test checks them on every input): this shows how the algorithm works and is no step towards breaking encryption.
 
+**Portfolio.** `portfolio.py` turns "which two of four stocks give the best return for their risk" into a cost of Z and ZZ terms (score = return minus risk aversion × variance, plus a penalty unless exactly two are chosen) and builds a QAOA circuit of depth 2 whose angles were searched before the demo. The figures are made up: the demo has no market-data tool, and Anthropic is not listed on a stock exchange. On the ideal simulator about 60% of the shots are the best pair; the result explanation reads the portfolio from the counts of whatever target ran it. Six choices are trivial for a laptop, so this shows the method, not an advantage, and it is not investment advice.
+
 **Clear buttons.** The traffic panel and each section have their own. Clearing section 1 also removes the compile and run results, since they belong to that circuit. A queued remote job survives edits and other clears; clearing section 3 asks for a second click first, and never cancels the job at the provider.
 
 **Result explanation.** After a run in step 3, the page compares the counts with QUMO's noiseless simulation of the same circuit: total variation distance, the distance that finite shots alone would give, the most likely outcome, outcomes the ideal circuit never produced, and a table. This is computed in `explain.py` with no model. **Explain with AI** (shown when a live mode is ready; with OpenRouter it costs money) sends your request, the circuit and those numbers to the model, with no tools. Its text is a model's reading of the numbers, so check it against the table.
@@ -83,8 +86,8 @@ Provider and backend are free text, so any provider of the plugin (`ibm`, `ionq`
 
 ## Safety
 
-* The model gets nine tools, each marked read-only by the server (`ALLOWED_TOOLS` in `agent.py`). A call to anything else is refused and shown. No MCP tool submits jobs.
-* The server listens on `127.0.0.1` only. It refuses a foreign `Host` or `Origin`, needs a per-run token, and sends a Content-Security-Policy. Model and provider text is shown as text, never as HTML.
+* The model gets eleven tools, each marked read-only by the server (`ALLOWED_TOOLS` in `agent.py`). A call to anything else is refused and shown. No MCP tool submits jobs.
+* The server listens on `127.0.0.1` only. It refuses a foreign `Host` or `Origin`, needs a per-run token, and sends a Content-Security-Policy. Model and provider text is shown as text, never as HTML. The page loads the qumostack.com typefaces from Google Fonts when it has a network; offline it uses the system's fonts and works the same.
 * Do not expose the port to a network or through a tunnel: there is no user authentication.
 
 ## Check it
@@ -111,6 +114,7 @@ It drives the real MCP server and HTTP server with offline targets: the five scr
 | `agent.py`, `scenarios.py` | the tool-calling loop and the recorded decisions |
 | `hardware.py` | plan, human gate, run, in an isolated process |
 | `shor.py` | Shor for N = 15: circuit and classical post-processing |
+| `portfolio.py` | the portfolio choice: illustrative figures, cost as a Pauli sum, QAOA circuit, check by trying every pair |
 | `optimize.py` | compilation methods, the multi-seed search and the output check |
 | `stages.py` | the hardware-native intermediate circuit and gate counts |
 | `explain.py` | the result explanation: computed comparison, and the prompt for the AI one |

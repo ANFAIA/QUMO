@@ -85,7 +85,9 @@ def test_mocked_remote_submission_and_result(monkeypatch):
 
     StubSampler.instances.clear()
     monkeypatch.setattr(es, "Sampler", StubSampler)
-    remote_job = SimpleNamespace(status=lambda: "DONE", result=lambda: _primitive_result({"11": 480, "00": 520}, 2))
+    remote_job = SimpleNamespace(status=lambda: "DONE", result=lambda: _primitive_result({"11": 480, "00": 520}, 2),
+                                 metrics=lambda: {"usage": {"status": "complete", "qpu_charge_time_seconds": 2.5,
+                                                            "value": 0.03125}})
     service = SimpleNamespace(job=lambda job_id: remote_job)
     prov = _provider_with_mock_remote(service=service)
 
@@ -105,6 +107,8 @@ def test_mocked_remote_submission_and_result(monkeypatch):
     assert st["status"] == "DONE"
     res = runner.job_result("ibm-remote-job-1", provider=prov)
     assert res["counts"] == {"11": 480, "00": 520}
+    assert res["qpu_usage"] == {"estimated_seconds": out["cost"]["amount"],
+                                "requested_limit_seconds": 30, "reported_seconds": 2.5}
     from qumo_hardware import jobs
 
     rec = jobs.load("ibm-remote-job-1")
@@ -166,6 +170,17 @@ def test_server_dry_run_flag_is_forwarded(monkeypatch):
         status=lambda: "DONE", result=lambda: _primitive_result({"10": 100}, 2)))
     res = runner.job_result("ibm-dry-1", provider=prov)
     assert res["mock_results"] is True and "not measurements" in res["warning"]
+    assert "qpu_usage" not in res
+
+
+def test_cached_local_ibm_result_has_no_hardware_usage():
+    from qumo_hardware import jobs
+    from qumo_hardware.base import DONE, JobHandle
+
+    job = JobHandle("ibm-local-test", "ibm", "fake_torino", 2, True, DONE, counts={"00": 2})
+    jobs.save(job)
+    result = runner.job_result(job.job_id)
+    assert result["counts"] == {"00": 2} and "qpu_usage" not in result
 
 
 def test_wait_timeout_returns_submitted_job(monkeypatch):

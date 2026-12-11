@@ -5,8 +5,8 @@ from std.testing import assert_equal, assert_true
 from qumo.ir.circuit import Circuit
 from qumo.ir.gates import Op
 from qumo.sim.runner import evolve
-from qumo.sim.rng import Rng
-from qumo.compiler.target import Target, parse_target
+from qumo.core.rng import Rng
+from qumo.device.target import Target, parse_target
 from qumo.compiler.wrap import wrap_angles
 from qumo.compiler.layout_fidelity import post_layout
 from qumo.compiler.pass_manager import CompileResult, transpile, transpile_ai, compile_spec, preset_pipeline, preset_pipeline_ai, conformance_error

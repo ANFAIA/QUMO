@@ -26,7 +26,7 @@ from std.testing import assert_equal, assert_true
 
 from qumo.ir.gates import Op
 from qumo.ir.circuit import Circuit, Instruction
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.sim.frame import FrameSimulator, DetectorSamples, MeasurementSamples
 from qumo.qec.codes import generate_code, NoiseParams
 from qumo.gpu.frame_gpu import (

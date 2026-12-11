@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://qumostack.com"><img src="https://qumostack.com/site/logo-wordmark.svg" alt="QUMO" width="320"></a>
+  <a href="https://qumostack.com"><img src="site/logo-wordmark.svg" alt="QUMO" width="320"></a>
 </p>
 
 <p align="center">
