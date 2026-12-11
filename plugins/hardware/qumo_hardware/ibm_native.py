@@ -196,6 +196,13 @@ class IBMNativeProvider(IBMProvider):
         state, _ = self._call("ibm_status", job.job_id)
         return str(state)
 
+    def qpu_usage_seconds(self, job: JobHandle) -> float | None:
+        try:
+            seconds = float(self._call("ibm_job_usage_seconds", job.job_id))
+        except HardwareError:
+            return None
+        return seconds if seconds >= 0 and math.isfinite(seconds) else None
+
     def result(self, job: JobHandle) -> dict[str, int]:
         if job.local:
             return dict(job.counts or {})

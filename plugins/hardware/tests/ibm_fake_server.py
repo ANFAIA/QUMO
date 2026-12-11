@@ -8,6 +8,7 @@ file (JSON) is read on every request:
   backends, configuration, properties    canned backend data (one backend: "ibm_testline_5")
   job_state: {"status", "reason"}        answer of GET /api/v1/jobs/<id>
   samples: ["0x0", ...]                  answer of GET /api/v1/jobs/<id>/results
+  metrics_status, metrics               override for GET /api/v1/jobs/<id>/metrics
   submit_status, submit_body             override for POST /api/v1/jobs
   require_user_agent: true               refuse requests without User-Agent (Cloudflare 1010)
 """
@@ -78,6 +79,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._reply(200, {"id": "d3fakejob0001", "state": st.get("job_state", {"status": "Completed"})})
         if method == "GET" and p == "/api/v1/jobs/d3fakejob0001/results":
             return self._reply(200, {"results": [{"data": {"c": {"samples": st.get("samples", []), "num_bits": 2}}}]})
+        if method == "GET" and p == "/api/v1/jobs/d3fakejob0001/metrics":
+            return self._reply(st.get("metrics_status", 200), st.get("metrics", {}))
         return self._reply(404, {"errors": [{"message": "not found"}]})
 
     def do_GET(self):
