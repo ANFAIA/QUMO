@@ -107,6 +107,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | `ChainedDecoder`, DEM options | cudaq-qec | deferred |
 | AI predecoders with vendor weights | NVIDIA Ising | skipped: access-controlled weights |
 | Real-time FPGA and GPU links | CUDA-Q Realtime, Backline | skipped: bound to vendor hardware |
+| Kibble-Zurek kink full counting statistics (short-range limit) | Grabarits, Carr and del Campo, arXiv:2611.05273 (Eq. 35, Sec. III); examples 2026-12-11 | example only, `examples/chemistry_and_physics/kibble_zurek_kink_statistics.mojo`: 24-qubit state vector against free fermions; fractional long-range couplings and TDVP at L = 150 not reproduced |
 
 ## Algorithms
 
