@@ -18,7 +18,7 @@ Everything is written under `$QUMO_E2E_BUILD/e2e`; models/ is never touched.
 from std.os import getenv, makedirs
 from std.os.path import isfile
 from qumo.ir.circuit import Circuit
-from qumo.compiler.target import Target
+from qumo.device.target import Target
 from qumo.compiler.pass_manager import compile_spec
 from qumo.compiler.policy import load_model_file
 from qrl.campaign import run_command, shell_quote

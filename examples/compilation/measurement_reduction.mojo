@@ -39,7 +39,8 @@ from std.math import pi, sqrt
 from qumo.ir.circuit import Circuit
 from qumo.ir.pauli import PauliSum, PauliTerm, parse_pauli_sum
 from qumo.sim.runner import evolve, sample
-from qumo.exec.primitives import EstimatorPub, run_estimator, pop_parity
+from qumo.exec.primitives import EstimatorPub, run_estimator
+from qumo.sim.qwc import pop_parity
 from qumo.algorithms.library import hardware_efficient_ansatz
 from qumo.core.rng import Rng
 from qumo.testing.checks import CheckLog

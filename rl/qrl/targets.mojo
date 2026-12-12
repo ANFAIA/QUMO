@@ -142,7 +142,7 @@ def grid_rect_edges(rows: Int, cols: Int) -> List[Int]:
 
 def heavy_hex_lattice_edges(d: Int) raises -> List[Int]:
     """Edges of the reference `heavy_hex_graph(d)` (d odd): (5d^2 - 2d - 1)/2 nodes. Copied from QUMO's
-    `qumo.compiler.target.Target.heavy_hex_edges` (Apache-2.0, same repository), same emission order and error."""
+    `qumo.device.target.Target.heavy_hex_edges` (Apache-2.0, same repository), same emission order and error."""
     if d < 1 or d % 2 == 0:
         raise Error("QM-E612: heavy_hex distance must be odd and >= 1, got " + String(d) + ". Hint: use d = 3, 5, 7, ... ((5d^2-2d-1)/2 qubits).")
     var e = List[Int]()

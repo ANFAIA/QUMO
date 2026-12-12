@@ -343,8 +343,9 @@ and harm the same patterns, so their eps(p) agree; the harmful counts are 28, 56
 weights 2, 4 and 6, and eps(0.001) = 2.806e-5.
 
 Not checked: the paper's optimality and lower-bound claims (from code searches), the 36- and
-48-input CCZ factories, and the 15-to-1 figure 35 p^3. The p_out = 35 p_in^3 used by
-`qumo.compiler.resources` is unchanged and is not tested by this example.
+48-input CCZ factories, and the 15-to-1 figure 35 p^3 (checked instead by `examples/ft/magic_prep_sign_faults.mojo`: 35 harmful
+triples of sign faults on the 15-to-1 circuit, leading coefficient 35). The p_out = 35 p_in^3 used by
+`qumo.compiler.resources` is unchanged.
 
 ## Decoders (`qumo.qec.decoders`)
 
@@ -498,9 +499,8 @@ stops after the first wave reaching `max_errors` (deterministic). Results:
 ## Characterization (`qumo.noise.characterization`)
 
 This code is in the package `qumo.noise` (it is used below QEC, by the simulators'
-callers, the algorithms and the execution layer). `qumo.qec.characterization` and
-`qumo.qec.mthree` still import the same names for one release; new code should use
-`qumo.noise.characterization` and `qumo.noise.mthree`.
+callers, the algorithms and the execution layer): import `qumo.noise.characterization` and
+`qumo.noise.mthree`.
 
 * `NoiseModel` (per-qubit T1, T2, readout P(1|0)/P(0|1), 1q gate error; 2q
   error; gate/measure/reset durations). `apply_noise_model(circuit, model)`:

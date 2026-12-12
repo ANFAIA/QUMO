@@ -101,6 +101,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | QRE v3 Pareto estimator, tiered estimator | QDK 1.28-1.33, `pennylane.estimator`, CUDA-Q Logical | deferred |
 | Colour codes, chunks, flows | Stim, Chromobius | deferred |
 | Exact error of small magic-state factories (3 T to CS, 8-input CCZ, 9-input T) | Balada Gaggioli and Marecek, arXiv:2610.31115; research-watch 2026-11-27 | done as an example, `examples/error_correction/magic_state_distillation_exact.mojo`, [QEC](QEC.md). Polynomials and harmful counts confirmed by state-vector enumeration; optimality claims, larger factories and 15-to-1 not checked; `resources.mojo` unchanged |
+| Exact sign-fault enumeration of magic-state preparations (`magic_state_sign_faults`): suppression order, harmful sets by weight, leading coefficient | Gao, Yuan and Yao, arXiv:2612.10263 (input-noise model of Theorem 3); deep review 2026-12-10 | done, `qumo.ft.magic_faults`, [FT](FT.md); example `examples/ft/magic_prep_sign_faults.mojo`, counts reproduced by a numpy reference. 15-to-1: 35 harmful triples. Class-`C` labels (PG(3,2) test) and the circuit-level coefficient B deferred |
 | 15-to-1 distillation gadget | guppyft PR 483 | deferred, unreleased upstream |
 | Parallel fused MWPM | NV-Fusion | deferred |
 | `ChainedDecoder`, DEM options | cudaq-qec | deferred |
