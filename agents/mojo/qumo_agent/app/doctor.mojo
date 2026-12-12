@@ -13,15 +13,15 @@ advice.
 from std.memory import ArcPointer
 from std.os import getenv
 
-from qumo_agent.core.errors import error_code
+from qumo_agent.core.errors import error_code, net_text
 from qumo_agent.mcp.protocol import MCP_CLIENT_NAME, MCP_CLIENT_VERSION
 from qumo_agent.mcp.stdio_client import McpStdioSession, StdioServerParams
 from qumo_agent.native.fs import exists, is_file, join_path, read_text_lossy
 from qumo_agent.native.libc import has_symbol
 from qumo_agent.native.sandbox import Confinement, sandbox_kind
 from qumo_agent.native.spawn import STDIO_INHERIT, mcp_server_env, which
-from qumo_agent.net.http import HttpClient, HttpOptions, HttpRequest, REDIRECT_NONE
-from qumo_agent.net.tls import TlsContext
+from qumo.net.http import HttpClient, HttpOptions, HttpRequest, REDIRECT_NONE
+from qumo.net.tls import TlsContext
 from qumo_agent.tools.config import Registry
 from qumo_agent.tools.qumo_mcp import default_qumo_bin
 from qumo_agent.toolsmith.manifest import (
@@ -114,7 +114,7 @@ def _models_count(base_url: String) -> String:
             return String()
         return "GET " + url + " answered HTTP " + String(resp.status)
     except e:
-        return _one_line(String(e))
+        return _one_line(net_text(String(e)))
 
 
 def run_doctor(opts: AppOptions, offline: Bool) -> Int:
@@ -150,7 +150,7 @@ def run_doctor(opts: AppOptions, offline: Bool) -> Int:
         tls_ok = True
         tls_what = "OpenSSL " + t.lib.version_text + " (" + t.lib.libssl_path + "), trust store " + t.trust_source
     except e:
-        tls_what = _one_line(String(e))
+        tls_what = _one_line(net_text(String(e)))
     var plain_model = base_url.lower().startswith("http://")
     rep.check(tls_ok or plain_model, "TLS: " + tls_what if tls_ok else "TLS",
               tls_what if not tls_ok else String())

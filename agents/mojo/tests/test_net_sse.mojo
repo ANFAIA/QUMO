@@ -3,7 +3,7 @@ data, id/retry, BOM, skipped empty events."""
 
 from std.testing import assert_equal, assert_true, assert_false
 
-from qumo_agent.net.sse import SseEvent, SseParser
+from qumo.net.sse import SseEvent, SseParser
 
 
 def _bytes(s: String) -> List[UInt8]:

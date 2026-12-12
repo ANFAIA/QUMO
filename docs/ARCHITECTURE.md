@@ -270,11 +270,10 @@ Simulator selection, the device emulator and resource estimation are not here: s
 * **`qumo/net`**: native HTTP/1.1 and TLS client (OpenSSL 3 loaded at run time). It imports nothing from
   QUMO and names no vendor. Nothing else in `qumo/` imports it: its users are the vendor clients of
   `plugins/hardware/native/qumo_hw`. It is the one implementation of the stack (libc bindings, sockets,
-  TLS, URLs, HTTP/1.1, the URL guard, SSE). The agent harness re-exports `libc` and `fdutil` from it; the
-  modules that raise coded errors are generated into `agents/mojo/qumo_agent/net/` with the harness's
-  codes (`QA-E104`/`QA-E105` for `QM-E959`/`QM-E951`) and `tests/test_net_mirror.mojo` fails when a
-  generated file differs. Edit `qumo/net`, then run
-  `QUMO_UPDATE_NET=1 .venv/bin/mojo run -I . tests/test_net_mirror.mojo`.
+  TLS, URLs, HTTP/1.1, the URL guard, SSE). The native agent harness (`agents/mojo`) imports it as it is
+  and keeps no copy: where it catches a network error it reports the stack's `QM-E959` / `QM-E951` as its
+  own `QA-E104` / `QA-E105` (`net_text` in `agents/mojo/qumo_agent/core/errors.mojo`).
+  `tests/test_net_single_source.mojo` fails if a second copy appears or `qumo/net` names the agent.
 
 ## 4c. Vendor code (outside `qumo/`)
 

@@ -10,8 +10,8 @@ multicast addresses not global.
 
 from std.testing import assert_equal, assert_true, assert_false
 
-from qumo_agent.net.url import parse_url
-from qumo_agent.net.guard import (
+from qumo.net.url import parse_url
+from qumo.net.guard import (
     UrlGuard, no_guard, ipv4_is_global, ipv6_is_global, parse_ipv4_literal, parse_ipv6_literal,
     literal_is_global,
 )
@@ -117,34 +117,34 @@ def test_url_rules() raises:
     assert_equal(_check(page, "https://8.8.8.8/x"), "")
     assert_equal(_check(page, "https://[2606:4700:4700::1111]/x"), "")
     assert_true(page.check(parse_url("https://example.org/x")))       # the resolved addresses are still to be checked
-    assert_equal(_check(page, "http://example.org/x"), "QA-E104: refused URL: only https URLs are fetched")
-    assert_equal(_check(page, "http://export.arxiv.org/api/query"), "QA-E104: refused URL: only https URLs are fetched")
-    assert_equal(_check(page, "https://example.org:8443/x"), "QA-E104: refused URL: only the default https port is fetched")
-    assert_equal(_check(page, "https://example.org:80/x"), "QA-E104: refused URL: only the default https port is fetched")
-    assert_equal(_check(page, "https://127.0.0.1:8080/x"), "QA-E104: refused URL: only the default https port is fetched")
+    assert_equal(_check(page, "http://example.org/x"), "QM-E959: refused URL: only https URLs are fetched")
+    assert_equal(_check(page, "http://export.arxiv.org/api/query"), "QM-E959: refused URL: only https URLs are fetched")
+    assert_equal(_check(page, "https://example.org:8443/x"), "QM-E959: refused URL: only the default https port is fetched")
+    assert_equal(_check(page, "https://example.org:80/x"), "QM-E959: refused URL: only the default https port is fetched")
+    assert_equal(_check(page, "https://127.0.0.1:8080/x"), "QM-E959: refused URL: only the default https port is fetched")
     for h in ["127.0.0.1", "10.0.0.5", "169.254.169.254", "169.254.0.1", "192.168.1.1", "172.16.0.1", "100.64.0.1",
               "0.0.0.0", "2130706433", "0x7f000001", "0x7f.1", "127.1", "0177.0.0.1", "[::1]", "[::]", "[::ffff:127.0.0.1]",
               "[::ffff:10.0.0.5]", "[::ffff:a9fe:a9fe]", "[fe80::1]", "[fd00::1]", "[2002:7f00:1::1]"]:
         var bare = String(h).replace("[", "").replace("]", "")
-        assert_equal(_check(page, "https://" + String(h) + "/x"), "QA-E104: refused URL: " + bare + " is not a public address", h)
+        assert_equal(_check(page, "https://" + String(h) + "/x"), "QM-E959: refused URL: " + bare + " is not a public address", h)
         assert_equal(_check(page, "https://" + String(h) + ":443/latest/meta-data/"),
-                     "QA-E104: refused URL: " + bare + " is not a public address", h)
+                     "QM-E959: refused URL: " + bare + " is not a public address", h)
     # the allow-list of the API tools
     assert_equal(_check(api, "https://pypi.org/pypi/qiskit/json"), "")
     assert_equal(_check(api, "https://API.GitHub.com/repos/a/b/releases"), "")
     assert_true(api.check(parse_url("https://export.arxiv.org/api/query")))
     for h in ["example.org", "pypi.org.evil.example", "evilpypi.org", "pypi.org.", "github.com", "8.8.8.8", "127.0.0.1"]:
         assert_equal(_check(api, "https://" + String(h) + "/x"),
-                     "QA-E104: refused URL: " + String(h) + " is not on the allow-list for this tool", h)
-    assert_equal(_check(api, "https://pypi.org:8443/x"), "QA-E104: refused URL: only the default https port is fetched")
-    assert_equal(_check(api, "http://pypi.org/x"), "QA-E104: refused URL: only https URLs are fetched")
+                     "QM-E959: refused URL: " + String(h) + " is not on the allow-list for this tool", h)
+    assert_equal(_check(api, "https://pypi.org:8443/x"), "QM-E959: refused URL: only the default https port is fetched")
+    assert_equal(_check(api, "http://pypi.org/x"), "QM-E959: refused URL: only https URLs are fetched")
     # the test seam: only URLs under the prefix skip the rules
     var seam = UrlGuard(True, ["pypi.org"], "http://127.0.0.1:8123/")
     assert_equal(_check(seam, "http://127.0.0.1:8123/pypi/x/json"), "")
     assert_false(seam.check(parse_url("http://127.0.0.1:8123/pypi/x/json")))
-    assert_equal(_check(seam, "http://127.0.0.1.evil.example:8123/x"), "QA-E104: refused URL: only https URLs are fetched")
-    assert_equal(_check(seam, "http://127.0.0.1:8124/x"), "QA-E104: refused URL: only https URLs are fetched")
-    assert_equal(_check(seam, "https://127.0.0.1/x"), "QA-E104: refused URL: 127.0.0.1 is not on the allow-list for this tool")
+    assert_equal(_check(seam, "http://127.0.0.1.evil.example:8123/x"), "QM-E959: refused URL: only https URLs are fetched")
+    assert_equal(_check(seam, "http://127.0.0.1:8124/x"), "QM-E959: refused URL: only https URLs are fetched")
+    assert_equal(_check(seam, "https://127.0.0.1/x"), "QM-E959: refused URL: 127.0.0.1 is not on the allow-list for this tool")
     # off: the model client and MCP HTTP keep their own rules
     assert_equal(_check(no_guard(), "http://127.0.0.1:8080/x"), "")
     assert_false(no_guard().check(parse_url("https://example.org/x")))

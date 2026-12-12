@@ -23,8 +23,8 @@ from qumo_agent.native.rand import uuid4_hex
 from qumo_agent.core.endpoint import ModelEndpoint
 from qumo_agent.core.messages import ChatRequest, ChatResponse, Message, user_message
 from qumo_agent.core.toolspec import ToolSpec
-from qumo_agent.net.socket import TcpListener
-from qumo_agent.net.tls import TlsContext
+from qumo.net.socket import TcpListener
+from qumo.net.tls import TlsContext
 from qumo_agent.llm.client import LlmClient, should_retry, retry_delay_ms, parse_retry_after_s
 
 
@@ -43,7 +43,7 @@ def _mtime(path: String) raises -> Int:
 def _newest_source() raises -> Int:
     var newest = _mtime(_FIXTURE_SRC)
     newest = max(newest, _mtime("qumo/core/json.mojo"))
-    var dirs: List[String] = ["agents/mojo/qumo_agent/net", "agents/mojo/qumo_agent/native"]
+    var dirs: List[String] = ["qumo/net", "agents/mojo/qumo_agent/native"]
     for d in dirs:
         for name in list_dir(d):
             if name.endswith(".mojo"):
