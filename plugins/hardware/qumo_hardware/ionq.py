@@ -1,7 +1,7 @@
 """IonQ plugin: thin adapter over QUMO's native Mojo IonQ client (plugins/hardware/native/qumo_hw/ionq_api.mojo).
 
 No vendor SDK, no Python HTTP and no Python JSON on the IonQ path. Everything that talks
-to IonQ runs in Mojo through the qumo_py extension:
+to IonQ runs in Mojo through the qumo_hw_py extension:
 
 * request body: OpenQASM 2 parsed by QUMO -> `ionq.circuit.v1` (gateset `qis`), the
   same circuit list qiskit-ionq 1.1.1 sends (differential test in tests/test_ionq.py);
@@ -37,7 +37,7 @@ from .base import (
     check_confirmed,
     check_cost_cap,
 )
-from .compile import CompiledCircuit, load_qumo_py
+from .compile import CompiledCircuit, load_qumo_hw_py
 from .errors import (
     E_INVALID_PAYLOAD,
     E_JOB,
@@ -122,13 +122,13 @@ class IonQProvider:
 
     # ------------------------------------------------------------ native calls
     @staticmethod
-    def _q():
-        return load_qumo_py()
+    def _hw():
+        return load_qumo_hw_py()
 
     def _check(self, qasm: str, noise: str) -> tuple[list[int], int, int]:
         """Build the request natively (no network): gateset, measurements and width are checked."""
         try:
-            _, qmap, nclbits, dense = self._q().ionq_request(qasm, 1, noise, 0, "qumo")
+            _, qmap, nclbits, dense = self._hw().ionq_request(qasm, 1, noise, 0, "qumo")
         except Exception as exc:
             raise _native_error(exc, "decompose the gates into IONQ_BASIS and measure only at the end") from None
         if int(dense) > SIMULATOR_QUBITS:
@@ -150,7 +150,7 @@ class IonQProvider:
     def _online_backends(self) -> list[BackendInfo]:
         """Native GET /backends (public, read-only; the key is not sent). QPUs are listed, not enabled."""
         try:
-            rows = self._q().ionq_backends()
+            rows = self._hw().ionq_backends()
         except Exception as exc:
             raise _native_error(exc, f"check {API_URL_VAR} and the network access to the IonQ API") from None
         out = []
@@ -228,7 +228,7 @@ class IonQProvider:
         self._check(qasm, noise)  # width and gateset, before anything leaves the machine
         sampler_seed = int(seed or 0)
         try:
-            job_id, qmap, nclbits, dense = self._q().ionq_submit(qasm, int(shots), noise, sampler_seed, "qumo")
+            job_id, qmap, nclbits, dense = self._hw().ionq_submit(qasm, int(shots), noise, sampler_seed, "qumo")
         except Exception as exc:
             raise _native_error(exc, "nothing was run if this was refused; check IONQ_API_KEY, the noise "
                                      "model and the shot count") from None
@@ -243,7 +243,7 @@ class IonQProvider:
         if job.local:
             return job.status
         try:
-            return str(self._q().ionq_status(job.job_id))
+            return str(self._hw().ionq_status(job.job_id))
         except Exception as exc:
             raise _native_error(exc, f"check {API_KEY_VAR} and the network access, then retry") from None
 
@@ -255,7 +255,7 @@ class IonQProvider:
             raise HardwareError(E_JOB, f"IonQ job '{job.job_id}' has no measurement map in the job store",
                                 "this job was submitted by an older plugin version; read it in the IonQ console")
         try:
-            counts = self._q().ionq_result(job.job_id, [int(v) for v in qmap], int(job.shots),
+            counts = self._hw().ionq_result(job.job_id, [int(v) for v in qmap], int(job.shots),
                                            int(job.meta.get("sampler_seed") or 0))
         except Exception as exc:
             raise _native_error(exc, "retry later; IonQ keeps results of finished jobs") from None

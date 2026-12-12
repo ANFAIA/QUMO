@@ -8,12 +8,13 @@ version = "0.1.0"
 description = "Run QUMO-compiled circuits on quantum hardware (IBM Quantum, Quantinuum, IonQ) through a vendor-neutral provider interface"
 readme = "README.md"
 requires-python = ">=3.12"
-# The QUMO compiler itself is the CPython extension build/qumo_py.so (`make py`
-# at the repository root); it is located automatically or via QUMO_PY_PATH.
+# The QUMO compiler is the CPython extension build/qumo_py.so (`make py` at the repository
+# root) and the native provider clients are build/qumo_hw_py.so (`make py-hw`); both are
+# located automatically or via QUMO_PY_PATH.
 dependencies = []
 
 # The default install has no Python dependencies: every provider's default client is native Mojo
-# (the qumo_py extension). The extras below only add the optional vendor-SDK fallbacks
+# (the qumo_hw_py extension). The extras below only add the optional vendor-SDK fallbacks
 # (`--client python`) and features that are those SDKs' own simulators or compilers (IBM fake_*
 # snapshots with Aer, Helios via guppylang, H2-1LE / selene, Qiskit/TKET comparison modes).
 [project.optional-dependencies]

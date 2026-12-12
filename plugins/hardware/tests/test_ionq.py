@@ -167,8 +167,8 @@ def test_online_listing_is_public_and_flags_qpus(ionq):
 
 
 # ----------------------------------------------------------------- request body (no network)
-def test_bell_body_matches_the_ionq_v1_format(qumo, compiled_bell):
-    body, qmap, nclbits, dense = qumo.ionq_request(compiled_bell.qasm, 100, "aria-1", 7, "bell")
+def test_bell_body_matches_the_ionq_v1_format(qumo_hw, compiled_bell):
+    body, qmap, nclbits, dense = qumo_hw.ionq_request(compiled_bell.qasm, 100, "aria-1", 7, "bell")
     obj = json.loads(body)
     assert obj["type"] == "ionq.circuit.v1" and obj["backend"] == "simulator" and obj["shots"] == 100
     assert obj["noise"] == {"model": "aria-1", "seed": 7}
@@ -179,8 +179,8 @@ def test_bell_body_matches_the_ionq_v1_format(qumo, compiled_bell):
     assert list(qmap) == [0, 1] and nclbits == 2 and dense == 2
 
 
-def test_gate_aliases_and_measurement_map(qumo):
-    body, qmap, nclbits, dense = qumo.ionq_request(RICH, 10, "", 0, "rich")
+def test_gate_aliases_and_measurement_map(qumo_hw):
+    body, qmap, nclbits, dense = qumo_hw.ionq_request(RICH, 10, "", 0, "rich")
     obj = json.loads(body)
     assert "noise" not in obj
     gates = [(g["gate"], g.get("controls"), g["targets"], g.get("rotation")) for g in obj["input"]["circuit"]]
@@ -193,7 +193,7 @@ def test_gate_aliases_and_measurement_map(qumo):
 
 @pytest.mark.skipif(not have("qiskit_ionq"), reason="qiskit-ionq not installed (only used as a reference)")
 @pytest.mark.parametrize("src", [BELL, RICH])
-def test_circuit_json_equals_qiskit_ionq(qumo, src, monkeypatch):
+def test_circuit_json_equals_qiskit_ionq(qumo_hw, src, monkeypatch):
     import warnings
 
     import qiskit_ionq
@@ -207,7 +207,7 @@ def test_circuit_json_equals_qiskit_ionq(qumo, src, monkeypatch):
         warnings.simplefilter("ignore")
         backend = qiskit_ionq.IonQProvider(token=KEY).get_backend("ionq_simulator", gateset="qis")
     theirs = json.loads(qiskit_to_ionq(to_qiskit(src), backend, {"shots": 10, "sampler_seed": None}))
-    ours = json.loads(qumo.ionq_request(src, 10, "aria-1", 0, "x")[0])
+    ours = json.loads(qumo_hw.ionq_request(src, 10, "aria-1", 0, "x")[0])
     assert ours["input"]["circuit"] == theirs["input"]["circuit"]
     assert ours["input"]["qubits"] == theirs["input"]["qubits"]
     assert ours["input"]["gateset"] == theirs["input"]["gateset"] == "qis"
@@ -233,27 +233,27 @@ def test_validate_refuses_what_the_v1_format_cannot_carry(src, what):
 
 
 # ----------------------------------------------------------------- counts sampling (no network)
-def test_counts_bit_order_leftmost_is_highest_clbit(qumo):
+def test_counts_bit_order_leftmost_is_highest_clbit(qumo_hw):
     # Qubit 0 reads 1 (key 1). clbit 1 measures qubit 0 and clbit 0 measures qubit 1 -> "10".
-    assert dict(qumo.ionq_counts([1], [1.0], [1, 0], 50, 3)) == {"10": 50}
+    assert dict(qumo_hw.ionq_counts([1], [1.0], [1, 0], 50, 3)) == {"10": 50}
     # an unwritten clbit reads 0
-    assert dict(qumo.ionq_counts([1], [1.0], [0, -1], 5, 3)) == {"01": 5}
+    assert dict(qumo_hw.ionq_counts([1], [1.0], [0, -1], 5, 3)) == {"01": 5}
 
 
-def test_counts_follow_the_histogram_and_are_seeded(qumo):
+def test_counts_follow_the_histogram_and_are_seeded(qumo_hw):
     keys, probs = [0, 1, 2, 3], [0.1, 0.2, 0.3, 0.4]
-    a = dict(qumo.ionq_counts(keys, probs, [0, 1], 20000, 11))
-    b = dict(qumo.ionq_counts(keys, probs, [0, 1], 20000, 11))
+    a = dict(qumo_hw.ionq_counts(keys, probs, [0, 1], 20000, 11))
+    b = dict(qumo_hw.ionq_counts(keys, probs, [0, 1], 20000, 11))
     assert a == b and sum(a.values()) == 20000
     for key, p in (("00", 0.1), ("01", 0.2), ("10", 0.3), ("11", 0.4)):
         assert abs(a[key] / 20000 - p) < 0.015, (key, a)
-    assert dict(qumo.ionq_counts(keys, probs, [0, 1], 20000, 12)) != a
+    assert dict(qumo_hw.ionq_counts(keys, probs, [0, 1], 20000, 12)) != a
 
 
 @pytest.mark.parametrize("keys, probs", [([], []), ([0], [-0.1]), ([0, 1], [0.0, 0.0]), ([0], [float("nan")])])
-def test_malformed_histograms_are_refused(qumo, keys, probs):
+def test_malformed_histograms_are_refused(qumo_hw, keys, probs):
     with pytest.raises(Exception, match="QM-E959"):
-        qumo.ionq_counts(keys, probs, [0], 10, 1)
+        qumo_hw.ionq_counts(keys, probs, [0], 10, 1)
 
 
 # ----------------------------------------------------------------- credentials and endpoint safety
@@ -353,9 +353,9 @@ def test_failed_job_reports_the_failure_reason(ionq, compiled_bell):
     assert "ERROR" in str(exc.value) and "too many gates" in str(exc.value)
 
 
-def test_noise_seed_and_identity_width_match_qiskit_ionq(qumo):
+def test_noise_seed_and_identity_width_match_qiskit_ionq(qumo_hw):
     src = 'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[4];\ncreg c[2];\nh q[0];\nid q[3];\nmeasure q[0] -> c[0];\n'
-    obj = json.loads(qumo.ionq_request(src, 10, "aria-1", 9, "x")[0])
+    obj = json.loads(qumo_hw.ionq_request(src, 10, "aria-1", 9, "x")[0])
     assert obj["noise"] == {"model": "aria-1", "seed": 9}
     assert obj["input"]["qubits"] == 4 and obj["input"]["circuit"] == [{"gate": "h", "targets": [0]}]
 
@@ -368,9 +368,9 @@ def test_invalid_api_url_is_a_configuration_error(ionq, compiled_bell, monkeypat
 
 
 @pytest.mark.parametrize("job_id", ["../backends", "a/b", "x?y=1", "", "a" * 65])
-def test_job_ids_that_could_change_the_path_are_refused(ionq, qumo, job_id):
+def test_job_ids_that_could_change_the_path_are_refused(ionq, qumo_hw, job_id):
     with pytest.raises(Exception, match="QM-E959"):
-        qumo.ionq_status(job_id)
+        qumo_hw.ionq_status(job_id)
     assert ionq.requests() == []
 
 

@@ -51,7 +51,7 @@ make test-shard SHARDS=4 SHARD=1              # one quarter of the same files, t
 .venv/bin/mojo run -I . tests/test_sim.mojo     # one suite
 make examples                                   # fast-tier examples, verified by their CHECK lines
 make test-python                                # tests of the Python package qumo, python/tests (builds build/qumo_py.so; needs NumPy and pytest)
-make test-py                                    # every Python test: the package, examples runner, hardware plugins (needs make py and make setup-py)
+make test-py                                    # every Python test: the package, examples runner, hardware plugins (needs make py, make py-hw and make setup-py)
 ```
 
 - A test file is a Mojo program whose last printed line contains `OK` (for example `test_sim OK`). `make test` looks at that last line. A new module gets a new `tests/test_<module>.mojo`.

@@ -1160,8 +1160,8 @@ Raised by the Python package `qumo_hardware`, not by the Mojo core. This block m
 
 ### QM-E950
 
-**The QUMO Python extension (build/qumo_py.so) could not be loaded.**  
-Fix: Run `make py` at the repository root, or set QUMO_PY_PATH to the directory containing qumo_py.so.
+**A QUMO Python extension (build/qumo_py.so, or build/qumo_hw_py.so for the native provider clients) could not be loaded.**  
+Fix: Run `make py` (and `make py-hw` for the provider clients) at the repository root, or set QUMO_PY_PATH to the directory containing them.
 
 ### QM-E951
 

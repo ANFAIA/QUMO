@@ -29,7 +29,7 @@ import time
 from typing import Any
 
 from .base import QUEUED, BackendInfo, CostEstimate, JobHandle, TargetSpec, check_confirmed, check_cost_cap
-from .compile import CompiledCircuit, load_qumo_py
+from .compile import CompiledCircuit, load_qumo_hw_py, load_qumo_py
 from .errors import E_INVALID_PAYLOAD, E_JOB, E_LIMIT, E_UNKNOWN_BACKEND, HINT_COST, HINT_SHOTS, HardwareError
 
 NATIVE = "plugins/hardware/native/qumo_hw/qbraid_api.mojo"
@@ -74,9 +74,13 @@ class QbraidProvider:
     def _q():
         return load_qumo_py()
 
+    @staticmethod
+    def _hw():
+        return load_qumo_hw_py()
+
     def _call(self, fn: str, *args):
         try:
-            return getattr(self._q(), fn)(*args)
+            return getattr(self._hw(), fn)(*args)
         except Exception as exc:
             raise _native_error(exc) from None
 

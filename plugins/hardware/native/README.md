@@ -25,7 +25,7 @@ The package is not on the import path of the core. A build that uses it adds `-I
 (paths from the repository root):
 
 ```bash
-make py        # build/qumo_py.so: every client above except Pasqal, for the Python plugins
+make py-hw     # build/qumo_hw_py.so: every client above except Pasqal, for the Python plugins
 .venv/bin/mojo run -I . -I plugins/hardware/native examples/hardware/pasqal_mis.mojo    # local simulation only
 .venv/bin/mojo build -I . -I plugins/hardware/native -o build/qbraid_all examples/hardware/qbraid_all.mojo
 ```
