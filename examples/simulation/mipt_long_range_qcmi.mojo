@@ -14,14 +14,13 @@ size independent at p_c, so curves for L and 2L cross there. Entropies come from
 of the stabilizer generators restricted to a region, S_X = rank(G|X) - |X|; the generators are
 read from QUMO's inverse tableau by the symplectic inverse (M^-1 = Omega M^T Omega).
 
-What is reproduced: the crossing of I(A:C|B) between L = 64 and L = 128 brackets the paper's
-p_c = 0.20363(1) for alpha = 4, partition (a) (Table 1). What is not: the paper's statistics
-(R = 10560 circuits, t up to 4096, L up to 2048, finite-size fits of Eqs. 10-11) and its
-crossing height c/3 = 1.053(2) (Table 2; here the finite-size height is about 1.3 to 1.5).
-Here: time steps 2L..3L sampled every L/8 steps, 12 circuits at L = 64 and 6 at L = 128,
-averaged over the four rotations of the partition on the ring; the crossing is a linear
-interpolation between grid points, a finite-size estimate, not a fit. Over three seeds it
-came out at 0.200, 0.217 and 0.212. Run time about 35 s, peak memory about 200 MB (Apple M-series).
+What is reproduced: at the paper's p_c = 0.20363(1) for alpha = 4, partition (a) (Table 1),
+I(A:C|B) is nearly the same at L = 64 and L = 128 and close to c/3 = 1.053(2) (Table 2), while
+it grows with L below p_c and vanishes above. What is not: the paper's statistics (R = 10560
+circuits, t up to 4096, L up to 2048) and its finite-size fits (Eqs. 10-11), so p_c is checked,
+not measured. Here: time steps 2L..3L sampled every L/8 steps; 12 circuits at L = 64 and 6 at
+L = 128 per grid point, 48 and 24 at p_c; averaged over the four rotations of the partition on
+the ring. Run time about 60 s, peak memory about 200 MB (Apple M-series).
 
 Checks:
 - the BFS over H, S, CX on two qubits finds |Sp(4, 2)| = 720 symplectic classes (x 16 Paulis = 11520);
@@ -29,11 +28,26 @@ Checks:
   the reduced state from a state vector written in this file, run on the same gates and outcomes;
 - p = 0 at L = 128: I(A:C|B) near the random-state value L/2 (volume law, S_X = min(|X|, L - |X|));
 - p = 0.5 at L = 128: I(A:C|B) near 0 (area law);
-- at p = 0.12 the L = 128 curve lies above L = 64, at p = 0.30 below, and the interpolated
-  crossing lies within 0.03 of the paper's p_c = 0.20363.
+- at p = 0.12 the L = 128 curve lies above L = 64, at p = 0.30 below;
+- at the paper's p_c = 0.20363 (Table 1) the two sizes agree, I(128) / I(64) in [0.8, 1.25]: the
+  QCMI is size independent at p_c (Sec. III). Measured 0.86, 0.81 and 0.79 over three seeds (the
+  finite-size crossing of Eq. 10 sits slightly off p_c), hence [0.65, 1.3]. This is the check that
+  pins alpha = 4: with nearest-neighbour pairs (ALPHA = 60 in this file) it is 0.16, with alpha = 2
+  it is 2.0, and both fail;
+- at p_c, I(128) in [0.6, 1.8]: the paper's L -> infinity height is c/3 = 1.053(2) (Table 2) with a
+  finite-size correction of unstated size (Eq. 11), hence the wide window; measured 0.88 to 0.96.
+  Nearest neighbour gave 0.06 to 0.20 (the stronger discriminator), alpha = 2 gave 19 and 20.
+
+No error bars: 6 to 24 circuits per point, so the printed means carry noise of roughly 0.1 to 0.2
+near p_c (from reruns with other seeds), and the interpolated crossing on the coarse p grid is
+printed but not checked: it does not tell alpha = 4 from a short-range model.
+
+Pair convention (Sec. II.1): P(r) = r^-alpha / N with N = sum_{x=1}^{L/2} x^-alpha, r the ring
+distance; the paper does not say how the first qubit is chosen, here it is uniform and the
+direction (+r or -r) is a coin flip. Partition (a): A, B, C adjacent blocks of L/4, D the rest.
 
 Run: .venv/bin/mojo run -I . examples/simulation/mipt_long_range_qcmi.mojo
-example-meta: {"framework": "qumo", "tier": "fast", "timeout": 240, "requires": [], "args": []}
+example-meta: {"framework": "qumo", "tier": "fast", "timeout": 300, "requires": [], "args": []}
 """
 
 from std.bit import count_trailing_zeros
@@ -415,5 +429,13 @@ def main() raises:
         if d0 > 0.0 and d1 <= 0.0:
             cross = ps[i] + (ps[i + 1] - ps[i]) * d0 / (d0 - d1)
             break
-    _ = log.close("crossing of L = 64 and 128 vs paper p_c (alpha = 4)", cross, P_C_PAPER, 0.03)
+    print("  interpolated crossing on this grid:", cross, "(paper p_c", P_C_PAPER, ")")
+    # At p_c the QCMI does not depend on L (Sec. III, Eqs. 10-11). A short-range model has a lower
+    # p_c, so at this p it is already area law and I(128) falls well below I(64); a longer-range
+    # model (alpha = 2, p_c = 0.502) is still volume law and I(128) is about twice I(64).
+    var c64 = mean_qcmi(64, P_C_PAPER, 48, words, seed0 + 300)
+    var c128 = mean_qcmi(128, P_C_PAPER, 24, words, seed0 + 400)
+    print("  at p = p_c: I(64) =", c64, " I(128) =", c128)
+    _ = log.within("at the paper's p_c, I(128) / I(64) near 1 (size independent)", c128 / c64, 0.65, 1.3)
+    _ = log.within("at the paper's p_c, I(128) near c/3 = 1.053 plus a finite-size excess", c128, 0.6, 1.8)
     log.finish()
