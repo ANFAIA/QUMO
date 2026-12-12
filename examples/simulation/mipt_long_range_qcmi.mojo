@@ -31,9 +31,9 @@ Checks:
 - at p = 0.12 the L = 128 curve lies above L = 64, at p = 0.30 below;
 - at the paper's p_c = 0.20363 (Table 1) the two sizes agree, I(128) / I(64) in [0.8, 1.25]: the
   QCMI is size independent at p_c (Sec. III). Measured 0.86, 0.81 and 0.79 over three seeds (the
-  finite-size crossing of Eq. 10 sits slightly off p_c), hence [0.65, 1.3]. This is the check that
-  pins alpha = 4: with nearest-neighbour pairs (ALPHA = 60 in this file) it is 0.16, with alpha = 2
-  it is 2.0, and both fail;
+  finite-size crossing of Eq. 10 sits slightly off p_c), hence [0.65, 1.3]. With nearest-neighbour
+  pairs (ALPHA = 60 in this file) it was 0.16 to 0.58 over four runs and with alpha = 2 it was 2.0
+  and 2.05, so both fail;
 - at p_c, I(128) in [0.6, 1.8]: the paper's L -> infinity height is c/3 = 1.053(2) (Table 2) with a
   finite-size correction of unstated size (Eq. 11), hence the wide window; measured 0.88 to 0.96.
   Nearest neighbour gave 0.06 to 0.20 (the stronger discriminator), alpha = 2 gave 19 and 20.
