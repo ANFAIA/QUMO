@@ -36,8 +36,9 @@ Checks:
 
 Not reproduced: Lu-Kuo's general theorems (Thm. 3.1 for all n >= 4 and all probes; Thm. 4.4 and
 Thm. C/5.1 that lines, planes and cubes fix every non-Clifford level) are shown only on the
-explicit n = 4 instances above, with uniform affine probes (no phased stabilizer probes). The
-Haar average of M2 is not checked: Leone-Oliviero-Hamma give only the bound log2(d+3) - 2.
+explicit n = 4 instances above, with uniform affine probes (no phased stabilizer probes).
+Random-unitary averages are not checked: Leone-Oliviero-Hamma bound the Haar-averaged stabilizing
+power of a unitary (after their Eq. 10), not M2 of one state, so there is no value to compare with.
 Liu et al. (2612.16497) use stabilizer nullity, not M2, and give no M2 values or diagonal-hierarchy
 theorem; it is cited as context only. Cost is 4^n expectation values of 2^n amplitudes: n <= 7.
 
