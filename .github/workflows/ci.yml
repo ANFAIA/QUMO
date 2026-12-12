@@ -187,9 +187,9 @@ jobs:
           uv venv build/ci-venv --python 3.12
           uv pip install --python build/ci-venv/bin/python numpy scipy pytest
 
-      - name: make py and make test-py (Python package, examples runner, hardware plugins)
+      - name: make py, make py-hw and make test-py (Python package, examples runner, hardware plugins)
         run: |
-          make py
+          make py py-hw
           make test-py PY=build/ci-venv/bin/python
 
       - name: make setup-agents and make test-agents (agent layer, offline)

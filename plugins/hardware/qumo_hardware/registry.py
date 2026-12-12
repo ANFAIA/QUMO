@@ -78,7 +78,7 @@ def _ionq_python():
 
 
 # Client implementations per built-in provider. "native" runs the provider protocol in
-# Mojo (the qumo_py extension); "python" uses the vendor's Python SDK. Native is the
+# Mojo (the qumo_hw_py extension); "python" uses the vendor's Python SDK. Native is the
 # default wherever it exists; Python stays available as an explicit fallback.
 NATIVE: dict[str, Callable[[], type]] = {"ionq": _ionq, "local": _local, "speqtrum": _speqtrum_native,
                                          "ibm": _ibm_native, "quantinuum": _quantinuum_native, "qbraid": _qbraid}

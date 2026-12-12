@@ -254,7 +254,7 @@ xcrun metal --version                                         # must print a ver
 `plugins/hardware` (`qumo_hardware`) runs QUMO-compiled circuits on IBM Quantum, Quantinuum (Nexus), IonQ (simulator), qBraid and SpeQtrum behind one provider interface; the default clients are native Mojo ([plugins/hardware/native](../plugins/hardware/native/README.md)). Offline emulators need no account; remote submission only happens with `--yes`.
 
 ```bash
-export PYTHONPATH=plugins/hardware        # after `make py`
+export PYTHONPATH=plugins/hardware        # after `make py py-hw`
 python -m qumo_hardware run examples/foundations/ghz.qasm -p ibm -b fake_torino              # local, noisy IBM snapshot
 python -m qumo_hardware run examples/foundations/ghz.qasm -p quantinuum -b H2-1 --dry-run    # native payload + estimate
 python -m qumo_hardware run examples/foundations/ghz.qasm -p ibm -b ibm_fez --yes            # real QPU (QISKIT_IBM_TOKEN / saved account)
