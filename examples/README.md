@@ -71,7 +71,7 @@ Every example below is run and verified by `bench/.venv/bin/python examples/run_
 | Folder | Examples | Origins | Fast / slow |
 |---|---|---|---|
 | [`foundations/`](foundations/) | 18 | Amazon Braket, Cirq (Google), Classiq, QUMO, Qiskit (IBM), TKET (Quantinuum) | 18 / 0 |
-| [`algorithms/`](algorithms/) | 31 | Cirq (Google), Classiq, Q# / Azure Quantum, QUMO, Qibo, Qiskit (IBM), TKET (Quantinuum) | 31 / 0 |
+| [`algorithms/`](algorithms/) | 32 | Cirq (Google), Classiq, Q# / Azure Quantum, QUMO, Qibo, Qiskit (IBM), TKET (Quantinuum) | 32 / 0 |
 | [`optimization/`](optimization/) | 10 | CUDA-Q (NVIDIA), Classiq, QUMO, Qiskit (IBM) | 10 / 0 |
 | [`chemistry_and_physics/`](chemistry_and_physics/) | 20 | CUDA-Q (NVIDIA), Cirq (Google), Classiq, QUMO, Qibo, Qiskit (IBM), TKET (Quantinuum) | 19 / 1 |
 | [`qml/`](qml/) | 14 | PennyLane (Xanadu), QUMO, Qibo | 14 / 0 |
