@@ -35,13 +35,15 @@ Checks:
 - free fermions at L = 2000 and slow ramps: kappa2/kappa1 and kappa3/kappa1 match the paper's
   0.586 and 0.134 (Eq. 35) to 0.002, and the slope of log kappa1 against log tau_Q is -1/2 to 0.005 (Sec. III);
 - the paper's free-fermion bounds kappa2 < 2 kappa1 and |kappa3| <= 2 kappa2 (Sec. IV.2 and Appendix F) hold at L = 24.
+  For the pair law used here they reduce to identities, so they only guard the cumulant code.
 
-Not reproduced: the fractional long-range couplings (q < 2), TDVP at L = 150, open boundaries. At
-L = 24 the ratios are finite-size values (the correlation length sqrt(tau_Q) is not small against
-L); the universal values are checked on the free-fermion side at L = 2000 only.
-Cost (Apple silicon, 64 GB, CPU only): the 24-qubit ramp takes about 8 s, the whole run about 10 s
-with compilation; peak memory 0.8 GB resident (/usr/bin/time -l: 2^24 amplitudes x 16 bytes = 0.27 GB,
-plus the probability vector and the toolchain).
+Not reproduced: the fractional long-range couplings (q < 2), TDVP at L = 150, open boundaries. The
+L = 24 ramp (tau_Q = 4, dt = 0.1) is far from the slow-ramp scaling regime, so its ratios (0.572,
+0.113) differ from the universal values; the same ramp gives the same ratios at L = 2000, so this is
+not a finite-size effect. The universal values are checked on the free-fermion side at tau_Q = 128.
+Cost (Apple silicon, 64 GB, CPU only; varies between runs): the 24-qubit ramp takes about 8 to 11 s,
+the whole run about 10 to 13 s with compilation; peak memory 0.6 to 0.8 GB resident (/usr/bin/time -l:
+2^24 amplitudes x 16 bytes = 0.27 GB, plus the probability vector and the toolchain).
 
 Run: .venv/bin/mojo run -I . examples/chemistry_and_physics/kibble_zurek_kink_statistics.mojo
 example-meta: {"framework": "qumo", "tier": "fast", "timeout": 120, "requires": [], "args": []}
@@ -220,7 +222,7 @@ def main() raises:
     _ = log_.close("kappa1 at L = 24", sc[0], fc[0], 1e-8)
     _ = log_.close("kappa2 at L = 24", sc[1], fc[1], 1e-8)
     _ = log_.close("kappa3 at L = 24", sc[2], fc[2], 1e-8)
-    print("finite-size ratios at L = 24: kappa2/kappa1 =", sc[1] / sc[0], " kappa3/kappa1 =", sc[2] / sc[0])
+    print("fast-ramp ratios at L = 24: kappa2/kappa1 =", sc[1] / sc[0], " kappa3/kappa1 =", sc[2] / sc[0])
     _ = log_.check("free-fermion bound kappa2 < 2 kappa1 (paper, Appendix F)", sc[1] < 2.0 * sc[0])
     _ = log_.check("free-fermion bound |kappa3| <= 2 kappa2 (paper, Appendix F)", abs(sc[2]) <= 2.0 * sc[1])
 
