@@ -1,6 +1,6 @@
 """Verifying graph and GHZ states with nonadaptive Pauli measurements: test operators, spectral gaps, passing rates.
 
-Reproduces: C. Li, Y. Wu, Z. Li, H. Zhu, "Optimal verification of graph states" (2026)
+Reproduces: C. Li, Y. Wu, Z. Li, H. Zhu, "Optimal Verification of Graph States with Minimal Measurement Settings" (2026)
 Source: https://arxiv.org/abs/2612.17315
 Framework: QUMO - https://github.com/ANFAIA/QUMO
 
@@ -8,7 +8,8 @@ A verification strategy picks a Pauli measurement setting mu in {X, Y, Z}^n with
 stabilizer element measurable in that setting reads +1. The paper's canonical test projector (End Matter Eq. (B1)) is
 Pi_mu = 2^-r_mu sum_{x in K_mu} K^x, the average over the stabilizer elements compatible with mu, the verification operator is
 Omega = sum_mu p_mu Pi_mu and the spectral gap is nu = 1 - lambda_2(Omega) (Eq. (1)). A state of fidelity F with the target passes
-one test with probability Tr(Omega rho) <= 1 - nu (1 - F), which is what makes nu the figure of merit (Eq. (2)).
+one test with probability Tr(Omega rho) <= 1 - nu (1 - F) (stated in the text after Eq. (1)), which is what makes nu the figure
+of merit; Eq. (2) turns it into the copy count.
 
 The example builds Omega for each strategy below by brute force: it multiplies the stabilizer generators into all 2^n group elements
 (with their signs), keeps those whose Pauli on every qubit is I or the setting's Pauli, and sums the projectors as a PauliSum.
@@ -29,12 +30,13 @@ Then it checks:
       the cube's biadjacency matrix B satisfies B B^T = I mod 2, the criterion of Prop. 4, Eq. (C1), also checked here);
     ring C_6, uniform over all 3^6 settings: not a strategy from the paper; its gap (0.2126) is printed and checked only against
       the separable bound nu <= 2/3 of Theorem 1;
-- the operational meaning, by sampling: GHZ_4 and the cube are prepared, then rotated by RY(0.6) on qubit 0, so F < 1 (F from the
+- the operational meaning, by sampling: GHZ_4 and the cube are prepared, then rotated by RZ(0.6) on qubit 0 (a partial phase flip, Z error on qubit 0), so F < 1 (F from the
   QUMO statevector overlap). Each setting is measured with QUMO's `sample` after the basis change (H for X, Sdg then H for Y); a
   shot passes when every compatible stabilizer element evaluates to +1 on the outcome bits. The weighted passing frequency must lie
   within 5 standard errors of <psi|Omega|psi> (QUMO `expectation`), and that exact passing probability must not exceed
-  1 - nu (1 - F). For the gap-2/3 strategies the rotated states land on the bound (equality to 1e-15): a one-qubit rotation
-  only reaches syndromes whose eigenvalue is lambda_2.
+  1 - nu (1 - F), and must equal it to 1e-9: the Z error on qubit 0 reaches a single syndrome whose eigenvalue is lambda_2 for
+  all four strategies, so the passing rate is exactly 1 - nu (1 - F) and the check fails if nu were wrong (a rotation that
+  leaves the error undetected by no setting, e.g. RY on GHZ with all-X/all-Z, gives Tr(Omega rho) = F and tests nothing).
 
 Not reproduced: the setting-count lower bounds themselves (that GHZ needs 2^(n-1) + 1 settings, Prop. 5 / Eq. (D2), and that no
 graph state has s(G) = 4) are optimisation statements over all strategies; the example only shows that the paper's strategies reach
@@ -268,7 +270,7 @@ def run_sampling(mut log: CheckLog, name: String, target: Circuit, gens: List[El
                  probs: List[Float64], gap: Float64, shots: Int) raises:
     var n = len(gens)
     var prep = target.copy()
-    prep.ry(0.6, 0)
+    prep.rz(0.6, 0)
     var f = fidelity(target, prep)
     var exact = expectation(prep, omega(gens, settings, probs))
     var est = 0.0
@@ -305,6 +307,9 @@ def run_sampling(mut log: CheckLog, name: String, target: Circuit, gens: List[El
     _ = log.within(name + " sampled passing rate within 5 SE of Tr(Omega rho)", est, exact - 5.0 * se, exact + 5.0 * se)
     _ = log.check(name + " Tr(Omega rho) <= 1 - nu (1 - F)", exact <= bound + 1e-12,
                   String(exact) + " <= " + String(bound))
+    _ = log.close(name + " Tr(Omega rho) at the bound (Z error hits a lambda_2 syndrome)", exact, bound, 1e-9)
+    _ = log.check(name + " bound is not trivial (Tr(Omega rho) > F)", exact > f + 1e-6,
+                  String(exact) + " > " + String(f))
 
 
 def main() raises:
