@@ -135,18 +135,18 @@ Each item has a module doc and a checked example; the full list is in the [chang
 
 | Area | Result |
 |---|---|
-| Qiskit Benchpress (1066 tests) | 1044 pass / 0 fail; 0.878x Qiskit's two-qubit gate count, 2.1x faster. [Details](docs/BENCHPRESS_RESULTS.md) |
-| Neutral harness (11 topologies, 4 modalities) | 2Q ratio 0.928 vs Qiskit, 0.919 vs TKET, 0.803 vs Cirq; compiles 5-250x faster. [Details](docs/NEUTRAL_BENCHMARK_REPORT.md) |
-| State vector, CPU (fp64) | 2.5-4.7x faster than Qiskit Aer from 16 to 26 qubits. [Details](docs/SIMULATION.md) |
+| Qiskit Benchpress (1066 tests) | 1044 pass / 0 fail; 0.863x Qiskit's two-qubit gate count, 2.9x faster (2026-12-10). [Details](docs/BENCHPRESS_RESULTS.md) |
+| Neutral harness (11 topologies, 4 modalities) | 2Q ratio 0.885 vs Qiskit, 0.877 vs TKET, 0.762 vs Cirq; compiles 4-190x faster (2026-12-10). [Details](docs/NEUTRAL_BENCHMARK_REPORT.md) |
+| State vector, CPU (fp64) | 2.4-6x faster than Qiskit Aer from 20 to 26 qubits on layered and QFT circuits (2026-12-13); at 16-18 qubits they are close and Aer is faster at 18. [Details](docs/SIMULATION.md) |
 | State vector, GPU (fp32) | Apple M5: 26-qubit layered circuit in 0.42 s. NVIDIA/AMD not yet measured with the current engine. [Details](docs/GPU.md) |
 | QEC | Detector error model identical to Stim's; MWPM equal to PyMatching; frame sampling 3-4x Stim. [Details](docs/QEC.md) |
 | VQE | H2 reaches the exact energy (error 1e-14); adjoint gradients 42x faster than parameter shift. [Details](docs/ALGORITHMS.md) |
 
-The compiler was tuned on part of these benchmarks and the neutral harness was written by this project; read the disclosure sections of both reports. Most rows were measured around 2026-10-13 with Mojo 1.1 and Qiskit 2.5.2. The repository now pins Mojo 1.2 and the numbers have not been re-measured with it, so treat them as results of the older toolchain; each linked report states its own date and versions.
+The compiler was tuned on part of these benchmarks and the neutral harness was written by this project; read the disclosure sections of both reports. The Benchpress, neutral-harness and state-vector rows were re-measured on 2026-12-10 to 13 with Mojo 1.2 and Qiskit 2.6.1. The GPU, QEC and VQE rows were measured around 2026-10-13 with Mojo 1.1 and have not been re-measured; each linked report states its own date and versions.
 
 ### Benchmark by SDK
 
-The charts below do not come from Benchpress. They come from the neutral harness of this repository (`bench/neutral`: 704 circuit and target pairs at each of two optimization levels, QUMO, Qiskit, TKET and Cirq), mean of four sequential runs on a machine that was not idle (load average 3 to 3.5), so absolute times are indicative and the ratios are what to read. At the default level QUMO compiles 5.8x faster than Qiskit, 75x faster than Cirq and 195x faster than TKET (geometric mean over the pairs both compiled; 2.9x, 38x and 158x at the max level). Cirq compiled 379 of the 704 pairs, so its figures cover those only. Peak memory includes memory the worker process kept from earlier jobs, so compare SDKs with each other rather than reading it as the cost of one compile. Every figure is on one page, [bench/results/web/index.html](bench/results/web/index.html) (open it in a browser). Read the disclosure section of [docs/NEUTRAL_BENCHMARK_REPORT.md](docs/NEUTRAL_BENCHMARK_REPORT.md): this harness was written by this project.
+The charts below do not come from Benchpress. They come from the neutral harness of this repository (`bench/neutral`: 704 circuit and target pairs at each of two optimization levels, QUMO, Qiskit, TKET and Cirq), mean of four sequential runs of 2026-12-10 on a machine that was not idle (load average 2 to 6), so absolute times are indicative and the ratios are what to read. At the default level QUMO compiles 5.6x faster than Qiskit, 72x faster than Cirq and 190x faster than TKET (geometric mean over the pairs both compiled; 2.8x, 37x and 152x at the max level). Cirq compiled 379 of the 704 pairs, so its figures cover those only. Peak memory includes memory the worker process kept from earlier jobs, so compare SDKs with each other rather than reading it as the cost of one compile. Every figure is on one page, [bench/results/web/index.html](bench/results/web/index.html) (open it in a browser). Read the disclosure section of [docs/NEUTRAL_BENCHMARK_REPORT.md](docs/NEUTRAL_BENCHMARK_REPORT.md): this harness was written by this project.
 
 ![Compile throughput per SDK](bench/results/readme/throughput.png)
 
@@ -158,11 +158,27 @@ Each SDK in its own container, built the way it would ship: a scratch image with
 
 ### Against Qiskit Benchpress
 
-[Benchpress](https://github.com/Qiskit/benchpress) is Qiskit's compilation benchmark. Here it ran for QUMO and Qiskit only, on its default configuration (`fake_torino` and the all-to-all, square, heavy-hex and linear topologies), with QUMO called through a Benchpress gym of this repository. The charts show the geometric mean of QUMO / Qiskit over the 892 tests both completed, per suite and topology. The QUMO run of 2026-11-23 was taken on a machine that was not idle. The headline numbers are in the table above and in [docs/BENCHPRESS_RESULTS.md](docs/BENCHPRESS_RESULTS.md).
+[Benchpress](https://github.com/Qiskit/benchpress) is Qiskit's compilation benchmark. These runs are of 2026-12-10, all on Benchpress commit `4c04b38` with its default configuration (`fake_torino` and the all-to-all, square, heavy-hex and linear topologies), on a machine that was not idle. QUMO is called through a Benchpress gym of this repository; Qiskit, TKET and Cirq through Benchpress' own gyms. Ratios are geometric means of QUMO / other over the tests both completed; the charts group them per suite and topology.
+
+| Benchpress gym | Completed, of 1066 | QUMO time | QUMO two-qubit gates |
+|---|---:|---:|---:|
+| Qiskit | 1044 (22 skipped: circuit too large) | 0.35x | 0.86x |
+| TKET | 801 (232 cut at 60 s, 33 without a result) | 0.003x | 0.69x |
+| Cirq | 10 (1054 not implemented, 2 fail) | no transpile tests | no transpile tests |
+
+TKET ran with a limit of 60 s per test ([bench/benchpress/run_per_test.py](bench/benchpress/run_per_test.py)); QUMO, Qiskit and Cirq ran without one. The tests TKET did not finish are not in its ratios. The headline numbers are also in [docs/BENCHPRESS_RESULTS.md](docs/BENCHPRESS_RESULTS.md).
 
 ![Benchpress transpile time, QUMO against Qiskit](bench/results/charts/benchpress_time_ratio.png)
 
 ![Benchpress two-qubit gates, QUMO against Qiskit](bench/results/charts/benchpress_2q_ratio.png)
+
+![Benchpress transpile time, QUMO against TKET](bench/results/charts/benchpress_tket_time_ratio.png)
+
+![Benchpress two-qubit gates, QUMO against TKET](bench/results/charts/benchpress_tket_2q_ratio.png)
+
+Benchpress' Cirq gym implements no transpilation test, so the only comparison with Cirq it allows is over these ten:
+
+![Benchpress tests implemented by the Cirq gym](bench/results/charts/benchpress_cirq_tests.png)
 
 ## Documentation
 

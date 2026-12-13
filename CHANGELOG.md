@@ -12,6 +12,7 @@ QUMO is a research prototype. Its version string is `0.5.0` (`build/qumo version
 
 ### Changed
 
+- Benchmarks re-run on 2026-12-10: neutral harness (four runs), Qiskit Benchpress on commit `4c04b38` (QUMO, Qiskit, TKET, Cirq), state vector against Qiskit Aer and container costs. README, website and results page updated, with new QUMO-against-TKET charts.
 - **`qumo run` and `qumo emulate` without `--seed` now sample with a new seed each time** (it was always 1234), as most simulators do. The seed used is printed, and `--seed S` repeats a run; pass `--seed 1234` for the old counts. `transpile`, `vqe` and the Mojo, Python and MCP defaults are unchanged.
 - `make` targets set `MODULAR_CRASH_REPORTING_ENABLED=false`, which hides the `Failed to initialize Crashpad` line.
 
