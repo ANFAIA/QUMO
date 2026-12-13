@@ -79,6 +79,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | Extended stabilizer, TDVP, DMRG | Aer, cuDensityMat | skipped: wait for MPS |
 | FT cost of arbitrary rotations | PennyLane estimator | have (`SynthesisModel` in `qumo.compiler.resources`, commit 5a965fa) |
 | Adaptive stopping with an empirical-Bernstein confidence sequence (`EBConfidenceSequence`, `adaptive_expectation`) | Hart and Cirstoiu, arXiv:2612.06471; research-watch 2026-12-07 | done for one-setting observables, absolute accuracy, `qumo.sim.cseq`, [SIMULATION](SIMULATION.md#10-adaptive-stopping-with-confidence-sequences); relative accuracy and multi-group energies deferred |
+| Measurement-induced transition, long-range Clifford circuits (QCMI crossing) | Otsuka, Seki and Yunoki, arXiv:2504.03472 | example only, `examples/simulation/mipt_long_range_qcmi.mojo` (64 and 128 qubits, tableau); crossing near the paper's p_c = 0.20363 at alpha = 4; no library change, no finite-size fit |
 
 ## QEC and FT
 
