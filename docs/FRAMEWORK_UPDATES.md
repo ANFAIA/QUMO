@@ -79,6 +79,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | Extended stabilizer, TDVP, DMRG | Aer, cuDensityMat | skipped: wait for MPS |
 | FT cost of arbitrary rotations | PennyLane estimator | have (`SynthesisModel` in `qumo.compiler.resources`, commit 5a965fa) |
 | Adaptive stopping with an empirical-Bernstein confidence sequence (`EBConfidenceSequence`, `adaptive_expectation`) | Hart and Cirstoiu, arXiv:2612.06471; research-watch 2026-12-07 | done for one-setting observables, absolute accuracy, `qumo.sim.cseq`, [SIMULATION](SIMULATION.md#10-adaptive-stopping-with-confidence-sequences); relative accuracy and multi-group energies deferred |
+| Measurement-induced transition, long-range Clifford circuits (QCMI crossing) | Otsuka, Seki and Yunoki, arXiv:2504.03472 | example only, `examples/simulation/mipt_long_range_qcmi.mojo` (64 and 128 qubits, tableau); crossing near the paper's p_c = 0.20363 at alpha = 4; no library change, no finite-size fit |
 
 ## QEC and FT
 
@@ -107,6 +108,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | `ChainedDecoder`, DEM options | cudaq-qec | deferred |
 | AI predecoders with vendor weights | NVIDIA Ising | skipped: access-controlled weights |
 | Real-time FPGA and GPU links | CUDA-Q Realtime, Backline | skipped: bound to vendor hardware |
+| Kibble-Zurek kink full counting statistics (short-range limit) | Grabarits, Carr and del Campo, arXiv:2611.05273 (Eq. 35, Sec. III); examples 2026-12-11 | example only, `examples/chemistry_and_physics/kibble_zurek_kink_statistics.mojo`: 24-qubit state vector against free fermions; fractional long-range couplings and TDVP at L = 150 not reproduced |
 
 ## Algorithms
 
@@ -123,6 +125,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | Suzuki orders above 2 | PennyLane, CUDA-Q Algorithms | done, `trotter(order=4, 6, ...)` |
 | Optimised order-8 product formula, 21 Strang steps | Maležič and Ostmeyer, arXiv:2611.27896 (Table 3); research-watch 2026-11-27 | done, `trotter(order=8, scheme="mo8_q21")`, `mo8_q21_weights`, [ALGORITHMS](ALGORITHMS.md); example `examples/chemistry_and_physics/trotter_order8_cost.mojo`. Opt-in: Suzuki order 4 is cheaper at loose targets (1e-1, 1e-2) in the measured case (XZ chain, t = 10); where it loses depends on t. The 30-step generic scheme (Table 4) is deferred: it is not a list of Strang weights |
 | Complex-parameter single and double excitations (polar construction) | Harada et al., arXiv:2612.03554 (Eqs. 15, 17); research-watch 2026-12-07 | done, `append_single_excitation_complex`, `append_double_excitation_complex`, [ALGORITHMS](ALGORITHMS.md); example `examples/chemistry_and_physics/complex_ucc_excitations.mojo` |
+| Late-time OTOCs of U(1) charge-conserving random circuits, closed form E[C2] = z mu_q (1 - 2/N) | Gharibyan et al., arXiv:2612.10163 (Section 2, Eq. 4); examples screen 2026-12-11 | done as an example, `examples/chemistry_and_physics/otoc_charge_conserving.mojo` (N = 12, 14; dense brute force at N = 4); no OTOC function in the library, N = 34 and hardware numbers not reproduced |
 | First-order Trotter error: rigorous bound and leading-order estimate (`trotter_error`) | Dion and D'Anjou, arXiv:2611.33438 (eq. 6, 16, 19-20; eq. 6 is Childs et al., PRX 11, 011020); research-watch 2026-11-27 | done, `qumo.algorithms.trotter_error`, [ALGORITHMS](ALGORITHMS.md); example `examples/chemistry_and_physics/trotter_error_bound.mojo`. Order 1 only: the paper's eq. 7 (second-order bound) is exceeded in tests as printed, and eq. 18 could not be reproduced; the estimate is labelled as not a bound |
 | Stabilizer 2-Renyi entropy and diagonal Clifford-hierarchy levels from it | Lu and Kuo, arXiv:2612.10212 (Lemma 3.2, Eq. 54-55; Prop. 4.6, Eq. 82); Leone, Oliviero, Hamma, arXiv:2106.12587 (Eq. 1); research-watch 2026-12-11 | done, example `examples/simulation/stabilizer_renyi_magic.mojo` (n <= 7, 4^n Pauli sum, no library function); the general theorems are shown only on the paper's n = 4 instances |
 | Arithmetic, QROM | QDK 1.25-1.31, PennyLane | deferred |

@@ -28,5 +28,5 @@
 ## Docs and examples
 
 - [Simulation](../../docs/SIMULATION.md), [GPU acceleration](../../docs/GPU.md)
-- [examples/simulation/](../../examples/simulation/): [mps_wide_states.mojo](../../examples/simulation/mps_wide_states.mojo), [pauli_propagation.mojo](../../examples/simulation/pauli_propagation.mojo), [schmidt_svd.mojo](../../examples/simulation/schmidt_svd.mojo), [ghz_cpu_gpu.mojo](../../examples/simulation/ghz_cpu_gpu.mojo)
+- [examples/simulation/](../../examples/simulation/): [mps_wide_states.mojo](../../examples/simulation/mps_wide_states.mojo), [mipt_long_range_qcmi.mojo](../../examples/simulation/mipt_long_range_qcmi.mojo), [pauli_propagation.mojo](../../examples/simulation/pauli_propagation.mojo), [schmidt_svd.mojo](../../examples/simulation/schmidt_svd.mojo), [ghz_cpu_gpu.mojo](../../examples/simulation/ghz_cpu_gpu.mojo)
 - [examples/noise_and_mitigation/adaptive_stopping.mojo](../../examples/noise_and_mitigation/adaptive_stopping.mojo), [noisy_bell.qasm](../../examples/noise_and_mitigation/noisy_bell.qasm)
