@@ -203,6 +203,7 @@ Mojo closures are statically typed, so objectives are structs implementing
 | `vqe_with[Opt: Optimizer](ansatz, h, optimizer, x0=[], grad_method)` | same, with an optimiser instance (`vqe_with(a, H, SPSA(maxiter=300, seed=11))`) |
 | `VQEObjective(ansatz, h, grad_method)` | `Objective` adapter owning an `ExpectationEngine` (buffers reused across the run) |
 | `qaoa_maxcut(graph, p=1, method="bfgs", restarts=4, shots=1024, seed=7, maxiter=200, grad_method, alpha=1.0)` | `QAOAResult(p, energy, expected_cut, max_cut, approx_ratio, gammas, betas, best_bitstring, best_cut, sampled_ratio, prob_optimal, most_frequent, shots, history, nfev, circuit_evals, wall_time_s, optimizer)` |
+| `QAOADiagObjective(num_qubits, p, maxcut_cut_table(graph))` | `Objective` of QAOA MaxCut with the cost as one diagonal: the energy and adjoint gradient of `VQEObjective(qaoa_maxcut_ansatz(graph, p), maxcut(graph))` to rounding, at O(p n 2^n) per evaluation whatever the number of edges. `qaoa_maxcut` trains on it with the default `grad_method` up to 20 nodes; another `grad_method` goes through the circuit |
 | `parameter_sweep(circuit, h, index, values, base)`, `landscape_2d(circuit, h, i, j, values_i, values_j, base)`, `linspace(a, b, n)` | energies through `batch_expectation` |
 | `default_initial_point(num_params, seed=7, scale=0.1)` | seeded small random angles (default `x0`) |
 

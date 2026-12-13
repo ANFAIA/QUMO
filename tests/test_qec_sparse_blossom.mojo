@@ -15,7 +15,7 @@ surface codes (Z/X) and repetition codes, d = 3, 5, 7, p in {0.001, 0.005,
 
 from std.testing import assert_equal, assert_true
 
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.sim.frame import FrameSimulator
 from qumo.qec.codes import NoiseParams, generate_code
 from qumo.qec.dem import detector_error_model, DetectorErrorModel, DemError

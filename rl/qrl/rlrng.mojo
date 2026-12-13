@@ -1,6 +1,6 @@
 """Seed derivation, sampling helpers and the FMA barrier for the native RL stack (MOJO_PORT.md sections 3 and 4.1).
 
-Every random consumer of the training stack derives its own `Rng` (xoshiro256**, `qumo.sim.rng`) from
+Every random consumer of the training stack derives its own `Rng` (xoshiro256**, `qumo.core.rng`) from
 `seed_for(run_seed, TAG, a, b, c)`, so results never depend on thread count or task scheduling. The sampling helpers
 below fix the exact rules used by the collector and the evaluators:
 

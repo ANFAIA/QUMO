@@ -155,6 +155,8 @@ def run(source: Any, provider: Any, backend: str, shots: int = 1000, level: int 
         try:
             res = job_result(job.job_id, wait=True, timeout=timeout, poll=poll, provider=provider)
             out.update({"status": res["status"], "counts": res.get("counts")})
+            if "qpu_usage" in res:
+                out["qpu_usage"] = res["qpu_usage"]
         except HardwareError as exc:  # still queued after `timeout`, or failed: the job *was* submitted
             if exc.code != E_JOB:
                 raise
@@ -258,6 +260,20 @@ def job_result(job_id: str, wait: bool = False, timeout: float = 600.0, poll: fl
            "shots": job.shots, "counts": counts, "num_clbits": job.meta.get("num_clbits"),
            "most_frequent": max(counts, key=counts.get) if counts else None, "bit_order": BIT_ORDER}
     out.update(_mock_flags(job))
+    usage_reader = getattr(prov, "qpu_usage_seconds", None)
+    if usage_reader is not None and not job.local and not out.get("mock_results"):
+        reported = job.meta.get("reported_qpu_seconds")
+        if reported is None:
+            reported = usage_reader(job)
+            if reported is not None:
+                job.meta["reported_qpu_seconds"] = reported
+                job_store.save(job)
+        cost = job.meta.get("cost", {})
+        out["qpu_usage"] = {
+            "estimated_seconds": cost.get("amount") if cost.get("unit") == "QPU-seconds" else None,
+            "requested_limit_seconds": job.meta.get("max_execution_time"),
+            "reported_seconds": reported,
+        }
     return out
 
 

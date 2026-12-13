@@ -13,7 +13,7 @@ from qumo.algorithms.qubo import (
     qubo_to_ising,
 )
 from qumo.ir.pauli import PauliSum
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 
 
 def _random_qubo(n: Int, seed: UInt64) raises -> Qubo:

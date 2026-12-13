@@ -30,11 +30,13 @@ ideal value on purpose, `circuit.without_noise()` returns a copy with the channe
 | Layer | Where | What |
 |---|---|---|
 | Kernels | `qumo.sim.statevector` (`k1_range`, `kcx_range`, `kswap_range`, ...) | One gate on an index range of any amplitude array. Pair/quad index enumeration with `insert_zero`, `W = 8` SIMD lanes; gates on qubits 0..2 use in-vector lane shuffles / masks (qsim's low-qubit kernels). |
-| Drivers | `StateVector.apply_1q`, `apply_cx`, `apply_swap`, ... | One parallel pass (`run_chunks`) per gate over the whole state. Public, stable. |
+| Drivers | `StateVector.apply_1q`, `apply_cx`, `apply_swap`, ... | One pass (`run_chunks`) per gate over the whole state: on one thread below `PAR_MIN_QUBITS` = 17 qubits, split over the cores from there (handing a sweep to the thread pool costs more than the sweep on a small state; measured in the comment at the constant). Public, stable. |
 | Bit swaps | `StateVector.apply_swap_layer(qa, qb)` | Exchanges several pairs of amplitude-index bits in one in-place pass. |
 | Plan | `runner.build_plan` -> `List[KOp]` | Unitary part of a circuit; runs of 1-qubit gates are fused per wire into one 2x2 matrix. Also executed by the GPU backend. |
-| Executor | `runner.execute_plan` | n < 19: one parallel pass per op. n >= 19: `execute_plan_reordered` (below). |
+| Executor | `runner.execute_plan` | n < 19: one pass per op (parallel from 17 qubits). n >= 19: `execute_plan_reordered` (below). |
 | Entry points | `evolve`, `evolve_into`, `sample`, `expectation` | Static circuits evolve once and sample all shots; dynamic or noisy circuits run per-shot trajectories (gate by gate, `apply_instruction`). |
+| Long circuits | `PlanBuilder`, `PLAN_CHUNK_OPS` | `evolve_into` plans and runs 65,536 instructions at a time, so the plan (640 bytes per kernel op) stays under 42 MB whatever the gate count; runs of 1q gates still fuse across the cut. `build_plan` returns the whole plan, as the GPU path needs. |
+| Shots in batches | `sample_split(circuit, shot_batches, seed)` | One `SampleResult` per batch, as when a job is spread over several devices. A static circuit is evolved once and one sweep of the amplitudes serves every batch; batch i equals `sample(circuit, shot_batches[i], seed + i)` count for count. Dynamic or noisy circuits run each batch as trajectories. Example: `examples/simulation/split_shots_over_qpus.mojo`. |
 
 ### 1.1 Classical bits written more than once
 
@@ -640,3 +642,42 @@ What the guarantee covers: |value - <h>| <= eps with probability >= 1 - delta, w
 accuracy plug-in, the Hoeffding/Bernstein mixture rule and energies over several measurement settings (split delta
 yourself with a union bound). Example: `examples/noise_and_mitigation/adaptive_stopping.mojo`.
 
+## 11. Analog Rydberg programs
+
+Not every neutral-atom device runs gates. An analog one holds atoms at fixed positions and drives all
+of them with one laser; the program is where the atoms are and how the laser changes in time.
+`qumo/ir/analog.mojo` is that program model (`AnalogProgram`, `AnalogPulse`, `Waveform`: constant,
+ramp or piecewise linear) and `qumo/sim/rydberg.mojo` simulates it:
+
+    H(t) = sum_i Omega(t)/2 (cos(phi) X_i - sin(phi) Y_i) - delta(t) sum_i n_i + sum_{i<j} C6/r_ij^6 n_i n_j
+
+with Omega and delta in rad/us, durations in ns, positions in um, and n_i = 1 when atom i is excited.
+Both modules are neutral: they name no device and import no vendor code. A vendor's wire format and
+device limits live with its client under `plugins/hardware/native`.
+
+```mojo
+from std.math import pi
+from qumo.ir.analog import AnalogProgram, adiabatic_sweep, c6_for_level
+from qumo.sim.rydberg import simulate_analog, sample_analog
+
+var prog = AnalogProgram("chain")
+for i in range(5):
+    prog.add_atom(5.0 * Float64(i), 0.0)
+adiabatic_sweep(prog, 2.0 * pi, -3.0 * pi, 3.0 * pi, 500, 3000, 500)
+var probs = simulate_analog(prog, c6_for_level(60))     # 2^n probabilities, bit i = atom i excited
+var counts = sample_analog(probs, 5, 200, 7)            # {"10101": 178, ...}, atom 0 leftmost
+```
+
+How it works: a dense state vector of 2^n amplitudes (`MAX_ATOMS` = 20), advanced by a second-order
+splitting per step (half the diagonal part, the drive as exact single-atom rotations, the other
+half), with the waveforms read at the middle of the step. `step_ns` (default 1.0) sets the step.
+What it does not model: noise of any kind (preparation and measurement errors, dephasing, decay,
+atom motion), local addressing, and levels other than the two. A device gives broader distributions.
+
+Checked in `tests/test_rydberg.mojo` against references that share no code with it: the resonant and
+detuned Rabi formulas, a Ramsey sequence that fixes the signs of the phase and of the detuning, the
+sqrt(2) collective frequency of two blockaded atoms, and a dense propagator of the full Hamiltonian
+for three unequal atoms and for time-dependent waveforms. Against that propagator the largest error
+in a probability is below 1e-6 at `step_ns` = 0.02 on the three-atom case, and on a two-atom sweep
+below 2e-3 at the default step and below 2e-4 at 0.25 ns; halving the step divides the error by four.
+Example: `examples/simulation/rydberg_mis.mojo`.

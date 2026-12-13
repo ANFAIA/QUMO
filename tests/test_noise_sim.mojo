@@ -7,12 +7,12 @@ from qumo.ir.gates import Op
 from qumo.ir.kraus import KrausChannel, amplitude_damping, phase_damping, thermal_relaxation
 from qumo.ir.pauli import parse_pauli_sum
 from qumo.sim.runner import evolve, sample, SampleResult
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.sim.density import density_evolve, sample_density, DensityMatrix, check_density_size
 from qumo.sim.ptsbe import sample_ptsbe, plan_trajectories
-from qumo.compiler.target import Target, parse_target
+from qumo.device.target import Target, parse_target
 from qumo.compiler.pass_manager import transpile
-from qumo.qec.characterization import NoiseModel
+from qumo.noise.characterization import NoiseModel
 from qumo.noise.emulate import emulate, noisy_circuit, active_qubits
 
 

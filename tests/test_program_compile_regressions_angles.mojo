@@ -6,7 +6,7 @@ from std.testing import assert_equal, assert_true
 
 from qumo.compiler.pass_manager import transpile
 from qumo.compiler.program_compile import compact_qubits, compile_program
-from qumo.compiler.target import Target, parse_target
+from qumo.device.target import Target, parse_target
 from qumo.ir.gates import Op
 from qumo.ir.qasm import parse_qasm, parse_qasm_program
 from qumo.sim.program_runner import sample_program

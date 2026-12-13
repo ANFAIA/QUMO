@@ -581,6 +581,19 @@ class IBMProvider:
         name = getattr(st, "name", None) or str(st)
         return _STATUS.get(str(name).upper(), UNKNOWN)
 
+    def qpu_usage_seconds(self, job: JobHandle) -> float | None:
+        """Return IBM's final QPU charge time, not raw circuit or wall time."""
+        try:
+            metrics = self._remote_job(job).metrics()
+            usage = metrics.get("usage") if isinstance(metrics, dict) else None
+            if isinstance(usage, dict) and usage.get("status") == "complete":
+                seconds = usage.get("qpu_charge_time_seconds")
+                if type(seconds) in (int, float) and seconds >= 0 and math.isfinite(seconds):
+                    return float(seconds)
+        except Exception:
+            return None
+        return None
+
     def result(self, job: JobHandle) -> dict[str, int]:
         if job.local:
             return dict(job.counts or {})

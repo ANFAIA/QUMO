@@ -8,13 +8,14 @@ pulses. Each pulse has an amplitude waveform Omega(t) and a detuning waveform de
     H(t) = sum_i Omega(t)/2 (cos(phi) X_i - sin(phi) Y_i) - delta(t) sum_i n_i
            + sum_{i<j} C6 / r_ij^6 n_i n_j,          n_i = |r><r|_i,
 
-the convention of Pulser's ground-rydberg basis. Measurement reads each atom as 1 when it
-is in |r>. Bitstrings list the atoms in register order, atom 0 first (leftmost).
+the usual ground-Rydberg form (the rotating frame of the laser, hbar = 1). Measurement reads
+each atom as 1 when it is in |r>. Bitstrings list the atoms in register order, atom 0 first
+(leftmost).
 
-`qumo.sim.rydberg` simulates programs locally. This file is the neutral program model only
-and imports nothing: a vendor's wire format and device specs live with that vendor's client,
-outside `qumo/` (Pasqal / Pulser: `plugins/hardware/native/qumo_hw/pasqal_pulser.mojo`, which
-has `pulser_json`, `AnalogDevice` and `check_against_device`).
+`qumo.sim.rydberg` simulates programs locally (tests/test_rydberg.mojo checks it against
+closed forms and a dense propagator). This file is the neutral program model only and imports
+nothing: a vendor's wire format, device specs and the check of a program against a device
+live with that vendor's client, under `plugins/hardware/native`.
 """
 
 comptime E_ANALOG = "QM-E955"
@@ -158,7 +159,8 @@ def blockade_radius(c6: Float64, omega: Float64) -> Float64:
 
 
 def c6_for_level(n: Int) raises -> Float64:
-    """C6 / hbar (rad um^6 / us) of the n S_1/2 Rydberg level of 87Rb, as Pulser tabulates it."""
+    """C6 / hbar (rad um^6 / us) of the n S_1/2 Rydberg level of 87Rb, for n = 60 and 70 (QM-E955 otherwise).
+    The two values are those of the open-source Pulser library's interaction table."""
     if n == 60:
         return 865723.02
     if n == 70:

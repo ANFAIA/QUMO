@@ -11,7 +11,8 @@ sweep (Omega ramped up at negative detuning, detuning swept to positive, Omega r
 it, so the bitstring 10101 (atom 0 leftmost, 1 = Rydberg) should dominate.
 
 The program is built with qumo.ir.analog, simulated with QUMO's Rydberg state-vector simulator
-(noiseless reference), and, with --submit, sent to Pasqal Cloud with the native client
+(noiseless reference; examples/simulation/rydberg_mis.mojo is that part alone, with no vendor
+import), and, with --submit, sent to Pasqal Cloud with the native client
 (qumo_hw.pasqal_api): FRESNEL specs and layout, one job of 200 runs on EMU_FREE by default.
 
 Run:

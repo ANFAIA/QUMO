@@ -11,8 +11,9 @@ from qumo.ai.mcp import McpServer, handle_request
 from qumo.ai.tools import default_registry, ToolRegistry, ToolHints, ToolContext, ToolResult, tool_ok
 from qumo.ai.describe import (
     describe_gates_json, describe_errors_json, describe_errors_markdown, describe_error_json, describe_passes_markdown,
-    describe_capabilities_json, circuit_to_json, circuit_from_json, circuit_summary_json,
+    describe_capabilities_json, circuit_summary_json,
 )
+from qumo.ir.json import circuit_to_json, circuit_from_json
 from qumo.ai.diagnostics import (
     diagnostic_from_error, parse_error_code, lint, error_catalog, error_ranges, range_index_of,
     default_hint,

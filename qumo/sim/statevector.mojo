@@ -30,7 +30,14 @@ from qumo.core.rng import Rng
 
 comptime W = 8
 comptime LOGW = 3
-comptime PAR_MIN_ITEMS = 1 << 13
+# A kernel splits its sweep over the cores only when the state has at least 2^PAR_MIN_QUBITS amplitudes.
+# Handing a sweep to the thread pool costs about 10 us, more than the sweep itself on a small state:
+# measured on an Apple M5 (10 cores; layered, random, QFT and QAOA circuits, 12 to 20 qubits), one
+# thread is 3.5x faster than the pool at 14 qubits, 2.1x to 3.7x at 15, 1.4x to 2.4x at 16, even at 17,
+# and the pool wins from 18. The rule is on the state, not on the items of one kernel: a circuit whose
+# 1q gates used the pool and whose 2q gates did not ran slower than either choice.
+comptime PAR_MIN_QUBITS = 17
+comptime PAR_MIN_ITEMS = 1 << PAR_MIN_QUBITS  # amplitudes
 comptime FPtr = MutPointer[Float64, MutAnyOrigin]
 
 
@@ -151,9 +158,11 @@ def _perm_loop_rt(t: Int, rp: FPtr, ip: FPtr, mask: VB, glo: Int, ghi: Int, hb: 
 
 
 @always_inline
-def run_chunks[F: def(Int, Int) -> None](f: F, total: Int):
-    """Run f(lo, hi) over [0, total) split into SIMD-aligned parallel chunks."""
-    if total < PAR_MIN_ITEMS:
+def run_chunks[F: def(Int, Int) -> None](f: F, total: Int, span: Int = 1):
+    """Run f(lo, hi) over [0, total): in one call on a small state, else split into SIMD-aligned
+    parallel chunks. `span` is the number of amplitudes one item stands for (2 for the pairs of a 1q
+    gate, 4 and 8 for 2q and 3q gates), so that every kernel switches at the same state size."""
+    if total * span < PAR_MIN_ITEMS:
         f(0, total)
         return
     var nw = parallelism_level() * 2
@@ -274,7 +283,7 @@ struct StateVector(Copyable, Writable):
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm t, imm m}:
             k1_range(rp, ip, t, m, lo, hi)
 
-        run_chunks(body, self.size() >> 1)
+        run_chunks(body, self.size() >> 1, 2)
 
     def apply_diag_1q(mut self, d0r: Float64, d0i: Float64, d1r: Float64, d1i: Float64, t: Int):
         """diag(d0, d1) on qubit t; skips the |0> half when d0 == 1."""
@@ -284,7 +293,7 @@ struct StateVector(Copyable, Writable):
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm t, imm d0r, imm d0i, imm d1r, imm d1i}:
             kdiag_range(rp, ip, t, d0r, d0i, d1r, d1i, lo, hi)
 
-        run_chunks(body, self.size() >> 1)
+        run_chunks(body, self.size() >> 1, 2)
 
     def apply_x(mut self, t: Int):
         """Pauli-X as a pure permutation."""
@@ -294,7 +303,7 @@ struct StateVector(Copyable, Writable):
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm t}:
             kx_range(rp, ip, t, lo, hi)
 
-        run_chunks(body, self.size() >> 1)
+        run_chunks(body, self.size() >> 1, 2)
 
     # ------------------------------------------------------------ 2q kernels
     def apply_controlled_1q(mut self, m: M2, c: Int, t: Int):
@@ -305,7 +314,7 @@ struct StateVector(Copyable, Writable):
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm c, imm t, imm m}:
             kc1_range(rp, ip, c, t, m, lo, hi)
 
-        run_chunks(body, self.size() >> 2)
+        run_chunks(body, self.size() >> 2, 4)
 
     def apply_cx(mut self, c: Int, t: Int):
         """CNOT as a permutation inside the control=1 subspace."""
@@ -315,7 +324,7 @@ struct StateVector(Copyable, Writable):
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm c, imm t}:
             kcx_range(rp, ip, c, t, lo, hi)
 
-        run_chunks(body, self.size() >> 2)
+        run_chunks(body, self.size() >> 2, 4)
 
     def apply_cphase(mut self, pr: Float64, pi_: Float64, a: Int, b: Int):
         """Multiply amplitudes with bits a and b both set by (pr + i pi_)."""
@@ -325,7 +334,7 @@ struct StateVector(Copyable, Writable):
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm a, imm b, imm pr, imm pi_}:
             kcphase_range(rp, ip, a, b, pr, pi_, lo, hi)
 
-        run_chunks(body, self.size() >> 2)
+        run_chunks(body, self.size() >> 2, 4)
 
     def apply_rzz(mut self, theta: Float64, a: Int, b: Int):
         """exp(-i theta/2 Z_a Z_b): phase e^{-i t/2} on even parity, e^{+i t/2} on odd."""
@@ -346,7 +355,7 @@ struct StateVector(Copyable, Writable):
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm a, imm b}:
             kswap_range(rp, ip, a, b, lo, hi)
 
-        run_chunks(body, self.size() >> 2)
+        run_chunks(body, self.size() >> 2, 4)
 
     def apply_2q(mut self, m: M4, q0: Int, q1: Int):
         """Generic dense 4x4 on (q0, q1); matrix index = b(q0) + 2 b(q1)."""
@@ -356,7 +365,7 @@ struct StateVector(Copyable, Writable):
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm q0, imm q1, imm m}:
             k2_range(rp, ip, q0, q1, m, lo, hi)
 
-        run_chunks(body, self.size() >> 2)
+        run_chunks(body, self.size() >> 2, 4)
 
     # ------------------------------------------------------------ 3q kernels
     def apply_ccx(mut self, c0: Int, c1: Int, t: Int):
@@ -380,7 +389,7 @@ struct StateVector(Copyable, Writable):
                 rp[unsafe_offset=i1] = ar
                 ip[unsafe_offset=i1] = ai
 
-        run_chunks(body, self.size() >> 3)
+        run_chunks(body, self.size() >> 3, 8)
 
     def apply_ccz(mut self, a: Int, b: Int, c: Int):
         var rp = self._rp()
@@ -418,7 +427,7 @@ struct StateVector(Copyable, Writable):
                 rp[unsafe_offset=i10] = tr
                 ip[unsafe_offset=i10] = ti
 
-        run_chunks(body, self.size() >> 3)
+        run_chunks(body, self.size() >> 3, 8)
 
     def apply_global_phase(mut self, phase: Float64):
         if phase == 0.0:

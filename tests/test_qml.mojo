@@ -1,4 +1,4 @@
-"""Tests for the QML layer: qumo.sim.rng normals, qumo.algorithms.datasets,
+"""Tests for the QML layer: qumo.core.rng normals, qumo.algorithms.datasets,
 qumo.algorithms.qml (templates, embeddings, observables), the batched /
 initial-state gradients of qumo.algorithms.gradients and
 qumo.algorithms.qml_train (step optimizers, batches, losses, vjp).
@@ -17,7 +17,7 @@ from qumo.ir.circuit import Circuit
 from qumo.ir.param import Param
 from qumo.ir.pauli import PauliSum, parse_pauli_sum
 from qumo.ir.gates import u3_matrix
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.sim.statevector import StateVector
 from qumo.sim.runner import evolve, evolve_into
 from qumo.algorithms.hamiltonians import PauliOperator

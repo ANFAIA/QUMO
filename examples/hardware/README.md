@@ -41,7 +41,7 @@ Two examples are Mojo only. They use the vendor clients of
 
 | Example | Without credentials | With credentials |
 |---|---|---|
-| `pasqal_mis.mojo` | analog Rydberg sweep (maximum independent set), simulated locally | `--submit [DEVICE]` sends it to Pasqal Cloud (`EMU_FREE` by default; needs `PASQAL_USERNAME` / `PASQAL_PASSWORD` and `PASQAL_PROJECT_ID`) |
+| `pasqal_mis.mojo` | analog Rydberg sweep (maximum independent set), simulated locally (the local part alone, explained and run by `make examples`, is `examples/simulation/rydberg_mis.mojo`) | `--submit [DEVICE]` sends it to Pasqal Cloud (`EMU_FREE` by default; needs `PASQAL_USERNAME` / `PASQAL_PASSWORD` and `PASQAL_PROJECT_ID`) |
 | `qbraid_all.mojo` | none: it needs `QBRAID_API_KEY` and the network, also with `--list` | lists the devices; without `--list`, runs a Bell pair on each free one |
 
 ```bash

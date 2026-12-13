@@ -7,6 +7,8 @@ optimising for feature breadth.
 ## Start here
 
 1. Read the task-relevant documentation in `docs/`; for Mojo work, read `docs/MOJO_GUIDE.md`.
+   Before proposing to remove a duplication or a layering oddity, read
+   [Decisions on record](docs/ARCHITECTURE.md#8-decisions-on-record): several are deliberate.
 2. Inspect the smallest relevant module and its existing test before changing code.
 3. Keep the change scoped. Do not alter generated reports, benchmark artefacts, model weights, or
    unrelated local/untracked work.

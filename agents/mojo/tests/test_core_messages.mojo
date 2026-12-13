@@ -195,6 +195,24 @@ def test_errors() raises:
     assert_equal(error_http_status(Error("QA-E101: model request failed: HTTP x")), -1)
 
 
+def test_network_codes_cross_the_boundary() raises:
+    """`qumo.net` raises QM-E959 / QM-E951; the harness reports and classifies them as
+    QA-E104 / QA-E105 (retry rule, exit code 3)."""
+    assert_equal(net_text("QM-E959: read timed out"), "QA-E104: read timed out")
+    assert_equal(net_text("QM-E951: OpenSSL 3 not found"), "QA-E105: OpenSSL 3 not found")
+    assert_equal(String(from_net(Error("QM-E959: refused URL: x"))), "QA-E104: refused URL: x")
+    # only as the code of the text, and only those two codes
+    assert_equal(net_text("QA-E130: wraps QM-E959: inner"), "QA-E130: wraps QM-E959: inner")
+    assert_equal(net_text("QM-E9590: other"), "QM-E9590: other")
+    assert_equal(net_text("QM-E952: credentials"), "QM-E952: credentials")
+    assert_equal(net_text("QA-E104: already"), "QA-E104: already")
+    assert_equal(net_text(""), "")
+    # a reader still classifies a text nobody translated
+    assert_equal(error_code(Error("QM-E959: connection reset by peer")), E_NETWORK)
+    assert_equal(error_code(Error("QM-E951: no CA certificates found")), E_TLS_SETUP)
+    assert_equal(error_code(Error("QM-E952: credentials")), "")
+
+
 def main() raises:
     test_wire_roles()
     test_toolspec()
@@ -202,4 +220,5 @@ def main() raises:
     test_parse_response()
     test_overflow()
     test_errors()
+    test_network_codes_cross_the_boundary()
     print("test_core_messages OK")

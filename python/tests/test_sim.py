@@ -271,3 +271,44 @@ def test_gradients_single_and_batch():
     assert np.allclose(grads[:, 1], -np.sin(grid[:, 1]), atol=1e-12)
     with pytest.raises(qumo.QumoError):
         qumo.batch_value_and_gradient(c, "Z0", np.zeros((3, 5)))
+
+
+def test_sample_split_matches_sample_per_batch():
+    c = qumo.Circuit(4)
+    for q in range(4):
+        c.ry(0.3 + 0.5 * q, q)
+    for q in range(3):
+        c.cx(q, q + 1)
+    c.measure_all()
+    parts = qumo.sample_split(c, 1001, parts=4, seed=21)
+    assert [p.shots for p in parts] == [251, 250, 250, 250]
+    for i, p in enumerate(parts):
+        assert p == qumo.sample(c, p.shots, seed=21 + i, method="statevector")
+        assert p.seed == 21 + i and p.method == "statevector"
+    assert sum(sum(p.values()) for p in parts) == 1001
+    explicit = qumo.sample_split(c, [251, 250, 250, 250], seed=21)
+    assert explicit == parts
+    assert [p.shots for p in qumo.sample_split(c, [5, 0, 7])] == [5, 0, 7]
+    par = qumo.Circuit(1).ry("theta", 0).measure_all()
+    both = qumo.sample_split(par, [50, 50], seed=3, params={"theta": math.pi})
+    assert both == [{"1": 50}, {"1": 50}]
+    dyn = qumo.Circuit(2).h(0).measure(0, 0).x(1).c_if(0, 1).measure(1, 1)
+    d = qumo.sample_split(dyn, 60, parts=2, seed=5)
+    assert d[0].method == "statevector:trajectories" and set().union(*d) <= {"00", "11"}
+    assert d[1] == qumo.sample(dyn, 30, seed=6, method="statevector")
+
+
+def test_sample_split_refuses_bad_arguments():
+    bell = qumo.Circuit(2).h(0).cx(0, 1).measure_all()
+    for call in (lambda: qumo.sample_split(bell, 100), lambda: qumo.sample_split(bell, 100, parts=0),
+                 lambda: qumo.sample_split(bell, [1, 2], parts=2), lambda: qumo.sample_split(bell, []),
+                 lambda: qumo.sample_split(bell, [5, -1])):
+        with pytest.raises(qumo.QumoError) as e:
+            call()
+        assert e.value.code == "QM-E913"
+    with pytest.raises(TypeError):
+        qumo.sample_split(bell, [1.5])
+    with pytest.raises(qumo.QumoError) as e:
+        qumo.sample_split(qumo.Circuit(1).h(0), 10, parts=2)
+    assert e.value.code == "QM-E402"
+

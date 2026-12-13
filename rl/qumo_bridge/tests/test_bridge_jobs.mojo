@@ -14,7 +14,7 @@ from qrl.digest import crc32_string
 from qrl.targets import eval_topologies, heavy_hex_lattice_edges
 from qrl.jobs import JobSet, build_jobs, eval_synth_set, eval_bench_set, eval_sets
 from qrl.targets import RTopo
-from qumo.compiler.target import Target
+from qumo.device.target import Target
 from qumo.ir.qasm import load_qasm
 from qumo_bridge.circuits import circuit_from_json, target_from_json
 

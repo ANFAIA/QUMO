@@ -39,8 +39,7 @@ Run `.venv/bin/mojo run -I . examples/compilation/compile_demo.mojo` for a tour 
 `Target`, `parse_target` and `parse_basis` are defined in `qumo/device/target.mojo`
 (`from qumo.device.target import Target, parse_target`, or `from qumo import ...`):
 the simulators, the noise model and the execution layer use a target without
-importing the compiler. `qumo.compiler.target` still imports the same names for one
-release.
+importing the compiler.
 
 A `Target` is plain data (Qiskit `Target` / Braket device properties /
 PennyLane TOML capabilities): `num_qubits`, undirected coupling `edges`,

@@ -51,14 +51,14 @@ make test-shard SHARDS=4 SHARD=1              # one quarter of the same files, t
 .venv/bin/mojo run -I . tests/test_sim.mojo     # one suite
 make examples                                   # fast-tier examples, verified by their CHECK lines
 make test-python                                # tests of the Python package qumo, python/tests (builds build/qumo_py.so; needs NumPy and pytest)
-make test-py                                    # every Python test: the package, examples runner, hardware plugins (needs make py and make setup-py)
+make test-py                                    # every Python test: the package, examples runner, hardware plugins (needs make py, make py-hw and make setup-py)
 ```
 
 - A test file is a Mojo program whose last printed line contains `OK` (for example `test_sim OK`). `make test` looks at that last line. A new module gets a new `tests/test_<module>.mojo`.
 - Tests of numerical code compare against an independent reference (state vectors, an analytic value, another simulator), not against QUMO's own earlier output.
 - Mojo prints `Failed to initialize Crashpad...` first; ignore it.
 - If you add or change an error code, or a compiler pass, its aliases or its arguments, regenerate [docs/ERRORS.md](docs/ERRORS.md) and [docs/PASSES.md](docs/PASSES.md): `QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo`. Do not edit those files by hand; the same test fails when one of them is stale.
-- The network stack is edited in `qumo/net` only. `agents/mojo/qumo_agent/net/{url,ossl,tls,socket,http,guard,sse}.mojo` are generated from it (first line "GENERATED"): after a change run `QUMO_UPDATE_NET=1 .venv/bin/mojo run -I . tests/test_net_mirror.mojo` and commit both; the same test fails when a generated file differs.
+- The network stack is `qumo/net` only: the Mojo agent harness imports it and keeps no copy. `qumo/net` raises `QM-E959` / `QM-E951`; code in `agents/mojo` that catches a network error passes its text through `net_text` or `from_net` (`agents/mojo/qumo_agent/core/errors.mojo`) so it is reported as `QA-E104` / `QA-E105`. `tests/test_net_single_source.mojo` fails if a copy comes back.
 - GPU code is compiled only with `-D QUMO_GPU`. `make gpu-check` cross-compiles the kernels without a GPU; `make test-gpu` needs one.
 
 ## Adding an example
@@ -114,7 +114,7 @@ Do not copy text or code from another project's tutorial beyond what its licence
 
 - Keep QUMO vendor-neutral. No vendor is a default; presets are named by modality or topology. Vendor-specific code belongs in `plugins/hardware`: the Python providers in `qumo_hardware`, the native Mojo clients in `native/qumo_hw`. Nothing under `qumo/` imports a vendor module (`make check-neutrality`, part of `make test`).
 - Compiler passes must keep the unitary exact (global phase tracked) and are tested by state vector. A pass is declared once, in `pass_decl` (`qumo/compiler/pass_manager.mojo`): name, aliases, description and arguments; the steps are in [docs/EXTENDING.md](docs/EXTENDING.md), section 3, with the other extension points and which of them need core edits.
-- Put a type in the package its role belongs to, and import only from lower rows of the table in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#package-layering) (`core`, `ir`, `device`, `sim`, `noise` import nothing from the compiler, QEC, the algorithms, the execution layer or the AI layer). New code imports `Rng` from `qumo.core.rng`, `Target` from `qumo.device.target`, the noise model from `qumo.noise` and circuit JSON from `qumo.ir.json`; the old paths are re-exports kept for one release.
+- Put a type in the package its role belongs to, and import only from lower rows of the table in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#package-layering) (`core`, `ir`, `device`, `sim`, `noise` import nothing from the compiler, QEC, the algorithms, the execution layer or the AI layer). New code imports `Rng` from `qumo.core.rng`, `Target` from `qumo.device.target`, the noise model from `qumo.noise` and circuit JSON from `qumo.ir.json`.
 - Every change shows up where a user looks. A new capability comes with a runnable example under `examples/` (with `CHECK` lines, see "Adding an example") and a section in the module's doc. An improvement to something that exists is recorded in that module's doc and in `CHANGELOG.md`. A capability taken from a paper or another SDK also gets its row in [docs/FRAMEWORK_UPDATES.md](docs/FRAMEWORK_UPDATES.md), with the source. This holds for changes written by the agents too.
 - Errors carry a stable `QM-Exxx` code and a hint that says how to fix the input. Add new codes to the catalogue in `qumo/ai/diagnostics.mojo`.
 - Performance claims need a measurement (next section). If a change makes something slower, say so in the pull request.

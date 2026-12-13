@@ -9,7 +9,7 @@ are **IBM Quantum** (Qiskit Runtime / IBM Quantum Compute API),
 payloads offline, so you can test without an account.
 
 ```bash
-make py                                                    # build/qumo_py.so: the QUMO compiler used by the plugins
+make py py-hw                                              # build/qumo_py.so (the QUMO compiler) and build/qumo_hw_py.so (the native provider clients)
 export PYTHONPATH=plugins/hardware                         # or: pip install -e 'plugins/hardware[ibm,quantinuum]'
 python -m qumo_hardware run examples/foundations/bell.qasm             # QUMO simulator, all-to-all
 python -m qumo_hardware run examples/foundations/ghz.qasm -p ibm -b fake_torino            # IBM snapshot + Aer noise, no account
@@ -211,15 +211,16 @@ Each provider has up to two client implementations:
 
 The native clients are the Mojo package `qumo_hw` in `plugins/hardware/native`
 ([README](../plugins/hardware/native/README.md): build commands and environment variables). It is
-outside `qumo/` and no core module imports it (`make check-neutrality`); `make py` adds
-`-I plugins/hardware/native` so that `python/qumo_py.mojo` can bind them. They share one loopback test
+outside `qumo/` and no core module imports it (`make check-neutrality`); they have their own
+CPython extension, `build/qumo_hw_py.so` (`make py-hw`, from `plugins/hardware/native/qumo_hw_py.mojo`), so the core
+extension `build/qumo_py.so` is built from `qumo/` alone (`make py` has no `-I plugins/hardware/native`). They share one loopback test
 (`qumo_hw.common.loopback_host`: 127.0.0.1, localhost, ::1), the only hosts a client reaches over plain
 http. The package also holds a Pasqal Cloud client for analog programs (`pasqal_api`,
 `pasqal_pulser`), which has no provider in this plugin and is not bound: it is called from Mojo
 (`examples/hardware/pasqal_mis.mojo`).
 
-Native clients run the whole provider protocol inside the `qumo_py` extension
-(`make py`): request bodies, QUMO's HTTP/1.1 + TLS stack (`qumo/net`, OpenSSL 3
+Native clients run the whole provider protocol inside the `qumo_hw_py` extension
+(`make py-hw`): request bodies, QUMO's HTTP/1.1 + TLS stack (`qumo/net`, OpenSSL 3
 loaded at run time), JSON parsing (`qumo/core/json.mojo`), and results. Credentials
 are read in Mojo, and access tokens never leave the native call.
 
@@ -367,10 +368,22 @@ backend.default_rep_delay` (250 µs) and `circuit_duration =
 QuantumCircuit.estimate_duration(target)`. The USD figure uses the
 Pay-As-You-Go list price USD 1.60/s; override with `QUMO_IBM_USD_PER_SECOND`.
 
+**Reported usage.** For completed real IBM jobs, `result JOB_ID` (and `run` when
+it waits for the result) shows the estimate saved at submission, the requested
+QPU limit, and IBM's finalized QPU charge time in seconds. This usage metric is
+neither circuit execution time nor a dollar amount. Both clients read IBM job
+metrics (`usage.qpu_charge_time_seconds`); the CLI does not substitute resource
+units or a pending zero. In `--json` output these are `qpu_usage.estimated_seconds`,
+`qpu_usage.requested_limit_seconds`, and `qpu_usage.reported_seconds`.
+An unavailable value is `null` (`unavailable` in text); counts are still returned.
+Query the result again if usage is pending. A finalized value, including zero,
+is cached in the local job record. Local simulators and server-side dry runs do
+not show hardware usage.
+
 ## 5. Quantinuum
 
 **Native client (default, `plugins/hardware/native/qumo_hw/quantinuum_api.mojo`), H2 devices.** Nexus has no
-published REST reference, so the client speaks the protocol qnexus 0.51 uses. Its request
+published REST reference, so the client speaks the protocol qnexus 0.51 and 0.52 use. Its request
 bodies were taken from qnexus itself, and the offline tests compare against qnexus and pytket.
 * **Login.** It stays with Quantinuum's own tool: run `qnx login` once (`pip install qnexus`,
   browser and MFA). The native client reads the tokens that tool stores in `~/.qnx/auth`. It
@@ -383,8 +396,9 @@ bodies were taken from qnexus itself, and the offline tests compare against qnex
   refused. On 200 random circuits it gives the same per-wire gates, angles and HQC counts as
   pytket's rebase.
 * **Job.** The client finds or creates the project and uploads the circuit. It then starts
-  the execute job with `QuantinuumConfig`: the same fields qnexus sends, which differ for
-  hardware and for emulators or syntax checkers. The HQC cap goes in `max_cost`. Finally it
+  the execute job with `QuantinuumConfig`: the same fields qnexus 0.52 sends, which differ for
+  hardware and for emulators or syntax checkers. `postprocess` is not sent: quantinuum-schemas 8
+  deleted it from `QuantinuumConfig` (7.8.2 wrote its default, `false`). The HQC cap goes in `max_cost`. Finally it
   reads the status and decodes the pytket `BackendResult` (packed shots or counts) into
   QUMO's bit order.
 * **Python client instead.** Helios devices (HUGR programs) and the local emulators
@@ -472,7 +486,7 @@ own HTTP/1.1 + TLS stack (`qumo/net`, OpenSSL 3 loaded at run time with `dlopen`
 `QUMO_LIBSSL` / `QUMO_LIBCRYPTO` select the library), parses the JSON with
 `qumo/core/json.mojo` and samples the counts with QUMO's seeded RNG.
 `plugins/hardware/qumo_hardware/ionq.py` only adapts it to the plugin API through
-the `qumo_py` extension (`make py`). qiskit-ionq is not needed. The previous
+the `qumo_hw_py` extension (`make py-hw`). qiskit-ionq is not needed. The previous
 qiskit-ionq client stays as the fallback (`--client python`, `ionq_sdk.py`;
 `pip install 'qiskit-ionq>=1.1.1'`); its counts are drawn by the SDK with numpy.
 
@@ -619,9 +633,9 @@ free).
   server-side cap: Quantinuum `max_cost` (`--max-cost`, else
   `1.25 × estimate + 1` HQC) and IBM `max_execution_time` (`--max-cost`, else
   `max(30 s, 2 × estimate)` QPU seconds).
-* `qumo_py.so` (the QUMO compiler) is loaded from an explicit path only:
-  `QUMO_PY_PATH` (a `.so` file or a directory that holds `qumo_py.so`), else
-  `build/qumo_py.so` of the checkout that contains the package. The current
+* `qumo_py.so` (the QUMO compiler) and `qumo_hw_py.so` (the native provider clients) are loaded from an
+  explicit path only: `QUMO_PY_PATH` (a directory that holds both, or the `qumo_py.so` file, whose directory
+  is then used for `qumo_hw_py.so`), else `build/` of the checkout that contains the package. The current
   directory and `sys.path` are never searched, so running the CLI inside an
   untrusted directory cannot load a planted extension. A non-editable
   `pip install` of the plugin therefore needs `QUMO_PY_PATH`.
@@ -657,7 +671,7 @@ New range **QM-E950–QM-E959** (inside QUMO's `QM-E9xx` interface range;
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| QM-E950 | `build/qumo_py.so` cannot be imported | `make py`, or `QUMO_PY_PATH=<dir>` |
+| QM-E950 | `build/qumo_py.so` or `build/qumo_hw_py.so` cannot be imported | `make py` / `make py-hw`, or `QUMO_PY_PATH=<dir>` |
 | QM-E951 | provider SDK missing | `pip install 'qumo-hardware[ibm]'` / `[quantinuum]` / `[ionq]` / `[helios]` / `[local-quantinuum]` |
 | QM-E952 | credentials missing, expired or rejected | IBM: `QISKIT_IBM_TOKEN` + `QISKIT_IBM_INSTANCE` or `save_account`; Quantinuum: `qnx.login()`; IonQ: `export IONQ_API_KEY` |
 | QM-E953 | unknown provider/backend, or not available to the account | `backends --provider P [--online]` |
@@ -685,6 +699,18 @@ releases can break APIs (0.52.0 did). On 2026-11-26 the plugin tests (offline, w
 fake backends and local fake servers) passed on 0.51.0 and on 0.52.1; raise the bound
 after they pass on a newer release. 0.52.0 made the top-level `Sampler` / `Estimator`
 client-side; the plugin imports its `Sampler` from `executor_sampler`.
+
+The `[quantinuum]` extra requires `qnexus>=0.51,<0.53`. qnexus 0.51.3 moved to
+quantinuum-schemas 8, which deletes fields that 7.8.2 only deprecated: `postprocess`
+and `user_group` of `QuantinuumConfig`, `max_cost` of `QuantinuumConfig` and
+`HeliosConfig`, and `n_qubits` of the emulator configurations. The plugin set none of
+them, but the native client wrote `"postprocess":false` (the 7.8.2 default) and no
+longer does. On 2026-12-07 the plugin tests (offline, against the fake Nexus server)
+passed on qnexus 0.51.2 with quantinuum-schemas 7.8.2, and on 0.51.4 and 0.52.0 with
+8.1.1; raise the bound after they pass on a newer release. No job was sent to Nexus
+with either payload, and how the service treats a `postprocess` field from an older
+client was not established: the schemas ignore unknown fields (`extra="ignore"`), and
+8.1.1 warns that the field "will be ignored in the submission".
 
 ```bash
 uv pip install --python bench/.venv/bin/python qnexus pytket-quantinuum          # IBM deps already in bench/.venv
@@ -763,8 +789,8 @@ native Mojo client:
    `qumo_hw.common.loopback_host` as the only exception to https. The file scan of
    `check-neutrality` takes the vendor names from the `*_api.mojo` files, so the new
    name is covered.
-2. Import it in `python/qumo_py.mojo` and register its functions there with
-   `m.def_function`. `make py` already has `-I plugins/hardware/native`.
+2. Import it in `plugins/hardware/native/qumo_hw_py.mojo` and register its functions there with
+   `m.def_function` (`make py-hw`). Nothing of a vendor goes into `python/qumo_py.mojo`.
 3. Add the provider class under `qumo_hardware/`, and its loaders in `registry.py`:
    `BUILTIN`, `NATIVE` and, if there is an SDK fallback, `PYTHON`.
 4. Test the client against a fake server on 127.0.0.1 (see `tests/test_ionq.py`), and
@@ -870,6 +896,10 @@ Notes for the next ones:
   <https://learn.microsoft.com/azure/quantum/provider-quantinuum>
 * pytket-quantinuum changelog (remote submission removed in 0.56, local emulator kept):
   <https://docs.quantinuum.com/tket/extensions/pytket-quantinuum/changelog.html>
+* quantinuum-schemas 8.1.1 source, `models/backend_config.py` (fields deleted from
+  `QuantinuumConfig`, `HeliosConfig` and the emulator configurations; `UnknownFieldWarning`),
+  compared with 7.8.2; qnexus changelog, v0.51.3 ("Update quantinuum-schemas to v8.0.0"):
+  <https://github.com/Quantinuum/qnexus/blob/main/CHANGELOG.md>
 * qnexus 0.51.1 and quantinuum-schemas 7.8.2 source (`QuantinuumConfig`,
   `HeliosConfig`, `HeliosEmulatorConfig.n_qubits` deprecation,
   `KNOWN_NEXUS_HELIOS_EMULATORS`, token store `~/.qnx/auth`).

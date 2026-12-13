@@ -25,10 +25,10 @@ from qumo_agent.native.spawn import (
 from qumo_agent.native.fs import make_temp_dir, write_text, remove_tree
 from qumo_agent.native.clock import monotonic_ms, sleep_ms
 from qumo_agent.native.libc import SIGKILL
-from qumo_agent.net.tls import TlsContext
-from qumo_agent.net.socket import TcpListener, tcp_connect, connect_stream
-from qumo_agent.net.url import parse_url
-from qumo_agent.net.http import HttpClient, HttpRequest, HttpOptions, REDIRECT_NONE
+from qumo.net.tls import TlsContext
+from qumo.net.socket import TcpListener, tcp_connect, connect_stream
+from qumo.net.url import parse_url
+from qumo.net.http import HttpClient, HttpRequest, HttpOptions, REDIRECT_NONE
 from qumo_agent.native.libc import c_close
 
 
@@ -138,7 +138,7 @@ def _get(mut client: HttpClient, url: String) -> String:
 
 
 def _expect_err(got: String, part: String) raises:
-    assert_true(got.startswith("ERR QA-E104: TLS handshake with ") and got.find(part) >= 0,
+    assert_true(got.startswith("ERR QM-E959: TLS handshake with ") and got.find(part) >= 0,
                 "expected '" + part + "', got: " + got)
 
 
@@ -176,7 +176,7 @@ def main() raises:
     except e:
         idle_err = String(e)
     var idle_ms = monotonic_ms() - t_idle
-    assert_equal(idle_err, "QA-E104: read timed out")
+    assert_equal(idle_err, "QM-E959: read timed out")
     assert_true(idle_ms >= 400 and idle_ms <= 1500, "TLS read timeout took " + String(idle_ms) + " ms")
     s.close()
     # The same on plain TCP.
@@ -188,7 +188,7 @@ def main() raises:
         _ = plain.read_some(idle_buf, 300)
     except e:
         plain_err = String(e)
-    assert_equal(plain_err, "QA-E104: read timed out")
+    assert_equal(plain_err, "QM-E959: read timed out")
     peer.close()
     assert_equal(plain.read_some(idle_buf, 300), 0)
 
@@ -260,10 +260,10 @@ def main() raises:
             err = String(e)
         assert_true(len(got) < big.byte_length(), "the body must be cut: " + cases[k])
         if k == 0:
-            assert_true(err.startswith("QA-E104: body truncated (") and err.endswith(" bytes missing)"),
+            assert_true(err.startswith("QM-E959: body truncated (") and err.endswith(" bytes missing)"),
                         "Content-Length body: " + err)
         elif k == 1:
-            assert_equal(err, "QA-E104: body truncated (TLS connection closed without close_notify)")
+            assert_equal(err, "QM-E959: body truncated (TLS connection closed without close_notify)")
         else:
             assert_equal(err, "", "accept_ragged_eof keeps the short body")
         _ = srv.child.wait()
@@ -277,7 +277,7 @@ def main() raises:
     except e:
         terr = String(e)
     var elapsed = monotonic_ms() - t0
-    assert_true(terr.startswith("QA-E104: TLS handshake with 127.0.0.1 failed: timed out"), terr)
+    assert_true(terr.startswith("QM-E959: TLS handshake with 127.0.0.1 failed: timed out"), terr)
     assert_true(elapsed >= 1000 and elapsed <= 2000, "handshake timeout took " + String(elapsed) + " ms")
     _ = silent.port()
 

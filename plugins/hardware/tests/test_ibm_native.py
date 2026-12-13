@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from conftest import BELL, have
 
-from qumo_hardware import runner
+from qumo_hardware import cli, runner
 from qumo_hardware.base import CANCELLED, DONE, ERROR, QUEUED, RUNNING
 from qumo_hardware.compile import compile_for_target, load_qumo_py
 from qumo_hardware.errors import (
@@ -177,18 +177,18 @@ def test_isa_payload_is_openqasm3_on_physical_qubits(ibm, compiled):
     ("ecr q[0],q[1];\nmeasure q[0] -> c[0];\n", "stdgates.inc"),
     ("x q[0];\n", "no measurements"),
 ])
-def test_isa_check_refuses(ibm, qumo, body, what):
+def test_isa_check_refuses(ibm, qumo_hw, body, what):
     src = 'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[5];\ncreg c[2];\n' + body
     with pytest.raises(Exception) as exc:
-        qumo.ibm_isa_payload(src, 5, ["rz", "sx", "x", "cz"], [0, 1, 1, 2, 2, 3, 3, 4], True, 3.6e-8, 6.8e-8, 2.7e-6)
+        qumo_hw.ibm_isa_payload(src, 5, ["rz", "sx", "x", "cz"], [0, 1, 1, 2, 2, 3, 3, 4], True, 3.6e-8, 6.8e-8, 2.7e-6)
     assert "QM-E955" in str(exc.value) and what in str(exc.value)
 
 
-def test_direction_is_enforced_for_a_directed_backend(qumo):
+def test_direction_is_enforced_for_a_directed_backend(qumo_hw):
     src = 'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[2];\ncreg c[2];\ncz q[1],q[0];\nmeasure q[0] -> c[0];\n'
     with pytest.raises(Exception, match="native direction"):
-        qumo.ibm_isa_payload(src, 2, ["rz", "sx", "x", "cz"], [0, 1], False, -1.0, -1.0, -1.0)
-    ok = qumo.ibm_isa_payload(src.replace("cz q[1],q[0]", "cz q[0],q[1]"), 2, ["rz", "sx", "x", "cz"], [0, 1], False,
+        qumo_hw.ibm_isa_payload(src, 2, ["rz", "sx", "x", "cz"], [0, 1], False, -1.0, -1.0, -1.0)
+    ok = qumo_hw.ibm_isa_payload(src.replace("cz q[1],q[0]", "cz q[0],q[1]"), 2, ["rz", "sx", "x", "cz"], [0, 1], False,
                               -1.0, -1.0, -1.0)
     assert "cz $0, $1;" in ok[0]
 
@@ -238,6 +238,42 @@ def test_end_to_end_run_and_counts(ibm):
     assert out["submitted"] and out["job_id"] == "d3fakejob0001"
     res = runner.job_result("d3fakejob0001")
     assert res["counts"] == {"00": 2, "11": 3, "01": 1}
+
+
+def test_result_completes_before_usage_and_caches_final_zero(ibm, capsys):
+    out = runner.run(BELL, "ibm", BACKEND, shots=6, max_cost=5, confirm=True, wait=False)
+    job_id = out["job_id"]
+    metrics_path = f"/api/v1/jobs/{job_id}/metrics"
+    assert ibm.requests(metrics_path) == []
+    ibm.update(metrics={"usage": {"status": "pending", "qpu_charge_time_seconds": 0}})
+    assert cli.main(["result", job_id]) == 0
+    assert "IBM-reported QPU usage: unavailable" in capsys.readouterr().out
+
+    ibm.update(metrics={"circuits_execution_time_ns": 500, "usage": {
+        "status": "complete", "qpu_charge_time_seconds": 0, "value": 6.25}})
+    assert cli.main(["result", job_id, "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["counts"] == {"00": 2, "11": 3, "01": 1}
+    assert result["qpu_usage"] == {"estimated_seconds": out["cost"]["amount"],
+                                   "requested_limit_seconds": 5, "reported_seconds": 0}
+    assert cli.main(["result", job_id]) == 0
+    output = capsys.readouterr().out
+    assert "Requested QPU limit   : 5 s" in output
+    assert "IBM-reported QPU usage: 0 s" in output
+    assert [request["method"] for request in ibm.requests(metrics_path)] == ["GET", "GET"]
+
+
+@pytest.mark.parametrize("status, metrics", [
+    (403, {"errors": [{"message": "metrics not permitted"}]}),
+    (200, {"usage": {"status": "complete", "value": 0.028795}}),
+    (200, {"usage": {"status": "complete", "qpu_charge_time_seconds": True}}),
+    (200, {"usage": {"status": "complete", "qpu_charge_time_seconds": -1}}),
+])
+def test_metrics_failure_preserves_counts(ibm, status, metrics):
+    ibm.update(metrics_status=status, metrics=metrics)
+    result = runner.run(BELL, "ibm", BACKEND, shots=6, confirm=True, wait=True)
+    assert result["status"] == DONE and sum(result["counts"].values()) == 6
+    assert result["qpu_usage"]["reported_seconds"] is None
 
 
 def test_failed_job_reports_the_reason(ibm, compiled):
@@ -336,10 +372,10 @@ def test_faulty_qubits_and_gates_are_left_out(ibm):
     assert any("not operational" in w for w in spec.extras["warnings"])
 
 
-def test_barrier_and_reset_are_sent(qumo):
+def test_barrier_and_reset_are_sent(qumo_hw):
     src = ('OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[2];\ncreg c[2];\nreset q[0];\nx q[0];\nbarrier q[0],q[1];\n'
            'cz q[0],q[1];\nmeasure q[0] -> c[0];\n')
-    qasm3 = qumo.ibm_isa_payload(src, 2, ["rz", "sx", "x", "cz"], [0, 1], True, -1.0, -1.0, -1.0)[0]
+    qasm3 = qumo_hw.ibm_isa_payload(src, 2, ["rz", "sx", "x", "cz"], [0, 1], True, -1.0, -1.0, -1.0)[0]
     assert "reset $0;" in qasm3 and ("barrier;" in qasm3 or "barrier $0, $1;" in qasm3)
 
 
@@ -369,10 +405,10 @@ def test_private_endpoint_accounts_need_the_fallback(ibm, monkeypatch, tmp_path)
     assert "private endpoint" in str(exc.value) and "--client python" in exc.value.hint
 
 
-def test_62_bit_samples(ibm, compiled, qumo):
+def test_62_bit_samples(ibm, compiled, qumo_hw):
     IBMNativeProvider().submit(compiled, 10, BACKEND, confirm=True)
     ibm.update(samples=["0x3fffffffffffffff", "0x1"])
-    counts = dict(qumo.ibm_result("", "", "d3fakejob0001", 62))
+    counts = dict(qumo_hw.ibm_result("", "", "d3fakejob0001", 62))
     assert counts == {"1" * 62: 1, "0" * 61 + "1": 1}
 
 

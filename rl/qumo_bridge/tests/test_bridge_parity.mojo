@@ -3,7 +3,7 @@
 qrl imports nothing from `qumo.*`, so it carries copies of what training shares with the runtime. Each must stay
 identical to its QUMO source, or fixtures, checkpoints and exported models drift:
 
-  * `qrl.rng.Rng` vs `qumo.sim.rng.Rng`: the same xoshiro256** stream (next_u64, uniform, below, normal, split,
+  * `qrl.rng.Rng` vs `qumo.core.rng.Rng`: the same xoshiro256** stream (next_u64, uniform, below, normal, split,
     bernoulli_mask) for many seeds;
   * `qrl.gates` vs `qumo.ir.gates`: every opcode value and name;
   * `qrl.model` vs `qumo.compiler.policy`: kind codes and names, gate codes, FNV-1a 64 (bytes and words), hex16, the
@@ -41,7 +41,7 @@ from qrl.gateset import EnvConfig, build_gateset, shell_model
 from qrl.synth_env import TrainEnv
 from qrl.topology import parse_topology
 from qrl.testutil import fixture_root, read_text
-from qumo.sim.rng import Rng as URng
+from qumo.core.rng import Rng as URng
 from qumo.ir.gates import Op as UOp, op_name as u_op_name
 from qumo.core.json import parse_json as u_parse, pretty_json as u_pretty, json_number as u_number, json_quote as u_quote
 from qumo.compiler.policy import (

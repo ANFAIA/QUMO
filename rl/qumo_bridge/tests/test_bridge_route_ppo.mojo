@@ -35,7 +35,7 @@ from qumo.compiler.ai_route import (
     MODE_POLICY,
 )
 from qrl.rng import Rng
-from qumo.sim.rng import Rng as QumoRng
+from qumo.core.rng import Rng as QumoRng
 from qrl.optim import Adam
 from qrl.router_net import RouterNet, RouterCache
 from qrl.router_loss import gae_route

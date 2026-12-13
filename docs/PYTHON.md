@@ -166,6 +166,7 @@ The defaults of `sample`, `run` and `transpile` are those of the command line.
 |---|---|
 | `sample(circuit, shots=1024, seed=1234, *, params=None, device="auto", precision="auto", method="auto")` | `Counts`: a `dict` `{bitstring: count}` with `.method`, `.shots`, `.seed`, `.note`, `.probabilities()`, `.most_common(n)` |
 | `run(circuit, shots=1024, seed=1234, **options)` | the same (alias, the CLI's name) |
+| `sample_split(circuit, shots, parts=None, seed=1234, *, params=None)` | `list[Counts]`, one per batch of shots: `shots` is a total split into `parts`, or a list of batch sizes. A static noiseless circuit is simulated once for all the batches; batch `i` equals `sample(circuit, batch_i, seed + i, method="statevector")` |
 | `statevector(circuit, params=None)` | `numpy.ndarray`, `complex128`, `2**n` amplitudes |
 | `probabilities(circuit, params=None)` | `numpy.ndarray`, `float64`, `2**n` values |
 | `expectation(circuit, observable, params=None, *, noise="auto", device="cpu")` | `float` |
@@ -329,7 +330,7 @@ is fine for large circuits and slow for many small ones. Prefer:
 ```python
 import numpy as np
 
-# energies and gradients for many parameter sets: one native call, parallel up to 14 qubits
+# energies and gradients for many parameter sets: one native call, parallel up to 16 qubits
 values, grads = qumo.batch_value_and_gradient(ansatz, hamiltonian, np.random.rand(1000, ansatz.num_parameters))
 
 # a whole optimisation
@@ -347,7 +348,7 @@ for theta in thetas:
 For independent circuits in separate processes, circuits pickle (as OpenQASM
 3), so `multiprocessing.Pool.map(qumo.sample, circuits)` works; each worker
 loads the extension once. The simulators already use every core for circuits
-past 14 qubits, so process pools pay off for many small circuits only.
+from 17 qubits, so process pools pay off for many small circuits only.
 
 **GPU.** `make py-gpu` builds `build/gpu/qumo_py.so`; point `QUMO_PY_PATH` at
 it. `qumo.gpu_info()` reports what the build and the machine offer, and

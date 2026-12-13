@@ -205,11 +205,18 @@ struct Adam(Optimizer, Copyable):
 # ---------------------------------------------------------------------------
 # BFGS
 # ---------------------------------------------------------------------------
+comptime BFGS_STALL_ITERS = 5
+comptime BFGS_STALL_RTOL = 1e-13
+
+
 struct BFGS(Optimizer, Copyable):
     """Quasi-Newton with dense inverse-Hessian update and Armijo backtracking.
 
     Trial points of the line search cost one `value` each; accepted points one
-    `value_and_gradient`. Converges when ||grad||_inf < gtol.
+    `value_and_gradient`. Converges when ||grad||_inf < gtol, or when BFGS_STALL_ITERS accepted steps
+    in a row each lowered the objective by less than BFGS_STALL_RTOL * max(1, |f|): at the rounding
+    floor of the objective the gradient may never fall below gtol, and the line search keeps accepting
+    steps that change nothing (seen as 200 iterations of ~16 evaluations on a 2-parameter QAOA).
     """
 
     var maxiter: Int
@@ -245,6 +252,7 @@ struct BFGS(Optimizer, Copyable):
         var y = List[Float64](length=n, fill=0.0)
         var hy = List[Float64](length=n, fill=0.0)
         var first = True
+        var stalled = 0
         res.message = "maximum iterations reached"
         for it in range(self.maxiter):
             res.history.append(f)
@@ -252,6 +260,10 @@ struct BFGS(Optimizer, Copyable):
             if _inf_norm(g) < self.gtol:
                 res.converged = True
                 res.message = "gradient norm below gtol"
+                break
+            if stalled >= BFGS_STALL_ITERS:
+                res.converged = True
+                res.message = "objective stopped decreasing (rounding floor)"
                 break
             # search direction p = -Hinv g
             var gp = 0.0
@@ -319,6 +331,10 @@ struct BFGS(Optimizer, Copyable):
             for i in range(n):
                 x[i] = xn[i]
                 g[i] = gn[i]
+            if f - f_new < BFGS_STALL_RTOL * max(1.0, abs(f_new)):
+                stalled += 1
+            else:
+                stalled = 0
             f = f_new
         res.x = x^
         res.fun = f

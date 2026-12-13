@@ -8,7 +8,7 @@ A job set is the jobs file consumed by `qumo_bridge/drivers/route_tool.mojo`:
 
 Op kinds: cx cz swap u2 u1 measure barrier (b is -1 for one-qubit ops). The circuit families are six seeded
 distributions (rand2q, qv, qft, trotter, qaoa, sparse); topologies come from `qrl.targets`. All randomness is the
-seeded `qumo.sim.rng.Rng` (xoshiro256**), so a job set is a pure function of its arguments.
+seeded `qumo.core.rng.Rng` (xoshiro256**), so a job set is a pure function of its arguments.
 
 Also holds the held-out evaluation sets (`eval_sets`), the geometric-mean summary of a `route_tool eval` JSONL file
 (`summarize`) and the four helpers shared with `route_tool` (`circuit_from_json`, `target_from_json`, `put_i16`,

@@ -6,6 +6,7 @@ docs/PYTHON.md.
 """
 
 import random
+import statistics
 import time
 
 import qumo
@@ -54,12 +55,20 @@ def test_bell_sample_is_within_a_small_factor_of_the_raw_call(q, bell):
 def test_twenty_qubits_is_within_a_few_percent(q, bell):
     circuit = layered(20, 10)
     raw_circuit = circuit.native
+    # Other processes move a 25 ms measurement by more than the bound, and on a shared CI runner the
+    # best of each side, taken in different rounds, differed by 7 to 18 %. Each round times the two
+    # calls back to back, so a burst of load hits both; the median of the per-round ratios is robust
+    # to the rounds where it hit only one.
     raw = facade = float("inf")
-    for _ in range(4):  # other processes move a 25 ms measurement by more than the bound: keep the best of each side
-        r, f = interleaved(lambda: q.sample_device(raw_circuit, 1024, 1234, "auto"),
-                           lambda: qumo.sample(circuit, 1024, 1234), calls=1, rounds=10)
-        raw, facade = min(raw, r), min(facade, f)
-        if facade < 1.03 * raw:
+    ratios = []
+    for _ in range(4):
+        for _ in range(10):
+            r = best_of(lambda: q.sample_device(raw_circuit, 1024, 1234, "auto"), 1, 1)
+            f = best_of(lambda: qumo.sample(circuit, 1024, 1234), 1, 1)
+            raw, facade = min(raw, r), min(facade, f)
+            ratios.append(f / r)
+        ratio = statistics.median(ratios)
+        if ratio < 1.03:
             break
     # what the package adds per call, measured where it is visible (a 2-qubit circuit)
     bell_native = bell.native
@@ -67,9 +76,10 @@ def test_twenty_qubits_is_within_a_few_percent(q, bell):
                                           lambda: qumo.sample(bell, 1024, 1234), calls=300, rounds=15)
     added = max(small_facade - small_raw, 0.0)
     print(f"\n20 qubits, 460 gates, 1024 shots: raw {raw * 1e3:.2f} ms, qumo.sample {facade * 1e3:.2f} ms "
-          f"({facade / raw:.4f}x); per-call cost of the package {added * 1e6:.2f} us = {100 * added / raw:.4f} % of the run")
+          f"(median paired ratio {ratio:.4f}x over {len(ratios)} rounds); per-call cost of the package "
+          f"{added * 1e6:.2f} us = {100 * added / raw:.4f} % of the run")
     assert added < 0.01 * raw  # the package's own work is far below 1 % of a 20-qubit run
-    assert facade < 1.05 * raw  # and the end-to-end times agree within a few percent
+    assert ratio < 1.05  # and the end-to-end times agree within a few percent
 
 
 def test_no_python_work_per_gate_when_sampling(q):

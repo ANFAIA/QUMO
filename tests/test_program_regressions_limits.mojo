@@ -9,7 +9,7 @@ report. Finding 1 lives in tests/test_program_compile_regressions_angles.mojo.
 from std.math import inf, nan, pi
 from std.testing import assert_equal, assert_true
 
-from qumo.ai.describe import circuit_from_json, program_from_json, program_to_json
+from qumo.ir.json import circuit_from_json, program_from_json, program_to_json
 from qumo.ai.diagnostics import error_catalog
 from qumo.core.json import JsonWriter, parse_json
 from qumo.ai.mcp import McpServer

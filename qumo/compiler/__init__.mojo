@@ -1,7 +1,6 @@
 """QUMO compiler: targets, text-spec pass manager and exact optimisation passes.
 
 Modules:
-  target        re-export of qumo.device.target (Target, presets, parse_target), kept for one release
   pass_manager  PassManager / text pipelines / preset levels O0-O3 / transpile
   optimize      remove_identities, cancel, merge, commute, fuse1q, eject_z, elide_swaps
   phase_fold    phase-polynomial T-count reduction

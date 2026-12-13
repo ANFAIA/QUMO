@@ -6,7 +6,7 @@ and round-trips through `program_from_json`. Output is deterministic (fixed key 
 transcripts stay diffable and cacheable.
 
 This is IR serialisation, so it lives with the IR; it imports only `qumo.ir` and the JSON helpers of
-`qumo.core`. `qumo.ai.describe` re-exports these names for one release.
+`qumo.core`.
 """
 
 from std.math import isinf, isnan, pi

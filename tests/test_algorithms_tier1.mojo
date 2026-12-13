@@ -6,7 +6,7 @@ from qumo.ir.circuit import Circuit
 from qumo.ir.pauli import PauliTerm, PauliSum, parse_pauli_sum
 from qumo.sim.runner import evolve, sample
 from qumo.sim.statevector import StateVector
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.algorithms.hamiltonians import (
     Graph, fermi_hubbard, exact_spectrum, exact_evolve, transverse_field_ising, subspace_ground_energy,
 )

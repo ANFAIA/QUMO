@@ -811,6 +811,17 @@ def ibm_status(account: String, instance: String, job_id: String) raises -> IbmJ
     return _job_state(s, job_id)
 
 
+def ibm_job_usage_seconds(account: String, instance: String, job_id: String) raises -> Float64:
+    """Read finalized QPU charge time in seconds, or -1 if not reported yet."""
+    _check_id(job_id, "job id", E_UNKNOWN_JOB)
+    var session = IbmSession(account, instance)
+    var metrics = session.call("GET", "/jobs/" + job_id + "/metrics", String(), "metrics for job '" + job_id + "'")
+    var usage = metrics.get("usage")
+    if not usage.is_object() or usage.get_string("status", "") != "complete":
+        return -1.0
+    return usage.get_float("qpu_charge_time_seconds", -1.0)
+
+
 def _hex_value(t: String) raises -> Int:
     var bs = t.as_bytes()
     var i = 0

@@ -318,6 +318,30 @@
         "reps": 1
       }
     },
+    "baseline_polypus": {
+      "enabled": true,
+      "families": [
+        "layered"
+      ],
+      "qubits": [
+        16,
+        26
+      ],
+      "reps": 3,
+      "timeout_s": 2400,
+      "python": null,
+      "note": "Polypus native Rust simulator: CPU fp64 only (no GPU back end); compare with the QUMO CPU and Aer CPU fp64 series",
+      "quick": {
+        "qubits": [
+          16,
+          20
+        ],
+        "reps": 1,
+        "families": [
+          "layered"
+        ]
+      }
+    },
     "neutral": {
       "enabled": true,
       "sdks": [

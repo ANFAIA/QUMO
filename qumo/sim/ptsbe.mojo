@@ -227,8 +227,10 @@ struct _Walk(Movable):
                 seg += 1
             var leaf_rng = self.rng.split(self.leaf)
             self.leaf += 1
-            for o in sv.sample(done, leaf_rng):
-                res.record(self.mm.pack(o))
+            var outs = sv.sample(done, leaf_rng)
+            for j in range(len(outs)):
+                outs[j] = self.mm.pack(outs[j])
+            res.record_all(outs)
 
 
 def _static_checks(c: Circuit, shots: Int, params: List[Float64]) raises:

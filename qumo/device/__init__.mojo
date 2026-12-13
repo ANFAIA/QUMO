@@ -7,5 +7,5 @@ Modules:
   format   `basis_str` and `fmt_num`, the text helpers `Target.describe()` and the compiler reports share
 
 `qumo.device` imports only `qumo.ir`. The compiler, the simulators, the noise model, the execution layer
-and the AI layer import it; it imports none of them. `qumo.compiler.target` re-exports it for one release.
+and the AI layer import it; it imports none of them.
 """

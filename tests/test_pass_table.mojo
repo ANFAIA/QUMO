@@ -10,7 +10,7 @@ from qumo.sim.runner import evolve
 from qumo.compiler.common import BlockKind
 from qumo.compiler.collect import KIND_CLIFFORD, KIND_LINEAR, KIND_PERM, KIND_PAULI
 from qumo.compiler.policy import MODEL_KIND_CLIFFORD, MODEL_KIND_LINEAR, MODEL_KIND_PERM, MODEL_KIND_PAULI, MODEL_KIND_ROUTING
-from qumo.compiler.target import Target
+from qumo.device.target import Target
 from qumo.compiler.routing import RouteOptions
 from qumo.compiler.resynth import SynthOptions
 from qumo.compiler.ai_route import AIRouteOptions

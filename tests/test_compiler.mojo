@@ -13,9 +13,9 @@ from qumo.ir.gates import Op, op_name, op_arity, op_is_unitary, op_num_params
 from qumo.ir.param import Param
 from qumo.sim.runner import evolve, sample
 from qumo.sim.statevector import StateVector
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.ir.gateset import GateSet
-from qumo.compiler.target import Target, parse_target, parse_basis
+from qumo.device.target import Target, parse_target, parse_basis
 from qumo.compiler.optimize import (
     remove_identities, cancel_inverses, merge_rotations, commute_rotations, fuse_1q, eject_z,
 )

@@ -25,7 +25,8 @@ self-correct. `CompileResult.to_json()` is the machine-readable summary.
 from std.time import perf_counter_ns
 from qumo.ir.gates import Op, op_name, op_arity, op_is_unitary
 from qumo.ir.circuit import Circuit, Instruction
-from qumo.compiler.common import fmt_num, basis_str, reduce_large_angles, wrap_angle, TWO_PI, BlockKind
+from qumo.compiler.common import reduce_large_angles, wrap_angle, TWO_PI, BlockKind
+from qumo.device.format import fmt_num, basis_str
 from qumo.ir.gateset import GateSet
 from qumo.device.target import Target, parse_basis, parse_angle_bound
 from qumo.device.conformance import conformance_error  # defined there; importable from here as before
@@ -1640,7 +1641,7 @@ struct PassManager(Copyable, Writable):
     def run(self, circuit: Circuit, target: Target) raises -> CompileResult:
         circuit.validate()
         if circuit.count(Op.CORRELATED_ERROR) > 0:
-            raise Error("QM-E624: E / correlated_error reaches the compiler, which cannot see the qubits it touches. Hint: compile first, then add noise (qumo.exec.emulate does that order).")
+            raise Error("QM-E624: E / correlated_error reaches the compiler, which cannot see the qubits it touches. Hint: compile first, then add noise (qumo.noise.emulate does that order).")
         var res = CompileResult(circuit)
         res.pipeline = self.canonical()
         res.target_name = target.name

@@ -22,7 +22,7 @@ from std.os.path import exists, isfile, isdir
 from qrl.json import JsonValue, parse_json
 from qrl.rng import Rng
 from qumo.ir.circuit import Circuit
-from qumo.compiler.target import Target
+from qumo.device.target import Target
 from qrl.model import load_model_file, f16_to_f32
 from qumo.compiler.ai_route import (
     RouteModel,

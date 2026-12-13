@@ -125,7 +125,8 @@ def test_submit_helios_mocked(nexus, monkeypatch):
     (job_kw,) = fake.called("start_execute_job")
     cfg = job_kw["backend_config"]
     assert cfg.system_name == "Helios-1E"
-    assert cfg.emulator_config is not None and cfg.emulator_config.n_qubits is None  # deprecated field unused
+    # n_qubits on the emulator config: deprecated in quantinuum-schemas 7 (must stay unset), deleted in 8
+    assert cfg.emulator_config is not None and getattr(cfg.emulator_config, "n_qubits", None) is None
     assert job_kw["n_qubits"] == [2]  # the per-job-item replacement
     assert out["cost"]["unit"] == "eHQC"
     r = runner.job_result(out["job_id"])

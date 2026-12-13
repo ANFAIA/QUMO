@@ -162,6 +162,14 @@ struct QasmParser(Movable):
         self.version = 3
         self.circs = List[Circuit]()
         self.circs.append(Circuit(0, 0, name))
+        # A statement is at most one instruction unless it is a broadcast, a loop or a gate call that
+        # expands: reserving one slot per ';' keeps the instruction list of a long flat file from
+        # growing by doubling (which holds two copies of it at each step).
+        var semis = 0
+        for t in self.toks:
+            if t.kind == TokenKind.PUNCT and t.sub == Punct.SEMI:
+                semis += 1
+        self.circs[0].ops.reserve(semis)
         self.regs = List[Register]()
         self.reg_index = Dict[String, Int]()
         self.gate_table = builtin_gate_table()

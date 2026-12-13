@@ -8,7 +8,6 @@
     qumo.qec.decoders         MatchingGraph, UnionFindDecoder, MwpmDecoder, LookupTableDecoder
     qumo.qec.gap              GapDecoder, gap_dem, postselection_curve: complementary-gap soft output of matching
     qumo.qec.experiments      Sinter-style memory experiments and threshold sweeps
-    qumo.qec.characterization re-export of qumo.noise.characterization (kept for one release)
 
 The noise model, RB and readout mitigation live in qumo.noise. Simulation back-ends live in qumo.sim.stabilizer (tableau) and qumo.sim.frame
 (bit-packed Pauli frames). See docs/QEC.md.

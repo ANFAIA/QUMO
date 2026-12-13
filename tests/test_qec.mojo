@@ -5,7 +5,7 @@ from std.testing import assert_equal, assert_true
 
 from qumo.ir.circuit import Circuit
 from qumo.ir.gates import Op
-from qumo.sim.rng import Rng
+from qumo.core.rng import Rng
 from qumo.sim.stabilizer import TableauSimulator, sample_stabilizer
 from qumo.sim.frame import FrameSimulator
 from qumo.qec.codes import NoiseParams, surface_code_memory, repetition_code_memory, generate_code, to_stim
@@ -17,7 +17,7 @@ from qumo.qec.decoders import (
 )
 from qumo.qec.experiments import memory_experiment, threshold_sweep
 from qumo.qec.sparse_blossom import SparseBlossomDecoder
-from qumo.qec.characterization import (
+from qumo.noise.characterization import (
     NoiseModel, apply_noise_model, thermal_pauli_channel, randomized_benchmarking_1q,
     clifford_group_1q, ReadoutCalibration, readout_calibration_circuits, mitigate_counts,
     expectation_z, t1_experiment, ramsey_experiment, fit_decay,

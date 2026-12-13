@@ -10,8 +10,8 @@ from std.testing import assert_equal, assert_true
 from qumo.ir.circuit import Circuit
 from qumo.ir.gates import Op, op_arity, op_is_unitary
 from qumo.ir.qasm import parse_qasm
-from qumo.sim.rng import Rng
-from qumo.compiler.target import parse_target
+from qumo.core.rng import Rng
+from qumo.device.target import parse_target
 from qumo.compiler.pass_manager import transpile
 
 

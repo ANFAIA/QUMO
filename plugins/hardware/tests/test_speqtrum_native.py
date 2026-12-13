@@ -126,8 +126,8 @@ def test_payload_documents_are_byte_identical_to_the_python_fallback(qumo, qasm)
     '{"a": 1}', '{"a": "!&*"}', '{"a": !tag 1}', '{"a": &x 1}', '{"a": *x}', "a: 1", "---\n{}", "{}\n...\n",
     "", "   ", '{"a": "esc \\" ! &"}', "[1]",
 ])
-def test_refusal_rule_matches_the_python_fallback(qumo, text):
-    assert str(qumo.speqtrum_unsafe_construct(text)) == (unsafe_construct(text) or "")
+def test_refusal_rule_matches_the_python_fallback(qumo_hw, text):
+    assert str(qumo_hw.speqtrum_unsafe_construct(text)) == (unsafe_construct(text) or "")
 
 
 @pytest.mark.parametrize("encoded", [
@@ -143,13 +143,13 @@ def test_refusal_rule_matches_the_python_fallback(qumo, text):
     "not base64!",
     b64("---\n{}"),
 ])
-def test_result_decoding_matches_the_python_fallback(qumo, encoded):
+def test_result_decoding_matches_the_python_fallback(qumo_hw, encoded):
     try:
         expected = decode_result(encoded, "7")
     except HardwareError as exc:
         expected = exc.code
     try:
-        got = {str(k): int(v) for k, v in dict(qumo.speqtrum_decode_result(encoded, "7")).items()}
+        got = {str(k): int(v) for k, v in dict(qumo_hw.speqtrum_decode_result(encoded, "7")).items()}
     except Exception as exc:
         got = str(exc).split(":", 1)[0]
     assert got == expected
@@ -260,24 +260,24 @@ def test_unsafe_urls_are_refused_before_any_request(fake, monkeypatch, url):
 
 
 # ----------------------------------------------------------------- review regressions
-def test_del_and_non_ascii_payload_bytes_match_python(qumo):
+def test_del_and_non_ascii_payload_bytes_match_python(qumo, qumo_hw):
     compiled = make_compiled('OPENQASM 2.0;\n// del \x7f, café, \U0001F600\nqreg q[2];\n')
     assert native().encode(compiled, 3, DEVICE) == qumo_payload_yaml(compiled, 3, DEVICE)
-    assert str(qumo.speqtrum_payload_document("a\x7fb", 1, "", 0, 0, [], [], [], [], False)) == \
+    assert str(qumo_hw.speqtrum_payload_document("a\x7fb", 1, "", 0, 0, [], [], [], [], False)) == \
         json.dumps({"auto_measured": False, "backend": "a\x7fb", "final_layout": [], "format": "qumo.payload.v1",
                     "initial_layout": [], "measure_map": {}, "num_clbits": 0, "num_qubits": 0, "qasm": "", "shots": 1},
                    sort_keys=True)
 
 
 @pytest.mark.parametrize("raw", [b"\xf0\x9f\x98", b"\xc0\xaf", b"\xed\xa0\x80", b'{"x": "\xff"}'])
-def test_invalid_utf8_results_are_refused_like_python(qumo, raw):
+def test_invalid_utf8_results_are_refused_like_python(qumo_hw, raw):
     import base64
 
     encoded = base64.b64encode(raw).decode()
     with pytest.raises(HardwareError) as py_exc:
         decode_result(encoded, "1")
     with pytest.raises(Exception) as native_exc:
-        qumo.speqtrum_decode_result(encoded, "1")
+        qumo_hw.speqtrum_decode_result(encoded, "1")
     assert str(native_exc.value).startswith(py_exc.value.code)
 
 

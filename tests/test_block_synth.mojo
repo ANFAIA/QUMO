@@ -11,8 +11,8 @@ from std.testing import assert_equal, assert_true
 
 from qumo.ir.circuit import Instruction
 from qumo.ir.gates import Op, op_arity
-from qumo.sim.rng import Rng
-from qumo.compiler.target import Target
+from qumo.core.rng import Rng
+from qumo.device.target import Target
 from qumo.ir.gateset import GateSet
 from qumo.compiler.blockalg import (
     BlockKind, SubGraph, Perm, GF2Mat, SympTab, PauliRot, PauliNet, emit_rotation,

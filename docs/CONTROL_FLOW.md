@@ -234,7 +234,7 @@ to see them.
 `sample_program(p, shots, seed, params, max_iterations, method)`. A program without
 runtime regions goes to `sample`, so `Program.from_circuit` gives identical counts.
 Otherwise a program of Clifford gates and Pauli noise goes to the tableau and the
-rest to the state vector. Shots run in parallel up to 14 qubits, each on
+rest to the state vector. Shots run in parallel up to 16 qubits, each on
 `rng.split(shot)`, so the counts do not depend on the number of workers; above that,
 shots run in series and the kernels in parallel.
 
