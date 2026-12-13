@@ -137,7 +137,7 @@ Each item has a module doc and a checked example; the full list is in the [chang
 |---|---|
 | Qiskit Benchpress (1066 tests) | 1044 pass / 0 fail; 0.863x Qiskit's two-qubit gate count, 2.9x faster (2026-12-10). [Details](docs/BENCHPRESS_RESULTS.md) |
 | Neutral harness (11 topologies, 4 modalities) | 2Q ratio 0.885 vs Qiskit, 0.877 vs TKET, 0.762 vs Cirq; compiles 4-190x faster (2026-12-10). [Details](docs/NEUTRAL_BENCHMARK_REPORT.md) |
-| State vector, CPU (fp64) | 2.4-6x faster than Qiskit Aer from 20 to 26 qubits on layered and QFT circuits (2026-12-13); at 16-18 qubits they are close and Aer is faster at 18. [Details](docs/SIMULATION.md) |
+| State vector, CPU (fp64) | 2.4-6x faster than Qiskit Aer from 20 to 26 qubits on layered and QFT circuits (2026-12-13); at 16 and 18 qubits the result goes from 0.9x (Aer slightly faster) to 4x. [Details](docs/SIMULATION.md) |
 | State vector, GPU (fp32) | Apple M5: 26-qubit layered circuit in 0.42 s. NVIDIA/AMD not yet measured with the current engine. [Details](docs/GPU.md) |
 | QEC | Detector error model identical to Stim's; MWPM equal to PyMatching; frame sampling 3-4x Stim. [Details](docs/QEC.md) |
 | VQE | H2 reaches the exact energy (error 1e-14); adjoint gradients 42x faster than parameter shift. [Details](docs/ALGORITHMS.md) |
