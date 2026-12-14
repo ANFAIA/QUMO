@@ -1,6 +1,6 @@
 """Verifying graph and GHZ states with nonadaptive Pauli measurements: test operators, spectral gaps, passing rates.
 
-Reproduces: C. Li, Y. Wu, Z. Li, H. Zhu, "Optimal Verification of Graph States with Minimal Measurement Settings" (2026)
+Reproduces: C. Li, Y. Wu, Z. Li, H. Zhu - Optimal Verification of Graph States with Minimal Measurement Settings (2026)
 Source: https://arxiv.org/abs/2612.17315
 Framework: QUMO - https://github.com/ANFAIA/QUMO
 

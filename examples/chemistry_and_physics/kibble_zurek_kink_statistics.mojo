@@ -1,8 +1,6 @@
 """Kibble-Zurek kink statistics of a 24-qubit Ising ramp: full counting statistics against free fermions.
 
-Reproduces: the universal kink-number cumulant ratios kappa2/kappa1 = 2 S2(1/2) = 0.586 and
-kappa3/kappa1 = 4 S3(1/2) = 0.134 and the Kibble-Zurek exponent 1/2 of the short-range
-(nearest-neighbour) limit of the transverse-field Ising chain
+Reproduces: Grabarits, Carr, del Campo - Universal dynamics of quantum phase transitions with fractional long-range interactions (short-range limit: cumulant ratios 0.586 and 0.134, Kibble-Zurek exponent 1/2)
 Source: https://arxiv.org/abs/2611.05273 (Grabarits, Carr, del Campo, "Universal dynamics of quantum
 phase transitions with fractional long-range interactions", Nov 2026; Sec. IV.2, Eq. 35, with
 S2(w) = 1 - 2^-w, S3(w) = 1 - 3 2^-w + 2 3^-w and q* = 1 for q > 1; Kibble-Zurek exponent
