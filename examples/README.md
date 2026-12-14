@@ -75,7 +75,7 @@ Every example below is run and verified by `bench/.venv/bin/python examples/run_
 | [`optimization/`](optimization/) | 10 | CUDA-Q (NVIDIA), Classiq, QUMO, Qiskit (IBM) | 10 / 0 |
 | [`chemistry_and_physics/`](chemistry_and_physics/) | 22 | CUDA-Q (NVIDIA), Cirq (Google), Classiq, QUMO, Qibo, Qiskit (IBM), TKET (Quantinuum) | 21 / 1 |
 | [`qml/`](qml/) | 14 | PennyLane (Xanadu), QUMO, Qibo | 14 / 0 |
-| [`error_correction/`](error_correction/) | 7 | Cirq (Google), QUMO | 7 / 0 |
+| [`error_correction/`](error_correction/) | 9 | Cirq (Google), QUMO | 9 / 0 |
 | [`ft/`](ft/) | 10 | Guppy FT (Quantinuum), QUMO | 9 / 1 |
 | [`noise_and_mitigation/`](noise_and_mitigation/) | 9 | Amazon Braket, CUDA-Q (NVIDIA), Cirq (Google), Classiq, QUMO, Qiskit (IBM) | 8 / 1 |
 | [`compilation/`](compilation/) | 7 | Q# / Azure Quantum, QUMO, Qiskit (IBM), TKET (Quantinuum) | 7 / 0 |
