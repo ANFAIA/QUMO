@@ -21,7 +21,8 @@ What is reproduced: the circuit family; the estimator recovering a fidelity know
 (samples drawn from F_r p_r + (1 - F_r) / 2^n_r per patch, for K = 2 and K = 4); anticoncentration
 of the 20-qubit output (collision ratio near Porter-Thomas at depth 20, far from it at depth 1-2);
 mirror circuits returning the input; and Eq. (3) with the paper's fit F_XEB(d) = 0.566 * 10^(-0.0875 d)
-(Appendix F, the Fig. 2 fit) reproducing the t_samp column of Table 1.
+(the Fig. 2 exponential fit, 0.818 per cycle; it reproduces the F_XEB values Sec. III quotes at 32, 36
+and 40 cycles) reproducing the t_samp column of Table 1.
 What is not reproduced: the 78-qubit hardware run and its measured fidelities (no hardware is used,
 noise here is synthetic global depolarisation per patch); the tensor-network contraction costs
 C_amp (log10 values are copied from Table 1, not computed); the quantum-advantage claim itself.
@@ -31,16 +32,19 @@ Checks:
   closed form), and every gate is unitary;
 - cutting the boundary CZs factorises the 20-qubit output: p(x) = p_1(x_1) p_2(x_2) between the full
   20-qubit cut circuit and the two 10-qubit patch circuits simulated separately (max error < 1e-12);
-- mirror: U then U^dagger on |0...0> returns P(0...0) = 1 within 1e-10 at depth 20;
+- mirror: U then U^dagger on |0...0> returns P(0...0) = 1 within 1e-10 at depth 20 (both halves use the
+  same gates, so this checks inverse ordering and unitarity, not the gates themselves);
 - anticoncentration, 2^n sum p^2 at n = 20: within 3% of Porter-Thomas 2 * 2^n / (2^n + 1) at
   depth 20; above 10 at depth 1 (a product of one-qubit states), so the check can fail;
 - patch XEB, K = 2 (depth 12): each F_r within 0.015 of the set value and the product within 0.015;
   K = 4 (depth 12) likewise; shallow (K = 2, depth 3): Eq. 1 still within 0.015 while the plain linear
   XEB (denominator 1) is off by more than 0.05 (the bias the normalisation removes, Sec. II);
-- 2q-gate column of Table 1 equals 33.25 * cycles for every row (matchings of 33/33/33/34 edges);
+- 2q-gate column of Table 1 equals 33.25 * cycles for every row (arithmetic on the paper's 33/33/33/34
+  matching sizes; the 78-qubit grid itself is not built here);
 - Eq. (3), W = 8 kappa N_s F C_amp, t = W / (eta P), kappa = 10, N_s = 1e6, eta = 0.20,
   P = 2.056e18 FLOPS, with F from the fit and log10 C_amp from Table 1: every t_samp row (8 to 40
-  cycles) within 6% of the printed value (two significant figures).
+  cycles) within 6% of the printed value. Every row agrees within 1% except 24 cycles: 1.36 yr
+  against the printed 1.3 yr (4.4%).
 
 Run: .venv/bin/mojo run -I . examples/simulation/rcs_patch_xeb.mojo
 example-meta: {"framework": "qumo", "tier": "fast", "timeout": 300, "requires": [], "args": []}
