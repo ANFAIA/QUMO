@@ -14,10 +14,22 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from langchain_core.exceptions import ModelRefusalError
+
 from qumo_agents import registry, untrusted
 from qumo_agents.config import Settings, chat_model
 from qumo_agents.registry import AgentSpec
 from qumo_agents.tools import alphaxiv, qumo_mcp
+
+
+class AgentRefusedError(RuntimeError):
+    """A model refused the request, so the run stopped there.
+
+    deepagents 0.7.33+ raises ModelRefusalError on a refusal (ModelRefusalMiddleware is on
+    by default). run_agent re-raises it as this RuntimeError, which the CLI prints as one
+    `error:` line. A refusal inside a subagent does not reach here: deepagents reports it to
+    the orchestrator as the subagent's result.
+    """
 
 
 async def load_shared_tools(need_alphaxiv: bool) -> dict[str, list]:
@@ -118,7 +130,12 @@ async def run_agent(spec: AgentSpec, task: str, settings: Settings, model_overri
     need_ax = any("research" in s.tool_groups for s in tree(spec))
     shared = await load_shared_tools(need_ax)
     agent = build_agent(spec, settings, shared, factory, model_override, backend=backend)
-    result = await agent.ainvoke({"messages": [{"role": "user", "content": task}]},
-                                 config={"recursion_limit": recursion_limit})
+    try:
+        result = await agent.ainvoke({"messages": [{"role": "user", "content": task}]},
+                                     config={"recursion_limit": recursion_limit})
+    except ModelRefusalError as exc:
+        raise AgentRefusedError(
+            f"{spec.name}: {str(exc).rstrip('.')}. The run stopped at the refusal; rephrase the task "
+            "or choose another model with --model.") from exc
     last = result["messages"][-1]
     return last.content if isinstance(last.content, str) else str(last.content)

@@ -3,7 +3,7 @@
 
 from std.testing import assert_equal, assert_true, assert_false
 
-from qumo_agent.net.url import Url, parse_url, resolve_reference, quote, quote_plus, urlencode, is_loopback_host
+from qumo.net.url import Url, parse_url, resolve_reference, quote, quote_plus, urlencode, is_loopback_host
 
 
 def _refused(url: String, part: String) raises:
@@ -12,7 +12,7 @@ def _refused(url: String, part: String) raises:
         _ = parse_url(url)
     except e:
         got = String(e)
-    assert_true(got.startswith("QA-E104: invalid URL") and got.find(part) >= 0,
+    assert_true(got.startswith("QM-E959: invalid URL") and got.find(part) >= 0,
                 "expected refusal '" + part + "' for " + url + ", got '" + got + "'")
 
 
@@ -85,7 +85,7 @@ def test_resolve() raises:
         _ = resolve_reference(s, "/x\r\nSet-Cookie: a")
     except e:
         bad = String(e)
-    assert_true(bad.startswith("QA-E104"))
+    assert_true(bad.startswith("QM-E959"))
 
 
 def test_quote() raises:

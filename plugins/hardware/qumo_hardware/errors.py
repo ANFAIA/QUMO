@@ -33,8 +33,8 @@ DOCS = "docs/HARDWARE_PLUGINS.md#error-codes"
 # code -> (summary, default hint). Mirrored in docs/HARDWARE_PLUGINS.md.
 CATALOG: dict[str, tuple[str, str]] = {
     E_QUMO_PY: (
-        "The QUMO Python extension (build/qumo_py.so) could not be loaded.",
-        "Run `make py` at the repository root, or set QUMO_PY_PATH to the directory containing qumo_py.so.",
+        "A QUMO Python extension (build/qumo_py.so, or build/qumo_hw_py.so for the native provider clients) could not be loaded.",
+        "Run `make py` (and `make py-hw` for the provider clients) at the repository root, or set QUMO_PY_PATH to the directory containing them.",
     ),
     E_SDK_MISSING: (
         "A provider SDK needed for this operation is not installed.",

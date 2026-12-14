@@ -30,12 +30,13 @@ from std.os import getenv
 
 from qumo.core.json import JsonValue, JsonWriter, parse_json
 
+from qumo_agent.core.errors import net_text
 from qumo_agent.core.guard_rules import MAX_REDIRECTS, api_hosts
-from qumo_agent.net.http import (
+from qumo.net.http import (
     HttpClient, HttpRequest, HttpResponse, HttpOptions, REDIRECT_URLLIB,
 )
-from qumo_agent.net.guard import UrlGuard, REFUSED
-from qumo_agent.net.url import quote, urlencode
+from qumo.net.guard import UrlGuard, REFUSED
+from qumo.net.url import quote, urlencode
 from qumo_agent.tools.atom import parse_arxiv_atom, arxiv_entries_json
 from qumo_agent.tools.config import LocalToolsCatalog, Modules
 from qumo_agent.tools.html import strip_html
@@ -69,7 +70,7 @@ def _drop_code(msg: String) -> String:
 
 def py_net_error(e: Error) -> String:
     """`<Type>: <message>` as Python would report the failure of a urllib GET."""
-    var msg = _drop_code(String(e))
+    var msg = _drop_code(net_text(String(e)))
     if msg.find("read timed out") >= 0 or msg.find("write timed out") >= 0:
         return "TimeoutError: timed out"
     if msg.startswith("body truncated"):

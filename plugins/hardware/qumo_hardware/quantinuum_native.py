@@ -23,7 +23,7 @@ import time
 from typing import Any
 
 from .base import QUEUED, BackendInfo, CostEstimate, JobHandle, check_confirmed
-from .compile import CompiledCircuit, load_qumo_py
+from .compile import CompiledCircuit, load_qumo_hw_py
 from .errors import E_JOB, E_LIMIT, HINT_COST, HINT_SHOTS, HardwareError
 from .quantinuum import DEVICES, MAX_SHOTS, QuantinuumProvider, _device, clbit_registers, hqc_cost
 
@@ -43,8 +43,8 @@ class QuantinuumNativeProvider(QuantinuumProvider):
     client = "native"
 
     @staticmethod
-    def _q():
-        return load_qumo_py()
+    def _hw():
+        return load_qumo_hw_py()
 
     @staticmethod
     def _native_kind(backend: str) -> bool:
@@ -53,7 +53,7 @@ class QuantinuumNativeProvider(QuantinuumProvider):
 
     def _counts(self, qasm: str) -> dict:
         try:
-            _, nq, nc, n1, n2, nm, _regs = self._q().quantinuum_native_circuit(qasm)
+            _, nq, nc, n1, n2, nm, _regs = self._hw().quantinuum_native_circuit(qasm)
         except Exception as exc:
             raise _native_error(exc) from None
         nq, nm = int(nq), int(nm)
@@ -65,7 +65,7 @@ class QuantinuumNativeProvider(QuantinuumProvider):
         if online:
             known = {b.name for b in out}
             try:
-                devices = self._q().quantinuum_devices()
+                devices = self._hw().quantinuum_devices()
             except Exception as exc:
                 raise _native_error(exc) from None
             for name, qubits in devices:
@@ -139,7 +139,7 @@ class QuantinuumNativeProvider(QuantinuumProvider):
             raise HardwareError(E_LIMIT, f"max_cost must be a finite number, got {server_cap}", HINT_COST)
         job_name = name or f"qumo-{int(time.time())}"
         try:
-            job_id, project_id, circuit_id = self._q().quantinuum_submit(
+            job_id, project_id, circuit_id = self._hw().quantinuum_submit(
                 backend, self.project, job_name, qasm, int(shots), float(server_cap) if server_cap is not None else -1.0)
         except Exception as exc:
             raise _native_error(exc) from None
@@ -158,7 +158,7 @@ class QuantinuumNativeProvider(QuantinuumProvider):
         if not self._native_job(job):
             return super().status(job)
         try:
-            state, _ = self._q().quantinuum_status(job.job_id)
+            state, _ = self._hw().quantinuum_status(job.job_id)
         except Exception as exc:
             raise _native_error(exc) from None
         return str(state)
@@ -167,7 +167,7 @@ class QuantinuumNativeProvider(QuantinuumProvider):
         if not self._native_job(job):
             return super().result(job)
         try:
-            counts = self._q().quantinuum_result(job.job_id, int(job.meta["num_clbits"]))
+            counts = self._hw().quantinuum_result(job.job_id, int(job.meta["num_clbits"]))
         except Exception as exc:
             raise _native_error(exc) from None
         return {str(k): int(v) for k, v in dict(counts).items()}

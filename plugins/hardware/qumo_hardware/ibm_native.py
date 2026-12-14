@@ -3,7 +3,7 @@
 Account (QISKIT_IBM_TOKEN + QISKIT_IBM_INSTANCE, or the account saved by qiskit-ibm-runtime in
 ~/.qiskit/qiskit-ibm.json), IAM login, backend listing, the target (from /configuration and
 /properties), the ISA check, the OpenQASM 3 payload on physical qubits, Sampler submission with
-the `cost` cap, status and results all run in the qumo_py extension over QUMO's own HTTP/TLS
+the `cost` cap, status and results all run in the qumo_hw_py extension over QUMO's own HTTP/TLS
 stack. qiskit and qiskit-ibm-runtime are not needed for real backends.
 
 Handled by the Python fallback (ibm.py, qiskit-ibm-runtime) instead:
@@ -20,7 +20,7 @@ import os
 from typing import Any
 
 from .base import QUEUED, BackendInfo, CostEstimate, JobHandle, TargetSpec, check_confirmed
-from .compile import CompiledCircuit, load_qumo_py
+from .compile import CompiledCircuit, load_qumo_hw_py
 from .errors import E_INVALID_PAYLOAD, E_JOB, E_LIMIT, HINT_SHOTS, HardwareError
 from .ibm import DEFAULT_USD_PER_SECOND, JOB_OVERHEAD_S, IBMProvider
 
@@ -48,8 +48,8 @@ class IBMNativeProvider(IBMProvider):
 
     # ------------------------------------------------------------ native calls
     @staticmethod
-    def _q():
-        return load_qumo_py()
+    def _hw():
+        return load_qumo_hw_py()
 
     def _ids(self) -> tuple[str, str]:
         """(saved-account name, instance CRN override): identifiers only, never the key."""
@@ -57,7 +57,7 @@ class IBMNativeProvider(IBMProvider):
 
     def _call(self, fn: str, *args):
         try:
-            return getattr(self._q(), fn)(*self._ids(), *args)
+            return getattr(self._hw(), fn)(*self._ids(), *args)
         except Exception as exc:
             raise _native_error(exc) from None
 
@@ -120,7 +120,7 @@ class IBMNativeProvider(IBMProvider):
         flat = [int(x) for e in pairs for x in e]
         d = spec.durations or {}
         try:
-            qasm3, dur, twoq, active = self._q().ibm_isa_payload(
+            qasm3, dur, twoq, active = self._hw().ibm_isa_payload(
                 compiled.qasm, int(spec.num_qubits), list(spec.basis), flat, spec.directed_edges is None,
                 float(d.get("1q", -1.0)), float(d.get("2q", -1.0)), float(d.get("readout", -1.0)))
         except Exception as exc:

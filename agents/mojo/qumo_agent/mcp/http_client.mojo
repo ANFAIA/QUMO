@@ -40,12 +40,12 @@ from std.os import getenv
 
 from qumo.core.json import JsonValue, parse_json
 
-from qumo_agent.core.errors import E_MCP, E_CONFIG, E_NETWORK, qa_error, error_code
-from qumo_agent.net.url import Url, parse_url, is_loopback_host
-from qumo_agent.net.http import (
+from qumo_agent.core.errors import E_MCP, E_CONFIG, E_NETWORK, qa_error, error_code, net_text
+from qumo.net.url import Url, parse_url, is_loopback_host
+from qumo.net.http import (
     HttpClient, HttpRequest, HttpOptions, HttpBodyStream, REDIRECT_SAME_ORIGIN,
 )
-from qumo_agent.net.sse import SseParser, SseEvent
+from qumo.net.sse import SseParser, SseEvent
 from qumo_agent.util.redact import redact_all
 from qumo_agent.mcp.protocol import (
     McpTool, McpCallResult, mcp_supported_version, rpc_request_json, rpc_notification_json,
@@ -182,7 +182,7 @@ struct McpHttpSession(Movable):
         try:
             parsed = parse_url(url)
         except e:
-            raise qa_error(E_CONFIG, "invalid MCP URL: " + String(e), "")
+            raise qa_error(E_CONFIG, "invalid MCP URL: " + net_text(String(e)), "")
         if bearer_env.byte_length() > 0:
             if not _is_valid_env_name(bearer_env):
                 raise qa_error(E_CONFIG, "'" + bearer_env + "' is not a valid environment variable name", "")
@@ -246,8 +246,8 @@ struct McpHttpSession(Movable):
 
     def _transport_error(self, e: Error, method: String, wait_ms: Int) -> Error:
         """A read/write timeout becomes the MCP "did not answer" error; anything else keeps
-        its text (redacted)."""
-        var text = String(e)
+        its text (redacted), under the harness's network codes."""
+        var text = net_text(String(e))
         if error_code(e) == E_NETWORK and (text.find("read timed out") >= 0 or text.find("write timed out") >= 0):
             return qa_error(E_MCP, "MCP server did not answer " + method + " within " + String(wait_ms) + " ms", "")
         return Error(self._redact(text))

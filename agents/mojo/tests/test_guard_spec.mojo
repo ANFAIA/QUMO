@@ -28,8 +28,8 @@ from qumo_agent.core.guard_rules import (
 from qumo_agent.llm.client import LlmClient
 from qumo_agent.native.fs import make_dirs, make_temp_dir, realpath_strict, remove_tree, symlink, write_text
 from qumo_agent.native.spawn import check_env_keeps, is_secret_env_name
-from qumo_agent.net.guard import UrlGuard, literal_is_global
-from qumo_agent.net.url import Url, parse_url, resolve_reference
+from qumo.net.guard import UrlGuard, literal_is_global
+from qumo.net.url import Url, parse_url, resolve_reference
 from qumo_agent.harness.untrusted import untrusted_wrap
 from qumo_agent.tools.config import AgentSpecData, LocalToolsCatalog, Registry, check_web_exec
 from qumo_agent.tools.repo import resolve_repo_path, run_check_refusal
