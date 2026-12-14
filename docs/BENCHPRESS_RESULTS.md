@@ -1,5 +1,19 @@
 # QUMO on Qiskit Benchpress — results
 
+## Re-run of 2026-12-10
+
+Benchpress @ `4c04b38`, Mojo 1.2, Qiskit 2.6.1, pytket 2.18.5, Cirq 1.7.0, one Apple Silicon machine that was not idle. Ratios are geometric means of QUMO / other over the tests both completed (below 1: QUMO is faster or emits fewer two-qubit gates).
+
+| Benchpress gym | Completed, of 1066 | Time ratio | Two-qubit ratio | Tests with QUMO fewer / equal / more 2Q gates |
+|---|---:|---:|---:|---:|
+| Qiskit | 1044 (22 skipped) | 0.346 | 0.863 | 576 / 337 / 122 |
+| TKET | 801 (232 cut at 60 s, 33 without a result) | 0.0033 | 0.687 | 528 / 230 / 34 |
+| Cirq | 10 (1054 not implemented, 2 fail) | – | – | – |
+
+QUMO also completed 1044 tests and skipped 22. TKET ran with `bench/benchpress/run_per_test.py --timeout 60`, the other gyms without a limit; the tests TKET did not finish are not in its ratios. Raw data: `bench/results/benchpress/*_full_2026-12-10.json.gz` (per-round timings and host details removed). Charts: `make bench-result-charts`.
+
+The sections below are the run of 2026-10-12 on Benchpress `b695f30`, kept as recorded.
+
 > Run date: 2026-10-12. Same machine for every SDK (Apple Silicon, 10 cores: 4 performance + 6 efficiency, 32 GB; macOS 26).
 > Benchpress @ `b695f30`, default configuration (`fake_torino` device, basis `id,sx,x,rz,cz`, optimisation level 2 for both SDKs), its own fork of `pytest-benchmark`.
 > SDKs: **QUMO 0.1.0** (Mojo 1.1, called from Python through its CPython extension `build/qumo_py.so`) vs **Qiskit 2.5.2** (+ qiskit-ibm-runtime 0.50).

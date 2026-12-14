@@ -1,7 +1,7 @@
 """The two charts of the README results section: compile throughput and memory per SDK (neutral benchmark).
 
     bench/.venv/bin/python bench/charts/make_readme_charts.py \
-        --data bench/results/neutral_mean4_2026-11-23.jsonl.gz --out bench/results/readme
+        --data bench/results/neutral_mean4_2026-12-10.jsonl.gz --out bench/results/readme
 
 The container chart comes from docker/sdk-bell/make_chart.py. Data is the per-job mean of several runs; only jobs an SDK
 compiled enter the figures.
@@ -73,7 +73,7 @@ def memory(rows):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", default="bench/results/neutral_mean4_2026-11-23.jsonl.gz")
+    ap.add_argument("--data", default="bench/results/neutral_mean4_2026-12-10.jsonl.gz")
     ap.add_argument("--out", default="bench/results/readme")
     ap.add_argument("--level", default="default")
     a = ap.parse_args()
