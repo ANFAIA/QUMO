@@ -17,7 +17,7 @@
 - [foundations/](foundations/): textbook circuits and protocols (teleportation, CHSH, Deutsch-Jozsa, Simon, swap test)
 - [algorithms/](algorithms/): Grover, QFT, QPE, Shor, HHL, quantum walks, amplitude estimation, quantum volume
 - [optimization/](optimization/): QAOA variants, MaxCut, independent set, clique, coloring, set cover
-- [chemistry_and_physics/](chemistry_and_physics/): VQE, UCC (including [complex excitations](chemistry_and_physics/complex_ucc_excitations.mojo)), Trotter and qubitization, [Trotter error bound](chemistry_and_physics/trotter_error_bound.mojo), Hubbard and Ising models
+- [chemistry_and_physics/](chemistry_and_physics/): VQE, UCC (including [complex excitations](chemistry_and_physics/complex_ucc_excitations.mojo)), Trotter and qubitization, [Trotter error bound](chemistry_and_physics/trotter_error_bound.mojo), Hubbard and Ising models, [shot allocation](chemistry_and_physics/shot_allocation.mojo)
 - [qml/](qml/): kernels, classifiers, QCNN, QCBM, gradients and barren plateaus
 - [simulation/](simulation/): [MPS](simulation/mps_wide_states.mojo), [Pauli propagation](simulation/pauli_propagation.mojo), [Schmidt SVD](simulation/schmidt_svd.mojo), CPU vs GPU, stabilizer branching
 - [noise_and_mitigation/](noise_and_mitigation/): noise models, ZNE, readout mitigation, randomized benchmarking, XEB, [adaptive stopping](noise_and_mitigation/adaptive_stopping.mojo)
