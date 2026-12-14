@@ -12,10 +12,10 @@ subset of zeta*w qubits. Size counts a rotation once and a CNOT twice:
     s_bulk = (2 floor(w/2) + w)(d/2 - 1),  s_final = 2 floor(zeta w / 2) + zeta w   (Eqs. 9-10)
 and a shape (w, s) is admissible when w^2 <= s <= w^3.
 
-Process polarization (Eq. 1): gamma = (4^n F - 1) / (4^n - 1), where F = Tr[U^-1 Lambda] is
-read with the trace normalised so that the identity channel gives F = 1 (the process
-fidelity, superoperator trace / 4^n); that is the only reading of Eq. 1 for which gamma = 1 at
-zero noise. Here F is computed exactly by sending all 4^n Pauli operators through the ideal and
+Process polarization (Eq. 1): gamma = (4^n F - 1) / (4^n - 1) with F = Tr[U^-1 Lambda] / 4^n.
+The paper prints Tr[U^-1 Lambda] with no division by 4^n; dividing by 4^n (so F is the process
+fidelity and the identity channel gives F = 1) is our reading, the only one under which Eq. 1
+gives gamma = 1 at zero noise. Here F is computed exactly by sending all 4^n Pauli operators through the ideal and
 the noisy circuit as dense 2^n x 2^n matrices (n = 2..4).
 
 Depolarizing conventions. SI I.2 writes D_p[rho] = p rho + (1 - p) I/2^n, so gamma(D_p U) = p:
@@ -34,10 +34,13 @@ output distribution, h_k = Pr[Hamming distance k from x] and
 Here the Clifford layers are noiseless (so E[lambda(M3)] = 1) and the inverse half c^dag
 carries the same noise model as c.
 
-Score Q (Methods): the largest size s of an admissible shape that passes the gated test
-gamma >= alpha = 1/sqrt(e); per width, shapes are run in order of increasing size and the
-sequence stops at the first failure. The paper notes physical-qubit devices reach about
-1/(2 eps) (Sec. III.3); under the global model gamma = (1 - eps)^s exactly, so the predicted Q
+Score Q (Methods): one sequence of admissible shapes (w_i, s_i) with strictly increasing size
+is tested in order; the test stops at the first shape with gamma < alpha = 1/sqrt(e) and Q is
+the size of the last passing shape. Our sequence: every admissible shape of widths 2..4, sorted
+by size; when several widths reach the same size, the smallest width is kept (tie rule; the
+paper does not fix the ordering). Each noise model walks the sequence with its own stop. The
+main-text results section says physical-qubit devices reach about 1/(2 eps) QUOPS (derived in
+SI III.3); under the global model gamma = (1 - eps)^s exactly, so the predicted Q
 is the largest grid size with s <= ln(e^(1/2)) / -ln(1 - eps).
 
 Checks:
@@ -51,6 +54,10 @@ Checks:
 - MCFE gives 1 at zero noise, equals the exact Eq. 1 gamma to 1e-10 under global depolarizing
   (lambda of a globally depolarized definite-outcome state is exactly the polarization), and
   agrees with it within 0.02 under local depolarizing (the paper's "approximately");
+- the shape list equals a brute-force enumeration: sizes counted on generated circuits over
+  all (d, zeta w), kept when w^2 <= s <= w^3;
+- the stop rule on a hand-made non-monotone gamma sequence (pass, fail, pass) gives the
+  hand-computed Q;
 - gated test: Q from exact Eq. 1 gamma (global model) equals the closed-form prediction, and
   Q from MCFE (local model) equals Q from exact gamma under the same local model.
 
@@ -442,6 +449,36 @@ def shapes_for_width(w: Int) -> List[Shape]:
     return out^
 
 
+def global_sequence(w_lo: Int, w_hi: Int) -> List[Shape]:
+    """All admissible shapes of widths w_lo..w_hi with strictly increasing size; on equal size
+    the smallest width is kept."""
+    var all_s = List[Shape]()
+    for w in range(w_lo, w_hi + 1):
+        for e in shapes_for_width(w):
+            var dup = False
+            for o in all_s:
+                if o.s == e.s:
+                    dup = True
+            if not dup:
+                all_s.append(e.copy())
+    for i in range(1, len(all_s)):
+        var j = i
+        while j > 0 and all_s[j - 1].s > all_s[j].s:
+            var t = all_s[j].copy(); all_s[j] = all_s[j - 1].copy(); all_s[j - 1] = t^
+            j -= 1
+    return all_s^
+
+
+def gated_score(sizes: List[Int], gammas: List[Float64], alpha: Float64) -> Int:
+    """Q = size of the last shape before the first gamma < alpha (0 if the first fails)."""
+    var q = 0
+    for i in range(len(sizes)):
+        if gammas[i] < alpha:
+            break
+        q = sizes[i]
+    return q
+
+
 def main() raises:
     var checks = CheckLog("quops_polarization_score")
     var cliff = clifford_group()
@@ -526,36 +563,52 @@ def main() raises:
     _ = checks.within("MCFE = Eq. 1 gamma under global depolarizing", worst_mg, 0.0, 1e-10)
     _ = checks.within("MCFE ~ Eq. 1 gamma under local depolarizing (|diff|)", worst_ml, 0.0, 0.02)
 
-    # (4) score Q by the gated test, alpha = 1/sqrt(e)
+    # shape list against brute force: sizes counted on generated circuits, filtered by the cone
+    var shape_bad = 0
+    for w in range(2, 5):
+        var listed = shapes_for_width(w)
+        var brute = List[Int]()
+        for d in range(2, 2 * w * w + 4, 2):
+            for m in range(1, w + 1):
+                var s = quops_circuit(w, d, m, UInt64(31 * d + m)).size()
+                if s >= w * w and s <= w * w * w and not (s in brute):
+                    brute.append(s)
+        if len(brute) != len(listed):
+            shape_bad += 1
+        for e in listed:
+            if not (e.s in brute):
+                shape_bad += 1
+    _ = checks.within("admissible shapes = brute-force cone enumeration (mismatches)", Float64(shape_bad), 0.0, 0.0)
+
+    # stop rule on a hand-made non-monotone sequence: sizes 10, 20, 30 with gamma 0.9 (pass),
+    # 0.5 (fail), 0.9 (pass). The test stops at s = 20, so Q = 10 (max over passes would be 30).
+    _ = checks.within("gated stop rule on pass/fail/pass sequence gives Q = 10",
+        Float64(gated_score([10, 20, 30], [0.9, 0.5, 0.9], exp(-0.5))), 10.0, 10.0)
+
+    # (4) score Q by the gated test on one global sequence, alpha = 1/sqrt(e)
     var alpha = exp(-0.5)
     var eps_q = 0.014
     var s_star = 0.5 / -log(1.0 - eps_q)
-    var q_glob = 0; var q_pred = 0; var q_loc_exact = 0; var q_loc_mcfe = 0
-    print("\n  gated test, eps =", eps_q, " alpha = 1/sqrt(e) =", alpha)
+    var seq = global_sequence(2, 4)
+    var sizes = List[Int](); var g_glob = List[Float64](); var g_le = List[Float64](); var g_lm = List[Float64]()
+    var q_pred = 0
+    print("\n  gated test, eps =", eps_q, " alpha = 1/sqrt(e) =", alpha, " (one sequence, increasing s)")
     print("  w  s    gamma global   gamma local Eq.1   gamma local MCFE")
-    for w in range(2, 5):
-        var shapes = shapes_for_width(w)
-        var alive_g = True; var alive_le = True; var alive_lm = True
-        for i in range(len(shapes)):
-            ref sh = shapes[i]
-            if Float64(sh.s) <= s_star:
-                q_pred = max(q_pred, sh.s)
-            if not (alive_g or alive_le or alive_lm):
-                break
-            var c = quops_circuit(sh.w, sh.d, sh.m, UInt64(7000 + 100 * w + i))
-            var gg = polarization_exact(c, NOISE_GLOBAL, eps_q)
-            var gl = polarization_exact(c, NOISE_LOCAL, eps_q)
-            var gm = mcfe(c, NOISE_LOCAL, eps_q, 48, UInt64(8000 + 100 * w + i), cliff)
-            print(" ", w, " ", sh.s, "  ", gg, "  ", gl, "  ", gm)
-            if alive_g:
-                if gg >= alpha: q_glob = max(q_glob, sh.s)
-                else: alive_g = False
-            if alive_le:
-                if gl >= alpha: q_loc_exact = max(q_loc_exact, sh.s)
-                else: alive_le = False
-            if alive_lm:
-                if gm >= alpha: q_loc_mcfe = max(q_loc_mcfe, sh.s)
-                else: alive_lm = False
+    for i in range(len(seq)):
+        ref sh = seq[i]
+        var c = quops_circuit(sh.w, sh.d, sh.m, UInt64(7000 + i))
+        sizes.append(sh.s)
+        g_glob.append(polarization_exact(c, NOISE_GLOBAL, eps_q))
+        g_le.append(polarization_exact(c, NOISE_LOCAL, eps_q))
+        g_lm.append(mcfe(c, NOISE_LOCAL, eps_q, 48, UInt64(8000 + i), cliff))
+        print(" ", sh.w, " ", sh.s, "  ", g_glob[i], "  ", g_le[i], "  ", g_lm[i])
+    # prediction: (1-eps)^s is monotone, so Q is the last sequence size with s <= s*
+    for i in range(len(seq)):
+        if Float64(seq[i].s) <= s_star:
+            q_pred = seq[i].s
+    var q_glob = gated_score(sizes, g_glob, alpha)
+    var q_loc_exact = gated_score(sizes, g_le, alpha)
+    var q_loc_mcfe = gated_score(sizes, g_lm, alpha)
     print("  Q global (Eq. 1) =", q_glob, " predicted from (1-eps)^s >= e^-1/2:", q_pred,
           " (s* =", s_star, ", 1/(2 eps) =", 0.5 / eps_q, ")")
     print("  Q local: Eq. 1 =", q_loc_exact, ", MCFE =", q_loc_mcfe)
