@@ -79,6 +79,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | Extended stabilizer, TDVP, DMRG | Aer, cuDensityMat | skipped: wait for MPS |
 | FT cost of arbitrary rotations | PennyLane estimator | have (`SynthesisModel` in `qumo.compiler.resources`, commit 5a965fa) |
 | Adaptive stopping with an empirical-Bernstein confidence sequence (`EBConfidenceSequence`, `adaptive_expectation`) | Hart and Cirstoiu, arXiv:2612.06471; research-watch 2026-12-07 | done for one-setting observables, absolute accuracy, `qumo.sim.cseq`, [SIMULATION](SIMULATION.md#10-adaptive-stopping-with-confidence-sequences); relative accuracy and multi-group energies deferred |
+| Measurement-induced transition, long-range Clifford circuits (QCMI crossing) | Otsuka, Seki and Yunoki, arXiv:2504.03472 | example only, `examples/simulation/mipt_long_range_qcmi.mojo` (64 and 128 qubits, tableau); crossing near the paper's p_c = 0.20363 at alpha = 4; no library change, no finite-size fit |
 
 ## QEC and FT
 
@@ -89,6 +90,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | DEM parser, DEM sampler | cudaq-qec 0.7, cuStabilizer 0.3 | done, `parse_dem`, `sample_dem` |
 | Exact DEM comparison (`gather_dem`, `compare_dem`) | DEMVal, Luo and Suzuki, arXiv:2611.20501; research-watch 2026-11-22 | done, `qumo.qec.dem_compare`, [QEC](QEC.md); example `examples/error_correction/dem_exact_comparison.mojo`. Oracle only: no injection reference, no label alignment |
 | Exact circuit distance of a DEM (`circuit_distance`) | Cheng, Guo and Pan, arXiv:2611.08247 (SI Sec. 5.1); research-watch 2026-11-27 | done, `qumo.qec.distance`, [QEC](QEC.md); example `examples/error_correction/circuit_distance_exact.mojo`. Weight-bounded search, plus row projection onto detector sectors (exact odd-closed-walk solve when graph-like) and lifting with a replayed witness (`circuit_distance_reduced`): surface-code memories certified to d = 15. No rank DP, time collapse or completion tables; tropidist not compared |
+| Optimal nonadaptive Pauli verification of graph states (test operators, spectral gap, setting counts) | Li, Wu, Li and Zhu, arXiv:2612.17315 (Eqs. 1-4, B1, Thm. 2, Prop. 4, App. D, Fig. 2); research scan 2026-12-11 | done as an example only, `examples/algorithms/graph_state_verification.mojo`: gaps 1/2 and 2/3 for GHZ_3, GHZ_4, Bell, ring C_6 (2-colouring) and the cube reproduced (exact diagonalisation for n <= 7, syndrome spectrum (Eq. 3) for the 8-qubit cube), passing bound checked tight by sampling. Setting-count lower bounds, the open-chain 6-setting protocol and Table 1 asymptotics not reproduced |
 | Complementary-gap soft output of matching (`GapDecoder`, `gap_dem`, `postselection_curve`) | Pandey, arXiv:2611.35323 (per-observable gap of rule B; extra-detector construction as cited there from Gidney et al., arXiv:2312.04522, and Meister et al., arXiv:2405.07433); research-watch 2026-11-30 | done, `qumo.qec.gap`, [QEC](QEC.md); example `examples/error_correction/gap_postselection.mojo`. Gap and post-selection curve only: no code-capacity depolarizing model, no exact class posterior, no correlated gap, so the paper's d = 11 comparison is not reproduced |
 | `missing_detectors`, `count_determined_measurements` | Stim 1.16 | done, `qumo.qec.lint`, matches Stim |
 | Sliding-window decoder | cudaq-qec 0.5 | done, `SlidingWindowDecoder[D]` |
@@ -101,11 +103,13 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | QRE v3 Pareto estimator, tiered estimator | QDK 1.28-1.33, `pennylane.estimator`, CUDA-Q Logical | deferred |
 | Colour codes, chunks, flows | Stim, Chromobius | deferred |
 | Exact error of small magic-state factories (3 T to CS, 8-input CCZ, 9-input T) | Balada Gaggioli and Marecek, arXiv:2610.31115; research-watch 2026-11-27 | done as an example, `examples/error_correction/magic_state_distillation_exact.mojo`, [QEC](QEC.md). Polynomials and harmful counts confirmed by state-vector enumeration; optimality claims, larger factories and 15-to-1 not checked; `resources.mojo` unchanged |
+| Exact sign-fault enumeration of magic-state preparations (`magic_state_sign_faults`): suppression order, harmful sets by weight, leading coefficient | Gao, Yuan and Yao, arXiv:2612.10263 (input-noise model of Theorem 3); deep review 2026-12-10 | done, `qumo.ft.magic_faults`, [FT](FT.md); example `examples/ft/magic_prep_sign_faults.mojo`, counts reproduced by a numpy reference. 15-to-1: 35 harmful triples. Class-`C` labels (PG(3,2) test) and the circuit-level coefficient B deferred |
 | 15-to-1 distillation gadget | guppyft PR 483 | deferred, unreleased upstream |
 | Parallel fused MWPM | NV-Fusion | deferred |
 | `ChainedDecoder`, DEM options | cudaq-qec | deferred |
 | AI predecoders with vendor weights | NVIDIA Ising | skipped: access-controlled weights |
 | Real-time FPGA and GPU links | CUDA-Q Realtime, Backline | skipped: bound to vendor hardware |
+| Kibble-Zurek kink full counting statistics (short-range limit) | Grabarits, Carr and del Campo, arXiv:2611.05273 (Eq. 35, Sec. III); examples 2026-12-11 | example only, `examples/chemistry_and_physics/kibble_zurek_kink_statistics.mojo`: 24-qubit state vector against free fermions; fractional long-range couplings and TDVP at L = 150 not reproduced |
 
 ## Algorithms
 
@@ -122,7 +126,9 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | Suzuki orders above 2 | PennyLane, CUDA-Q Algorithms | done, `trotter(order=4, 6, ...)` |
 | Optimised order-8 product formula, 21 Strang steps | Maležič and Ostmeyer, arXiv:2611.27896 (Table 3); research-watch 2026-11-27 | done, `trotter(order=8, scheme="mo8_q21")`, `mo8_q21_weights`, [ALGORITHMS](ALGORITHMS.md); example `examples/chemistry_and_physics/trotter_order8_cost.mojo`. Opt-in: Suzuki order 4 is cheaper at loose targets (1e-1, 1e-2) in the measured case (XZ chain, t = 10); where it loses depends on t. The 30-step generic scheme (Table 4) is deferred: it is not a list of Strang weights |
 | Complex-parameter single and double excitations (polar construction) | Harada et al., arXiv:2612.03554 (Eqs. 15, 17); research-watch 2026-12-07 | done, `append_single_excitation_complex`, `append_double_excitation_complex`, [ALGORITHMS](ALGORITHMS.md); example `examples/chemistry_and_physics/complex_ucc_excitations.mojo` |
+| Late-time OTOCs of U(1) charge-conserving random circuits, closed form E[C2] = z mu_q (1 - 2/N) | Gharibyan et al., arXiv:2612.10163 (Section 2, Eq. 4); examples screen 2026-12-11 | done as an example, `examples/chemistry_and_physics/otoc_charge_conserving.mojo` (N = 12, 14; dense brute force at N = 4); no OTOC function in the library, N = 34 and hardware numbers not reproduced |
 | First-order Trotter error: rigorous bound and leading-order estimate (`trotter_error`) | Dion and D'Anjou, arXiv:2611.33438 (eq. 6, 16, 19-20; eq. 6 is Childs et al., PRX 11, 011020); research-watch 2026-11-27 | done, `qumo.algorithms.trotter_error`, [ALGORITHMS](ALGORITHMS.md); example `examples/chemistry_and_physics/trotter_error_bound.mojo`. Order 1 only: the paper's eq. 7 (second-order bound) is exceeded in tests as printed, and eq. 18 could not be reproduced; the estimate is labelled as not a bound |
+| Stabilizer 2-Renyi entropy and diagonal Clifford-hierarchy levels from it | Lu and Kuo, arXiv:2612.10212 (Lemma 3.2, Eq. 54-55; Prop. 4.6, Eq. 82); Leone, Oliviero, Hamma, arXiv:2106.12587 (Eq. 1); research-watch 2026-12-11 | done, example `examples/simulation/stabilizer_renyi_magic.mojo` (n <= 7, 4^n Pauli sum, no library function); the general theorems are shown only on the paper's n = 4 instances |
 | Arithmetic, QROM | QDK 1.25-1.31, PennyLane | deferred |
 | LCU, qubitization, QSVT | CUDA-Q Algorithms, PennyLane, Qibo | deferred |
 | Classical shadows, tomography | Qibo 0.3.6 | deferred |

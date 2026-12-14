@@ -23,6 +23,7 @@ Run the tests and examples:
 .venv/bin/mojo run -I . tests/test_ft_verify.mojo   # every gadget verified, wrong gadgets caught
 .venv/bin/mojo run -I . tests/test_ft_encode.mojo   # compile/encode/emulate vs unencoded programs
 .venv/bin/mojo run -I . tests/test_ft_rz.mojo       # Clifford+T synthesis, comparator Rz
+.venv/bin/mojo run -I . tests/test_ft_magic_faults.mojo # sign-fault enumeration of magic-state preparations
 bench/.venv/bin/python examples/run_examples.py --only examples/ft --tier all
 ```
 
@@ -271,6 +272,23 @@ which would need automorphism gates, fold-transversal S and a non-matching decod
   `steane_prep_zero_ft` (flag on Z1 Z3 Z5) has none out of 183, so it is 1-fault tolerant;
   a flag on the stabilizer Z0 Z1 Z2 Z3 leaves 21. Stim reproduces every count
   (examples/ft/ft_state_prep_check_stim.py).
+* `magic_state_sign_faults(impl, code, theta, max_weight, max_fault_sets)` (`qumo.ft.magic_faults`):
+  exact enumeration of sign faults in a magic-state preparation, the input-noise model of Theorem 3
+  of Gao, Yuan and Yao, [arXiv:2612.10263](https://arxiv.org/abs/2612.10263). After each T-type gate
+  (T, T^dag, or an X/Y/Z rotation by an odd multiple of pi/4; `non_clifford_locations`) the Pauli
+  along its axis is inserted: Z after T and RZ, Y after the RY(+-pi/4) of the Steane gadgets. Every
+  set of 1 to `max_weight` (default 3) such faults is run on the state vector, with every measurement
+  post-selected on outcome 0 and no feedforward, and an ideal projection onto the code. The
+  `MagicFaultReport` gives the accepted and harmful sets by weight, the suppression order (the least
+  weight with a harmful set) and the leading coefficient of the conditional infidelity. Order 0 means
+  no harmful accepted set of weight <= `max_weight` (not "order zero"); a circuit with no T-type gate
+  also reports 0. The 15-to-1 Reed-Muller protocol gives 0, 0 and 35
+  harmful sets at weights 1, 2 and 3 (35 p^3). `steane_prep_t_nonft` has order 1. `steane_prep_t_ft`
+  (15 RY gates) gives 0, 0 and 35 harmful sets at weights 1, 2 and 3, coefficient 35, so it is cubic
+  against sign faults. numpy reproduces every count (examples/ft/magic_prep_sign_faults_ref.py). This is not a
+  circuit-level order: Clifford, preparation, readout and idle faults are not modelled, and the
+  paper's class-`C` thresholds and coefficients do not apply to QUMO's gadget, which uses H, S, CZ and
+  a cat ancilla.
 
 Failures name the operator, e.g. the incorrect non-CSS [[4,2,2]] gadget of
 Guppy FT's tests is reported as "the right operator with the wrong sign".
@@ -309,7 +327,7 @@ pairs are not fault tolerant, so a single 2-qubit fault can be a logical error.
   emulation next to the unencoded reference), `qumo_ft_verify`.
 * JSON: `StabilizerCode.to_json()`, `Architecture.to_json()`,
   `EncodedProgram.to_json()`, `LogicalProgram.summary_json()`.
-* Errors `QM-E720`..`QM-E730` with hints ([ERRORS.md](ERRORS.md)).
+* Errors `QM-E720`..`QM-E730`, `QM-E738` and `QM-E743` with hints ([ERRORS.md](ERRORS.md)).
 
 ## Mapping to Guppy FT source files
 
@@ -355,3 +373,7 @@ pairs are not fault tolerant, so a single 2-qubit fault can be a logical error.
   about (single faults)^t / t! sets. With 15 Paulis per CX, t = 2 on about 100 CX is about a
   million pairs, and on 300 CX about 10 million, above the default `max_fault_sets` of
   5,000,000, which stops such runs with QM-E738. No idle faults.
+* `magic_state_sign_faults` models sign faults on T-type gates only (no Clifford, preparation,
+  readout or idle faults), runs one state vector per fault set (at most 24 qubits; 575 sets for 15
+  locations up to weight 3, under 0.1 s for `steane_prep_t_ft`), takes k = 1 codes and resets only of
+  qubits in a basis state, and stops above `max_fault_sets` (default 200000). QM-E743 otherwise. Narrower than the protocol class of the paper's Theorem 3, which allows feedforward and discards. The numpy reference shares the fault model and is independent only as a simulator.
