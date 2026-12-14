@@ -17,6 +17,7 @@
 - `qumo.sim.mps`: `mps_evolve(circuit, max_bond=64, cutoff=1e-14, params) -> MPS` for noiseless circuits beyond the state-vector limit; `mps_memory_bound(n, max_bond)`; the result carries a truncation error bound
 - `qumo.sim.pauli_prop`: `propagate_pauli(circuit, observable, PropagationOptions(), params) -> PropagationResult`, Heisenberg-picture expectation in |0^n> on up to 64 qubits; `discarded_abs_sum` bounds |exact - expectation|
 - `qumo.sim.qwc`: `qwc_estimate(run, circuit, h, shots, seed) -> (value, standard error)`, `qwc_setting`, `qwc_group_stats`, `shots_for_precision`
+- `qumo.sim.qwc` (opt-in): `allocate_shots(h, groups, total_shots) -> ShotPlan` (unequal shots minimising the arXiv:2612.17178 bound; `.bound`, `.lower`, `.s_max`), `qwc_estimate_pooled(run, circuit, h, plan, seed) -> (value, standard error)`, each term read from every setting that measures it
 - `qumo.sim.cseq`: `adaptive_expectation(run, circuit, h, eps, delta, batch, max_shots, seed) -> AdaptiveEstimate`, stops when an empirical-Bernstein confidence sequence is 2 eps wide; `EBConfidenceSequence`, `hoeffding_shots(eps, delta)`
 - `qumo.sim.density`, `qumo.sim.ptsbe`, `qumo.sim.branching`: opt-in simulators
 - `qumo.noise.emulate`: `emulate(circuit, target, shots)`, a circuit under a target's T1/T2, gate and readout errors

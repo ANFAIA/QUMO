@@ -681,3 +681,47 @@ for three unequal atoms and for time-dependent waveforms. Against that propagato
 in a probability is below 1e-6 at `step_ns` = 0.02 on the three-atom case, and on a two-atom sweep
 below 2e-3 at the default step and below 2e-4 at 0.25 ns; halving the step divides the error by four.
 Example: `examples/simulation/rydberg_mis.mojo`.
+
+## 12. Shot allocation over measurement settings
+
+`qwc_hits` lists, for each qubit-wise-commuting setting of an observable, every term that setting
+diagonalises. This is a superset of the setting's group: a setting also reads the terms of other groups
+whose basis it matches. `qwc_estimate_pooled` reads each term from every setting that hits it, so a term
+is estimated from all N_P shots that hit it, not only from its own group. `allocate_shots` chooses how
+many shots each setting gets and returns a `ShotPlan`.
+
+The source is Lu, Liu and Zhu, arXiv:2612.17178: Theorem 1 bounds the variance of the estimate by
+sigma^2 with sigma = sum_P |c_P| / sqrt(N_P), for any state; Eqs. 3-5 give the objective, the score and
+a certificate; End Matter B Eq. B2 is the update. `ShotPlan.bound` is sigma at the integer shots,
+`ShotPlan.lower` is the Eq. 5 lower end (no allocation over the same settings has a smaller sigma),
+`ShotPlan.s_max` is the score maximum (1 at the optimum, Theorem 2) and `ShotPlan.converged` says whether
+s_max - 1 reached the tolerance. `pooled_bound(h, hits, shots)` evaluates sigma for any integer schedule.
+
+```mojo
+var groups = h.group_qwc()
+var plan = allocate_shots(h, groups, 10000)          # plan.shots, plan.bound, plan.lower, plan.s_max
+var est = qwc_estimate_pooled(run, circuit, h, plan, seed)   # (value, standard error)
+```
+
+Reported standard error: for a setting with m_j >= 2 shots, the variance of its per-shot values (which already
+includes the covariance of the terms it reads) is the unbiased sample variance, divided by m_j, so the reported std
+is unbiased over seeds. For a setting with m_j = 1 there is no sample variance; it contributes a_j^2, where
+a_j = sum_{P in hits_j} |c_P| m_j / N_P bounds every per-shot value of that setting in absolute value.
+
+Limits:
+  * Only product-basis (depth-0) settings. The paper's entangling measurement circuits and its circuit
+    search, which give its headline savings, are not implemented.
+  * The integer rounding is QUMO's rule, not the paper's: one shot for every setting that is the only
+    cover of some term, the rest by largest remainder (ties to the lower index).
+  * The bound minimised is sigma of Theorem 1: state-independent and conservative, not the variance.
+    For a partition read-out, `shots_for_precision` uses the tighter sqrt(sum_g L_g^2 / S); under that
+    bound the best split would be proportional to L_g, not to L_g^(2/3).
+  * Opt-in. `qwc_estimate`, `run_estimator`, `sampled_expectation` and T-REX keep equal shots.
+
+Measured: H2 on 4 qubits, 10000 shots. The Theorem 1 bound is 0.0270 for the allocated plan against 0.0424 for the
+equal split of QUMO's partition read-out. The tighter partition bound sqrt(sum_g L_g^2 / m_g), the one
+`shots_for_precision` uses, is 0.0203 for the allocated plan against 0.0384 for the equal split. On these disjoint
+settings a split proportional to L_g reaches about 0.0189 under that bound, so the H2 gain comes from unequal shots,
+and the method's own gain is on terms that several settings cover (the overlap operator in the tests). Tested against
+the closed form, a simplex grid, raw-shot reconstruction, the state vector and the exact variance of the pooled
+estimator (`tests/test_shot_allocation.mojo`). Example: `examples/chemistry_and_physics/shot_allocation.mojo`.
