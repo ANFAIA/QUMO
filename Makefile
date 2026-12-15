@@ -46,8 +46,8 @@ setup-py-locked:  ## bench/.venv from bench/requirements.lock: the exact version
 	uv pip install --python bench/.venv/bin/python -r bench/requirements.lock
 	uv pip install --python bench/.venv/bin/python "./plugins/hardware[all]"
 
-test:  ## run every Mojo test file (tests/ and, once, the fast RL tests of rl/ through make test-rl) and check-neutrality
-	@fail=0; $(MAKE) --no-print-directory check-neutrality || fail=1; for t in $(TESTS); do \
+test:  ## run every Mojo test file (tests/ and, once, the fast RL tests of rl/ through make test-rl), check-neutrality and check-layering
+	@fail=0; $(MAKE) --no-print-directory check-neutrality || fail=1; $(MAKE) --no-print-directory check-layering || fail=1; for t in $(TESTS); do \
 		log=$$(mktemp); $(MOJO) run -I . $$t > $$log 2>&1; \
 		out=$$(grep -v Crashpad $$log | tail -1); \
 		case "$$out" in *OK*) echo "PASS $$t";; *) echo "FAIL $$t: $$out"; grep -v Crashpad $$log | tail -25; fail=1;; esac; \
@@ -174,7 +174,7 @@ RL_ARGS = --no-print-directory -C rl QUMO_ROOT=$(CURDIR) \
 	AI_ROUTE_ID=$(AI_ROUTE_ID)
 
 .PHONY: models-verify train-ai train-ai-synth train-ai-route train-ai-smoke train-ai-route-ppo ai-tools bench-ai \
-	test-rl test-rl-slow check-pure-mojo check-independence check-neutrality bench-rl
+	test-rl test-rl-slow check-pure-mojo check-independence check-neutrality check-layering bench-rl
 
 # one tool per main (core mains in rl/drivers, QUMO glue mains in rl/qumo_bridge/drivers); kept here so that
 # `make $(AI_BUILD)/bin/<tool>` works from the QUMO root (the e2e test builds missing tools that way)
@@ -217,6 +217,9 @@ docker-test:  ## the Mojo suite and the fast RL tests on Linux, in a minimal Ubu
 
 check-neutrality:  ## fails if anything under qumo/ or cli/ imports a vendor module (tests/check_neutrality.sh)
 	@sh tests/check_neutrality.sh
+
+check-layering:  ## fails if any qumo/ package violates the layering DAG of docs/ARCHITECTURE.md (tests/check_layering.sh)
+	@sh tests/check_layering.sh
 
 check-independence:  ## fails if anything under rl/qrl, rl/drivers or rl/tests imports qumo.* (rl/check_independence.sh)
 	@$(MAKE) $(RL_ARGS) check-independence
