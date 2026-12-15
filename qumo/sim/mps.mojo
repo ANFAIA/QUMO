@@ -16,7 +16,7 @@ The state is kept in mixed canonical form: sites left of the orthogonality centr
 isometries, sites right of it right isometries.
 
 Gates. A 1-qubit gate is contracted into its site. A 2-qubit gate on neighbours k, k + 1
-moves the centre to k (exact SVDs, `qumo.core.svd`), contracts the two sites, applies the
+moves the centre to k (thin Householder QR, `qumo.core.svd.thin_qr`), contracts the two sites, applies the
 4 x 4 matrix, and splits the (2 D_{k-1}) x (2 D_{k+1}) result by SVD. A gate on qubits further
 apart is applied by swapping the farther qubit next to the nearer one with adjacent SWAP
 gates, applying the gate and swapping back: the qubit order of the MPS never changes.
@@ -59,7 +59,7 @@ D = 128, 1.6 s at D = 256), plus up to
 from std.math import sqrt, cos, sin, isnan, isinf
 from std.collections import Dict
 from qumo.core.rng import Rng
-from qumo.core.svd import CMatrix, svd
+from qumo.core.svd import CMatrix, svd, thin_qr
 from qumo.ir.circuit import Circuit, Instruction, check_finite_values
 from qumo.ir.gates import (
     Op, op_arity, op_num_params, op_is_unitary, op_is_noise, op_is_annotation, op_name, M2, M4,
@@ -166,7 +166,7 @@ struct MPS(Copyable):
 
     # ------------------------------------------------------------------ gauge
     def _shift_right(mut self) raises:
-        """Move the centre from k to k + 1: A_k = U, A_{k+1} = S V^H A_{k+1}."""
+        """Move the centre from k to k + 1 via thin QR: A_k = Q, A_{k+1} = R A_{k+1}."""
         var k = self.center
         var dl = self.sites[k].dl
         var dr = self.sites[k].dr
@@ -174,68 +174,85 @@ struct MPS(Copyable):
         for i in range(dl * 2 * dr):
             m.re[i] = self.sites[k].re[i]
             m.im[i] = self.sites[k].im[i]
-        var f = svd(m)
-        var keep = 0
-        for i in range(len(f.s)):
-            if f.s[i] > 0.0:
-                keep += 1
-        keep = max(keep, 1)
+        var qr = thin_qr(m)
+        ref qmat = qr[0]
+        ref rmat = qr[1]
+        var keep = qmat.cols
         var a = MPSSite(dl, keep)
-        for row in range(dl * 2):
-            for c in range(keep):
-                a.re[row * keep + c] = f.u.get_re(row, c)
-                a.im[row * keep + c] = f.u.get_im(row, c)
+        for i in range(dl * 2 * keep):
+            a.re[i] = qmat.re[i]
+            a.im[i] = qmat.im[i]
         ref nxt = self.sites[k + 1]
         var b = MPSSite(keep, nxt.dr)
-        for x in range(keep):  # (S V^H)[x, y] = s_x conj(V[y, x])
-            for y in range(dr):
-                var vr = f.s[x] * f.v.get_re(y, x)
-                var vi = -f.s[x] * f.v.get_im(y, x)
+        var stride = 2 * nxt.dr
+        var brp = b.re.unsafe_ptr().as_unsafe_any_origin()
+        var bip = b.im.unsafe_ptr().as_unsafe_any_origin()
+        var nrp = nxt.re.unsafe_ptr().as_unsafe_any_origin()
+        var nip = nxt.im.unsafe_ptr().as_unsafe_any_origin()
+        for x in range(keep):
+            var bo = x * stride
+            for y in range(x, dr):  # R is upper trapezoidal
+                var vr = rmat.re[x * dr + y]
+                var vi = rmat.im[x * dr + y]
                 if vr == 0.0 and vi == 0.0:
                     continue
-                for j in range(2 * nxt.dr):
-                    var o = y * 2 * nxt.dr + j
-                    var nr = nxt.re[o]
-                    var ni = nxt.im[o]
-                    b.re[x * 2 * nxt.dr + j] += vr * nr - vi * ni
-                    b.im[x * 2 * nxt.dr + j] += vr * ni + vi * nr
+                var no = y * stride
+                var j = 0
+                while j + 4 <= stride:
+                    var nr = nrp.unsafe_load[width=4](no + j)
+                    var ni = nip.unsafe_load[width=4](no + j)
+                    brp.unsafe_store(bo + j, brp.unsafe_load[width=4](bo + j) + (vr * nr - vi * ni))
+                    bip.unsafe_store(bo + j, bip.unsafe_load[width=4](bo + j) + (vr * ni + vi * nr))
+                    j += 4
+                while j < stride:
+                    var nr = nrp[unsafe_offset=no + j]
+                    var ni = nip[unsafe_offset=no + j]
+                    brp[unsafe_offset=bo + j] += vr * nr - vi * ni
+                    bip[unsafe_offset=bo + j] += vr * ni + vi * nr
+                    j += 1
+        _ = len(b.re); _ = len(b.im); _ = len(nxt.re); _ = len(nxt.im)
         self.sites[k] = a^
         self.sites[k + 1] = b^
         self.center = k + 1
 
     def _shift_left(mut self) raises:
-        """Move the centre from k to k - 1: A_k = V^H, A_{k-1} = A_{k-1} U S."""
+        """Move the centre from k to k - 1 via thin QR on A_k^H: A_k = Q^H, A_{k-1} = A_{k-1} R^H."""
         var k = self.center
         var dl = self.sites[k].dl
         var dr = self.sites[k].dr
-        var m = CMatrix(dl, 2 * dr)
-        for i in range(dl * 2 * dr):
-            m.re[i] = self.sites[k].re[i]
-            m.im[i] = self.sites[k].im[i]
-        var f = svd(m)
-        var keep = 0
-        for i in range(len(f.s)):
-            if f.s[i] > 0.0:
-                keep += 1
-        keep = max(keep, 1)
+        var cols = 2 * dr
+        var mh = CMatrix(cols, dl)
+        for r in range(dl):
+            for c in range(cols):
+                mh.re[c * dl + r] = self.sites[k].re[r * cols + c]
+                mh.im[c * dl + r] = -self.sites[k].im[r * cols + c]
+        var qr = thin_qr(mh)
+        ref qmat = qr[0]
+        ref rmat = qr[1]
+        var keep = qmat.cols
         var a = MPSSite(keep, dr)
         for x in range(keep):
-            for j in range(2 * dr):
-                a.re[x * 2 * dr + j] = f.v.get_re(j, x)
-                a.im[x * 2 * dr + j] = -f.v.get_im(j, x)
+            for j in range(cols):
+                a.re[x * cols + j] = qmat.re[j * keep + x]
+                a.im[x * cols + j] = -qmat.im[j * keep + x]
         ref prv = self.sites[k - 1]
         var b = MPSSite(prv.dl, keep)
+        var brp = b.re.unsafe_ptr().as_unsafe_any_origin()
+        var bip = b.im.unsafe_ptr().as_unsafe_any_origin()
         for row in range(prv.dl * 2):
+            var bo = row * keep
             for y in range(dl):
                 var pr = prv.re[row * dl + y]
                 var pim = prv.im[row * dl + y]
                 if pr == 0.0 and pim == 0.0:
                     continue
-                for x in range(keep):  # (U S)[y, x] = U[y, x] s_x
-                    var ur = f.u.get_re(y, x) * f.s[x]
-                    var ui = f.u.get_im(y, x) * f.s[x]
-                    b.re[row * keep + x] += pr * ur - pim * ui
-                    b.im[row * keep + x] += pr * ui + pim * ur
+                var lim = min(keep, y + 1)  # R^H[y, x] = conj(R[x, y]) = 0 for x > y
+                for x in range(lim):
+                    var ur = rmat.re[x * dl + y]
+                    var ui = -rmat.im[x * dl + y]
+                    brp[unsafe_offset=bo + x] += pr * ur - pim * ui
+                    bip[unsafe_offset=bo + x] += pr * ui + pim * ur
+        _ = len(b.re); _ = len(b.im)
         self.sites[k] = a^
         self.sites[k - 1] = b^
         self.center = k - 1
@@ -298,47 +315,80 @@ struct MPS(Copyable):
         var ti = List[Float64](length=dl * 4 * dr, fill=0.0)
         ref a = self.sites[k]
         ref b = self.sites[k + 1]
+        var stride = 2 * dr
+        var trp = tr.unsafe_ptr().as_unsafe_any_origin()
+        var tip = ti.unsafe_ptr().as_unsafe_any_origin()
+        var brp = b.re.unsafe_ptr().as_unsafe_any_origin()
+        var bip = b.im.unsafe_ptr().as_unsafe_any_origin()
         for l in range(dl):
             for s1 in range(2):
+                var to = (l * 2 + s1) * stride
                 for x in range(dm):
                     var ar = a.re[(l * 2 + s1) * dm + x]
                     var ai = a.im[(l * 2 + s1) * dm + x]
                     if ar == 0.0 and ai == 0.0:
                         continue
-                    for j in range(2 * dr):  # j = s2 * dr + r
-                        var br = b.re[x * 2 * dr + j]
-                        var bi = b.im[x * 2 * dr + j]
-                        var o = (l * 2 + s1) * 2 * dr + j
-                        tr[o] += ar * br - ai * bi
-                        ti[o] += ar * bi + ai * br
-        # Gate: local index of (s1, s2) in the 4 x 4 matrix.
-        var idx = List[Int](length=4, fill=0)
-        for s1 in range(2):
-            for s2 in range(2):
-                idx[s1 * 2 + s2] = (s1 + 2 * s2) if q0_left else (s2 + 2 * s1)
-        var th = CMatrix(dl * 2, 2 * dr)
+                    var bo = x * stride
+                    var j = 0
+                    while j + 4 <= stride:
+                        var br = brp.unsafe_load[width=4](bo + j)
+                        var bi = bip.unsafe_load[width=4](bo + j)
+                        trp.unsafe_store(to + j, trp.unsafe_load[width=4](to + j) + (ar * br - ai * bi))
+                        tip.unsafe_store(to + j, tip.unsafe_load[width=4](to + j) + (ar * bi + ai * br))
+                        j += 4
+                    while j < stride:
+                        var br = brp[unsafe_offset=bo + j]
+                        var bi = bip[unsafe_offset=bo + j]
+                        trp[unsafe_offset=to + j] += ar * br - ai * bi
+                        tip[unsafe_offset=to + j] += ar * bi + ai * br
+                        j += 1
+        # Permute gate rows/cols once to match local (s1*2 + s2) indexing (no per-(l,r) allocs).
+        var gre = SIMD[DType.float64, 16](0.0)
+        var gim = SIMD[DType.float64, 16](0.0)
+        var idx = SIMD[DType.int64, 4](0, 2, 1, 3) if q0_left else SIMD[DType.int64, 4](0, 1, 2, 3)
+        comptime for t in range(4):
+            var row = Int(idx[t])
+            comptime for u in range(4):
+                var col = Int(idx[u])
+                gre[t * 4 + u] = m.re[row * 4 + col]
+                gim[t * 4 + u] = m.im[row * 4 + col]
+        var th = CMatrix(dl * 2, stride)
+        var thr = th.re.unsafe_ptr().as_unsafe_any_origin()
+        var thi = th.im.unsafe_ptr().as_unsafe_any_origin()
         for l in range(dl):
+            var b00 = (l * 4 + 0) * dr
+            var b01 = (l * 4 + 1) * dr
+            var b10 = (l * 4 + 2) * dr
+            var b11 = (l * 4 + 3) * dr
+            var d0 = (l * 2) * stride
+            var d1 = (l * 2 + 1) * stride
             for r in range(dr):
-                var vr = List[Float64](length=4, fill=0.0)
-                var vi = List[Float64](length=4, fill=0.0)
-                for s1 in range(2):
-                    for s2 in range(2):
-                        var o = ((l * 2 + s1) * 2 + s2) * dr + r
-                        vr[s1 * 2 + s2] = tr[o]
-                        vi[s1 * 2 + s2] = ti[o]
-                for t in range(4):
-                    var row = idx[t]
-                    var sr = 0.0
-                    var si = 0.0
-                    for u in range(4):
-                        var col = idx[u]
-                        var gr = m.re[row * 4 + col]
-                        var gi = m.im[row * 4 + col]
-                        sr += gr * vr[u] - gi * vi[u]
-                        si += gr * vi[u] + gi * vr[u]
-                    var t1 = t >> 1
-                    var t2 = t & 1
-                    th.set(l * 2 + t1, t2 * dr + r, sr, si)
+                var vr = SIMD[DType.float64, 4](
+                    trp[unsafe_offset=b00 + r], trp[unsafe_offset=b01 + r],
+                    trp[unsafe_offset=b10 + r], trp[unsafe_offset=b11 + r],
+                )
+                var vi = SIMD[DType.float64, 4](
+                    tip[unsafe_offset=b00 + r], tip[unsafe_offset=b01 + r],
+                    tip[unsafe_offset=b10 + r], tip[unsafe_offset=b11 + r],
+                )
+                comptime for t in range(4):
+                    var gr = gre.slice[4, offset=t * 4]()
+                    var gi = gim.slice[4, offset=t * 4]()
+                    var sr = (gr * vr - gi * vi).reduce_add()
+                    var si = (gr * vi + gi * vr).reduce_add()
+                    comptime if t == 0:
+                        thr[unsafe_offset=d0 + r] = sr
+                        thi[unsafe_offset=d0 + r] = si
+                    elif t == 1:
+                        thr[unsafe_offset=d0 + dr + r] = sr
+                        thi[unsafe_offset=d0 + dr + r] = si
+                    elif t == 2:
+                        thr[unsafe_offset=d1 + r] = sr
+                        thi[unsafe_offset=d1 + r] = si
+                    else:
+                        thr[unsafe_offset=d1 + dr + r] = sr
+                        thi[unsafe_offset=d1 + dr + r] = si
+        _ = len(tr); _ = len(ti); _ = len(b.re); _ = len(b.im); _ = len(th.re); _ = len(th.im)
         var f = svd(th)
         var smax = f.s[0] if len(f.s) > 0 else 0.0
         var keep = 0

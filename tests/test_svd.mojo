@@ -10,7 +10,7 @@ from std.math import sqrt
 from std.time import perf_counter_ns
 from std.testing import assert_true, assert_equal
 from qumo.core.rng import Rng
-from qumo.core.svd import CMatrix, SVDResult, svd, check_svd_size, SVD_MAX_MIN_DIM
+from qumo.core.svd import CMatrix, SVDResult, svd, thin_qr, check_svd_size, SVD_MAX_MIN_DIM
 
 
 def random_matrix(m: Int, n: Int, mut rng: Rng) raises -> CMatrix:
@@ -138,6 +138,41 @@ def expect_code(m: Int, n: Int, code: String) raises:
         assert_true(String(e).startswith(code), String(e))
         return
     raise Error("expected " + code + " for " + String(m) + " x " + String(n))
+
+
+def check_qr(a: CMatrix, tol: Float64, what: String) raises:
+    var qr = thin_qr(a)
+    var q = qr[0].copy()
+    var r = qr[1].copy()
+    var k = min(a.rows, a.cols)
+    assert_equal(q.rows, a.rows, what + ": Q rows")
+    assert_equal(q.cols, k, what + ": Q cols")
+    assert_equal(r.rows, k, what + ": R rows")
+    assert_equal(r.cols, a.cols, what + ": R cols")
+    # R is upper trapezoidal.
+    for row in range(k):
+        for col in range(min(row, a.cols)):
+            assert_true(r.get_re(row, col) == 0.0 and r.get_im(row, col) == 0.0, what + ": R not upper trapezoidal")
+    # Q^H Q = I_k.
+    var eq = orthonormality_error(q)
+    assert_true(eq <= tol, what + ": Q not orthonormal, " + String(eq))
+    # Q R = A.
+    var rec = CMatrix(a.rows, a.cols)
+    for row in range(a.rows):
+        for col in range(a.cols):
+            var sr = 0.0
+            var si = 0.0
+            for t in range(k):
+                var ar = q.get_re(row, t)
+                var ai = q.get_im(row, t)
+                var br = r.get_re(t, col)
+                var bi = r.get_im(t, col)
+                sr += ar * br - ai * bi
+                si += ar * bi + ai * br
+            rec.set(row, col, sr, si)
+    var na = fro(a)
+    var err = diff_fro(a, rec)
+    assert_true(err <= tol * max(na, 1e-300), what + ": Q R != A, rel=" + String(err / max(na, 1e-300)))
 
 
 def main() raises:
@@ -321,6 +356,53 @@ def main() raises:
     try:
         _ = CMatrix(-2, 2)
         raise Error("negative size accepted")
+    except e:
+        assert_true(String(e).startswith("QM-E430"), String(e))
+
+    # thin_qr: random shapes (tall, square, wide, 1x1, empty), rank-deficient, zero, subnormal, large, NaN.
+    for sh in shapes:
+        var aq = random_matrix(sh[0], sh[1], rng)
+        check_qr(aq, 1e-12, "thin_qr " + String(sh[0]) + "x" + String(sh[1]))
+    var qr_empty = thin_qr(CMatrix(0, 4))
+    assert_equal(qr_empty[0].rows, 0)
+    assert_equal(qr_empty[0].cols, 0)
+    assert_equal(qr_empty[1].rows, 0)
+    assert_equal(qr_empty[1].cols, 4)
+    check_qr(CMatrix(5, 3), 1e-14, "thin_qr zero")
+    check_qr(z, 1e-13, "thin_qr rank-1")
+    for sc in [1e-310, 1e-200, 1e200]:
+        var as_ = random_matrix(7, 4, rng)
+        for i in range(len(as_.re)):
+            as_.re[i] *= sc
+            as_.im[i] *= sc
+        var qrs = thin_qr(as_)
+        assert_true(orthonormality_error(qrs[0]) <= 1e-13, "thin_qr scaled Q orthonormal " + String(sc))
+        # Q R = A relative to the scale (R / sc, so nothing under- or overflows); entries near
+        # 1e-310 are subnormal and carry about 13 digits.
+        var werr = 0.0
+        for row in range(7):
+            for col in range(4):
+                var sr = 0.0
+                var si = 0.0
+                for t in range(4):
+                    var rr = qrs[1].get_re(t, col) / sc
+                    var ri = qrs[1].get_im(t, col) / sc
+                    sr += qrs[0].get_re(row, t) * rr - qrs[0].get_im(row, t) * ri
+                    si += qrs[0].get_re(row, t) * ri + qrs[0].get_im(row, t) * rr
+                werr = max(werr, max(abs(sr - as_.get_re(row, col) / sc), abs(si - as_.get_im(row, col) / sc)))
+        assert_true(werr <= 1e-11, "thin_qr scaled Q R != A, scale " + String(sc) + ": " + String(werr))
+    # A pivot far below the rest of its column: its square is subnormal or zero.
+    for e in [1e-150, 1e-156, 1e-158, 1e-160, 1e-161, 1e-162, 1e-163, 1e-200, 1e-310, 1e-320]:
+        var tp = CMatrix(4, 2)
+        tp.set(0, 0, 1.3 * e, 0.7 * e)
+        for i in range(1, 4):
+            tp.set(i, 0, 0.5, 0.3)
+        for i in range(4):
+            tp.set(i, 1, 0.1 * Float64(i + 1), -0.2)
+        check_qr(tp, 1e-14, "thin_qr tiny pivot " + String(e))
+    try:
+        _ = thin_qr(bad)
+        raise Error("thin_qr NaN accepted")
     except e:
         assert_true(String(e).startswith("QM-E430"), String(e))
 
