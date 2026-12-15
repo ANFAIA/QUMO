@@ -1,0 +1,35 @@
+# Publishes https://qumostack.com from main (tools/build_site.py, wrangler.jsonc).
+# Needs two repository secrets: CLOUDFLARE_API_TOKEN (permissions of the "Edit Cloudflare Workers" token
+# template) and CLOUDFLARE_ACCOUNT_ID.
+
+name: Site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: site-deploy
+  cancel-in-progress: false   # never stop a deploy half way; the newest push runs next
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: deploy qumostack.com
+    if: github.ref == 'refs/heads/main' && github.repository == 'ANFAIA/QUMO'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the "From paper to code" card dates each example by its first commit
+      - name: Build
+        run: python3 tools/build_site.py
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx -y wrangler@4 deploy

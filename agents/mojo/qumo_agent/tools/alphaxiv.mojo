@@ -27,8 +27,8 @@ from qumo_agent.mcp.http_client import McpHttpSession
 from qumo_agent.mcp.protocol import McpTool, MCP_CLIENT_NAME, MCP_CLIENT_VERSION
 from qumo_agent.mcp.results import call_result_to_outcome
 from qumo_agent.mcp.schema import transform_input_schema
-from qumo_agent.net.http import HttpClient
-from qumo_agent.net.tls import TlsContext
+from qumo.net.http import HttpClient
+from qumo.net.tls import TlsContext
 
 
 def alphaxiv_available(key_env: String) -> Bool:

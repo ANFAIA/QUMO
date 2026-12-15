@@ -14,7 +14,7 @@ SHARDS ?= 1
 SHARD ?= 1
 FILES ?= $(TESTS)
 
-.PHONY: provider-watch all help setup setup-py setup-py-locked test test-shard test-gpu-fallback cli py bench-sv bench-neutral bench-polypus bench-charts clean examples examples-all examples-gpu test-py test-python install-py docker-test
+.PHONY: provider-watch all help setup setup-py setup-py-locked test test-shard test-gpu-fallback cli py py-hw bench-sv bench-neutral bench-polypus bench-charts clean examples examples-all examples-gpu test-py test-python install-py docker-test
 
 all: cli py
 
@@ -71,9 +71,13 @@ cli:  ## native CLI + MCP server (build/qumo)
 	@mkdir -p build
 	$(MOJO) build -I . -o build/qumo cli/main.mojo
 
-py:  ## CPython extension (build/qumo_py.so)
+py:  ## CPython extension of the core (build/qumo_py.so): built from qumo/ alone, names no vendor
 	@mkdir -p build
-	$(MOJO) build -I . -I $(HW_NATIVE) --emit shared-lib -o build/qumo_py.so python/qumo_py.mojo
+	$(MOJO) build -I . --emit shared-lib -o build/qumo_py.so python/qumo_py.mojo
+
+py-hw:  ## CPython extension of the native hardware clients (build/qumo_hw_py.so), used by plugins/hardware
+	@mkdir -p build
+	$(MOJO) build -I . -I $(HW_NATIVE) --emit shared-lib -o build/qumo_hw_py.so $(HW_NATIVE)/qumo_hw_py.mojo
 
 bench-sv:  ## state-vector throughput vs Qiskit Aer
 	@mkdir -p build
@@ -94,11 +98,13 @@ bench-neutral: py  ## hardware-neutral compiler benchmark (QUMO, Qiskit, TKET, C
 bench-charts:  ## charts and summary of compile time and memory per SDK (bench/results/neutral_rss.jsonl)
 	$(PY) bench/charts/make_charts.py --data bench/results/neutral_rss.jsonl --out bench/results/charts
 
-bench-result-charts:  ## charts of QUMO vs Qiskit: Benchpress time and 2Q ratios, state-vector time vs Aer
-	$(PY) bench/charts/make_result_charts.py --qumo bench/results/benchpress/qumo_full_2026-11-23.json.gz \
-	    --qiskit bench/results/benchpress/qiskit_full.json.gz --cirq bench/results/benchpress/cirq_full.json.gz \
-	    --sv bench/results/sv_bench_2026-11-23.csv \
-	    --out bench/results/charts
+bench-result-charts:  ## charts of QUMO vs Qiskit, TKET and Cirq: Benchpress time and 2Q ratios, state-vector time vs Aer
+	$(PY) bench/charts/make_result_charts.py --date 2026-12-10 \
+	    --qumo bench/results/benchpress/qumo_full_2026-12-10.json.gz \
+	    --qiskit bench/results/benchpress/qiskit_full_2026-12-10.json.gz \
+	    --tket bench/results/benchpress/tket_full_2026-12-10.json.gz \
+	    --cirq bench/results/benchpress/cirq_full_2026-12-10.json.gz \
+	    --sv bench/results/sv_bench_2026-12-10.csv --out bench/results/charts
 
 # ---------------------------------------------------------------- AI agents (docs/AGENTS.md)
 AGENTS_PY ?= agents/.venv/bin/python
@@ -283,7 +289,7 @@ cli-gpu:  ## CLI + MCP server with GPU dispatch (build/gpu/qumo)
 
 py-gpu:  ## CPython extension with GPU dispatch (build/gpu/qumo_py.so)
 	@mkdir -p build/gpu
-	$(MOJO) build -I . -I $(HW_NATIVE) -D QUMO_GPU --emit shared-lib -o build/gpu/qumo_py.so python/qumo_py.mojo
+	$(MOJO) build -I . -D QUMO_GPU --emit shared-lib -o build/gpu/qumo_py.so python/qumo_py.mojo
 
 # BENCH_GPU_ARGS: "nmax reps [families nmin cpu_max | crossover nmin | frames shots]" (bench/bench_gpu.mojo)
 BENCH_GPU_ARGS ?= 26
@@ -316,7 +322,7 @@ test-python: py  ## tests of the Python package `qumo` (python/tests; needs nump
 provider-watch:  ## compare the hardware providers' published APIs and SDKs with plugins/hardware/watch/snapshot.json
 	python3 plugins/hardware/watch/provider_watch.py
 
-test-py:  ## every Python test: the `qumo` package, examples runner, heterogeneous example, hardware plugins
+test-py:  ## every Python test: the `qumo` package, examples runner, heterogeneous example, hardware plugins (needs make py and make py-hw)
 	PYTHONPATH=python $(PY) -m pytest -q python/tests
 	PYTHONPATH=build:plugins/hardware $(PY) -m pytest -q examples/heterogeneous examples/test_run_examples.py plugins/hardware/tests
 

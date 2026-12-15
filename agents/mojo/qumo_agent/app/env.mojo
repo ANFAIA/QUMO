@@ -18,7 +18,7 @@ from std.sys import stderr
 from qumo.core.json import JsonValue
 
 from qumo_agent.core.endpoint import ModelEndpoint
-from qumo_agent.core.errors import E_CONFIG, qa_error
+from qumo_agent.core.errors import E_CONFIG, qa_error, from_net
 from qumo_agent.core.messages import ChatRequest, ChatResponse
 from qumo_agent.core.replay import ReplayModel
 from qumo_agent.core.stats import RunStats, zero_stats
@@ -37,8 +37,8 @@ from qumo_agent.native.clock import unix_now, utc_iso_now
 from qumo_agent.native.fs import read_text_lossy, realpath_strict, join_path
 from qumo_agent.native.rand import uuid4_hex
 from qumo_agent.native.sandbox import sandbox_kind
-from qumo_agent.net.http import HttpClient
-from qumo_agent.net.tls import TlsContext
+from qumo.net.http import HttpClient
+from qumo.net.tls import TlsContext
 from qumo_agent.tools.alphaxiv import AlphaXiv, alphaxiv_available
 from qumo_agent.tools.catalog import file_routes_for, user_tool_specs
 from qumo_agent.tools.config import (
@@ -194,7 +194,11 @@ def ensure_tls(shared: ArcPointer[AppShared]) raises -> ArcPointer[TlsContext]:
     trust store is missing)."""
     if shared[].tls:
         return shared[].tls.value().copy()
-    var t = ArcPointer(TlsContext())
+    var t: ArcPointer[TlsContext]
+    try:
+        t = ArcPointer(TlsContext())
+    except e:
+        raise from_net(e)
     shared[].tls = t.copy()
     return t^
 

@@ -5,6 +5,18 @@
 > Harness: `bench/neutral/` (methodology from [BENCHPRESS_BIAS_REPORT.md](BENCHPRESS_BIAS_REPORT.md) §3). Raw records: `bench/results/neutral.jsonl` (5632 records); aggregates: `bench/results/neutral_{default,max,pairwise,third_party}.md`.
 > Reproduce: `make py && bench/.venv/bin/python bench/neutral/run_neutral.py --circuits bench/neutral/circuits --out results.jsonl && bench/.venv/bin/python bench/neutral/report.py results.jsonl`.
 
+## Re-run of 2026-12-10
+
+Same harness, Mojo 1.2 and Qiskit 2.6.1, mean of four sequential runs on a machine that was not idle (load average 2 to 6). 64 circuits × 11 targets × 2 levels = 1408 jobs per SDK. Ratios are geometric means of QUMO / other over the jobs both compiled, two-qubit counts as (n+1)/(m+1).
+
+| vs | jobs | 2Q ratio | time ratio, default / max level |
+|---|---:|---:|---:|
+| Qiskit | 1408 | 0.885 | 0.18 / 0.36 |
+| TKET | 1408 | 0.877 | 0.0053 / 0.0066 |
+| Cirq | 758 | 0.762 | 0.014 / 0.027 |
+
+Records: `bench/results/neutral_mean4_2026-12-10.jsonl.gz`. The sections below are the run of 2026-10-12, kept as recorded.
+
 ## 1. Design
 
 | Principle | Implementation |

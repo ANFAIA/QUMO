@@ -56,7 +56,15 @@ the first and the last were `qumo/exec/tools.mojo` and `qumo/ft/tools.mojo`), so
 imports `exec`: the shot-based expectation estimator (QWC measurement settings, per-group statistics,
 the precision-to-shots rule) is `qumo/sim/qwc.mojo`, which `exec.primitives` and
 `algorithms/mitigation.mojo` both call. One import goes sideways inside the stack and closes no cycle:
-`compiler` imports `sim` (for `program_compile` and `resynth`).
+`compiler` imports `sim`, and only to verify its own output. The compiler never simulates to decide what
+to emit; these three imports check that what it emitted equals what it was given:
+
+| Importing module | From `sim` | Used by |
+|---|---|---|
+| `compiler/program_compile.mojo` | `StateVector` (`sim.statevector`), `apply_instruction` (`sim.runner`) | `verify_program`: a compiled block and its source block act the same on random states |
+| `compiler/resynth.mojo` | `TableauSimulator` (`sim.stabilizer`) | `_tableau_equal`: a resynthesised Clifford block has the same stabilizer tableau, signs included |
+
+New compiler code that needs a simulator for anything other than such a check belongs above the compiler.
 
 The modules that moved have no re-export at their old path: import `qumo.core.rng` (was `qumo.sim.rng`),
 `qumo.device.target` (was `qumo.compiler.target`), `qumo.device.format` for `basis_str` / `fmt_num`,
@@ -262,11 +270,10 @@ Simulator selection, the device emulator and resource estimation are not here: s
 * **`qumo/net`**: native HTTP/1.1 and TLS client (OpenSSL 3 loaded at run time). It imports nothing from
   QUMO and names no vendor. Nothing else in `qumo/` imports it: its users are the vendor clients of
   `plugins/hardware/native/qumo_hw`. It is the one implementation of the stack (libc bindings, sockets,
-  TLS, URLs, HTTP/1.1, the URL guard, SSE). The agent harness re-exports `libc` and `fdutil` from it; the
-  modules that raise coded errors are generated into `agents/mojo/qumo_agent/net/` with the harness's
-  codes (`QA-E104`/`QA-E105` for `QM-E959`/`QM-E951`) and `tests/test_net_mirror.mojo` fails when a
-  generated file differs. Edit `qumo/net`, then run
-  `QUMO_UPDATE_NET=1 .venv/bin/mojo run -I . tests/test_net_mirror.mojo`.
+  TLS, URLs, HTTP/1.1, the URL guard, SSE). The native agent harness (`agents/mojo`) imports it as it is
+  and keeps no copy: where it catches a network error it reports the stack's `QM-E959` / `QM-E951` as its
+  own `QA-E104` / `QA-E105` (`net_text` in `agents/mojo/qumo_agent/core/errors.mojo`).
+  `tests/test_net_single_source.mojo` fails if a second copy appears or `qumo/net` names the agent.
 
 ## 4c. Vendor code (outside `qumo/`)
 
@@ -289,9 +296,9 @@ Vendor code is in `plugins/hardware`:
 
 `qumo_hw` is not on the import path of the core: `make cli` and `make test` build with `-I .` alone, so
 a vendor import in `qumo/` does not compile there. Only the builds that bind or use the clients add
-`-I plugins/hardware/native`: the `qumo_py` extension (`make py`, `make py-gpu`, and the builds of
-`bench/run_benchmarks.py`; `python/qumo_py.mojo` exports the IBM, IonQ, Quantinuum, SpeQtrum and qBraid
-clients to the Python plugins) and the Mojo examples under `examples/hardware`
+`-I plugins/hardware/native`: the `qumo_hw_py` extension (`make py-hw`;
+`plugins/hardware/native/qumo_hw_py.mojo` exports the IBM, IonQ, Quantinuum, SpeQtrum and qBraid
+clients to the Python plugins; the core extension `qumo_py` of `make py` is built with `-I .` alone) and the Mojo examples under `examples/hardware`
 (`examples/run_examples.py` adds the path to every Mojo example). `pasqal_api` is not bound: it has no
 Python provider, and `examples/hardware/pasqal_mis.mojo` calls it from Mojo. Build commands and
 environment variables: [plugins/hardware/native/README.md](../plugins/hardware/native/README.md).
