@@ -5,6 +5,7 @@ both. The bounds are loose on purpose; the measured numbers are in
 docs/PYTHON.md.
 """
 
+import math
 import random
 import statistics
 import time
@@ -58,15 +59,22 @@ def test_twenty_qubits_is_within_a_few_percent(q, bell):
     # Other processes move a 25 ms measurement by more than the bound, and on a shared CI runner the
     # best of each side, taken in different rounds, differed by 7 to 18 %. Each round times the two
     # calls back to back, so a burst of load hits both; the median of the per-round ratios is robust
-    # to the rounds where it hit only one.
+    # to the rounds where it hit only one. A round is two pairs in opposite orders and its ratio the
+    # geometric mean of the two, so a factor on whichever call runs second cancels: on the CI runner
+    # that factor was about 7 %, and with qumo.sample always second it read as the package's cost
+    # (median 1.07x while the best times agreed to 1.7 %).
+    raw_call = lambda: q.sample_device(raw_circuit, 1024, 1234, "auto")
+    facade_call = lambda: qumo.sample(circuit, 1024, 1234)
     raw = facade = float("inf")
     ratios = []
     for _ in range(4):
         for _ in range(10):
-            r = best_of(lambda: q.sample_device(raw_circuit, 1024, 1234, "auto"), 1, 1)
-            f = best_of(lambda: qumo.sample(circuit, 1024, 1234), 1, 1)
-            raw, facade = min(raw, r), min(facade, f)
-            ratios.append(f / r)
+            r1 = best_of(raw_call, 1, 1)
+            f1 = best_of(facade_call, 1, 1)
+            f2 = best_of(facade_call, 1, 1)
+            r2 = best_of(raw_call, 1, 1)
+            raw, facade = min(raw, r1, r2), min(facade, f1, f2)
+            ratios.append(math.sqrt((f1 / r1) * (f2 / r2)))
         ratio = statistics.median(ratios)
         if ratio < 1.03:
             break
