@@ -117,6 +117,224 @@ def test_two_qubit_kraus() raises:
     print("  two-qubit Kraus channel")
 
 
+struct PlainRho(Movable):
+    """Reference density matrix: rho' = sum_k K rho K^dag entry by entry, sharing no kernel
+    with `qumo.sim.density`."""
+
+    var n: Int
+    var re: List[Float64]
+    var im: List[Float64]
+
+    def __init__(out self, rho: DensityMatrix):
+        self.n = rho.num_qubits
+        self.re = rho.state.re.copy()
+        self.im = rho.state.im.copy()
+
+    def apply(mut self, ch: KrausChannel, qs: List[Int]):
+        """`ch` on qubits `qs`; first qubit = low bit of the matrix index."""
+        var m = len(qs)
+        var dk = 1 << m
+        var dim = 1 << self.n
+        var off = List[Int]()
+        for a in range(dk):
+            var o = 0
+            for b in range(m):
+                o |= ((a >> b) & 1) << qs[b]
+            off.append(o)
+        var mask = off[dk - 1]
+        var ore = List[Float64](length=dim * dim, fill=0.0)
+        var oim = List[Float64](length=dim * dim, fill=0.0)
+        for k in range(ch.count()):
+            for r in range(dk):
+                for a in range(dk):
+                    var kr = ch.re[k][r * dk + a]
+                    var ki = ch.im[k][r * dk + a]
+                    if kr == 0.0 and ki == 0.0:
+                        continue
+                    for c in range(dk):
+                        for b in range(dk):
+                            var lr = ch.re[k][c * dk + b]
+                            var li = -ch.im[k][c * dk + b]
+                            if lr == 0.0 and li == 0.0:
+                                continue
+                            var wr = kr * lr - ki * li
+                            var wi = kr * li + ki * lr
+                            for j in range(dim):
+                                if (j & mask) != 0:
+                                    continue
+                                for i in range(dim):
+                                    if (i & mask) != 0:
+                                        continue
+                                    var src = (i | off[a]) + (j | off[b]) * dim
+                                    var dst = (i | off[r]) + (j | off[c]) * dim
+                                    ore[dst] += wr * self.re[src] - wi * self.im[src]
+                                    oim[dst] += wr * self.im[src] + wi * self.re[src]
+        self.re = ore^
+        self.im = oim^
+
+    def check(self, rho: DensityMatrix, label: String) raises:
+        var worst = 0.0
+        for i in range(len(self.re)):
+            worst = max(worst, max(abs(self.re[i] - rho.state.re[i]), abs(self.im[i] - rho.state.im[i])))
+        assert_true(worst < 1e-13, label + ": differs from the reference by " + String(worst))
+
+
+def pauli_kraus(probs: List[Float64], two: Bool) raises -> KrausChannel:
+    """sum_P p_P P rho P; `probs` over I, X, Y, Z or over the 16 pairs (first letter on the low bit)."""
+    var ch = KrausChannel("pauli", 2 if two else 1)
+    var d = 4 if two else 2
+    for t in range(len(probs)):
+        var re = List[Float64](length=d * d, fill=0.0)
+        var im = List[Float64](length=d * d, fill=0.0)
+        for col in range(d):
+            var row = col
+            var quarter = 0  # phase i^quarter
+            for b in range(2 if two else 1):
+                var letter = (t >> (2 * b)) & 3
+                var bit = (col >> b) & 1
+                if letter == 1 or letter == 2:
+                    row ^= 1 << b
+                if letter == 2:
+                    quarter += 1 + 2 * bit
+                if letter == 3:
+                    quarter += 2 * bit
+            var v = sqrt(probs[t])
+            quarter %= 4
+            if quarter == 0: re[row * d + col] = v
+            elif quarter == 1: im[row * d + col] = v
+            elif quarter == 2: re[row * d + col] = -v
+            else: im[row * d + col] = -v
+        ch.add(re^, im^)
+    return ch^
+
+
+def dense_kraus(count: Int) raises -> KrausChannel:
+    """`count` operators sqrt(1/count) D_k (H x H) with diagonal phases D_k: every entry is non-zero."""
+    var ch = KrausChannel("dense", 2)
+    var w = 0.5 * sqrt(1.0 / Float64(count))
+    for k in range(count):
+        var re = List[Float64]()
+        var im = List[Float64]()
+        for r in range(4):
+            var ph = 0.4 + 0.9 * Float64(r * (k + 1))
+            for c in range(4):
+                var sg = -1.0 if ((r & c & 1) + ((r & c) >> 1)) % 2 == 1 else 1.0
+                re.append(w * sg * cos(ph))
+                im.append(w * sg * sin(ph))
+        ch.add(re^, im^)
+    return ch^
+
+
+def test_density_channels_match_reference() raises:
+    """Every in-place channel kernel against `PlainRho`, on every qubit (pair, both orders) of 4
+    qubits and on 9 qubits, where the kernels run on several threads."""
+    for n in [4, 9]:
+        var prep = Circuit(n, n)
+        for q in range(n):
+            prep.u(0.3 + 0.2 * Float64(q), 0.5 * Float64(q), 0.7, q)
+        for q in range(n - 1):
+            prep.cx(q, q + 1)
+            prep.rz(0.4, q + 1)
+        prep.depolarize1(0.1, 0)
+        var rho0 = density_evolve(prep)
+        var ones: List[Int] = [0, 1, 2, 3] if n == 4 else [0, 5, 8]
+        for q in ones:
+            for which in range(7):
+                var c = prep.copy()
+                var ch: KrausChannel
+                if which == 0:
+                    c.x_error(0.2, q)
+                    ch = pauli_kraus([0.8, 0.2, 0.0, 0.0], False)
+                elif which == 1:
+                    c.y_error(0.3, q)
+                    ch = pauli_kraus([0.7, 0.0, 0.3, 0.0], False)
+                elif which == 2:
+                    c.z_error(0.4, q)
+                    ch = pauli_kraus([0.6, 0.0, 0.0, 0.4], False)
+                elif which == 3:
+                    c.depolarize1(0.3, q)
+                    ch = pauli_kraus([0.7, 0.1, 0.1, 0.1], False)
+                elif which == 4:
+                    c.pauli_channel_1(0.1, 0.25, 0.05, q)
+                    ch = pauli_kraus([0.6, 0.1, 0.25, 0.05], False)
+                elif which == 5:
+                    c.measure(q, q)
+                    ch = pauli_kraus([0.5, 0.0, 0.0, 0.5], False)
+                else:
+                    c.reset(q)
+                    ch = KrausChannel("reset", 1)
+                    ch.add_real([1.0, 0.0, 0.0, 0.0])
+                    ch.add_real([0.0, 1.0, 0.0, 0.0])
+                var want = PlainRho(rho0)
+                want.apply(ch, [q])
+                want.check(density_evolve(c), "n=" + String(n) + " 1q channel " + String(which) + " on " + String(q))
+        for q0 in range(n):
+            for q1 in range(n):
+                if q0 == q1 or (n == 9 and not (q0 + q1 == 8 and q0 % 4 == 0)):
+                    continue
+                for which in range(4):
+                    var c = prep.copy()
+                    var ch: KrausChannel
+                    if which == 0:
+                        c.depolarize2(0.3, q0, q1)
+                        var pr = List[Float64](length=16, fill=0.02)
+                        pr[0] = 0.7
+                        ch = pauli_kraus(pr, True)
+                    else:
+                        if which == 1:  # sparse superoperator
+                            var pr = List[Float64](length=16, fill=0.0)
+                            pr[0] = 0.5
+                            pr[6] = 0.3  # Y on q0, X on q1
+                            pr[12] = 0.2
+                            ch = pauli_kraus(pr, True)
+                        else:  # one dense operator (two 4 x 4 passes), several (dense superoperator)
+                            ch = dense_kraus(1 if which == 2 else 3)
+                        c.apply_channel(ch, q0, q1)
+                    var want = PlainRho(rho0)
+                    want.apply(ch, [q0, q1])
+                    want.check(density_evolve(c), "n=" + String(n) + " 2q channel " + String(which) + " on " + String(q0) + ", " + String(q1))
+    print("  density channels equal the entry-by-entry reference")
+
+
+def test_density_rejects_bad_input() raises:
+    # an observable wider than the state
+    var c = Circuit(3)
+    c.h(0)
+    var rho = density_evolve(c)
+    for obs in ["X5", "Z3"]:
+        var raised = False
+        try:
+            _ = rho.expectation(parse_pauli_sum(obs))
+        except e:
+            raised = True
+            expect_code("QM-E405", e)
+        assert_true(raised, "observable " + obs + " on 3 qubits must raise")
+    # probabilities outside [0, 1]
+    for which in range(6):
+        for p in [1.5, -0.2]:
+            var d = c.copy()
+            if which == 0: d.x_error(p, 0)
+            elif which == 1: d.y_error(p, 0)
+            elif which == 2: d.z_error(p, 0)
+            elif which == 3: d.depolarize1(p, 0)
+            elif which == 4: d.depolarize2(p, 0, 1)
+            else: d.pauli_channel_1(0.5, 0.4, p, 0)
+            var raised = False
+            try:
+                _ = density_evolve(d)
+            except e:
+                raised = True
+                expect_code("QM-E414", e)
+            assert_true(raised, "probability " + String(p) + " must raise")
+    # the limits themselves are valid
+    for p in [0.0, 1.0]:
+        var d = c.copy()
+        d.depolarize1(p, 0)
+        d.depolarize2(p, 0, 1)
+        assert_almost_equal(density_evolve(d).trace(), 1.0, atol=1e-12)
+    print("  density matrix refuses wide observables and impossible probabilities")
+
+
 def test_kraus_trajectories_match_density() raises:
     var c = Circuit(2)
     c.h(0)
@@ -457,6 +675,8 @@ def main() raises:
     test_pauli_noise_exact()
     test_two_qubit_kraus()
     test_density_simd_and_kraus2_order()
+    test_density_channels_match_reference()
+    test_density_rejects_bad_input()
     test_kraus_trajectories_match_density()
     test_limits_and_errors()
     test_ptsbe_same_distribution()

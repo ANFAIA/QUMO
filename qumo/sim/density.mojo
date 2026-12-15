@@ -3,9 +3,11 @@
 rho is stored as a state vector on 2n qubits: bit q of the index is the row bit
 of qubit q and bit q + n its column bit, so entry i + 2^n j is rho_ij. Then
 U rho U^dag is U on qubit q and conj(U) on qubit q + n, which the state-vector
-kernels do directly. A channel sum_k K_k rho K_k^dag is one dense matrix
-S = sum_k K_k (x) conj(K_k) on those bits, so its cost does not grow with the
-number of Kraus operators.
+kernels do directly (a gate whose conjugate is again a gate keeps its fast
+kernel). Pauli noise, measurement and reset have closed forms that are applied in
+place. Any other channel sum_k K_k rho K_k^dag is one matrix S = sum_k K_k (x)
+conj(K_k) on those bits, so its cost does not grow with the number of Kraus
+operators; a 2-qubit S is applied through its non-zero entries.
 
 Exact where trajectories are statistical, at 4^n cost: 16 bytes x 4^n, and at
 most 15 qubits (16 GiB; QM-E410). Mid-circuit measurements are non-selective
@@ -15,7 +17,7 @@ classical conditions raise QM-E411; `sample()` runs those.
 
 from std.math import sqrt
 from std.bit import pop_count
-from qumo.ir.gates import Op, M2, M4, op_arity, op_is_unitary, op_is_noise, op_is_annotation, matrix_1q, matrix_2q
+from qumo.ir.gates import Op, M2, M4, op_arity, op_is_unitary, op_is_noise, op_is_annotation, matrix_2q
 from qumo.ir.circuit import Circuit, Instruction, check_finite_values, check_shots
 from qumo.ir.param import Param
 from qumo.ir.kraus import KrausChannel
@@ -25,77 +27,13 @@ from qumo.core.rng import Rng
 from qumo.sim.runner import apply_instruction, gate_matrix_1q, SampleResult, terminal_measure_map
 
 comptime MAX_DM_QUBITS = 15
-comptime _DMW = 4
+comptime _DMW = 4  # SIMD width of the in-place channel kernels
+comptime _DENSE_S = 64  # non-zeros of a 16 x 16 superoperator above which one Kraus operator is applied as two 4 x 4 passes
 
 
 def check_density_size(n: Int) raises:
     if n > MAX_DM_QUBITS:
         raise Error("QM-E410: a density matrix on " + String(n) + " qubits needs 4^" + String(n) + " x 16 bytes; the limit is " + String(MAX_DM_QUBITS) + " qubits (16 GiB). Hint: sample_ptsbe() or sample() take Pauli noise on more qubits.")
-
-
-def _pauli_1q(which: Int) -> M2:
-    if which == 1:
-        return matrix_1q(Op.X)
-    if which == 2:
-        return matrix_1q(Op.Y)
-    if which == 3:
-        return matrix_1q(Op.Z)
-    return matrix_1q(Op.I)
-
-
-def _kron_channel_1q(mut ch: KrausChannel, weight: Float64, m: M2):
-    """Add sqrt(weight) m as a Kraus operator."""
-    var w = sqrt(weight)
-    ch.add([w * m.re[0], w * m.re[1], w * m.re[2], w * m.re[3]],
-           [w * m.im[0], w * m.im[1], w * m.im[2], w * m.im[3]])
-
-
-def _pauli_channel_1q(px: Float64, py: Float64, pz: Float64) -> KrausChannel:
-    var ch = KrausChannel("pauli", 1)
-    _kron_channel_1q(ch, 1.0 - px - py - pz, _pauli_1q(0))
-    if px > 0.0:
-        _kron_channel_1q(ch, px, _pauli_1q(1))
-    if py > 0.0:
-        _kron_channel_1q(ch, py, _pauli_1q(2))
-    if pz > 0.0:
-        _kron_channel_1q(ch, pz, _pauli_1q(3))
-    return ch^
-
-
-def _depolarize_2q(p: Float64) -> KrausChannel:
-    """(1 - p) rho + p/15 sum_{P != II} P rho P; first letter on q0 (low bit)."""
-    var ch = KrausChannel("depolarize2", 2)
-    for r in range(16):
-        var w = sqrt(1.0 - p if r == 0 else p / 15.0)
-        var a = _pauli_1q(r & 3)
-        var b = _pauli_1q(r >> 2)
-        var re = List[Float64](length=16, fill=0.0)
-        var im = List[Float64](length=16, fill=0.0)
-        for i in range(4):
-            for j in range(4):
-                # (b (x) a): index = b(q0) + 2 b(q1)
-                var ar = a.re[2 * (i & 1) + (j & 1)]
-                var ai = a.im[2 * (i & 1) + (j & 1)]
-                var br = b.re[2 * (i >> 1) + (j >> 1)]
-                var bi = b.im[2 * (i >> 1) + (j >> 1)]
-                re[4 * i + j] = w * (ar * br - ai * bi)
-                im[4 * i + j] = w * (ar * bi + ai * br)
-        ch.add(re^, im^)
-    return ch^
-
-
-def _measure_channel() -> KrausChannel:
-    var ch = KrausChannel("dephase", 1)
-    ch.add_real([1.0, 0.0, 0.0, 0.0])
-    ch.add_real([0.0, 0.0, 0.0, 1.0])
-    return ch^
-
-
-def _reset_channel() -> KrausChannel:
-    var ch = KrausChannel("reset", 1)
-    ch.add_real([1.0, 0.0, 0.0, 0.0])
-    ch.add_real([0.0, 1.0, 0.0, 0.0])
-    return ch^
 
 
 def _conj(m: M2) -> M2:
@@ -140,6 +78,8 @@ struct DensityMatrix(Copyable, Writable):
 
     def expectation(self, h: PauliSum) raises -> Float64:
         """Tr(rho H)."""
+        if h.num_qubits() > self.num_qubits:
+            raise Error("QM-E405: observable acts on qubit " + String(h.num_qubits() - 1) + " but the state has " + String(self.num_qubits) + " qubits. Hint: check Pauli indices (0-based, qubit 0 = least significant).")
         var total = 0.0
         var dim = 1 << self.num_qubits
         var n = self.num_qubits
@@ -339,30 +279,45 @@ def _apply_pauli1(mut rho: DensityMatrix, q: Int, px: Float64, py: Float64, pz: 
 
 def _apply_reset(mut rho: DensityMatrix, q: Int):
     """In-place reset channel on qubit q: rho_00 += rho_11, others = 0."""
-    var n = rho.num_qubits
     var size = rho.state.size()
     var m0 = 1 << q
-    var m1 = 1 << (q + n)
-    var s0 = m0 << 1
-    var s1 = m1 << 1
+    var m1 = 1 << (q + rho.num_qubits)
+    var lm0 = m0 - 1
+    var lm1 = (m1 >> 1) - 1
     var rp = rho.state.re.unsafe_ptr().as_unsafe_any_origin()
     var ip = rho.state.im.unsafe_ptr().as_unsafe_any_origin()
-    for i2 in range(0, size, s1):
-        for i1 in range(0, m1, s0):
-            var base = i2 + i1
-            for i0 in range(m0):
+
+    def body(lo: Int, hi: Int) {imm rp, imm ip, imm m0, imm m1, imm lm0, imm lm1}:
+        var zero = SIMD[DType.float64, _DMW](0.0)
+        var k = lo
+        while k < hi:
+            var low = k & lm0
+            var base = low | (((k & lm1) & ~lm0) << 1) | ((k & ~lm1) << 2)
+            var run = min(hi - k, m0 - low)
+            var i0 = 0
+            while i0 + _DMW <= run:
                 var j00 = base + i0
-                var j01 = j00 + m1
-                var j10 = j00 + m0
-                var j11 = j10 + m1
+                var j11 = j00 + m0 + m1
+                rp.unsafe_store(j00, rp.unsafe_load[width=_DMW](j00) + rp.unsafe_load[width=_DMW](j11))
+                ip.unsafe_store(j00, ip.unsafe_load[width=_DMW](j00) + ip.unsafe_load[width=_DMW](j11))
+                for j in [j00 + m0, j00 + m1, j11]:
+                    rp.unsafe_store(j, zero)
+                    ip.unsafe_store(j, zero)
+                i0 += _DMW
+            while i0 < run:
+                var j00 = base + i0
+                var j11 = j00 + m0 + m1
                 rp[unsafe_offset=j00] += rp[unsafe_offset=j11]
                 ip[unsafe_offset=j00] += ip[unsafe_offset=j11]
-                rp[unsafe_offset=j01] = 0.0
-                ip[unsafe_offset=j01] = 0.0
-                rp[unsafe_offset=j10] = 0.0
-                ip[unsafe_offset=j10] = 0.0
-                rp[unsafe_offset=j11] = 0.0
-                ip[unsafe_offset=j11] = 0.0
+                for j in [j00 + m0, j00 + m1, j11]:
+                    rp[unsafe_offset=j] = 0.0
+                    ip[unsafe_offset=j] = 0.0
+                i0 += 1
+            k += run
+
+    run_chunks(body, size >> 2, 4)
+    _ = len(rho.state.re)
+    _ = len(rho.state.im)
 
 
 def _apply_depolarize2(mut rho: DensityMatrix, q0: Int, q1: Int, p: Float64):
@@ -532,6 +487,15 @@ def _apply_channel(mut rho: DensityMatrix, ch: KrausChannel, q0: Int, q1: Int) r
                 val_re.append(vr)
                 val_im.append(vi)
     row_ptr[16] = len(col_idx)
+    if ch.count() == 1 and len(col_idx) > _DENSE_S:
+        # one dense operator: K on the rows, then conj(K) on the columns, is less work than S
+        var m = M4()
+        for e in range(16):
+            m.re[e] = ch.re[0][e]
+            m.im[e] = ch.im[0][e]
+        rho.state.apply_2q(m, q0, q1)
+        rho.state.apply_2q(_conj4(m), q0 + n, q1 + n)
+        return
     var size = rho.state.size()
     var m0 = 1 << q0
     var m1 = 1 << q1
@@ -550,63 +514,88 @@ def _apply_channel(mut rho: DensityMatrix, ch: KrausChannel, q0: Int, q1: Int) r
             o |= m3
         offs[u] = o
     var ps = _sort4(q0, q1, q0 + n, q1 + n)
-    var lim0 = 1 << ps[0]
-    var lim1 = 1 << ps[1]
-    var lim2 = 1 << ps[2]
-    var lim3 = 1 << ps[3]
-    var st0 = lim0 << 1
-    var st1 = lim1 << 1
-    var st2 = lim2 << 1
-    var st3 = lim3 << 1
+    var lm0 = (1 << ps[0]) - 1
+    var lm1 = (1 << (ps[1] - 1)) - 1
+    var lm2 = (1 << (ps[2] - 2)) - 1
+    var lm3 = (1 << (ps[3] - 3)) - 1
     var rp = rho.state.re.unsafe_ptr().as_unsafe_any_origin()
     var ip = rho.state.im.unsafe_ptr().as_unsafe_any_origin()
-    var in_r = SIMD[DType.float64, 16](0.0)
-    var in_i = SIMD[DType.float64, 16](0.0)
-    for i4 in range(0, size, st3):
-        for i3 in range(0, lim3, st2):
-            for i2 in range(0, lim2, st1):
-                for i1 in range(0, lim1, st0):
-                    var blk = i4 + i3 + i2 + i1
-                    for i0 in range(lim0):
-                        var base = blk + i0
-                        comptime for u in range(16):
-                            var idx = base + offs[u]
-                            in_r[u] = rp[unsafe_offset=idx]
-                            in_i[u] = ip[unsafe_offset=idx]
-                        for r in range(16):
-                            var ar = 0.0
-                            var ai = 0.0
-                            for p_idx in range(row_ptr[r], row_ptr[r + 1]):
-                                var c = col_idx[p_idx]
-                                var vr = val_re[p_idx]
-                                var vi = val_im[p_idx]
-                                var xr = in_r[c]
-                                var xi = in_i[c]
-                                ar += vr * xr - vi * xi
-                                ai += vr * xi + vi * xr
-                            var dst = base + offs[r]
-                            rp[unsafe_offset=dst] = ar
-                            ip[unsafe_offset=dst] = ai
+    var offp = offs.unsafe_ptr().as_unsafe_any_origin()
+    var rowp = row_ptr.unsafe_ptr().as_unsafe_any_origin()
+    var colp = col_idx.unsafe_ptr().as_unsafe_any_origin()
+    var vrp = val_re.unsafe_ptr().as_unsafe_any_origin()
+    var vip = val_im.unsafe_ptr().as_unsafe_any_origin()
+
+    def body(lo: Int, hi: Int) {
+        imm rp, imm ip, imm offp, imm rowp, imm colp, imm vrp, imm vip, imm lm0, imm lm1, imm lm2, imm lm3
+    }:
+        # _DMW blocks of 16 entries at a time: in[u] holds entry u of each block
+        var in_r = List[SIMD[DType.float64, _DMW]](length=16, fill=0.0)
+        var in_i = List[SIMD[DType.float64, _DMW]](length=16, fill=0.0)
+        var xrp = in_r.unsafe_ptr()
+        var xip = in_i.unsafe_ptr()
+        var base = SIMD[DType.int64, _DMW](0)
+        var k = lo
+        while k < hi:
+            var cnt = min(_DMW, hi - k)
+            for b in range(cnt):
+                var v = k + b
+                base[b] = Int64(
+                    (v & lm0)
+                    | (((v & lm1) & ~lm0) << 1)
+                    | (((v & lm2) & ~lm1) << 2)
+                    | (((v & lm3) & ~lm2) << 3)
+                    | ((v & ~lm3) << 4)
+                )
+            var b0 = Int(base[0])
+            var contiguous = cnt == _DMW and Int(base[_DMW - 1]) == b0 + _DMW - 1
+            for u in range(16):
+                var o = offp[unsafe_offset=u]
+                if contiguous:
+                    xrp[unsafe_offset=u] = rp.unsafe_load[width=_DMW](b0 + o)
+                    xip[unsafe_offset=u] = ip.unsafe_load[width=_DMW](b0 + o)
+                else:
+                    for b in range(cnt):
+                        xrp[unsafe_offset=u][b] = rp[unsafe_offset=Int(base[b]) + o]
+                        xip[unsafe_offset=u][b] = ip[unsafe_offset=Int(base[b]) + o]
+            for r in range(16):
+                var ar = SIMD[DType.float64, _DMW](0.0)
+                var ai = SIMD[DType.float64, _DMW](0.0)
+                for e in range(rowp[unsafe_offset=r], rowp[unsafe_offset=r + 1]):
+                    var c = colp[unsafe_offset=e]
+                    var vr = vrp[unsafe_offset=e]
+                    var vi = vip[unsafe_offset=e]
+                    var xr = xrp[unsafe_offset=c]
+                    var xi = xip[unsafe_offset=c]
+                    ar += vr * xr - vi * xi
+                    ai += vr * xi + vi * xr
+                var o = offp[unsafe_offset=r]
+                if contiguous:
+                    rp.unsafe_store(b0 + o, ar)
+                    ip.unsafe_store(b0 + o, ai)
+                else:
+                    for b in range(cnt):
+                        rp[unsafe_offset=Int(base[b]) + o] = ar[b]
+                        ip[unsafe_offset=Int(base[b]) + o] = ai[b]
+            k += cnt
+        _ = len(in_r)
+        _ = len(in_i)
+
+    run_chunks(body, size >> 4, 16)
+    _ = len(offs)
+    _ = len(row_ptr)
+    _ = len(col_idx)
+    _ = len(val_re)
+    _ = len(val_im)
+    _ = len(rho.state.re)
+    _ = len(rho.state.im)
 
 
-def _noise_channel(c: Circuit, g: Instruction, params: List[Float64]) raises -> KrausChannel:
-    var k = g.kind
-    if k == Op.KRAUS1 or k == Op.KRAUS2:
-        return c.kraus[Int(g.p0.value())].copy()
-    var p = g.p0.resolve(params)
-    if k == Op.X_ERROR:
-        return _pauli_channel_1q(p, 0.0, 0.0)
-    if k == Op.Y_ERROR:
-        return _pauli_channel_1q(0.0, p, 0.0)
-    if k == Op.Z_ERROR:
-        return _pauli_channel_1q(0.0, 0.0, p)
-    if k == Op.DEPOLARIZE1:
-        return _pauli_channel_1q(p / 3, p / 3, p / 3)
-    if k == Op.PAULI_CHANNEL_1:
-        return _pauli_channel_1q(p, g.p1.resolve(params), g.p2.resolve(params))
-    if k == Op.DEPOLARIZE2:
-        return _depolarize_2q(p)
-    raise Error("QM-E414: the density-matrix simulator does not take this noise instruction. Hint: use Kraus channels or Pauli noise.")
+def _check_probabilities(g: Instruction, px: Float64, py: Float64 = 0.0, pz: Float64 = 0.0) raises:
+    """The closed forms of the Pauli channels would turn an impossible probability into an
+    impossible rho without any sign of it."""
+    if not (px >= 0.0 and py >= 0.0 and pz >= 0.0 and px + py + pz <= 1.0 + 1e-12):
+        raise Error("QM-E414: noise instruction '" + String(g) + "' has a probability (or a sum of probabilities) outside [0, 1]. Hint: probabilities must lie in [0, 1].")
 
 
 def _apply_conj_unitary(mut state: StateVector, g: Instruction, n: Int, params: List[Float64]) raises:
@@ -687,21 +676,27 @@ def density_evolve(c: Circuit, params: List[Float64] = List[Float64]()) raises -
         elif op_is_noise(k):
             if k == Op.KRAUS1 or k == Op.KRAUS2:
                 _apply_channel(rho, c.kraus[Int(g.p0.value())], g.q0, g.q1)
-            elif k == Op.X_ERROR:
-                _apply_pauli1(rho, g.q0, g.p0.resolve(params), 0.0, 0.0)
-            elif k == Op.Y_ERROR:
-                _apply_pauli1(rho, g.q0, 0.0, g.p0.resolve(params), 0.0)
-            elif k == Op.Z_ERROR:
-                _apply_pauli1(rho, g.q0, 0.0, 0.0, g.p0.resolve(params))
-            elif k == Op.DEPOLARIZE1:
-                var p3 = g.p0.resolve(params) / 3.0
-                _apply_pauli1(rho, g.q0, p3, p3, p3)
-            elif k == Op.PAULI_CHANNEL_1:
-                _apply_pauli1(rho, g.q0, g.p0.resolve(params), g.p1.resolve(params), g.p2.resolve(params))
-            elif k == Op.DEPOLARIZE2:
-                _apply_depolarize2(rho, g.q0, g.q1, g.p0.resolve(params))
-            else:
+                continue
+            var p = g.p0.resolve(params)
+            if k == Op.PAULI_CHANNEL_1:
+                var py = g.p1.resolve(params)
+                var pz = g.p2.resolve(params)
+                _check_probabilities(g, p, py, pz)
+                _apply_pauli1(rho, g.q0, p, py, pz)
+                continue
+            if k not in (Op.X_ERROR, Op.Y_ERROR, Op.Z_ERROR, Op.DEPOLARIZE1, Op.DEPOLARIZE2):
                 raise Error("QM-E414: the density-matrix simulator does not take this noise instruction. Hint: use Kraus channels or Pauli noise.")
+            _check_probabilities(g, p)
+            if k == Op.X_ERROR:
+                _apply_pauli1(rho, g.q0, p, 0.0, 0.0)
+            elif k == Op.Y_ERROR:
+                _apply_pauli1(rho, g.q0, 0.0, p, 0.0)
+            elif k == Op.Z_ERROR:
+                _apply_pauli1(rho, g.q0, 0.0, 0.0, p)
+            elif k == Op.DEPOLARIZE1:
+                _apply_pauli1(rho, g.q0, p / 3.0, p / 3.0, p / 3.0)
+            else:
+                _apply_depolarize2(rho, g.q0, g.q1, p)
     return rho^
 
 
