@@ -21,7 +21,7 @@ Performance design (best-of qsim / Qiskit-Aer / cuStateVec / lightning):
 
 from std.math import sqrt, cos, sin
 from std.runtime import parallelism_level
-from std.bit import pop_count
+from std.bit import pop_count, count_trailing_zeros
 from max.algorithm import parallelize
 
 from qumo.ir.gates import M2, M4
@@ -69,6 +69,29 @@ def _flip[t: Int](v: VF) -> VF:
         return v.shuffle[2, 3, 0, 1, 6, 7, 4, 5]()
     else:
         return v.shuffle[4, 5, 6, 7, 0, 1, 2, 3]()
+
+
+@always_inline
+def _flip_mask(v: VF, mask: Int) -> VF:
+    """Lane j <- lane (j ^ mask) for 0 <= mask < W."""
+    var r = v
+    if (mask & 1) != 0:
+        r = _flip[0](r)
+    if (mask & 2) != 0:
+        r = _flip[1](r)
+    if (mask & 4) != 0:
+        r = _flip[2](r)
+    return r
+
+
+@always_inline
+def _z_low_signs(z_lo: Int) -> VF:
+    """Lane j holds (-1)^{pop_count(j & z_lo)} for 0 <= z_lo < W."""
+    var f = VF(1.0)
+    comptime for j in range(W):
+        if (pop_count(j & z_lo) & 1) == 1:
+            f[j] = -1.0
+    return f
 
 
 @always_inline
@@ -177,6 +200,63 @@ def run_chunks[F: def(Int, Int) -> None](f: F, total: Int, span: Int = 1):
         f(lo, hi)
 
     parallelize(task, nchunks)
+
+
+comptime REDUCE_CHUNKS = 64  # fixed chunk count so parallel reductions are independent of core count
+
+
+@always_inline
+def reduce_chunks[F: def(Int, Int) -> Float64](f: F, total: Int, span: Int = 1) -> Float64:
+    """Reduce f(lo, hi) over [0, total) in fixed-count chunks (core-count independent)."""
+    if total * span < PAR_MIN_ITEMS:
+        return f(0, total)
+    var nchunks = min(total, REDUCE_CHUNKS)
+    var chunk = (total + nchunks - 1) // nchunks
+    nchunks = (total + chunk - 1) // chunk
+    var partial = List[Float64](length=nchunks, fill=0.0)
+    var pp = partial.unsafe_ptr().as_unsafe_any_origin()
+
+    def task(c: Int) {imm f, imm chunk, imm total, imm pp}:
+        var lo = c * chunk
+        var hi = min(lo + chunk, total)
+        pp[unsafe_offset=c] = f(lo, hi)
+
+    parallelize(task, nchunks)
+    var s = 0.0
+    for c in range(nchunks):
+        s += partial[c]
+    return s
+
+
+@always_inline
+def reduce_chunks2[F: def(Int, Int) -> Tuple[Float64, Float64]](
+    f: F, total: Int, span: Int = 1
+) -> Tuple[Float64, Float64]:
+    """Reduce a 2-float f(lo, hi) over [0, total) in fixed-count chunks (core-count independent)."""
+    if total * span < PAR_MIN_ITEMS:
+        return f(0, total)
+    var nchunks = min(total, REDUCE_CHUNKS)
+    var chunk = (total + nchunks - 1) // nchunks
+    nchunks = (total + chunk - 1) // chunk
+    var partial_r = List[Float64](length=nchunks, fill=0.0)
+    var partial_i = List[Float64](length=nchunks, fill=0.0)
+    var prp = partial_r.unsafe_ptr().as_unsafe_any_origin()
+    var pip = partial_i.unsafe_ptr().as_unsafe_any_origin()
+
+    def task(c: Int) {imm f, imm chunk, imm total, imm prp, imm pip}:
+        var lo = c * chunk
+        var hi = min(lo + chunk, total)
+        var res = f(lo, hi)
+        prp[unsafe_offset=c] = res[0]
+        pip[unsafe_offset=c] = res[1]
+
+    parallelize(task, nchunks)
+    var sr = 0.0
+    var si = 0.0
+    for c in range(nchunks):
+        sr += partial_r[c]
+        si += partial_i[c]
+    return (sr, si)
 
 
 comptime LOG_LINE = 4  # log2(Float64 values per 128-byte cache line)
@@ -392,17 +472,52 @@ struct StateVector(Copyable, Writable):
         run_chunks(body, self.size() >> 3, 8)
 
     def apply_ccz(mut self, a: Int, b: Int, c: Int):
+        var b0 = a
+        var b1 = b
+        var b2 = c
+        if b0 > b1:
+            var t = b0; b0 = b1; b1 = t
+        if b1 > b2:
+            var t = b1; b1 = b2; b2 = t
+        if b0 > b1:
+            var t = b0; b0 = b1; b1 = t
+        # the pair indices below are built from the qubits, so an out-of-range one would write past the state
+        debug_assert[assert_mode="safe"](b0 >= 0 and b2 < self.num_qubits, "StateVector.apply_ccz: qubit out of range")
+        if b0 == b1:
+            if b1 == b2:
+                self.apply_diag_1q(1.0, 0.0, -1.0, 0.0, b0)
+            else:
+                self.apply_cphase(-1.0, 0.0, b0, b2)
+            return
+        if b1 == b2:
+            self.apply_cphase(-1.0, 0.0, b0, b1)
+            return
         var rp = self._rp()
         var ip = self._ip()
-        var mask = (1 << a) | (1 << b) | (1 << c)
+        var mask = (1 << b0) | (1 << b1) | (1 << b2)
+        if b0 >= LOGW:
+            var s0 = b0 - LOGW
+            var s1 = b1 - LOGW
+            var s2 = b2 - LOGW
 
-        def body(lo: Int, hi: Int) {imm rp, imm ip, imm mask}:
-            for i in range(lo, hi):
-                if (i & mask) == mask:
+            def body_v(lo: Int, hi: Int) {imm rp, imm ip, imm s0, imm s1, imm s2, imm mask}:
+                for g in range(lo, hi):
+                    var i = (insert_zero(insert_zero(insert_zero(g, s0), s1), s2) << LOGW) | mask
+                    rp.unsafe_store(i, -rp.unsafe_load[width=W](i))
+                    ip.unsafe_store(i, -ip.unsafe_load[width=W](i))
+
+            run_chunks(body_v, self.size() >> (3 + LOGW), 8 * W)
+        else:
+
+            def body(lo: Int, hi: Int) {imm rp, imm ip, imm b0, imm b1, imm b2, imm mask}:
+                for p in range(lo, hi):
+                    var i = insert_zero(insert_zero(insert_zero(p, b0), b1), b2) | mask
                     rp[unsafe_offset=i] = -rp[unsafe_offset=i]
                     ip[unsafe_offset=i] = -ip[unsafe_offset=i]
 
-        run_chunks(body, self.size())
+            run_chunks(body, self.size() >> 3, 8)
+        _ = len(self.re)
+        _ = len(self.im)
 
     def apply_cswap(mut self, c: Int, a: Int, b: Int):
         var rp = self._rp()
@@ -607,14 +722,49 @@ struct StateVector(Copyable, Writable):
     def probabilities(self) -> List[Float64]:
         var n = self.size()
         var out = List[Float64](length=n, fill=0.0)
-        for i in range(n):
-            out[i] = self.re[i] * self.re[i] + self.im[i] * self.im[i]
+        if n < W:
+            for i in range(n):
+                out[i] = self.re[i] * self.re[i] + self.im[i] * self.im[i]
+            return out^
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
+        var op = out.unsafe_ptr().as_unsafe_any_origin()
+
+        def body(lo: Int, hi: Int) {imm rp, imm ip, imm op}:
+            for g in range(lo, hi):
+                var i = g << LOGW
+                var vr = rp.unsafe_load[width=W](i)
+                var vi = ip.unsafe_load[width=W](i)
+                op.unsafe_store(i, vr * vr + vi * vi)
+
+        run_chunks(body, n >> LOGW, W)
+        _ = len(self.re)
+        _ = len(self.im)
+        _ = len(out)
         return out^
 
     def norm_sq(self) -> Float64:
-        var s = 0.0
-        for i in range(self.size()):
-            s += self.re[i] * self.re[i] + self.im[i] * self.im[i]
+        var n = self.size()
+        if n < W:
+            var s = 0.0
+            for i in range(n):
+                s += self.re[i] * self.re[i] + self.im[i] * self.im[i]
+            return s
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
+
+        def body(lo: Int, hi: Int) {imm rp, imm ip} -> Float64:
+            var acc = VF(0.0)
+            for g in range(lo, hi):
+                var i = g << LOGW
+                var vr = rp.unsafe_load[width=W](i)
+                var vi = ip.unsafe_load[width=W](i)
+                acc += vr * vr + vi * vi
+            return acc.reduce_add()
+
+        var s = reduce_chunks(body, n >> LOGW, W)
+        _ = len(self.re)
+        _ = len(self.im)
         return s
 
     def prob_one(self, q: Int) -> Float64:
@@ -679,9 +829,57 @@ struct StateVector(Copyable, Writable):
         """<psi|H|psi> for a Pauli sum, computed in place (no state copies)."""
         if h.num_qubits() > self.num_qubits:
             raise Error("QM-E405: observable acts on qubit " + String(h.num_qubits() - 1) + " but the state has " + String(self.num_qubits) + " qubits. Hint: check Pauli indices (0-based, qubit 0 = least significant).")
+        var n = self.size()
         var total = 0.0
+        var diag_c = List[Float64]()
+        var diag_z = List[Int]()
         for t in h.terms:
-            total += t.coeff * self.expectation_term(t.x, t.z)
+            if t.x == 0:
+                diag_c.append(t.coeff)
+                diag_z.append(Int(t.z))
+            else:
+                total += t.coeff * self.expectation_term(t.x, t.z)
+        var nd = len(diag_z)
+        if nd == 0:
+            return total
+        if nd == 1 or n < W:
+            for k in range(nd):
+                total += diag_c[k] * self.expectation_term(UInt64(0), UInt64(diag_z[k]))
+            return total
+        # Fuse >= 2 diagonal terms into one pass over the state vector so each
+        # amplitude probability |psi_i|^2 is loaded from memory once.
+        var low_s = List[VF](capacity=nd)
+        var z_his = List[Int](capacity=nd)
+        for k in range(nd):
+            low_s.append(_z_low_signs(diag_z[k] & (W - 1)) * VF(diag_c[k]))
+            z_his.append(diag_z[k] & ~(W - 1))
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
+        var pls = low_s.unsafe_ptr()
+        var pzh = z_his.unsafe_ptr()
+
+        def body_diag_batch(lo: Int, hi: Int) {imm rp, imm ip, imm pls, imm pzh, imm nd} -> Float64:
+            var acc = VF(0.0)
+            for g in range(lo, hi):
+                var i = g << LOGW
+                var vr = rp.unsafe_load[width=W](i)
+                var vi = ip.unsafe_load[width=W](i)
+                var prob = vr * vr + vi * vi
+                var wv = VF(0.0)
+                for k in range(nd):
+                    var ls = pls[unsafe_offset=k]
+                    if (pop_count(i & pzh[unsafe_offset=k]) & 1) == 1:
+                        wv -= ls
+                    else:
+                        wv += ls
+                acc += prob * wv
+            return acc.reduce_add()
+
+        total += reduce_chunks(body_diag_batch, n >> LOGW, W)
+        _ = len(self.re)
+        _ = len(self.im)
+        _ = len(low_s)
+        _ = len(z_his)
         return total
 
     def expectation_term(self, x: UInt64, z: UInt64) -> Float64:
@@ -691,21 +889,11 @@ struct StateVector(Copyable, Writable):
         var xi_ = Int(x)
         var zi = Int(z)
         var ny = Int(pop_count(x & z)) & 3
-        var nchunks = 1 if n < PAR_MIN_ITEMS else parallelism_level() * 2
-        var chunk = (n + nchunks - 1) // nchunks
-        var partial_r = List[Float64](length=nchunks, fill=0.0)
-        var partial_i = List[Float64](length=nchunks, fill=0.0)
-        var prp = partial_r.unsafe_ptr().as_unsafe_any_origin()
-        var pip = partial_i.unsafe_ptr().as_unsafe_any_origin()
-
-        def task(c: Int) {imm rp, imm ip, imm xi_, imm zi, imm chunk, imm n, imm prp, imm pip}:
-            var lo = c * chunk
-            var hi = min(lo + chunk, n)
+        if n < W:
             var sr = 0.0
             var si = 0.0
-            for i in range(lo, hi):
+            for i in range(n):
                 var j = i ^ xi_
-                # conj(psi[j]) * psi[i] * (-1)^{pc(i & z)}
                 var pr = rp[unsafe_offset=j] * rp[unsafe_offset=i] + ip[unsafe_offset=j] * ip[unsafe_offset=i]
                 var pim = rp[unsafe_offset=j] * ip[unsafe_offset=i] - ip[unsafe_offset=j] * rp[unsafe_offset=i]
                 if (pop_count(i & zi) & 1) == 1:
@@ -714,32 +902,129 @@ struct StateVector(Copyable, Writable):
                 else:
                     sr += pr
                     si += pim
-            prp[unsafe_offset=c] = sr
-            pip[unsafe_offset=c] = si
+            if ny == 0: return sr
+            if ny == 1: return -si
+            if ny == 2: return -sr
+            return si
 
-        if nchunks == 1:
-            task(0)
-        else:
-            parallelize(task, nchunks)
-        var sr = 0.0
-        var si = 0.0
-        for c in range(nchunks):
-            sr += partial_r[c]
-            si += partial_i[c]
-        # multiply by i^ny, keep real part
-        if ny == 0: return sr
-        if ny == 1: return -si
-        if ny == 2: return -sr
-        return si
+        var low_s = _z_low_signs(zi & (W - 1))
+        var z_hi = zi & ~(W - 1)
+        var odd_ny = (ny & 1) == 1
+
+        # Case 1: diagonal Pauli (I / Z / ZZ / ...) — ny is always 0, no partner load, 8-wide SIMD.
+        if xi_ == 0:
+
+            def body_diag(lo: Int, hi: Int) {imm rp, imm ip, imm low_s, imm z_hi} -> Float64:
+                var acc = VF(0.0)
+                for g in range(lo, hi):
+                    var i = g << LOGW
+                    var vr = rp.unsafe_load[width=W](i)
+                    var vi = ip.unsafe_load[width=W](i)
+                    var prob = (vr * vr + vi * vi) * low_s
+                    if (pop_count(i & z_hi) & 1) == 1:
+                        acc -= prob
+                    else:
+                        acc += prob
+                return acc.reduce_add()
+
+            var total = reduce_chunks(body_diag, n >> LOGW, W)
+            _ = len(self.re)
+            _ = len(self.im)
+            return total
+
+        var x_lo = xi_ & (W - 1)
+        var x_hi = xi_ & ~(W - 1)
+
+        # Case 2: non-diagonal with at least one X/Y on a qubit >= LOGW.
+        # Exploit Hermitian pairing: visit only i with bit b clear (half the state),
+        # compute only the real (ny even) or imag (ny odd) inner product, and scale by +-2.
+        if x_hi != 0:
+            var b = Int(count_trailing_zeros(UInt64(x_hi)))
+            var sb = b - LOGW
+
+            def body_hi(lo: Int, hi: Int) {imm rp, imm ip, imm low_s, imm z_hi, imm x_lo, imm x_hi,
+                                           imm sb, imm odd_ny} -> Float64:
+                var acc = VF(0.0)
+                for g in range(lo, hi):
+                    var i = insert_zero(g, sb) << LOGW
+                    var j = i ^ x_hi
+                    var vri = rp.unsafe_load[width=W](i)
+                    var vii = ip.unsafe_load[width=W](i)
+                    var vrj = rp.unsafe_load[width=W](j)
+                    var vij = ip.unsafe_load[width=W](j)
+                    if x_lo != 0:
+                        vrj = _flip_mask(vrj, x_lo)
+                        vij = _flip_mask(vij, x_lo)
+                    var prod = (vrj * vii - vij * vri) if odd_ny else (vrj * vri + vij * vii)
+                    var term = prod * low_s
+                    if (pop_count(i & z_hi) & 1) == 1:
+                        acc -= term
+                    else:
+                        acc += term
+                return acc.reduce_add()
+
+            var total = reduce_chunks(body_hi, n >> (LOGW + 1), 2 * W)
+            _ = len(self.re)
+            _ = len(self.im)
+            return (-2.0 if (ny == 1 or ny == 2) else 2.0) * total
+
+        # Case 3: non-diagonal with X/Y only on qubits < LOGW (partners live in the same W-vector).
+        def body_lo(lo: Int, hi: Int) {imm rp, imm ip, imm low_s, imm z_hi, imm x_lo, imm odd_ny} -> Float64:
+            var acc = VF(0.0)
+            for g in range(lo, hi):
+                var i = g << LOGW
+                var vri = rp.unsafe_load[width=W](i)
+                var vii = ip.unsafe_load[width=W](i)
+                var vrj = _flip_mask(vri, x_lo)
+                var vij = _flip_mask(vii, x_lo)
+                var prod = (vrj * vii - vij * vri) if odd_ny else (vrj * vri + vij * vii)
+                var term = prod * low_s
+                if (pop_count(i & z_hi) & 1) == 1:
+                    acc -= term
+                else:
+                    acc += term
+            return acc.reduce_add()
+
+        var total = reduce_chunks(body_lo, n >> LOGW, W)
+        _ = len(self.re)
+        _ = len(self.im)
+        return (-1.0 if (ny == 1 or ny == 2) else 1.0) * total
 
     def inner(self, o: StateVector) -> Tuple[Float64, Float64]:
         """<self|o>."""
-        var sr = 0.0
-        var si = 0.0
-        for i in range(self.size()):
-            sr += self.re[i] * o.re[i] + self.im[i] * o.im[i]
-            si += self.re[i] * o.im[i] - self.im[i] * o.re[i]
-        return (sr, si)
+        var n = self.size()
+        debug_assert[assert_mode="safe"](o.size() == n, "StateVector.inner: state size mismatch")
+        if n < W:
+            var sr = 0.0
+            var si = 0.0
+            for i in range(n):
+                sr += self.re[i] * o.re[i] + self.im[i] * o.im[i]
+                si += self.re[i] * o.im[i] - self.im[i] * o.re[i]
+            return (sr, si)
+        var arp = self.re.unsafe_ptr()
+        var aip = self.im.unsafe_ptr()
+        var brp = o.re.unsafe_ptr()
+        var bip = o.im.unsafe_ptr()
+
+        def body(lo: Int, hi: Int) {imm arp, imm aip, imm brp, imm bip} -> Tuple[Float64, Float64]:
+            var ar_acc = VF(0.0)
+            var ai_acc = VF(0.0)
+            for g in range(lo, hi):
+                var i = g << LOGW
+                var ar = arp.unsafe_load[width=W](i)
+                var ai = aip.unsafe_load[width=W](i)
+                var br = brp.unsafe_load[width=W](i)
+                var bi = bip.unsafe_load[width=W](i)
+                ar_acc += ar * br + ai * bi
+                ai_acc += ar * bi - ai * br
+            return (ar_acc.reduce_add(), ai_acc.reduce_add())
+
+        var res = reduce_chunks2(body, n >> LOGW, W)
+        _ = len(self.re)
+        _ = len(self.im)
+        _ = len(o.re)
+        _ = len(o.im)
+        return res
 
     def fidelity(self, o: StateVector) -> Float64:
         var ip_ = self.inner(o)
