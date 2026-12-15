@@ -107,6 +107,33 @@ def test_exact_random() raises:
     print("  exact random circuits: max ||psi - phi|| =", worst)
 
 
+def test_rank_deficient_bonds() raises:
+    """Circuits whose bonds carry rounding noise near 1e-160 when the centre moves.
+
+    An earlier version of `thin_qr` lost unitarity on such a pivot: the first circuit came out
+    5e-5 away from the state vector with nothing truncated and error_bound = 0, and the second
+    lost the identity ||phi||^2 = 1 - discarded_weight by 1e-2."""
+    var cases: List[Tuple[Int, Int, Int]] = [(9, 22, MPS_MAX_BOND), (10, 7, 11)]
+    for cs in cases:
+        var n = cs[0]
+        var rng = Rng(UInt64(100 * n + cs[1]))
+        var c = Circuit(n)
+        for _ in range(25 * n):
+            var a = rng.below(n)
+            var b = rng.below(n)
+            if a == b or rng.uniform() < 0.4:
+                c.u(rng.uniform() * 3, rng.uniform() * 6, rng.uniform() * 6, a)
+            elif rng.uniform() < 0.5:
+                c.cx(a, b)
+            else:
+                c.rzz(rng.uniform() * 3, a, b)
+        var st = mps_evolve(c, max_bond=cs[2], cutoff=0.0)
+        var d = state_distance(evolve(c), st)
+        assert_true(d <= st.error_bound + 1e-10, "n=" + String(n) + ": distance " + String(d) + " > bound " + String(st.error_bound))
+        var e = abs(st.norm_sq() - (1.0 - st.discarded_weight))
+        assert_true(e <= 1e-10, "n=" + String(n) + ": norm vs discarded weight, " + String(e))
+
+
 def test_bit_order_and_sampling() raises:
     """Keys and amplitudes follow QUMO's order: qubit k = bit k, leftmost key char = top qubit."""
     var c = Circuit(3)
@@ -357,6 +384,7 @@ def test_errors() raises:
 
 def main() raises:
     test_exact_random()
+    test_rank_deficient_bonds()
     test_bit_order_and_sampling()
     test_truncation_bound()
     test_wide_ghz()

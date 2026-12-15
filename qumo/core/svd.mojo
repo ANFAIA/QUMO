@@ -14,8 +14,9 @@ accumulated in V) until every pair is orthogonal to working precision; the singu
 are then the column norms of G and the left singular vectors its normalized columns.
 
 * A^H A is never formed. Each rotation needs only the three numbers ||g_i||^2, ||g_j||^2 and
-  g_i^H g_j of the pair it acts on (the 2 x 2 pivot of the paper), recomputed from the current
-  columns every time.
+  g_i^H g_j of the pair it acts on (the 2 x 2 pivot of the paper). The inner product is
+  recomputed from the current columns every time; the squared norms are kept per column and
+  recomputed from the new entries whenever a rotation changes the column.
 * Complex entries: write g_i^H g_j = |c| e^{i phi}. Multiplying column j by e^{-i phi} makes the
   pivot real, and the paper's real rotation (zeta = (b - a) / (2|c|),
   t = sign(zeta) / (|zeta| + sqrt(1 + zeta^2)), cs = 1 / sqrt(1 + t^2), sn = cs t) then
@@ -46,6 +47,9 @@ Bounds (QM-E430): min(m, n) <= SVD_MAX_MIN_DIM (1024) and m * n <= SVD_MAX_ENTRI
 of complex entries); entries must be finite. A sweep costs O(m n^2) flops for n <= m, and so
 does the completion of the left vectors of zero singular values (O(p k) per vector), so with
 at most SVD_MAX_SWEEPS sweeps the cap also bounds the running time.
+
+`thin_qr(a)` is the thin Householder QR A = Q R that the MPS simulator uses to move its
+orthogonality centre, where no singular values are needed.
 """
 
 from std.math import sqrt
@@ -556,15 +560,20 @@ def thin_qr(a: CMatrix) raises -> Tuple[CMatrix, CMatrix]:
         var norm_x = norm_s * xmax
         var x0r = rrp[unsafe_offset=o] / xmax
         var x0i = rip[unsafe_offset=o] / xmax
-        var r0 = sqrt(x0r * x0r + x0i * x0i)
-        var er: Float64
-        var ei: Float64
-        if r0 > 0.0:
-            er = x0r / r0
-            ei = x0i / r0
-        else:
-            er = 1.0
-            ei = 0.0
+        # Phase and modulus of the pivot, scaled by its larger part: the square of a pivot below
+        # about 1e-154 is subnormal or zero, and a phase computed from it has no unit modulus, so
+        # H would not be unitary (met by the MPS simulator on rank-deficient bonds).
+        var x0m = max(abs(x0r), abs(x0i))
+        var r0 = 0.0
+        var er = 1.0
+        var ei = 0.0
+        if x0m > 0.0:
+            var pr = x0r / x0m
+            var pim = x0i / x0m
+            var h = sqrt(pr * pr + pim * pim)  # in [1, sqrt(2)]
+            er = pr / h
+            ei = pim / h
+            r0 = x0m * h
         var alr = -er * norm_x
         var ali = -ei * norm_x
         var vo = j * m + j

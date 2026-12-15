@@ -377,18 +377,29 @@ def main() raises:
             as_.im[i] *= sc
         var qrs = thin_qr(as_)
         assert_true(orthonormality_error(qrs[0]) <= 1e-13, "thin_qr scaled Q orthonormal " + String(sc))
-        # Scale-free reconstruction check for subnormals/huge matrices.
-        var ok = True
+        # Q R = A relative to the scale (R / sc, so nothing under- or overflows); entries near
+        # 1e-310 are subnormal and carry about 13 digits.
+        var werr = 0.0
         for row in range(7):
             for col in range(4):
                 var sr = 0.0
                 var si = 0.0
                 for t in range(4):
-                    sr += qrs[0].get_re(row, t) * qrs[1].get_re(t, col) - qrs[0].get_im(row, t) * qrs[1].get_im(t, col)
-                    si += qrs[0].get_re(row, t) * qrs[1].get_im(t, col) + qrs[0].get_im(row, t) * qrs[1].get_re(t, col)
-                if not (sr == sr and si == si):
-                    ok = False
-        assert_true(ok, "thin_qr scaled finite " + String(sc))
+                    var rr = qrs[1].get_re(t, col) / sc
+                    var ri = qrs[1].get_im(t, col) / sc
+                    sr += qrs[0].get_re(row, t) * rr - qrs[0].get_im(row, t) * ri
+                    si += qrs[0].get_re(row, t) * ri + qrs[0].get_im(row, t) * rr
+                werr = max(werr, max(abs(sr - as_.get_re(row, col) / sc), abs(si - as_.get_im(row, col) / sc)))
+        assert_true(werr <= 1e-11, "thin_qr scaled Q R != A, scale " + String(sc) + ": " + String(werr))
+    # A pivot far below the rest of its column: its square is subnormal or zero.
+    for e in [1e-150, 1e-156, 1e-158, 1e-160, 1e-161, 1e-162, 1e-163, 1e-200, 1e-310, 1e-320]:
+        var tp = CMatrix(4, 2)
+        tp.set(0, 0, 1.3 * e, 0.7 * e)
+        for i in range(1, 4):
+            tp.set(i, 0, 0.5, 0.3)
+        for i in range(4):
+            tp.set(i, 1, 0.1 * Float64(i + 1), -0.2)
+        check_qr(tp, 1e-14, "thin_qr tiny pivot " + String(e))
     try:
         _ = thin_qr(bad)
         raise Error("thin_qr NaN accepted")
