@@ -194,12 +194,11 @@ def sample_and_decode[D: Decoder](prog: FrameProgram, dec: D, shots: Int, seed: 
                         break
                     var o0 = offsets[s]
                     var o1 = offsets[s + 1]
-                    var pred: UInt64 = 0
-                    if o0 < o1:
-                        fired.clear()
-                        for t in range(o0, o1):
-                            fired.append(flat[t])
-                        pred = local.decode(fired)
+                    # empty syndromes go to the decoder too: a user's `Decoder` may predict a flip
+                    fired.clear()
+                    for t in range(o0, o1):
+                        fired.append(flat[t])
+                    var pred = local.decode(fired)
                     var actual: UInt64 = 0
                     var w = s >> 6
                     var bit = UInt64(s & 63)
