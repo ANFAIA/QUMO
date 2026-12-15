@@ -481,6 +481,8 @@ struct StateVector(Copyable, Writable):
             var t = b1; b1 = b2; b2 = t
         if b0 > b1:
             var t = b0; b0 = b1; b1 = t
+        # the pair indices below are built from the qubits, so an out-of-range one would write past the state
+        debug_assert[assert_mode="safe"](b0 >= 0 and b2 < self.num_qubits, "StateVector.apply_ccz: qubit out of range")
         if b0 == b1:
             if b1 == b2:
                 self.apply_diag_1q(1.0, 0.0, -1.0, 0.0, b0)

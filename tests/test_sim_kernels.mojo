@@ -315,6 +315,12 @@ def main() raises:
                     ccz_b.re[i] = -ccz_b.re[i]
                     ccz_b.im[i] = -ccz_b.im[i]
             check(ccz_a, ccz_b, "ccz low-bit n=" + String(n))
+            # every operand order (descending needs all three swaps of the sort)
+            var orders: List[List[Int]] = [[4, 2, 0], [2, 4, 0], [2, 0, 4], [0, 4, 2], [0, 2, 4]]
+            for o in orders:
+                var ccz_o = s1.copy()
+                ccz_o.apply_ccz(o[0], o[1], o[2])
+                check(ccz_o, ccz_b, "ccz operand order n=" + String(n))
         if n >= 6:
             var ccz_a = s1.copy()
             var ccz_b = s1.copy()
