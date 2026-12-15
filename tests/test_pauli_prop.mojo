@@ -335,9 +335,46 @@ def test_symbolic_parameters() raises:
     assert_true(abs(r.expectation - expectation(c, o, vals)) < 1e-14)
 
 
+def test_involution_merge_and_fast_paths() raises:
+    """Involution pair-merging (exact cancellation + partial merge), pi/2 & pi fast paths,
+    and weight truncation after Clifford / quarter-turn gates."""
+    # 1. Exact cancellation of matched anticommuting pairs across RX, RY, RZ, RZZ, RXX, RYY.
+    var c = Circuit(4)
+    c.ry(0.37, 0); c.rx(0.51, 1); c.rz(0.63, 2); c.h(3)
+    c.cx(0, 1); c.cz(1, 2); c.swap(2, 3)
+    c.rzz(0.41, 0, 1); c.rzz(-0.41, 0, 1)
+    c.rxx(0.29, 1, 2); c.rxx(-0.29, 1, 2)
+    c.ryy(0.33, 2, 3); c.ryy(-0.33, 2, 3)
+    c.rx(0.7, 0); c.rx(-0.7, 0)
+    c.ry(0.8, 1); c.ry(-0.8, 1)
+    c.rz(0.9, 2); c.rz(-0.9, 2)
+    # 2. Special angles (0, pi, +-pi/2) on 1q and 2q rotations + all specialized Cliffords.
+    c.rx(0.0, 0); c.ry(pi, 1); c.rz(-pi / 2, 2); c.rzz(pi / 2, 0, 3)
+    c.x(0); c.y(1); c.z(2); c.s(3); c.sdg(0); c.h(1); c.cx(1, 3); c.cz(0, 2); c.swap(0, 1)
+    var o = PauliSum()
+    o.add_label(0.6, "ZXYZ")
+    o.add_label(-0.4, "XYZI")
+    o.add_label(0.3, "IIZZ")
+    var r = propagate_pauli(c, o)
+    assert_true(abs(r.expectation - expectation(c, o)) < 1e-13, "involution + fast paths exact")
+    assert_true(r.is_exact())
+
+    # 3. max_weight truncation must still fire after Clifford and co == 0 (pi/2) rotations.
+    var cw = Circuit(3)
+    cw.cx(0, 1)
+    cw.rzz(pi / 2, 1, 2)
+    var ow = PauliSum()
+    ow.add_label(1.0, "IIX")  # weight 1; RZZ(pi/2) on (1,2) -> weight 2; CX(0,1) -> weight 3
+    var rw = propagate_pauli(cw, ow, PropagationOptions(max_weight=1))
+    assert_equal(len(rw.observable), 0)
+    assert_equal(rw.discarded_terms, 1)
+    assert_true(abs(rw.discarded_abs_sum - 1.0) < 1e-15)
+
+
 def main() raises:
     test_rotation_branching_formula()
     test_quarter_turns_do_not_branch()
+    test_involution_merge_and_fast_paths()
     test_every_gate_on_all_paulis()
     test_random_circuits_exact()
     test_returned_operator_is_heisenberg()

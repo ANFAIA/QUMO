@@ -236,18 +236,21 @@ struct _Terms(Movable, Sized):
     var xs: List[UInt64]
     var zs: List[UInt64]
     var cs: List[Float64]
-    var slots: List[Int]  # open-addressing index, -1 = empty
+    var slots: List[Int32]  # reusable open-addressing index, -1 = empty
+    var anti: List[Int32]  # reusable scratch for anticommuting indices
 
     def __init__(out self):
         self.xs = List[UInt64]()
         self.zs = List[UInt64]()
         self.cs = List[Float64]()
-        self.slots = List[Int]()
+        self.slots = List[Int32]()
+        self.anti = List[Int32]()
 
     def __len__(self) -> Int:
         return len(self.cs)
 
 
+@always_inline
 def _hash(x: UInt64, z: UInt64) -> UInt64:
     var h = x * UInt64(0x9E3779B97F4A7C15) ^ (z + UInt64(0x632BE59BD9B4E019))
     h ^= h >> 31
@@ -256,27 +259,42 @@ def _hash(x: UInt64, z: UInt64) -> UInt64:
     return h
 
 
-def _rebuild_index(mut t: _Terms, need: Int):
+def _prepare_slots(mut t: _Terms, need: Int) -> Int:
+    """Ensure t.slots has capacity >= cap (power of 2 >= 2*need) and clear [0, cap) to -1."""
     var cap = 16
     while cap < 2 * need:
-        cap *= 2
-    t.slots = List[Int](length=cap, fill=-1)
+        cap <<= 1
+    if len(t.slots) < cap:
+        t.slots.resize(cap, Int32(-1))
+    var sp = t.slots.unsafe_ptr()
+    for i in range(cap):
+        sp[unsafe_offset=i] = Int32(-1)
+    return cap
+
+
+def _rebuild_index(mut t: _Terms, need: Int) -> Int:
+    var cap = _prepare_slots(t, need)
     var mask = UInt64(cap - 1)
+    var sp = t.slots.unsafe_ptr()
+    var xp = t.xs.unsafe_ptr()
+    var zp = t.zs.unsafe_ptr()
     for i in range(len(t.cs)):
-        var h = _hash(t.xs[i], t.zs[i]) & mask
-        while t.slots[Int(h)] >= 0:
+        var h = _hash(xp[unsafe_offset=i], zp[unsafe_offset=i]) & mask
+        while sp[unsafe_offset=Int(h)] >= 0:
             h = (h + 1) & mask
-        t.slots[Int(h)] = i
+        sp[unsafe_offset=Int(h)] = Int32(i)
+    return cap
 
 
-def _add_merge(mut t: _Terms, x: UInt64, z: UInt64, c: Float64):
-    """Add c to string (x, z), appending it if absent (index has room)."""
-    var mask = UInt64(len(t.slots) - 1)
+def _add_merge(mut t: _Terms, cap: Int, x: UInt64, z: UInt64, c: Float64):
+    """Add c to string (x, z), appending it if absent (index of size `cap` has room)."""
+    var mask = UInt64(cap - 1)
+    var sp = t.slots.unsafe_ptr()
     var h = _hash(x, z) & mask
     while True:
-        var j = t.slots[Int(h)]
+        var j = Int(sp[unsafe_offset=Int(h)])
         if j < 0:
-            t.slots[Int(h)] = len(t.cs)
+            sp[unsafe_offset=Int(h)] = Int32(len(t.cs))
             t.xs.append(x)
             t.zs.append(z)
             t.cs.append(c)
@@ -304,38 +322,175 @@ def _cos_sin(theta: Float64) -> Tuple[Float64, Float64]:
     return (cos(theta), sin(theta))
 
 
-def _apply_rotation(mut t: _Terms, gx: UInt64, gz: UInt64, theta: Float64):
-    """Heisenberg image of exp(-i theta G/2): P -> cos P + sin (-i P G) on anticommuting P."""
+@always_inline
+def _rot_sign(x: UInt64, z: UInt64, gx: UInt64, gz: UInt64, ag: Int, single_kind: Int) -> Float64:
+    """Sign s in {-1, +1} such that -i P G = s (P ^ G) for anticommuting P and G."""
+    if single_kind == 1:  # single-qubit Z rotation (gx == 0)
+        return 1.0 if (z & gz) != 0 else -1.0
+    if single_kind == 2:  # single-qubit X rotation (gz == 0)
+        return 1.0 if (x & gx) == 0 else -1.0
+    if single_kind == 3:  # single-qubit Y rotation (gx == gz)
+        return 1.0 if (x & gx) != 0 else -1.0
+    var x3 = x ^ gx
+    var z3 = z ^ gz
+    var m = _pc(x & z) + ag + 2 * _pc(z & gx) - _pc(x3 & z3)
+    return 1.0 if ((m - 1) & 3) == 0 else -1.0
+
+
+def _apply_rotation(mut t: _Terms, gx: UInt64, gz: UInt64, theta: Float64) -> Int:
+    """Heisenberg image of exp(-i theta G/2): P -> cos P + sin (-i P G) on anticommuting P.
+
+    Returns 0 if nothing changed or only signs flipped (no compaction needed),
+    1 if pure Clifford rotation (co == 0, only max_weight compaction needed),
+    2 if general rotation (full compaction needed).
+    """
     var cssn = _cos_sin(theta)
     var co = cssn[0]
     var si = cssn[1]
     var n = len(t.cs)
-    var nx = List[UInt64]()
-    var nz = List[UInt64]()
-    var nc = List[Float64]()
+    if n == 0 or (si == 0.0 and co == 1.0):
+        return 0
+    # Classify single-qubit generator to skip pop_count in the inner loop.
+    var single_kind = 0
+    if gx == 0 and gz != 0 and (gz & (gz - 1)) == 0:
+        single_kind = 1
+    elif gz == 0 and gx != 0 and (gx & (gx - 1)) == 0:
+        single_kind = 2
+    elif gx == gz and gx != 0 and (gx & (gx - 1)) == 0:
+        single_kind = 3
     var ag = _pc(gx & gz)
-    for i in range(n):
-        var x = t.xs[i]
-        var z = t.zs[i]
-        if ((_pc(x & gz) + _pc(z & gx)) & 1) == 0:
-            continue
-        var c = t.cs[i]
-        t.cs[i] = c * co
-        if si == 0.0:
-            continue
+
+    # Fast path 1: si == 0, co == -1 -> negate anticommuting coefficients in place.
+    if si == 0.0:
+        var xp = t.xs.unsafe_ptr()
+        var zp = t.zs.unsafe_ptr()
+        var cp = t.cs.unsafe_ptr()
+        if single_kind == 1:
+            for i in range(n):
+                if (xp[unsafe_offset=i] & gz) != 0:
+                    cp[unsafe_offset=i] = -cp[unsafe_offset=i]
+        elif single_kind == 2:
+            for i in range(n):
+                if (zp[unsafe_offset=i] & gx) != 0:
+                    cp[unsafe_offset=i] = -cp[unsafe_offset=i]
+        elif single_kind == 3:
+            for i in range(n):
+                if ((xp[unsafe_offset=i] ^ zp[unsafe_offset=i]) & gx) != 0:
+                    cp[unsafe_offset=i] = -cp[unsafe_offset=i]
+        else:
+            for i in range(n):
+                if ((_pc(xp[unsafe_offset=i] & gz) + _pc(zp[unsafe_offset=i] & gx)) & 1) != 0:
+                    cp[unsafe_offset=i] = -cp[unsafe_offset=i]
+        return 0
+
+    # Fast path 2: co == 0 (theta = +-pi/2) -> bijection on anticommuting strings in place.
+    if co == 0.0:
+        var xp = t.xs.unsafe_ptr()
+        var zp = t.zs.unsafe_ptr()
+        var cp = t.cs.unsafe_ptr()
+        for i in range(n):
+            var x = xp[unsafe_offset=i]
+            var z = zp[unsafe_offset=i]
+            var anti: Bool
+            if single_kind == 1:
+                anti = (x & gz) != 0
+            elif single_kind == 2:
+                anti = (z & gx) != 0
+            elif single_kind == 3:
+                anti = ((x ^ z) & gx) != 0
+            else:
+                anti = ((_pc(x & gz) + _pc(z & gx)) & 1) != 0
+            if not anti:
+                continue
+            var sgn = _rot_sign(x, z, gx, gz, ag, single_kind)
+            xp[unsafe_offset=i] = x ^ gx
+            zp[unsafe_offset=i] = z ^ gz
+            cp[unsafe_offset=i] *= si * sgn
+        return 1
+
+    # General case: collect anticommuting indices into reusable scratch `t.anti`.
+    # Because P -> P ^ G is an involution on anticommuting strings, a partner P ^ G
+    # can only collide with another anticommuting string (never a commuting one).
+    t.anti.clear()
+    if t.anti.capacity() < n:
+        t.anti.reserve(n)
+    var xp0 = t.xs.unsafe_ptr()
+    var zp0 = t.zs.unsafe_ptr()
+    if single_kind == 1:
+        for i in range(n):
+            if (xp0[unsafe_offset=i] & gz) != 0:
+                t.anti.append(Int32(i))
+    elif single_kind == 2:
+        for i in range(n):
+            if (zp0[unsafe_offset=i] & gx) != 0:
+                t.anti.append(Int32(i))
+    elif single_kind == 3:
+        for i in range(n):
+            if ((xp0[unsafe_offset=i] ^ zp0[unsafe_offset=i]) & gx) != 0:
+                t.anti.append(Int32(i))
+    else:
+        for i in range(n):
+            if ((_pc(xp0[unsafe_offset=i] & gz) + _pc(zp0[unsafe_offset=i] & gx)) & 1) != 0:
+                t.anti.append(Int32(i))
+    var k = len(t.anti)
+    if k == 0:
+        return 0
+
+    # Index ONLY the k anticommuting strings in the reusable Int32 slot table.
+    var cap = _prepare_slots(t, k)
+    var mask = UInt64(cap - 1)
+    var sp = t.slots.unsafe_ptr()
+    var ap = t.anti.unsafe_ptr()
+    for a in range(k):
+        var i = Int(ap[unsafe_offset=a])
+        var h = _hash(xp0[unsafe_offset=i], zp0[unsafe_offset=i]) & mask
+        while sp[unsafe_offset=Int(h)] >= 0:
+            h = (h + 1) & mask
+        sp[unsafe_offset=Int(h)] = Int32(i)
+
+    # Pre-size arrays to n + k so raw pointers stay valid while appending unmatched partners.
+    t.xs.resize(n + k, UInt64(0))
+    t.zs.resize(n + k, UInt64(0))
+    t.cs.resize(n + k, 0.0)
+    var xp = t.xs.unsafe_ptr()
+    var zp = t.zs.unsafe_ptr()
+    var cp = t.cs.unsafe_ptr()
+    var w = n
+    for a in range(k):
+        var i = Int(ap[unsafe_offset=a])
+        var x = xp[unsafe_offset=i]
+        var z = zp[unsafe_offset=i]
         var x3 = x ^ gx
         var z3 = z ^ gz
-        # P G = i^m P3; -i P G = i^(m-1) P3, m odd
-        var m = _pc(x & z) + ag + 2 * _pc(z & gx) - _pc(x3 & z3)
-        var sgn = 1.0 if ((m - 1) & 3) == 0 else -1.0
-        nx.append(x3)
-        nz.append(z3)
-        nc.append(c * si * sgn)
-    if len(nc) == 0:
-        return
-    _rebuild_index(t, n + len(nc))
-    for j in range(len(nc)):
-        _add_merge(t, nx[j], nz[j], nc[j])
+        var h = _hash(x3, z3) & mask
+        var found = -1
+        while True:
+            var j = Int(sp[unsafe_offset=Int(h)])
+            if j < 0:
+                break
+            if xp[unsafe_offset=j] == x3 and zp[unsafe_offset=j] == z3:
+                found = j
+                break
+            h = (h + 1) & mask
+        if found >= 0:
+            if i < found:
+                var s = si * _rot_sign(x, z, gx, gz, ag, single_kind)
+                var ci = cp[unsafe_offset=i]
+                var cj = cp[unsafe_offset=found]
+                cp[unsafe_offset=i] = co * ci - s * cj
+                cp[unsafe_offset=found] = co * cj + s * ci
+        else:
+            var ci = cp[unsafe_offset=i]
+            var s = si * _rot_sign(x, z, gx, gz, ag, single_kind)
+            cp[unsafe_offset=i] = ci * co
+            xp[unsafe_offset=w] = x3
+            zp[unsafe_offset=w] = z3
+            cp[unsafe_offset=w] = ci * s
+            w += 1
+    t.xs.resize(w, UInt64(0))
+    t.zs.resize(w, UInt64(0))
+    t.cs.resize(w, 0.0)
+    return 2
 
 
 def _pc2(v: Int) -> Int:
@@ -343,12 +498,106 @@ def _pc2(v: Int) -> Int:
 
 
 def _apply_clifford(mut t: _Terms, kind: Int, a: Int, b: Int) raises:
-    """Heisenberg image G^dag P G through a 16-entry table built from clifford_heisenberg."""
+    """Heisenberg image G^dag P G with specialized fast paths and 16-entry table fallback."""
+    var n = len(t.cs)
+    if n == 0 or kind == Op.I:
+        return
+    var xp = t.xs.unsafe_ptr()
+    var zp = t.zs.unsafe_ptr()
+    var cp = t.cs.unsafe_ptr()
+    var ba = UInt64(a)
+    var ma = UInt64(1) << ba
+    if kind == Op.H:
+        for i in range(n):
+            var x = xp[unsafe_offset=i]
+            var z = zp[unsafe_offset=i]
+            var diff = (x ^ z) & ma
+            if diff != 0:
+                xp[unsafe_offset=i] = x ^ diff
+                zp[unsafe_offset=i] = z ^ diff
+            elif (x & ma) != 0:
+                cp[unsafe_offset=i] = -cp[unsafe_offset=i]
+        return
+    if kind == Op.S:
+        for i in range(n):
+            var x = xp[unsafe_offset=i]
+            if (x & ma) != 0:
+                var z = zp[unsafe_offset=i]
+                if (z & ma) == 0:
+                    cp[unsafe_offset=i] = -cp[unsafe_offset=i]
+                zp[unsafe_offset=i] = z ^ ma
+        return
+    if kind == Op.SDG:
+        for i in range(n):
+            var x = xp[unsafe_offset=i]
+            if (x & ma) != 0:
+                var z = zp[unsafe_offset=i]
+                if (z & ma) != 0:
+                    cp[unsafe_offset=i] = -cp[unsafe_offset=i]
+                zp[unsafe_offset=i] = z ^ ma
+        return
+    if kind == Op.X:
+        for i in range(n):
+            if (zp[unsafe_offset=i] & ma) != 0:
+                cp[unsafe_offset=i] = -cp[unsafe_offset=i]
+        return
+    if kind == Op.Z:
+        for i in range(n):
+            if (xp[unsafe_offset=i] & ma) != 0:
+                cp[unsafe_offset=i] = -cp[unsafe_offset=i]
+        return
+    if kind == Op.Y:
+        for i in range(n):
+            if ((xp[unsafe_offset=i] ^ zp[unsafe_offset=i]) & ma) != 0:
+                cp[unsafe_offset=i] = -cp[unsafe_offset=i]
+        return
+    if kind == Op.CX:
+        var bb = UInt64(b)
+        var mb = UInt64(1) << bb
+        for i in range(n):
+            var x = xp[unsafe_offset=i]
+            var z = zp[unsafe_offset=i]
+            var xa = (x >> ba) & 1
+            var zb = (z >> bb) & 1
+            if (xa | zb) == 0:
+                continue
+            if xa != 0:
+                xp[unsafe_offset=i] = x ^ mb
+            if zb != 0:
+                zp[unsafe_offset=i] = z ^ ma
+            if (xa & zb) != 0 and (((x >> bb) ^ (z >> ba)) & 1) == 0:
+                cp[unsafe_offset=i] = -cp[unsafe_offset=i]
+        return
+    if kind == Op.CZ:
+        var bb = UInt64(b)
+        for i in range(n):
+            var x = xp[unsafe_offset=i]
+            var xa = (x >> ba) & 1
+            var xb = (x >> bb) & 1
+            if (xa | xb) == 0:
+                continue
+            var z = zp[unsafe_offset=i]
+            if (xa & xb) != 0 and (((z >> ba) ^ (z >> bb)) & 1) != 0:
+                cp[unsafe_offset=i] = -cp[unsafe_offset=i]
+            zp[unsafe_offset=i] = z ^ ((xa << bb) | (xb << ba))
+        return
+    if kind == Op.SWAP:
+        var bb = UInt64(b)
+        var mb = UInt64(1) << bb
+        for i in range(n):
+            var x = xp[unsafe_offset=i]
+            var z = zp[unsafe_offset=i]
+            if (((x >> ba) ^ (x >> bb)) & 1) != 0:
+                xp[unsafe_offset=i] = x ^ ma ^ mb
+            if (((z >> ba) ^ (z >> bb)) & 1) != 0:
+                zp[unsafe_offset=i] = z ^ ma ^ mb
+        return
+
     var two = b >= 0
     # images of X_a, Z_a, X_b, Z_b as (u, v, k): local bits (bit 0 = a, bit 1 = b)
-    var iu = List[Int](length=4, fill=0)
-    var iv = List[Int](length=4, fill=0)
-    var ik = List[Int](length=4, fill=0)
+    var iu = SIMD[DType.int64, 4](0)
+    var iv = SIMD[DType.int64, 4](0)
+    var ik = SIMD[DType.int64, 4](0)
     var nimg = 4 if two else 2
     for idx in range(nimg):
         var xa = 0
@@ -358,9 +607,9 @@ def _apply_clifford(mut t: _Terms, kind: Int, a: Int, b: Int) raises:
         var k = 0
         if not clifford_heisenberg(kind, idx, xa, za, xb, zb, k):
             raise Error("QM-E435: Pauli propagation has no Clifford table entry for '" + op_name(kind) + "'. Hint: report it; the decomposition named a gate the table does not hold.")
-        iu[idx] = xa | (xb << 1)
-        iv[idx] = za | (zb << 1)
-        ik[idx] = k
+        iu[idx] = Int64(xa | (xb << 1))
+        iv[idx] = Int64(za | (zb << 1))
+        ik[idx] = Int64(k)
     var out_u = List[Int](length=16, fill=0)
     var out_v = List[Int](length=16, fill=0)
     var out_s = List[Float64](length=16, fill=1.0)
@@ -375,34 +624,36 @@ def _apply_clifford(mut t: _Terms, kind: Int, a: Int, b: Int) raises:
         for idx in range(nimg):
             if ((p >> idx) & 1) == 0:
                 continue
-            kk += ik[idx] + 2 * _pc2(v & iu[idx])
-            u ^= iu[idx]
-            v ^= iv[idx]
+            kk += Int(ik[idx]) + 2 * _pc2(v & Int(iu[idx]))
+            u ^= Int(iu[idx])
+            v ^= Int(iv[idx])
         var e = kk - _pc2(u & v)
         out_u[p] = u
         out_v[p] = v
         out_s[p] = -1.0 if (e & 2) != 0 else 1.0
-    var ba = UInt64(a)
+    var oup = out_u.unsafe_ptr()
+    var ovp = out_v.unsafe_ptr()
+    var osp = out_s.unsafe_ptr()
     var bb = UInt64(b) if two else UInt64(0)
-    var clear = ~(_bit(a) | (_bit(b) if two else UInt64(0)))
-    for i in range(len(t.cs)):
-        var x = t.xs[i]
-        var z = t.zs[i]
+    var clear = ~(ma | (_bit(b) if two else UInt64(0)))
+    for i in range(n):
+        var x = xp[unsafe_offset=i]
+        var z = zp[unsafe_offset=i]
         var p = Int((x >> ba) & 1) | (Int((z >> ba) & 1) << 1)
         if two:
             p |= (Int((x >> bb) & 1) << 2) | (Int((z >> bb) & 1) << 3)
         if p == 0:
             continue
-        var u = out_u[p]
-        var v = out_v[p]
+        var u = oup[unsafe_offset=p]
+        var v = ovp[unsafe_offset=p]
         var nxv = (x & clear) | (UInt64(u & 1) << ba)
         var nzv = (z & clear) | (UInt64(v & 1) << ba)
         if two:
             nxv |= UInt64((u >> 1) & 1) << bb
             nzv |= UInt64((v >> 1) & 1) << bb
-        t.xs[i] = nxv
-        t.zs[i] = nzv
-        t.cs[i] *= out_s[p]
+        xp[unsafe_offset=i] = nxv
+        zp[unsafe_offset=i] = nzv
+        cp[unsafe_offset=i] *= osp[unsafe_offset=p]
 
 
 def _check_prob(p: Float64, g: Instruction, index: Int) raises:
@@ -432,45 +683,74 @@ def _apply_noise(mut t: _Terms, g: Instruction, params: List[Float64], index: In
         _check_prob(py, g, index)
         _check_prob(pz, g, index)
         _check_prob(px + py + pz, g, index)
+    var n = len(t.cs)
+    var xp = t.xs.unsafe_ptr()
+    var zp = t.zs.unsafe_ptr()
+    var cp = t.cs.unsafe_ptr()
     if k == Op.DEPOLARIZE2:
         var mask = _bit(a) | _bit(g.q1)
         var f2 = 1.0 - 16.0 * p / 15.0
-        for i in range(len(t.cs)):
-            if ((t.xs[i] | t.zs[i]) & mask) != 0:
-                t.cs[i] *= f2
+        for i in range(n):
+            if ((xp[unsafe_offset=i] | zp[unsafe_offset=i]) & mask) != 0:
+                cp[unsafe_offset=i] *= f2
         return
     # factor for local X, Y, Z on qubit a
     var fx = 1.0 - 2.0 * (py + pz)
     var fy = 1.0 - 2.0 * (px + pz)
     var fz = 1.0 - 2.0 * (px + py)
-    for i in range(len(t.cs)):
-        var hx = (t.xs[i] >> ba) & 1
-        var hz = (t.zs[i] >> ba) & 1
-        if hx == 1 and hz == 1: t.cs[i] *= fy
-        elif hx == 1: t.cs[i] *= fx
-        elif hz == 1: t.cs[i] *= fz
+    var ma = UInt64(1) << ba
+    for i in range(n):
+        var hx = (xp[unsafe_offset=i] & ma) != 0
+        var hz = (zp[unsafe_offset=i] & ma) != 0
+        if hx and hz: cp[unsafe_offset=i] *= fy
+        elif hx: cp[unsafe_offset=i] *= fx
+        elif hz: cp[unsafe_offset=i] *= fz
 
 
 def _compact(mut t: _Terms, opts: PropagationOptions, mut res: PropagationResult):
+    var n = len(t.cs)
+    var xp = t.xs.unsafe_ptr()
+    var zp = t.zs.unsafe_ptr()
+    var cp = t.cs.unsafe_ptr()
     var w = 0
-    for i in range(len(t.cs)):
-        var c = t.cs[i]
-        if c == 0.0:
-            continue
-        var drop = abs(c) < opts.min_abs_coeff
-        if not drop and opts.max_weight >= 0:
-            drop = _pc(t.xs[i] | t.zs[i]) > opts.max_weight
-        if drop:
-            res.discarded_abs_sum += abs(c)
-            res.discarded_terms += 1
-            continue
-        t.xs[w] = t.xs[i]
-        t.zs[w] = t.zs[i]
-        t.cs[w] = c
-        w += 1
-    t.xs.resize(w, 0)
-    t.zs.resize(w, 0)
-    t.cs.resize(w, 0.0)
+    if not opts.truncates():
+        for i in range(n):
+            var c = cp[unsafe_offset=i]
+            if c == 0.0:
+                continue
+            if w != i:
+                xp[unsafe_offset=w] = xp[unsafe_offset=i]
+                zp[unsafe_offset=w] = zp[unsafe_offset=i]
+                cp[unsafe_offset=w] = c
+            w += 1
+    else:
+        var min_c = opts.min_abs_coeff
+        var max_w = opts.max_weight
+        var disc_sum = res.discarded_abs_sum
+        var disc_cnt = res.discarded_terms
+        for i in range(n):
+            var c = cp[unsafe_offset=i]
+            if c == 0.0:
+                continue
+            var ac = abs(c)
+            var drop = ac < min_c
+            if not drop and max_w >= 0:
+                drop = _pc(xp[unsafe_offset=i] | zp[unsafe_offset=i]) > max_w
+            if drop:
+                disc_sum += ac
+                disc_cnt += 1
+                continue
+            if w != i:
+                xp[unsafe_offset=w] = xp[unsafe_offset=i]
+                zp[unsafe_offset=w] = zp[unsafe_offset=i]
+                cp[unsafe_offset=w] = c
+            w += 1
+        res.discarded_abs_sum = disc_sum
+        res.discarded_terms = disc_cnt
+    if w != n:
+        t.xs.resize(w, UInt64(0))
+        t.zs.resize(w, UInt64(0))
+        t.cs.resize(w, 0.0)
 
 
 def _check_circuit(c: Circuit) raises:
@@ -530,9 +810,9 @@ def propagate_pauli(
     var zs0 = t.zs.copy()
     var cs0 = t.cs.copy()
     t.xs.clear(); t.zs.clear(); t.cs.clear()
-    _rebuild_index(t, len(cs0))
+    var cap0 = _rebuild_index(t, len(cs0))
     for i in range(len(cs0)):
-        _add_merge(t, xs0[i], zs0[i], cs0[i])
+        _add_merge(t, cap0, xs0[i], zs0[i], cs0[i])
     var res = PropagationResult()
     _compact(t, options, res)
     res.peak_terms = len(t)
@@ -546,10 +826,13 @@ def propagate_pauli(
             while j >= 0:
                 var s = steps[j]
                 if s.rot:
-                    _apply_rotation(t, s.gx, s.gz, s.theta)
+                    var rc = _apply_rotation(t, s.gx, s.gz, s.theta)
+                    if rc == 2 or (rc == 1 and options.max_weight >= 0):
+                        _compact(t, options, res)
                 else:
                     _apply_clifford(t, s.kind, s.a, s.b)
-                _compact(t, options, res)
+                    if options.max_weight >= 0:
+                        _compact(t, options, res)
                 if len(t) > options.max_terms:
                     raise Error("QM-E436: Pauli propagation holds " + String(len(t)) + " Pauli strings after instruction #" + String(i) + " '" + op_name(k) + "', above max_terms = " + String(options.max_terms) + ". Hint: truncate (min_abs_coeff, max_weight) and read the reported error bound, or raise max_terms if memory allows (up to about 140 bytes per string of max_terms at the peak).")
                 j -= 1
@@ -559,9 +842,16 @@ def propagate_pauli(
         res.peak_terms = max(res.peak_terms, len(t))
         i -= 1
     var e = 0.0
-    for j in range(len(t.cs)):
-        if t.xs[j] == 0:
-            e += t.cs[j]
-        res.observable.terms.append(PauliTerm(t.cs[j], t.xs[j], t.zs[j]))
+    var n_out = len(t.cs)
+    res.observable.terms = List[PauliTerm](capacity=n_out)
+    var xp = t.xs.unsafe_ptr()
+    var zp = t.zs.unsafe_ptr()
+    var cp = t.cs.unsafe_ptr()
+    for j in range(n_out):
+        var c = cp[unsafe_offset=j]
+        var x = xp[unsafe_offset=j]
+        if x == 0:
+            e += c
+        res.observable.terms.append(PauliTerm(c, x, zp[unsafe_offset=j]))
     res.expectation = e
     return res^
