@@ -39,15 +39,13 @@ from qumo.ir.pauli_noise import draw_pauli_noise, draw_pauli_channel_2, correlat
 from qumo.sim.runner import SampleResult
 
 comptime WPtr = MutPointer[UInt64, MutAnyOrigin]
+comptime _SW = 4
+comptime _SWVec = SIMD[DType.uint64, _SW]
 
 
 @always_inline
 def _phase_word(x1: UInt64, z1: UInt64, x2: UInt64, z2: UInt64) -> Int:
-    """Sum over the 64 qubits of the log_i phase of (P1_j * P2_j).
-
-    Per qubit, Hermitian Paulis multiply as XY = iZ, YZ = iX, ZX = iY (+1) and
-    the reverse orders give -1.
-    """
+    """Sum over the 64 qubits of the log_i phase of (P1_j * P2_j)."""
     var ax = x1 & ~z1
     var ay = x1 & z1
     var az = ~x1 & z1
@@ -414,6 +412,64 @@ struct TableauSimulator(Copyable):
     def is_deterministic(mut self, q: Int) -> Bool:
         return self.peek_z(q) != 0
 
+    def _col_cx_fanin(mut self, pivot: Int, pw: Int, snap: List[UInt64]):
+        """Fused single-pass equivalent of calling `_col_cx(pivot, k)` for every bit k
+        set in `snap[0..nw-pw]`. Bit `pivot` must already be cleared in `snap[0]`."""
+        var xp = self._xp()
+        var zp = self._zp()
+        var sp = snap.unsafe_ptr().as_unsafe_any_origin()
+        var signp = self.signs.unsafe_ptr().as_unsafe_any_origin()
+        var nw = self.nw
+        var rem = nw - pw
+        var bp = UInt64(pivot & 63)
+        var mp = UInt64(1) << bp
+        var rows = 2 * self.n
+        for r in range(rows):
+            var o = r * nw
+            var opw = o + pw
+            var xc = (xp[unsafe_offset=opw] >> bp) & 1
+            if xc == 0:
+                var vz = _SWVec(0)
+                var w = 0
+                while w + _SW <= rem:
+                    vz ^= zp.unsafe_load[width=_SW](opw + w) & sp.unsafe_load[width=_SW](w)
+                    w += _SW
+                var sz = vz[0] ^ vz[1] ^ vz[2] ^ vz[3]
+                while w < rem:
+                    sz ^= zp[unsafe_offset=opw + w] & sp[unsafe_offset=w]
+                    w += 1
+                if (pop_count(sz) & 1) != 0:
+                    zp[unsafe_offset=opw] ^= mp
+            else:
+                var zc = (zp[unsafe_offset=opw] >> bp) & 1
+                var vxz = _SWVec(0)
+                var vcz = _SWVec(0)
+                var w = 0
+                while w + _SW <= rem:
+                    var sw = sp.unsafe_load[width=_SW](w)
+                    var zv = zp.unsafe_load[width=_SW](opw + w)
+                    var xv = xp.unsafe_load[width=_SW](opw + w)
+                    var mz = zv & sw
+                    vcz += pop_count(mz)
+                    vxz ^= mz & xv
+                    xp.unsafe_store(opw + w, xv ^ sw)
+                    w += _SW
+                var c_z = Int(vcz.reduce_add())
+                var sxz = vxz[0] ^ vxz[1] ^ vxz[2] ^ vxz[3]
+                while w < rem:
+                    var sw = sp[unsafe_offset=w]
+                    var mz = zp[unsafe_offset=opw + w] & sw
+                    c_z += Int(pop_count(mz))
+                    sxz ^= mz & xp[unsafe_offset=opw + w]
+                    xp[unsafe_offset=opw + w] ^= sw
+                    w += 1
+                if (c_z & 1) != 0:
+                    zp[unsafe_offset=opw] ^= mp
+                var flip = (Int(pop_count(sxz)) & 1) ^ ((c_z & 1) & Int(zc ^ 1)) ^ ((c_z >> 1) & 1)
+                if flip != 0:
+                    signp[unsafe_offset=r] ^= 1
+        _ = len(snap)
+
     def measure(mut self, q: Int, forced: Int = -1) -> Int:
         """Z-basis measurement with collapse. `forced` in {0,1} fixes the
         outcome of a *random* measurement (reference sampling); -1 = random."""
@@ -430,16 +486,16 @@ struct TableauSimulator(Copyable):
             return Int(self.signs[row])
         # Fan the other X-support of row Z_q into the pivot (no-op on |0>).
         var pw = pivot >> 6
-        var snap = List[UInt64](capacity=nw - pw)
-        for w in range(pw, nw):
-            snap.append(self.xs[base + w])
-        snap[0] = snap[0] & ~(UInt64(1) << UInt64(pivot & 63))
-        for i in range(len(snap)):
-            var v = snap[i]
-            while v != 0:
-                var b = Int(count_trailing_zeros(v))
-                v &= v - 1
-                self._col_cx(pivot, (pw + i) * 64 + b)
+        var first = self.xs[base + pw] & ~(UInt64(1) << UInt64(pivot & 63))
+        var any_other = first
+        for w in range(pw + 1, nw):
+            any_other |= self.xs[base + w]
+        if any_other != 0:
+            var snap = List[UInt64](capacity=nw - pw)
+            snap.append(first)
+            for w in range(pw + 1, nw):
+                snap.append(self.xs[base + w])
+            self._col_cx_fanin(pivot, pw, snap)
         var zb = (self.zs[base + pw] >> UInt64(pivot & 63)) & 1
         if zb != 0:
             self._col_hyz(pivot)

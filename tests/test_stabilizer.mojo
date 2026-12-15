@@ -148,7 +148,52 @@ def main() raises:
     assert_equal(Int(ref_[0]), 0)
     assert_equal(Int(ref_[1]), 1)
 
-    # 6. 1000+ qubits: GHZ with mid-circuit measurements.
+    # 6. Bit-for-bit equivalence of fused _col_cx_fanin vs sequential _col_cx
+    #    across scalar-only (nw=1), non-SIMD-multiple (nw=3), and SIMD+tail (nw=5).
+    for ns in [16, 130, 300]:
+        var sim_f = TableauSimulator(ns, 17)
+        var rng_f = Rng(UInt64(900 + ns))
+        for _ in range(6):
+            for q in range(ns):
+                var r = rng_f.below(3)
+                if r == 0: sim_f.h(q)
+                elif r == 1: sim_f.s(q)
+                else: sim_f.sx(q)
+            for _ in range(ns // 2):
+                var qa = rng_f.below(ns)
+                var qb = (qa + 1 + rng_f.below(ns - 1)) % ns
+                if rng_f.below(2) == 0: sim_f.cx(qa, qb)
+                else: sim_f.cz(qa, qb)
+        var sim_ref = sim_f.copy()
+        var pivots: List[Int] = [0, ns // 2, ns - 1]
+        for piv in pivots:
+            var pw = piv >> 6
+            var rem = sim_f.nw - pw
+            var snap = List[UInt64](capacity=rem)
+            for i in range(rem):
+                var word = rng_f.next_u64()
+                if i == 0:
+                    word &= ~(UInt64(1) << UInt64(piv & 63))
+                    word &= ~((UInt64(1) << UInt64(piv & 63)) - 1)
+                if pw + i == sim_f.nw - 1 and (ns & 63) != 0:
+                    word &= (UInt64(1) << UInt64(ns & 63)) - 1
+                snap.append(word)
+            sim_f._col_cx_fanin(piv, pw, snap)
+            for i in range(rem):
+                var v = snap[i]
+                var b = 0
+                while v != 0:
+                    if (v & 1) != 0:
+                        sim_ref._col_cx(piv, (pw + i) * 64 + b)
+                    v >>= 1
+                    b += 1
+            for k in range(len(sim_f.xs)):
+                assert_equal(sim_f.xs[k], sim_ref.xs[k])
+                assert_equal(sim_f.zs[k], sim_ref.zs[k])
+            for k in range(len(sim_f.signs)):
+                assert_equal(Int(sim_f.signs[k]), Int(sim_ref.signs[k]))
+
+    # 7. 1000+ qubits: GHZ with mid-circuit measurements.
     var n = 1200
     var g = Circuit(n)
     g.h(0)
