@@ -525,8 +525,6 @@ def _emit_mapped(g: Instruction, l2p: List[Int], mut out: List[Instruction]):
 struct _SabreScratch(Movable):
     """Reusable per-thread scratch buffers for `sabre_pass` across layout-trial passes."""
 
-    var n: Int
-    var nphys: Int
     var remaining: List[Int]
     var stack: List[Int]
     var front: List[Int]
@@ -564,8 +562,6 @@ struct _SabreScratch(Movable):
     var qstamp: Int
 
     def __init__(out self, n: Int, nphys: Int, lookahead: Int):
-        self.n = n
-        self.nphys = nphys
         self.remaining = List[Int](length=n, fill=0)
         self.stack = List[Int](capacity=64)
         self.front = List[Int](capacity=nphys)
