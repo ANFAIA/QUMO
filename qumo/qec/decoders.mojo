@@ -1782,3 +1782,20 @@ def count_logical_errors[D: Decoder](dec: D, samples: DetectorSamples) -> Int:
         if pred[s] != samples.observables_mask(s):
             errors += 1
     return errors
+
+
+def count_disagreements[A: Decoder, B: Decoder](a: A, b: B, samples: DetectorSamples) -> Int:
+    """Shots on which the two decoders predict different observable flips.
+
+    Paired-shot comparison: with a sliding window as `a` and the plain decoder as `b`
+    on the same samples this is window-vs-full Delta-b, analogous to the paper's Delta-b
+    (arXiv:2612.16049, Table 1; the paper's also counts exact fusion). It does not
+    look at the true observables: |count_logical_errors(a) - count_logical_errors(b)|
+    is at most this number."""
+    var pa = decode_samples(a, samples)
+    var pb = decode_samples(b, samples)
+    var n = 0
+    for s in range(samples.shots):
+        if pa[s] != pb[s]:
+            n += 1
+    return n
