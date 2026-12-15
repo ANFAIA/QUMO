@@ -15,12 +15,16 @@ set -u
 cd "$(dirname "$0")" || exit 2
 MOJO=${1:-}
 case "$MOJO" in
-    */*) MOJO=$(cd "$(dirname "$MOJO")" && pwd)/$(basename "$MOJO") ;;
+    */*)
+        if [ -d "$(dirname "$MOJO")" ]; then
+            MOJO=$(cd "$(dirname "$MOJO")" && pwd)/$(basename "$MOJO")
+        fi
+        ;;
 esac
 fail=0
 
 # ------------------------------------------------------------------------------------------------ 1 import scan
-hits=$(grep -rn -E '^[[:space:]]*(from[[:space:]]+qumo(_bridge)?([.[:space:]]|$)|import[[:space:]]+qumo(_bridge)?([.[:space:],]|$))' \
+hits=$(grep -rn -E '^[[:space:]]*(from[[:space:]]+qumo(_bridge)?([.[:space:]]|$)|import[[:space:]]+([^#]*,[[:space:]]*)?qumo(_bridge)?([.[:space:],]|$))' \
     --include='*.mojo' qrl drivers tests 2>/dev/null)
 if [ -n "$hits" ]; then
     echo "check-independence: FAIL core files import QUMO (only qumo_bridge/ may):"
