@@ -120,6 +120,10 @@ Full install, update, GPU and hardware steps: [docs/GETTING_STARTED.md](docs/GET
 |---|---|---|---|
 | Faster state-vector readout: norms, inner products, probabilities and Pauli expectation values (SIMD and threads); 6x to 9x on 22 qubits for norms, inner products and probabilities (Apple M5) | `qumo.sim.statevector` | [SIMULATION](docs/SIMULATION.md) | |
 | Faster SABRE routing: `transpile` takes 10% to 20% less time on 20- and 25-qubit circuits, with the same output | `qumo.compiler.routing` | [COMPILER](docs/COMPILER.md) | |
+| Faster two-qubit synthesis (KAK) and Pauli-gadget resynthesis in the compiler | `qumo.compiler.kak`, `qumo.compiler.pauli_simp` | [COMPILER](docs/COMPILER.md) | |
+| Faster detector error models and union-find decoding, with the same output | `qumo.qec.dem`, `qumo.qec.decoders` | [QEC](docs/QEC.md) | |
+| Faster matrix product states and complex SVD; new `thin_qr` | `qumo.sim.mps`, `qumo.core.svd` | [SIMULATION](docs/SIMULATION.md) | |
+| Pooled read-out and certified shot allocation over commuting measurement settings | `qumo.sim.qwc` | [SIMULATION](docs/SIMULATION.md) | [shot_allocation](examples/chemistry_and_physics/shot_allocation.mojo) |
 | `sample_split`: the shots of one circuit in several batches, as over several QPUs | `qumo.sim.runner` | [SIMULATION](docs/SIMULATION.md) | [split_shots_over_qpus](examples/simulation/split_shots_over_qpus.mojo) |
 | Exact sign-fault enumeration of magic-state preparations | `qumo.ft.magic_faults` | [FT](docs/FT.md) | [magic_prep_sign_faults](examples/ft/magic_prep_sign_faults.mojo) |
 | Several jobs over several backends from one manifest (`python -m qumo_hardware schedule`) | `plugins/hardware` | [HARDWARE_PLUGINS](docs/HARDWARE_PLUGINS.md) | [schedule](examples/hardware/schedule/) |
