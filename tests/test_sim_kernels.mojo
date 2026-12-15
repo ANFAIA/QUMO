@@ -325,5 +325,19 @@ def main() raises:
                     ccz_b.re[i] = -ccz_b.re[i]
                     ccz_b.im[i] = -ccz_b.im[i]
             check(ccz_a, ccz_b, "ccz high-bit n=" + String(n))
+            # repeated qubits: CCZ(q, q, r) == CZ(q, r), CCZ(q, q, q) == Z(q)
+            var ccz_rep1 = s1.copy()
+            var ccz_ref1 = s1.copy()
+            ccz_rep1.apply_ccz(2, 2, 5)
+            ccz_ref1.apply_cphase(-1.0, 0.0, 2, 5)
+            check(ccz_rep1, ccz_ref1, "ccz repeated (2,2,5) n=" + String(n))
+            var ccz_rep2 = s1.copy()
+            ccz_rep2.apply_ccz(5, 2, 5)
+            check(ccz_rep2, ccz_ref1, "ccz repeated (5,2,5) n=" + String(n))
+            var ccz_rep3 = s1.copy()
+            var ccz_ref3 = s1.copy()
+            ccz_rep3.apply_ccz(2, 2, 2)
+            ccz_ref3.apply_diag_1q(1.0, 0.0, -1.0, 0.0, 2)
+            check(ccz_rep3, ccz_ref3, "ccz repeated (2,2,2) n=" + String(n))
 
     print("test_sim_kernels OK")

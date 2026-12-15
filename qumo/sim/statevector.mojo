@@ -202,6 +202,63 @@ def run_chunks[F: def(Int, Int) -> None](f: F, total: Int, span: Int = 1):
     parallelize(task, nchunks)
 
 
+comptime REDUCE_CHUNKS = 64  # fixed chunk count so parallel reductions are independent of core count
+
+
+@always_inline
+def reduce_chunks[F: def(Int, Int) -> Float64](f: F, total: Int, span: Int = 1) -> Float64:
+    """Reduce f(lo, hi) over [0, total) in fixed-count chunks (core-count independent)."""
+    if total * span < PAR_MIN_ITEMS:
+        return f(0, total)
+    var nchunks = min(total, REDUCE_CHUNKS)
+    var chunk = (total + nchunks - 1) // nchunks
+    nchunks = (total + chunk - 1) // chunk
+    var partial = List[Float64](length=nchunks, fill=0.0)
+    var pp = partial.unsafe_ptr().as_unsafe_any_origin()
+
+    def task(c: Int) {imm f, imm chunk, imm total, imm pp}:
+        var lo = c * chunk
+        var hi = min(lo + chunk, total)
+        pp[unsafe_offset=c] = f(lo, hi)
+
+    parallelize(task, nchunks)
+    var s = 0.0
+    for c in range(nchunks):
+        s += partial[c]
+    return s
+
+
+@always_inline
+def reduce_chunks2[F: def(Int, Int) -> Tuple[Float64, Float64]](
+    f: F, total: Int, span: Int = 1
+) -> Tuple[Float64, Float64]:
+    """Reduce a 2-float f(lo, hi) over [0, total) in fixed-count chunks (core-count independent)."""
+    if total * span < PAR_MIN_ITEMS:
+        return f(0, total)
+    var nchunks = min(total, REDUCE_CHUNKS)
+    var chunk = (total + nchunks - 1) // nchunks
+    nchunks = (total + chunk - 1) // chunk
+    var partial_r = List[Float64](length=nchunks, fill=0.0)
+    var partial_i = List[Float64](length=nchunks, fill=0.0)
+    var prp = partial_r.unsafe_ptr().as_unsafe_any_origin()
+    var pip = partial_i.unsafe_ptr().as_unsafe_any_origin()
+
+    def task(c: Int) {imm f, imm chunk, imm total, imm prp, imm pip}:
+        var lo = c * chunk
+        var hi = min(lo + chunk, total)
+        var res = f(lo, hi)
+        prp[unsafe_offset=c] = res[0]
+        pip[unsafe_offset=c] = res[1]
+
+    parallelize(task, nchunks)
+    var sr = 0.0
+    var si = 0.0
+    for c in range(nchunks):
+        sr += partial_r[c]
+        si += partial_i[c]
+    return (sr, si)
+
+
 comptime LOG_LINE = 4  # log2(Float64 values per 128-byte cache line)
 comptime SWAP_RUN_BITS = 12  # swap-layer work item: <= 2^12 amplitudes (32 KiB re + 32 KiB im)
 
@@ -415,8 +472,6 @@ struct StateVector(Copyable, Writable):
         run_chunks(body, self.size() >> 3, 8)
 
     def apply_ccz(mut self, a: Int, b: Int, c: Int):
-        var rp = self._rp()
-        var ip = self._ip()
         var b0 = a
         var b1 = b
         var b2 = c
@@ -426,6 +481,17 @@ struct StateVector(Copyable, Writable):
             var t = b1; b1 = b2; b2 = t
         if b0 > b1:
             var t = b0; b0 = b1; b1 = t
+        if b0 == b1:
+            if b1 == b2:
+                self.apply_diag_1q(1.0, 0.0, -1.0, 0.0, b0)
+            else:
+                self.apply_cphase(-1.0, 0.0, b0, b2)
+            return
+        if b1 == b2:
+            self.apply_cphase(-1.0, 0.0, b0, b1)
+            return
+        var rp = self._rp()
+        var ip = self._ip()
         var mask = (1 << b0) | (1 << b1) | (1 << b2)
         if b0 >= LOGW:
             var s0 = b0 - LOGW
@@ -684,32 +750,19 @@ struct StateVector(Copyable, Writable):
             return s
         var rp = self.re.unsafe_ptr()
         var ip = self.im.unsafe_ptr()
-        var ng = n >> LOGW
-        var nchunks = 1 if n < PAR_MIN_ITEMS else min(ng, parallelism_level() * 2)
-        var chunk = (ng + nchunks - 1) // nchunks
-        var partial = List[Float64](length=nchunks, fill=0.0)
-        var pp = partial.unsafe_ptr().as_unsafe_any_origin()
 
-        def task(c: Int) {imm rp, imm ip, imm chunk, imm ng, imm pp}:
-            var lo = c * chunk
-            var hi = min(lo + chunk, ng)
+        def body(lo: Int, hi: Int) {imm rp, imm ip} -> Float64:
             var acc = VF(0.0)
             for g in range(lo, hi):
                 var i = g << LOGW
                 var vr = rp.unsafe_load[width=W](i)
                 var vi = ip.unsafe_load[width=W](i)
                 acc += vr * vr + vi * vi
-            pp[unsafe_offset=c] = acc.reduce_add()
+            return acc.reduce_add()
 
-        if nchunks == 1:
-            task(0)
-        else:
-            parallelize(task, nchunks)
+        var s = reduce_chunks(body, n >> LOGW, W)
         _ = len(self.re)
         _ = len(self.im)
-        var s = 0.0
-        for c in range(nchunks):
-            s += partial[c]
         return s
 
     def prob_one(self, q: Int) -> Float64:
@@ -802,15 +855,8 @@ struct StateVector(Copyable, Writable):
         var ip = self.im.unsafe_ptr()
         var pls = low_s.unsafe_ptr()
         var pzh = z_his.unsafe_ptr()
-        var ng = n >> LOGW
-        var nchunks = 1 if n < PAR_MIN_ITEMS else min(ng, parallelism_level() * 2)
-        var chunk = (ng + nchunks - 1) // nchunks
-        var partial = List[Float64](length=nchunks, fill=0.0)
-        var pp = partial.unsafe_ptr().as_unsafe_any_origin()
 
-        def task_diag_batch(c: Int) {imm rp, imm ip, imm pls, imm pzh, imm nd, imm chunk, imm ng, imm pp}:
-            var lo = c * chunk
-            var hi = min(lo + chunk, ng)
+        def body_diag_batch(lo: Int, hi: Int) {imm rp, imm ip, imm pls, imm pzh, imm nd} -> Float64:
             var acc = VF(0.0)
             for g in range(lo, hi):
                 var i = g << LOGW
@@ -825,18 +871,13 @@ struct StateVector(Copyable, Writable):
                     else:
                         wv += ls
                 acc += prob * wv
-            pp[unsafe_offset=c] = acc.reduce_add()
+            return acc.reduce_add()
 
-        if nchunks == 1:
-            task_diag_batch(0)
-        else:
-            parallelize(task_diag_batch, nchunks)
+        total += reduce_chunks(body_diag_batch, n >> LOGW, W)
         _ = len(self.re)
         _ = len(self.im)
         _ = len(low_s)
         _ = len(z_his)
-        for c in range(nchunks):
-            total += partial[c]
         return total
 
     def expectation_term(self, x: UInt64, z: UInt64) -> Float64:
@@ -870,15 +911,8 @@ struct StateVector(Copyable, Writable):
 
         # Case 1: diagonal Pauli (I / Z / ZZ / ...) — ny is always 0, no partner load, 8-wide SIMD.
         if xi_ == 0:
-            var ng = n >> LOGW
-            var nchunks = 1 if n < PAR_MIN_ITEMS else min(ng, parallelism_level() * 2)
-            var chunk = (ng + nchunks - 1) // nchunks
-            var partial = List[Float64](length=nchunks, fill=0.0)
-            var pp = partial.unsafe_ptr().as_unsafe_any_origin()
 
-            def task_diag(c: Int) {imm rp, imm ip, imm low_s, imm z_hi, imm chunk, imm ng, imm pp}:
-                var lo = c * chunk
-                var hi = min(lo + chunk, ng)
+            def body_diag(lo: Int, hi: Int) {imm rp, imm ip, imm low_s, imm z_hi} -> Float64:
                 var acc = VF(0.0)
                 for g in range(lo, hi):
                     var i = g << LOGW
@@ -889,17 +923,11 @@ struct StateVector(Copyable, Writable):
                         acc -= prob
                     else:
                         acc += prob
-                pp[unsafe_offset=c] = acc.reduce_add()
+                return acc.reduce_add()
 
-            if nchunks == 1:
-                task_diag(0)
-            else:
-                parallelize(task_diag, nchunks)
+            var total = reduce_chunks(body_diag, n >> LOGW, W)
             _ = len(self.re)
             _ = len(self.im)
-            var total = 0.0
-            for c in range(nchunks):
-                total += partial[c]
             return total
 
         var x_lo = xi_ & (W - 1)
@@ -911,16 +939,9 @@ struct StateVector(Copyable, Writable):
         if x_hi != 0:
             var b = Int(count_trailing_zeros(UInt64(x_hi)))
             var sb = b - LOGW
-            var ng = n >> (LOGW + 1)
-            var nchunks = 1 if n < PAR_MIN_ITEMS else min(ng, parallelism_level() * 2)
-            var chunk = (ng + nchunks - 1) // nchunks
-            var partial = List[Float64](length=nchunks, fill=0.0)
-            var pp = partial.unsafe_ptr().as_unsafe_any_origin()
 
-            def task_hi(c: Int) {imm rp, imm ip, imm low_s, imm z_hi, imm x_lo, imm x_hi,
-                                 imm sb, imm odd_ny, imm chunk, imm ng, imm pp}:
-                var lo = c * chunk
-                var hi = min(lo + chunk, ng)
+            def body_hi(lo: Int, hi: Int) {imm rp, imm ip, imm low_s, imm z_hi, imm x_lo, imm x_hi,
+                                           imm sb, imm odd_ny} -> Float64:
                 var acc = VF(0.0)
                 for g in range(lo, hi):
                     var i = insert_zero(g, sb) << LOGW
@@ -938,30 +959,15 @@ struct StateVector(Copyable, Writable):
                         acc -= term
                     else:
                         acc += term
-                pp[unsafe_offset=c] = acc.reduce_add()
+                return acc.reduce_add()
 
-            if nchunks == 1:
-                task_hi(0)
-            else:
-                parallelize(task_hi, nchunks)
+            var total = reduce_chunks(body_hi, n >> (LOGW + 1), 2 * W)
             _ = len(self.re)
             _ = len(self.im)
-            var total = 0.0
-            for c in range(nchunks):
-                total += partial[c]
             return (-2.0 if (ny == 1 or ny == 2) else 2.0) * total
 
         # Case 3: non-diagonal with X/Y only on qubits < LOGW (partners live in the same W-vector).
-        var ng = n >> LOGW
-        var nchunks = 1 if n < PAR_MIN_ITEMS else min(ng, parallelism_level() * 2)
-        var chunk = (ng + nchunks - 1) // nchunks
-        var partial = List[Float64](length=nchunks, fill=0.0)
-        var pp = partial.unsafe_ptr().as_unsafe_any_origin()
-
-        def task_lo(c: Int) {imm rp, imm ip, imm low_s, imm z_hi, imm x_lo, imm odd_ny,
-                             imm chunk, imm ng, imm pp}:
-            var lo = c * chunk
-            var hi = min(lo + chunk, ng)
+        def body_lo(lo: Int, hi: Int) {imm rp, imm ip, imm low_s, imm z_hi, imm x_lo, imm odd_ny} -> Float64:
             var acc = VF(0.0)
             for g in range(lo, hi):
                 var i = g << LOGW
@@ -975,22 +981,17 @@ struct StateVector(Copyable, Writable):
                     acc -= term
                 else:
                     acc += term
-            pp[unsafe_offset=c] = acc.reduce_add()
+            return acc.reduce_add()
 
-        if nchunks == 1:
-            task_lo(0)
-        else:
-            parallelize(task_lo, nchunks)
+        var total = reduce_chunks(body_lo, n >> LOGW, W)
         _ = len(self.re)
         _ = len(self.im)
-        var total = 0.0
-        for c in range(nchunks):
-            total += partial[c]
         return (-1.0 if (ny == 1 or ny == 2) else 1.0) * total
 
     def inner(self, o: StateVector) -> Tuple[Float64, Float64]:
         """<self|o>."""
         var n = self.size()
+        debug_assert[assert_mode="safe"](o.size() == n, "StateVector.inner: state size mismatch")
         if n < W:
             var sr = 0.0
             var si = 0.0
@@ -1002,17 +1003,8 @@ struct StateVector(Copyable, Writable):
         var aip = self.im.unsafe_ptr()
         var brp = o.re.unsafe_ptr()
         var bip = o.im.unsafe_ptr()
-        var ng = n >> LOGW
-        var nchunks = 1 if n < PAR_MIN_ITEMS else min(ng, parallelism_level() * 2)
-        var chunk = (ng + nchunks - 1) // nchunks
-        var partial_r = List[Float64](length=nchunks, fill=0.0)
-        var partial_i = List[Float64](length=nchunks, fill=0.0)
-        var prp = partial_r.unsafe_ptr().as_unsafe_any_origin()
-        var pip = partial_i.unsafe_ptr().as_unsafe_any_origin()
 
-        def task(c: Int) {imm arp, imm aip, imm brp, imm bip, imm chunk, imm ng, imm prp, imm pip}:
-            var lo = c * chunk
-            var hi = min(lo + chunk, ng)
+        def body(lo: Int, hi: Int) {imm arp, imm aip, imm brp, imm bip} -> Tuple[Float64, Float64]:
             var ar_acc = VF(0.0)
             var ai_acc = VF(0.0)
             for g in range(lo, hi):
@@ -1023,23 +1015,14 @@ struct StateVector(Copyable, Writable):
                 var bi = bip.unsafe_load[width=W](i)
                 ar_acc += ar * br + ai * bi
                 ai_acc += ar * bi - ai * br
-            prp[unsafe_offset=c] = ar_acc.reduce_add()
-            pip[unsafe_offset=c] = ai_acc.reduce_add()
+            return (ar_acc.reduce_add(), ai_acc.reduce_add())
 
-        if nchunks == 1:
-            task(0)
-        else:
-            parallelize(task, nchunks)
+        var res = reduce_chunks2(body, n >> LOGW, W)
         _ = len(self.re)
         _ = len(self.im)
         _ = len(o.re)
         _ = len(o.im)
-        var sr = 0.0
-        var si = 0.0
-        for c in range(nchunks):
-            sr += partial_r[c]
-            si += partial_i[c]
-        return (sr, si)
+        return res
 
     def fidelity(self, o: StateVector) -> Float64:
         var ip_ = self.inner(o)
