@@ -2,7 +2,9 @@
 scalar paths) against a naive dense reference, on every qubit (pair)."""
 
 from std.math import cos, sin
+from std.bit import pop_count
 from qumo.ir.gates import Op, M2, M4, matrix_1q, matrix_2q
+from qumo.ir.pauli import PauliSum
 from qumo.sim.statevector import StateVector
 from qumo.core.rng import Rng
 from std.testing import assert_true
@@ -227,4 +229,101 @@ def main() raises:
         for i in range(len(qa)):
             b.apply_swap(qa[i], qb[i])
         check(a, b, "swap_layer n=20 layer " + String(li))
+
+    # --- readout, inner, apply_ccz, and Pauli expectation (scalar, SIMD, and parallel paths) ---
+    def ref_expect_term(sv: StateVector, x: UInt64, z: UInt64) -> Float64:
+        var xi = Int(x)
+        var zi = Int(z)
+        var ny = Int(pop_count(x & z)) & 3
+        var sr = 0.0
+        var si = 0.0
+        for i in range(sv.size()):
+            var j = i ^ xi
+            var pr = sv.re[j] * sv.re[i] + sv.im[j] * sv.im[i]
+            var pim = sv.re[j] * sv.im[i] - sv.im[j] * sv.re[i]
+            if (pop_count(i & zi) & 1) == 1:
+                sr -= pr
+                si -= pim
+            else:
+                sr += pr
+                si += pim
+        if ny == 0: return sr
+        if ny == 1: return -si
+        if ny == 2: return -sr
+        return si
+
+    var test_ns: List[Int] = [1, 2, 5, 17]
+    for n in test_ns:
+        var s1 = random_state(n, rng)
+        var s2 = random_state(n, rng)
+        # norm_sq & probabilities
+        var ref_n = 0.0
+        var ps = s1.probabilities()
+        for i in range(s1.size()):
+            var p = s1.re[i] * s1.re[i] + s1.im[i] * s1.im[i]
+            ref_n += p
+            assert_true(abs(ps[i] - p) < 1e-12, "probabilities n=" + String(n))
+        assert_true(abs(s1.norm_sq() - ref_n) < 1e-10 * max(1.0, ref_n), "norm_sq n=" + String(n))
+        # inner
+        var ip = s1.inner(s2)
+        var rr = 0.0
+        var ri = 0.0
+        for i in range(s1.size()):
+            rr += s1.re[i] * s2.re[i] + s1.im[i] * s2.im[i]
+            ri += s1.re[i] * s2.im[i] - s1.im[i] * s2.re[i]
+        var itol = 1e-10 * max(1.0, ref_n)
+        assert_true(abs(ip[0] - rr) < itol and abs(ip[1] - ri) < itol, "inner n=" + String(n))
+        # Pauli expectations: diagonal, low-qubit X/Y, high-qubit X/Y, mixed, all ny in 0..3
+        var h_mix = PauliSum()
+        var mask_all = (UInt64(1) << UInt64(n)) - 1
+        var x_cases: List[UInt64] = [
+            UInt64(0),
+            UInt64(1) & mask_all,
+            UInt64(5) & mask_all,
+            UInt64(8) & mask_all,
+            UInt64(0x19) & mask_all,
+            (UInt64(1) << UInt64(n - 1)),
+        ]
+        var z_cases: List[UInt64] = [
+            UInt64(0),
+            UInt64(1) & mask_all,
+            UInt64(7) & mask_all,
+            UInt64(0x15) & mask_all,
+            mask_all,
+        ]
+        var expected_sum = 0.0
+        var cidx = 0
+        for xc in x_cases:
+            for zc in z_cases:
+                var got = s1.expectation_term(xc, zc)
+                var ref_v = ref_expect_term(s1, xc, zc)
+                assert_true(abs(got - ref_v) < itol, "expectation_term n=" + String(n))
+                var coeff = 0.13 * Float64((cidx % 5) - 2) + 0.07
+                h_mix.add(coeff, xc, zc)
+                expected_sum += coeff * ref_v
+                cidx += 1
+        assert_true(abs(s1.expectation(h_mix) - expected_sum) < 1e-9 * max(1.0, ref_n),
+                    "expectation batched n=" + String(n))
+        # apply_ccz (low-bit and high-bit triples)
+        if n >= 5:
+            var ccz_a = s1.copy()
+            var ccz_b = s1.copy()
+            ccz_a.apply_ccz(4, 0, 2)
+            var m_lo = (1 << 4) | (1 << 0) | (1 << 2)
+            for i in range(ccz_b.size()):
+                if (i & m_lo) == m_lo:
+                    ccz_b.re[i] = -ccz_b.re[i]
+                    ccz_b.im[i] = -ccz_b.im[i]
+            check(ccz_a, ccz_b, "ccz low-bit n=" + String(n))
+        if n >= 6:
+            var ccz_a = s1.copy()
+            var ccz_b = s1.copy()
+            ccz_a.apply_ccz(5, 3, 4)
+            var m_hi = (1 << 5) | (1 << 3) | (1 << 4)
+            for i in range(ccz_b.size()):
+                if (i & m_hi) == m_hi:
+                    ccz_b.re[i] = -ccz_b.re[i]
+                    ccz_b.im[i] = -ccz_b.im[i]
+            check(ccz_a, ccz_b, "ccz high-bit n=" + String(n))
+
     print("test_sim_kernels OK")
