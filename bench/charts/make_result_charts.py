@@ -1,19 +1,15 @@
-"""Charts of the Benchpress and state-vector results: QUMO against Qiskit.
+"""Charts of the Benchpress and state-vector results: QUMO against Qiskit, TKET and Cirq.
 
-    bench/.venv/bin/python bench/charts/make_result_charts.py \
-        --qumo bench/results/benchpress/qumo_full_2026-11-23.json.gz \
-        --qiskit bench/results/benchpress/qiskit_full.json.gz \
-        --sv bench/results/sv_bench_2026-11-23.csv --out bench/results/charts
+    make bench-result-charts
 
-Writes benchpress_time_ratio, benchpress_2q_ratio and sv_throughput as PNG (2x) and SVG,
-with the style of make_charts.py. Ratios are QUMO / Qiskit per test, summarised by the
-geometric mean, so a bar left of 1 means QUMO is faster (time) or emits fewer two-qubit
-gates (2Q). Only tests both gyms completed are used; the two-qubit ratio compares
-output_gate_count_2q as benchpress_compare.py does.
+Writes benchpress_time_ratio, benchpress_2q_ratio, benchpress_tket_time_ratio, benchpress_tket_2q_ratio,
+benchpress_cirq_tests and sv_throughput as PNG (2x) and SVG, with the style of make_charts.py. Ratios are QUMO / other SDK
+per test, summarised by the geometric mean, so a bar left of 1 means QUMO is faster (time) or emits fewer two-qubit
+gates (2Q). Only tests both gyms completed are used; the two-qubit ratio compares output_gate_count_2q as
+benchpress_compare.py does. The TKET gym ran with a 60 s limit per test (bench/benchpress/run_per_test.py), so the tests
+TKET did not finish are not in its ratios.
 
-The Qiskit run is the one stored in bench/results/benchpress; the QUMO run and the
-state-vector timings were taken on a machine that was not idle, so absolute times are
-indicative and the figures say so.
+The timings were taken on a machine that was not idle, so absolute times are indicative and the figures say so.
 """
 import argparse
 import csv
@@ -70,7 +66,7 @@ def ratios(qumo, qiskit):
     return by
 
 
-def ratio_figure(by, key, title, note, xtitle, domain, ticks):
+def ratio_figure(by, key, title, note, xtitle, domain, ticks, other=ORANGE):
     rows = [{"suite": s, "target": t, "ratio": gmean(v[key]), "n": len(v[key])}
             for (s, t), v in by.items() if v[key]]
     suites = sorted({r["suite"] for r in rows})
@@ -80,7 +76,7 @@ def ratio_figure(by, key, title, note, xtitle, domain, ticks):
         x=alt.X("ratio:Q", title=xtitle, scale=alt.Scale(type="log" if domain[1] > 1.5 else "linear", domain=domain),
                 axis=alt.Axis(values=ticks, format="~g")),
         x2=alt.datum(1),
-        color=alt.condition(alt.datum.ratio < 1, alt.value(BLUE), alt.value(ORANGE)),
+        color=alt.condition(alt.datum.ratio < 1, alt.value(BLUE), alt.value(other)),
         tooltip=[alt.Tooltip("suite:N"), alt.Tooltip("target:N"),
                  alt.Tooltip("ratio:Q", format=".3f"), alt.Tooltip("n:Q", title="tests")])
     rule = alt.Chart().mark_rule(color=mc.INK, strokeDash=[4, 3]).encode(x=alt.datum(1))
@@ -144,19 +140,31 @@ def main():
     ap.add_argument("--qiskit", required=True)
     ap.add_argument("--sv", required=True)
     ap.add_argument("--cirq", help="Benchpress Cirq gym run (json or json.gz), optional")
+    ap.add_argument("--tket", help="Benchpress TKET gym run (json or json.gz), optional")
+    ap.add_argument("--date", required=True, help="date of the runs, printed under the figures")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     by = ratios(load_run(args.qumo), load_run(args.qiskit))
     n = sum(len(v["time"]) for v in by.values())
     note = (f"Geometric mean of QUMO / Qiskit over {n} tests both completed. "
-            "QUMO run of 2026-11-23 on a loaded machine; Qiskit run as stored in bench/results/benchpress.")
+            f"Runs of {args.date}, Benchpress 4c04b38, loaded machine.")
     mc.save(ratio_figure(by, "time", "Benchpress transpile time, QUMO against Qiskit", note,
                          "QUMO time / Qiskit time (left of 1: QUMO faster)",
                          [0.01, 2], [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2]), args.out, "benchpress_time_ratio")
     mc.save(ratio_figure(by, "twoq", "Benchpress two-qubit gates, QUMO against Qiskit", note,
                          "QUMO 2Q gates / Qiskit 2Q gates (left of 1: fewer)",
                          [0.5, 1.1], [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1]), args.out, "benchpress_2q_ratio")
+    if args.tket:
+        tk = ratios(load_run(args.qumo), load_run(args.tket))
+        m = sum(len(v["time"]) for v in tk.values())
+        tnote = f"Geometric mean of QUMO / TKET over {m} tests both completed (TKET: 60 s limit per test). Runs of {args.date}."
+        mc.save(ratio_figure(tk, "time", "Benchpress transpile time, QUMO against TKET", tnote,
+                             "QUMO time / TKET time (left of 1: QUMO faster)",
+                             [0.0001, 2], [0.0001, 0.001, 0.01, 0.1, 1], mc.COLORS["TKET"]), args.out, "benchpress_tket_time_ratio")
+        mc.save(ratio_figure(tk, "twoq", "Benchpress two-qubit gates, QUMO against TKET", tnote,
+                             "QUMO 2Q gates / TKET 2Q gates (left of 1: fewer)",
+                             [0.2, 1.3], [0.2, 0.4, 0.6, 0.8, 1.0, 1.2], mc.COLORS["TKET"]), args.out, "benchpress_tket_2q_ratio")
     if args.cirq:
         mc.save(cirq_figure(load_run(args.cirq), load_run(args.qumo), load_run(args.qiskit)), args.out, "benchpress_cirq_tests")
     mc.save(sv_figure(args.sv, "Labels give Aer time / QUMO time. 26 qubits is the largest size; "

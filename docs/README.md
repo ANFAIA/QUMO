@@ -11,7 +11,7 @@ Start with [Getting started](GETTING_STARTED.md). Then pick by what you want to 
 
 For research use: the reference by module below, [EXTENDING](EXTENDING.md), the benchmark reports, and [CITATION.cff](../CITATION.cff).
 
-Read all of it in the browser, with search: `make docs`, then open http://127.0.0.1:8791/read.
+Read all of it in the browser, with search: `make docs`, then open http://127.0.0.1:8791/read. The public copy, https://qumostack.com, is rebuilt and deployed on every merge to `main` (`.github/workflows/site.yml`).
 
 ## I want to use QUMO
 

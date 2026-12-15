@@ -5,8 +5,9 @@ description = "QUMO agent layer: deepagents agents that research, review, improv
 license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
-    "deepagents>=0.7",
-    "langchain-openai>=1.0",
+    "deepagents>=0.7.34",
+    "langchain-core>=1.7.6",
+    "langchain-openai>=1.7.4",
     "langchain-mcp-adapters>=0.2",
 ]
 

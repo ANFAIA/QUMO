@@ -51,14 +51,14 @@ make test-shard SHARDS=4 SHARD=1              # one quarter of the same files, t
 .venv/bin/mojo run -I . tests/test_sim.mojo     # one suite
 make examples                                   # fast-tier examples, verified by their CHECK lines
 make test-python                                # tests of the Python package qumo, python/tests (builds build/qumo_py.so; needs NumPy and pytest)
-make test-py                                    # every Python test: the package, examples runner, hardware plugins (needs make py and make setup-py)
+make test-py                                    # every Python test: the package, examples runner, hardware plugins (needs make py, make py-hw and make setup-py)
 ```
 
 - A test file is a Mojo program whose last printed line contains `OK` (for example `test_sim OK`). `make test` looks at that last line. A new module gets a new `tests/test_<module>.mojo`.
 - Tests of numerical code compare against an independent reference (state vectors, an analytic value, another simulator), not against QUMO's own earlier output.
 - Mojo prints `Failed to initialize Crashpad...` first; ignore it.
 - If you add or change an error code, or a compiler pass, its aliases or its arguments, regenerate [docs/ERRORS.md](docs/ERRORS.md) and [docs/PASSES.md](docs/PASSES.md): `QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo`. Do not edit those files by hand; the same test fails when one of them is stale.
-- The network stack is edited in `qumo/net` only. `agents/mojo/qumo_agent/net/{url,ossl,tls,socket,http,guard,sse}.mojo` are generated from it (first line "GENERATED"): after a change run `QUMO_UPDATE_NET=1 .venv/bin/mojo run -I . tests/test_net_mirror.mojo` and commit both; the same test fails when a generated file differs.
+- The network stack is `qumo/net` only: the Mojo agent harness imports it and keeps no copy. `qumo/net` raises `QM-E959` / `QM-E951`; code in `agents/mojo` that catches a network error passes its text through `net_text` or `from_net` (`agents/mojo/qumo_agent/core/errors.mojo`) so it is reported as `QA-E104` / `QA-E105`. `tests/test_net_single_source.mojo` fails if a copy comes back.
 - GPU code is compiled only with `-D QUMO_GPU`. `make gpu-check` cross-compiles the kernels without a GPU; `make test-gpu` needs one.
 
 ## Adding an example
