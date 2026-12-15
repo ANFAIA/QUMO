@@ -13,9 +13,8 @@ most 15 qubits (16 GiB; QM-E410). Mid-circuit measurements are non-selective
 classical conditions raise QM-E411; `sample()` runs those.
 """
 
-from std.math import sqrt
 from std.bit import pop_count
-from qumo.ir.gates import Op, M2, M4, op_arity, op_is_unitary, op_is_noise, op_is_annotation, matrix_1q, matrix_2q
+from qumo.ir.gates import Op, M2, M4, op_arity, op_is_unitary, op_is_noise, op_is_annotation, matrix_2q
 from qumo.ir.circuit import Circuit, Instruction, check_finite_values, check_shots
 from qumo.ir.param import Param
 from qumo.ir.kraus import KrausChannel
@@ -31,71 +30,6 @@ comptime _DMW = 4
 def check_density_size(n: Int) raises:
     if n > MAX_DM_QUBITS:
         raise Error("QM-E410: a density matrix on " + String(n) + " qubits needs 4^" + String(n) + " x 16 bytes; the limit is " + String(MAX_DM_QUBITS) + " qubits (16 GiB). Hint: sample_ptsbe() or sample() take Pauli noise on more qubits.")
-
-
-def _pauli_1q(which: Int) -> M2:
-    if which == 1:
-        return matrix_1q(Op.X)
-    if which == 2:
-        return matrix_1q(Op.Y)
-    if which == 3:
-        return matrix_1q(Op.Z)
-    return matrix_1q(Op.I)
-
-
-def _kron_channel_1q(mut ch: KrausChannel, weight: Float64, m: M2):
-    """Add sqrt(weight) m as a Kraus operator."""
-    var w = sqrt(weight)
-    ch.add([w * m.re[0], w * m.re[1], w * m.re[2], w * m.re[3]],
-           [w * m.im[0], w * m.im[1], w * m.im[2], w * m.im[3]])
-
-
-def _pauli_channel_1q(px: Float64, py: Float64, pz: Float64) -> KrausChannel:
-    var ch = KrausChannel("pauli", 1)
-    _kron_channel_1q(ch, 1.0 - px - py - pz, _pauli_1q(0))
-    if px > 0.0:
-        _kron_channel_1q(ch, px, _pauli_1q(1))
-    if py > 0.0:
-        _kron_channel_1q(ch, py, _pauli_1q(2))
-    if pz > 0.0:
-        _kron_channel_1q(ch, pz, _pauli_1q(3))
-    return ch^
-
-
-def _depolarize_2q(p: Float64) -> KrausChannel:
-    """(1 - p) rho + p/15 sum_{P != II} P rho P; first letter on q0 (low bit)."""
-    var ch = KrausChannel("depolarize2", 2)
-    for r in range(16):
-        var w = sqrt(1.0 - p if r == 0 else p / 15.0)
-        var a = _pauli_1q(r & 3)
-        var b = _pauli_1q(r >> 2)
-        var re = List[Float64](length=16, fill=0.0)
-        var im = List[Float64](length=16, fill=0.0)
-        for i in range(4):
-            for j in range(4):
-                # (b (x) a): index = b(q0) + 2 b(q1)
-                var ar = a.re[2 * (i & 1) + (j & 1)]
-                var ai = a.im[2 * (i & 1) + (j & 1)]
-                var br = b.re[2 * (i >> 1) + (j >> 1)]
-                var bi = b.im[2 * (i >> 1) + (j >> 1)]
-                re[4 * i + j] = w * (ar * br - ai * bi)
-                im[4 * i + j] = w * (ar * bi + ai * br)
-        ch.add(re^, im^)
-    return ch^
-
-
-def _measure_channel() -> KrausChannel:
-    var ch = KrausChannel("dephase", 1)
-    ch.add_real([1.0, 0.0, 0.0, 0.0])
-    ch.add_real([0.0, 0.0, 0.0, 1.0])
-    return ch^
-
-
-def _reset_channel() -> KrausChannel:
-    var ch = KrausChannel("reset", 1)
-    ch.add_real([1.0, 0.0, 0.0, 0.0])
-    ch.add_real([0.0, 1.0, 0.0, 0.0])
-    return ch^
 
 
 def _conj(m: M2) -> M2:
@@ -152,6 +86,7 @@ struct DensityMatrix(Copyable, Writable):
             var acc_im = 0.0
             var tx = Int(t.x)
             var tz = t.z
+            debug_assert[assert_mode="safe"](tx >= 0 and tx < dim, "DensityMatrix.expectation: Pauli term out of range")
             for j in range(dim):
                 var i = j ^ tx
                 var sign = -1.0 if (pop_count(UInt64(j) & tz) & 1) == 1 else 1.0
@@ -587,26 +522,6 @@ def _apply_channel(mut rho: DensityMatrix, ch: KrausChannel, q0: Int, q1: Int) r
                             var dst = base + offs[r]
                             rp[unsafe_offset=dst] = ar
                             ip[unsafe_offset=dst] = ai
-
-
-def _noise_channel(c: Circuit, g: Instruction, params: List[Float64]) raises -> KrausChannel:
-    var k = g.kind
-    if k == Op.KRAUS1 or k == Op.KRAUS2:
-        return c.kraus[Int(g.p0.value())].copy()
-    var p = g.p0.resolve(params)
-    if k == Op.X_ERROR:
-        return _pauli_channel_1q(p, 0.0, 0.0)
-    if k == Op.Y_ERROR:
-        return _pauli_channel_1q(0.0, p, 0.0)
-    if k == Op.Z_ERROR:
-        return _pauli_channel_1q(0.0, 0.0, p)
-    if k == Op.DEPOLARIZE1:
-        return _pauli_channel_1q(p / 3, p / 3, p / 3)
-    if k == Op.PAULI_CHANNEL_1:
-        return _pauli_channel_1q(p, g.p1.resolve(params), g.p2.resolve(params))
-    if k == Op.DEPOLARIZE2:
-        return _depolarize_2q(p)
-    raise Error("QM-E414: the density-matrix simulator does not take this noise instruction. Hint: use Kraus channels or Pauli noise.")
 
 
 def _apply_conj_unitary(mut state: StateVector, g: Instruction, n: Int, params: List[Float64]) raises:
