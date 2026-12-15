@@ -31,7 +31,7 @@ gates and circuits with rotations after a measurement / reset / barrier.
 """
 
 from std.math import pi
-from std.bit import pop_count
+from std.bit import pop_count, count_leading_zeros
 from qumo.ir.gates import Op, op_arity, op_is_unitary, op_num_params
 from qumo.ir.param import Param
 from qumo.ir.circuit import Circuit, Instruction, QUARTER_TURN_LIMIT
@@ -182,7 +182,7 @@ struct _Extract(Movable):
         """Append a Clifford gate: M <- M o (G^dag . G); also kept in the remainder."""
         var w = self.tab.w
         var nrows = 2 if qb < 0 else 4
-        var ks = List[Int](length=4, fill=0)
+        var ks = SIMD[DType.int64, 4](0)
         for idx in range(nrows):
             var xa = 0
             var za = 0
@@ -195,7 +195,7 @@ struct _Extract(Movable):
             for j in range(w):
                 self.tx[idx * w + j] = self.ox[j]
                 self.tz[idx * w + j] = self.oz[j]
-            ks[idx] = ok
+            ks[idx] = Int64(ok)
         for idx in range(nrows):
             var q = qa if idx < 2 else qb
             var row = 2 * q + (idx % 2)
@@ -203,7 +203,7 @@ struct _Extract(Movable):
             for j in range(w):
                 self.tab.x[base + j] = self.tx[idx * w + j]
                 self.tab.z[base + j] = self.tz[idx * w + j]
-            self.tab.k[row] = ks[idx]
+            self.tab.k[row] = Int(ks[idx])
         self.rem.append(Instruction.make(kind, qa, qb))
 
     def rotation(mut self, qa: Int, la: Int, qb: Int, lb: Int, theta: Float64):
@@ -325,43 +325,58 @@ def _process(mut ex: _Extract, g: Instruction, depth: Int) -> Bool:
     return False
 
 
-def _chain_order(gl: GadgetList, gi: Int, prev: List[Int], nxt: Int) -> List[Int]:
-    """Chain order of gadget gi: longest prefix of the previous chain whose qubits
-    carry the same letter, then qubits shared with the next gadget, then the rest
-    (high qubit first)."""
-    var n = gl.n
-    var order = List[Int]()
-    var used = List[Bool](length=n, fill=False)
-    for q in prev:
-        var lp = gl.letter(gi, q)
-        if lp == 0:
+def _chain_order_into(gl: GadgetList, gi: Int, pfx_len: Int, prev: List[Int], nxt: Int,
+                      mut order: List[Int], mut used_mask: List[UInt64]):
+    """Chain order of gadget gi into `order` (reusing buffers): longest prefix of
+    `prev[:pfx_len]` whose qubits carry the same letter, then qubits shared with
+    the next gadget, then the rest (high qubit first). Bitmask-scanned in O(weight)."""
+    var w = gl.w
+    var gbase = gi * w
+    order.clear()
+    for j in range(w):
+        used_mask[j] = 0
+    for i in range(pfx_len):
+        var q = prev[i]
+        var word = q >> 6
+        var bit = UInt64(1) << UInt64(q & 63)
+        if ((gl.x[gbase + word] | gl.z[gbase + word]) & bit) == 0:
             break
         order.append(q)
-        used[q] = True
-    var q = n - 1
-    while q >= 0:
-        if not used[q] and gl.letter(gi, q) != 0 and nxt >= 0 and gl.letter(nxt, q) == gl.letter(gi, q):
-            order.append(q)
-            used[q] = True
-        q -= 1
-    q = n - 1
-    while q >= 0:
-        if not used[q] and gl.letter(gi, q) != 0:
-            order.append(q)
-            used[q] = True
-        q -= 1
-    return order^
+        used_mask[word] |= bit
+    if nxt >= 0:
+        var nbase = nxt * w
+        var j = w - 1
+        while j >= 0:
+            var xg = gl.x[gbase + j]
+            var zg = gl.z[gbase + j]
+            var shared = (xg | zg) & ~((xg ^ gl.x[nbase + j]) | (zg ^ gl.z[nbase + j]))
+            var m = shared & ~used_mask[j]
+            while m != 0:
+                var b = 63 - Int(count_leading_zeros(m))
+                m ^= UInt64(1) << UInt64(b)
+                order.append((j << 6) + b)
+            used_mask[j] |= shared
+            j -= 1
+    var j = w - 1
+    while j >= 0:
+        var m = (gl.x[gbase + j] | gl.z[gbase + j]) & ~used_mask[j]
+        while m != 0:
+            var b = 63 - Int(count_leading_zeros(m))
+            m ^= UInt64(1) << UInt64(b)
+            order.append((j << 6) + b)
+        j -= 1
 
 
-def _letter_prefix_ok(gl: GadgetList, gi: Int, pj: Int, prev: List[Int]) -> List[Int]:
-    """Prefix of the previous chain whose qubits have identical letters in gi and pj."""
-    var out = List[Int]()
+@always_inline
+def _letter_prefix_len(gl: GadgetList, gi: Int, pj: Int, prev: List[Int]) -> Int:
+    """Length of the prefix of `prev` whose qubits have identical letters in gi and pj."""
+    var k = 0
     for q in prev:
         var l = gl.letter(gi, q)
         if l == 0 or l != gl.letter(pj, q):
             break
-        out.append(q)
-    return out^
+        k += 1
+    return k
 
 
 def _emit_gadget(gl: GadgetList, gi: Int, chain: List[Int], mut out: List[Instruction]):
@@ -410,9 +425,11 @@ def _synth_candidate(mut ex: _Extract, c: Circuit, window: Int, tail: List[Instr
             j -= 1
     # 3. chained synthesis
     var ops = List[Instruction](capacity=len(c.ops))
-    var prev = List[Int]()
+    var prev = List[Int](capacity=n)
+    var chain = List[Int](capacity=n)
+    var used_mask = List[UInt64](length=ex.gad.w, fill=0)
     var prev_idx = -1
-    var live = List[Int]()
+    var live = List[Int](capacity=m)
     for i in range(m):
         if ex.gad.alive[i] and abs(wrap_angle(ex.gad.angle[i], 4 * pi)) > ex.clifford_tol:
             live.append(i)
@@ -422,7 +439,7 @@ def _synth_candidate(mut ex: _Extract, c: Circuit, window: Int, tail: List[Instr
     var taken = List[Bool](length=len(live), fill=False)
     var first = 0
     var nlive = len(live)
-    var cand_pos = List[Int]()
+    var cand_pos = List[Int](capacity=12)
     for _ in range(nlive):
         while first < nlive and taken[first]:
             first += 1
@@ -433,11 +450,12 @@ def _synth_candidate(mut ex: _Extract, c: Circuit, window: Int, tail: List[Instr
                 cand_pos.append(p)
             p += 1
         var best_p = cand_pos[0]
+        var best_s = 0
         if prev_idx >= 0:
-            var best_s = len(_letter_prefix_ok(ex.gad, live[best_p], prev_idx, prev))
+            best_s = _letter_prefix_len(ex.gad, live[best_p], prev_idx, prev)
             for j in range(1, len(cand_pos)):
                 var gj = live[cand_pos[j]]
-                var sc = len(_letter_prefix_ok(ex.gad, gj, prev_idx, prev))
+                var sc = _letter_prefix_len(ex.gad, gj, prev_idx, prev)
                 if sc <= best_s:
                     continue
                 var movable = True
@@ -455,12 +473,9 @@ def _synth_candidate(mut ex: _Extract, c: Circuit, window: Int, tail: List[Instr
             if not taken[q2]:
                 nxt = live[q2]
                 break
-        var pfx = List[Int]()
-        if prev_idx >= 0:
-            pfx = _letter_prefix_ok(ex.gad, gi, prev_idx, prev)
-        var chain = _chain_order(ex.gad, gi, pfx, nxt)
+        _chain_order_into(ex.gad, gi, best_s, prev, nxt, chain, used_mask)
         _emit_gadget(ex.gad, gi, chain, ops)
-        prev = chain^
+        swap(prev, chain)
         prev_idx = gi
     for g in ex.rem:
         ops.append(g)

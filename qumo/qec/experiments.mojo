@@ -168,9 +168,10 @@ def sample_and_decode[D: Decoder](prog: FrameProgram, dec: D, shots: Int, seed: 
     var nd = prog.num_detectors
     var nk = prog.num_observables
     var total_errors = 0
+    var wave_size = WAVE_BATCHES if max_errors > 0 else total_batches
     while done_batches < total_batches:
         var lo_b = done_batches
-        var hi_b = min(total_batches, lo_b + WAVE_BATCHES)
+        var hi_b = min(total_batches, lo_b + wave_size)
         var nb = hi_b - lo_b
         var nchunks = max(1, min(nb, 2 * max(1, parallelism_level())))
         var per = (nb + nchunks - 1) // nchunks
@@ -191,8 +192,11 @@ def sample_and_decode[D: Decoder](prog: FrameProgram, dec: D, shots: Int, seed: 
                 for s in range(BATCH):
                     if b * BATCH + s >= shots:
                         break
+                    var o0 = offsets[s]
+                    var o1 = offsets[s + 1]
+                    # empty syndromes go to the decoder too: a user's `Decoder` may predict a flip
                     fired.clear()
-                    for t in range(offsets[s], offsets[s + 1]):
+                    for t in range(o0, o1):
                         fired.append(flat[t])
                     var pred = local.decode(fired)
                     var actual: UInt64 = 0

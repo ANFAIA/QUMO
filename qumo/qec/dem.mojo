@@ -128,35 +128,61 @@ struct DetectorErrorModel(Copyable, Writable):
                 self.num_observables, ", errors=", len(self.errors), ")")
 
 
-def _xor_sorted(a: List[Int], b: List[Int]) -> List[Int]:
-    """Symmetric difference of two sorted id lists."""
-    var out = List[Int](capacity=len(a) + len(b))
+def _xor_sorted_into(a: List[Int], b: List[Int], mut out: List[Int]):
+    """Symmetric difference of two sorted id lists, written into `out`."""
+    out.clear()
     var i = 0
     var j = 0
-    while i < len(a) and j < len(b):
-        if a[i] < b[j]:
-            out.append(a[i])
+    var na = len(a)
+    var nb = len(b)
+    while i < na and j < nb:
+        var va = a[i]
+        var vb = b[j]
+        if va < vb:
+            out.append(va)
             i += 1
-        elif a[i] > b[j]:
-            out.append(b[j])
+        elif va > vb:
+            out.append(vb)
             j += 1
         else:
             i += 1
             j += 1
-    while i < len(a):
+    while i < na:
         out.append(a[i])
         i += 1
-    while j < len(b):
+    while j < nb:
         out.append(b[j])
         j += 1
+
+
+def _xor_sorted(a: List[Int], b: List[Int]) -> List[Int]:
+    """Symmetric difference of two sorted id lists."""
+    var out = List[Int](capacity=len(a) + len(b))
+    _xor_sorted_into(a, b, out)
     return out^
 
 
 def _toggle(mut a: List[Int], v: Int):
-    """XOR a single id into a sorted list."""
-    var b = List[Int]()
-    b.append(v)
-    a = _xor_sorted(a, b)
+    """XOR a single id into a sorted list in-place (zero temp allocations)."""
+    var lo = 0
+    var hi = len(a)
+    while lo < hi:
+        var mid = (lo + hi) >> 1
+        if a[mid] < v:
+            lo = mid + 1
+        else:
+            hi = mid
+    if lo < len(a) and a[lo] == v:
+        for i in range(lo, len(a) - 1):
+            a[i] = a[i + 1]
+        _ = a.pop()
+    else:
+        a.append(v)
+        var i = len(a) - 1
+        while i > lo:
+            a[i] = a[i - 1]
+            i -= 1
+        a[lo] = v
 
 
 def depolarize1_independent(p: Float64) -> Float64:
@@ -220,75 +246,149 @@ def _contains(sorted_ids: List[Int], v: Int) -> Bool:
     return False
 
 
+@always_inline
+def _sig_matches_dets_obs(sig: List[Int], D: Int, dets: List[Int], obs: UInt64) -> Bool:
+    var nd = len(dets)
+    if len(sig) < nd:
+        return False
+    for t in range(nd):
+        if sig[t] != dets[t]:
+            return False
+    if nd < len(sig) and sig[nd] < D:
+        return False
+    var o: UInt64 = 0
+    for t in range(nd, len(sig)):
+        o ^= UInt64(1) << UInt64(sig[t] - D)
+    return o == obs
+
+
 struct _DemAccumulator:
     var num_detectors: Int
     var errors: List[DemError]
     var table: Dict[UInt64, Int]
+    var _full: List[Int]
+    var _tmp: List[Int]
+    var _order: List[Int]
 
     def __init__(out self, num_detectors: Int):
         self.num_detectors = num_detectors
         self.errors = List[DemError]()
         self.table = Dict[UInt64, Int]()
+        self._full = List[Int]()
+        self._tmp = List[Int]()
+        self._order = List[Int]()
 
-    def add(mut self, p: Float64, comps: List[List[Int]]):
-        """Add a mechanism given as graph-like pieces (one piece = undecomposed)."""
-        if p <= 0.0:
+    def add_sig(mut self, p: Float64, sig: List[Int]):
+        """Fast path for a single (undecomposed) mechanism: zero allocations on hit."""
+        if p <= 0.0 or len(sig) == 0:
             return
         var D = self.num_detectors
-        # full symptom
-        var full = List[Int]()
-        for c in comps:
-            full = _xor_sorted(full, c)
-        if len(full) == 0:
-            return
-        # canonical piece order (by first id) for hashing / printing
-        var order = List[Int]()
-        for i in range(len(comps)):
-            order.append(i)
-        for i in range(1, len(order)):
-            var j = i
-            while j > 0 and _less(comps[order[j]], comps[order[j - 1]]):
-                var t = order[j]
-                order[j] = order[j - 1]
-                order[j - 1] = t
-                j -= 1
         var h: UInt64 = 0xCBF29CE484222325
-        for i in order:
-            for v in comps[i]:
-                h = (h ^ UInt64(v + 1)) * 0x100000001B3
-            h = (h ^ 0xFFFF) * 0x100000001B3  # piece separator
-        var dets = List[Int]()
-        var obs = _split(full, D, dets)
+        var nd = 0
+        var obs: UInt64 = 0
+        for t in range(len(sig)):
+            var v = sig[t]
+            h = (h ^ UInt64(v + 1)) * 0x100000001B3
+            if v < D:
+                nd += 1
+            else:
+                obs ^= UInt64(1) << UInt64(v - D)
+        h = (h ^ 0xFFFF) * 0x100000001B3
         while True:
             var idx = self.table.get(h, -1)
             if idx < 0:
                 self.table[h] = len(self.errors)
+                var dets = List[Int](capacity=nd)
+                for t in range(nd):
+                    dets.append(sig[t])
+                self.errors.append(DemError(p, dets^, obs))
+                return
+            ref e = self.errors[idx]
+            if len(e.comp_dets) == 0 and e.obs == obs and len(e.dets) == nd:
+                var eq = True
+                for t in range(nd):
+                    if e.dets[t] != sig[t]:
+                        eq = False
+                        break
+                if eq:
+                    e.p = combine_independent(e.p, p)
+                    return
+            h += 1
+
+    def add_channel_pieces(mut self, p: Float64, ch: _ChannelScratch):
+        """Add the pieces currently in `ch.piece_ks`: zero allocations on hit."""
+        var np = len(ch.piece_ks)
+        if p <= 0.0 or np == 0:
+            return
+        if np == 1:
+            self.add_sig(p, ch.sigs[ch.piece_ks[0]])
+            return
+        var D = self.num_detectors
+        # full symptom = XOR of all pieces
+        self._full.clear()
+        for t in range(len(ch.sigs[ch.piece_ks[0]])):
+            self._full.append(ch.sigs[ch.piece_ks[0]][t])
+        for pi in range(1, np):
+            _xor_sorted_into(self._full, ch.sigs[ch.piece_ks[pi]], self._tmp)
+            swap(self._full, self._tmp)
+        if len(self._full) == 0:
+            return
+        # canonical piece order (by lexicographic signature)
+        self._order.clear()
+        for pi in range(np):
+            self._order.append(ch.piece_ks[pi])
+        for i in range(1, np):
+            var j = i
+            while j > 0 and _less(ch.sigs[self._order[j]], ch.sigs[self._order[j - 1]]):
+                var t = self._order[j]
+                self._order[j] = self._order[j - 1]
+                self._order[j - 1] = t
+                j -= 1
+        var h: UInt64 = 0xCBF29CE484222325
+        for pi in range(np):
+            ref s = ch.sigs[self._order[pi]]
+            for t in range(len(s)):
+                h = (h ^ UInt64(s[t] + 1)) * 0x100000001B3
+            h = (h ^ 0xFFFF) * 0x100000001B3
+        var nd = 0
+        var obs: UInt64 = 0
+        for t in range(len(self._full)):
+            var v = self._full[t]
+            if v < D:
+                nd += 1
+            else:
+                obs ^= UInt64(1) << UInt64(v - D)
+        while True:
+            var idx = self.table.get(h, -1)
+            if idx < 0:
+                self.table[h] = len(self.errors)
+                var dets = List[Int](capacity=nd)
+                for t in range(nd):
+                    dets.append(self._full[t])
                 var e = DemError(p, dets^, obs)
-                if len(comps) > 1:
-                    for i in order:
-                        var cd = List[Int]()
-                        var co = _split(comps[i], D, cd)
-                        e.comp_dets.append(cd^)
-                        e.comp_obs.append(co)
+                for pi in range(np):
+                    var cd = List[Int]()
+                    var co = _split(ch.sigs[self._order[pi]], D, cd)
+                    e.comp_dets.append(cd^)
+                    e.comp_obs.append(co)
                 self.errors.append(e^)
                 return
             ref e = self.errors[idx]
-            if e.obs == obs and e.dets == dets and self._same_pieces(e, comps, order):
-                e.p = combine_independent(e.p, p)
-                return
+            if len(e.comp_dets) == np and e.obs == obs and len(e.dets) == nd:
+                var eq = True
+                for t in range(nd):
+                    if e.dets[t] != self._full[t]:
+                        eq = False
+                        break
+                if eq:
+                    for pi in range(np):
+                        if not _sig_matches_dets_obs(ch.sigs[self._order[pi]], D, e.comp_dets[pi], e.comp_obs[pi]):
+                            eq = False
+                            break
+                if eq:
+                    e.p = combine_independent(e.p, p)
+                    return
             h += 1
-
-    def _same_pieces(self, e: DemError, comps: List[List[Int]], order: List[Int]) -> Bool:
-        if len(comps) <= 1:
-            return len(e.comp_dets) == 0
-        if len(e.comp_dets) != len(comps):
-            return False
-        for t in range(len(order)):
-            var cd = List[Int]()
-            var co = _split(comps[order[t]], self.num_detectors, cd)
-            if cd != e.comp_dets[t] or co != e.comp_obs[t]:
-                return False
-        return True
 
 
 def _less(a: List[Int], b: List[Int]) -> Bool:
@@ -299,108 +399,191 @@ def _less(a: List[Int], b: List[Int]) -> Bool:
     return len(a) < len(b)
 
 
-struct _Channel:
-    """Local (per noise channel) Stim-style decomposition helper.
+@always_inline
+def _contains_prefix(a: List[Int], n: Int, v: Int) -> Bool:
+    for i in range(n):
+        if a[i] == v:
+            return True
+    return False
 
-    basis[i] = symptom of the i-th single-qubit basis error (X_a, Z_a, X_b, Z_b);
-    combination k (bitmask over basis errors) has symptom XOR_i basis[i].
+
+struct _ChannelScratch:
+    """Reusable local (per noise channel) Stim-style decomposition scratch.
+
+    Pre-allocates all 16 combination signature lists once per DEM extraction
+    and precomputes per-combination detector count, first two detector ids,
+    and observable mask so decomposition does zero heap allocations.
     """
 
     var D: Int
-    var sigs: List[List[Int]]  # index k = 1 .. 2^s - 1
-    var singles: List[Int]  # detectors flipped alone by some combination
+    var nsigs: Int
     var decompose: Bool
+    var sigs: List[List[Int]]
+    var ndets: List[Int]
+    var det0: List[Int]
+    var det1: List[Int]
+    var obs: List[UInt64]
+    var singles: List[Int]
+    var piece_ks: List[Int]
+    var rem: List[Int]
+    var _tmp: List[Int]
 
-    def __init__(out self, basis: List[List[Int]], D: Int, decompose: Bool):
+    def __init__(out self, D: Int, decompose: Bool):
         self.D = D
+        self.nsigs = 0
         self.decompose = decompose
-        var s = len(basis)
-        self.sigs = List[List[Int]](length=1 << s, fill=List[Int]())
-        for k in range(1, 1 << s):
-            var acc = List[Int]()
-            for i in range(s):
-                if ((k >> i) & 1) != 0:
-                    acc = _xor_sorted(acc, basis[i])
-            self.sigs[k] = acc^
+        self.sigs = List[List[Int]](length=16, fill=List[Int]())
+        self.ndets = List[Int](length=16, fill=0)
+        self.det0 = List[Int](length=16, fill=-1)
+        self.det1 = List[Int](length=16, fill=-1)
+        self.obs = List[UInt64](length=16, fill=0)
         self.singles = List[Int]()
-        for k in range(1, 1 << s):
-            if _ndets(self.sigs[k], D) == 1:
-                for v in self.sigs[k]:
-                    if v < D and not _contains(self.singles, v):
-                        self.singles.append(v)
+        self.piece_ks = List[Int]()
+        self.rem = List[Int]()
+        self._tmp = List[Int]()
 
-    def _single_piece(self, d: Int, want_obs: UInt64, mut out: List[Int]) -> Bool:
-        """Find a combination flipping exactly detector d with observable mask want_obs."""
-        for k in range(1, len(self.sigs)):
-            if _ndets(self.sigs[k], self.D) == 1 and _contains(self.sigs[k], d):
-                var tmp = List[Int]()
-                if _split(self.sigs[k], self.D, tmp) == want_obs:
-                    out = self.sigs[k].copy()
-                    return True
-        return False
+    def _finish_sig(mut self, k: Int):
+        var D = self.D
+        var nd = 0
+        var d0 = -1
+        var d1 = -1
+        var o: UInt64 = 0
+        ref s = self.sigs[k]
+        for t in range(len(s)):
+            var v = s[t]
+            if v < D:
+                if nd == 0:
+                    d0 = v
+                elif nd == 1:
+                    d1 = v
+                nd += 1
+            else:
+                o ^= UInt64(1) << UInt64(v - D)
+        self.ndets[k] = nd
+        self.det0[k] = d0
+        self.det1[k] = d1
+        self.obs[k] = o
+        if nd == 1 and not _contains(self.singles, d0):
+            self.singles.append(d0)
 
-    def _singles_cover(self, dets: List[Int], idx: Int, target: UInt64, mut pieces: List[List[Int]]) -> Bool:
-        """Cover dets[idx:] by single-detector pieces whose observables XOR to target."""
-        if idx == len(dets):
+    def load_1q(mut self, b0: List[Int], b1: List[Int]):
+        self.nsigs = 4
+        self.singles.clear()
+        self.sigs[1].clear()
+        for x in b0:
+            self.sigs[1].append(x)
+        self._finish_sig(1)
+        self.sigs[2].clear()
+        for x in b1:
+            self.sigs[2].append(x)
+        self._finish_sig(2)
+        _xor_sorted_into(b0, b1, self.sigs[3])
+        self._finish_sig(3)
+
+    def load_2q(mut self, b0: List[Int], b1: List[Int], b2: List[Int], b3: List[Int]):
+        self.nsigs = 16
+        self.singles.clear()
+        self.sigs[1].clear()
+        for x in b0:
+            self.sigs[1].append(x)
+        self._finish_sig(1)
+        self.sigs[2].clear()
+        for x in b1:
+            self.sigs[2].append(x)
+        self._finish_sig(2)
+        _xor_sorted_into(b0, b1, self.sigs[3])
+        self._finish_sig(3)
+        self.sigs[4].clear()
+        for x in b2:
+            self.sigs[4].append(x)
+        self._finish_sig(4)
+        for k in range(5, 8):
+            _xor_sorted_into(self.sigs[k ^ 4], b2, self._tmp)
+            swap(self.sigs[k], self._tmp)
+            self._finish_sig(k)
+        self.sigs[8].clear()
+        for x in b3:
+            self.sigs[8].append(x)
+        self._finish_sig(8)
+        for k in range(9, 16):
+            _xor_sorted_into(self.sigs[k ^ 8], b3, self._tmp)
+            swap(self.sigs[k], self._tmp)
+            self._finish_sig(k)
+
+    def _singles_cover_prefix(mut self, sig_k: Int, idx: Int, nd: Int, target: UInt64) -> Bool:
+        if idx == nd:
             return target == 0
-        var d = dets[idx]
-        for k in range(1, len(self.sigs)):
-            if _ndets(self.sigs[k], self.D) == 1 and _contains(self.sigs[k], d):
-                var tmp = List[Int]()
-                var o = _split(self.sigs[k], self.D, tmp)
-                pieces.append(self.sigs[k].copy())
-                if self._singles_cover(dets, idx + 1, target ^ o, pieces):
+        var d = self.sigs[sig_k][idx]
+        for k in range(1, self.nsigs):
+            if self.ndets[k] == 1 and self.det0[k] == d:
+                self.piece_ks.append(k)
+                if self._singles_cover_prefix(sig_k, idx + 1, nd, target ^ self.obs[k]):
                     return True
-                _ = pieces.pop()
+                _ = self.piece_ks.pop()
         return False
 
-    def pieces(self, k: Int) -> List[List[Int]]:
-        """Graph-like decomposition of combination k (one piece if none applies)."""
-        var whole = List[List[Int]]()
-        whole.append(self.sigs[k].copy())
-        if not self.decompose:
-            return whole^
-        var dets = List[Int]()
-        var obs = _split(self.sigs[k], self.D, dets)
-        var nd = len(dets)
-        if nd <= 1:
-            return whole^
+    def _singles_cover_rem(mut self, idx: Int, target: UInt64) -> Bool:
+        if idx == len(self.rem):
+            return target == 0
+        var d = self.rem[idx]
+        for k in range(1, self.nsigs):
+            if self.ndets[k] == 1 and self.det0[k] == d:
+                self.piece_ks.append(k)
+                if self._singles_cover_rem(idx + 1, target ^ self.obs[k]):
+                    return True
+                _ = self.piece_ks.pop()
+        return False
+
+    def decompose_k(mut self, k: Int):
+        """Populate `self.piece_ks` with the graph-like decomposition of combination k."""
+        self.piece_ks.clear()
+        if not self.decompose or self.ndets[k] <= 1:
+            self.piece_ks.append(k)
+            return
+        var nd = self.ndets[k]
+        var obs = self.obs[k]
         var all_single = True
-        for d in dets:
-            if not _contains(self.singles, d):
+        for i in range(nd):
+            if not _contains(self.singles, self.sigs[k][i]):
                 all_single = False
+                break
         if nd == 2 and not all_single:
-            return whole^  # irreducible pair
+            self.piece_ks.append(k)
+            return
         if all_single:
-            var ps = List[List[Int]]()
-            if self._singles_cover(dets, 0, obs, ps):
-                return ps^
+            if self._singles_cover_prefix(k, 0, nd, obs):
+                return
+            self.piece_ks.clear()
             if nd == 2:
-                return whole^
+                self.piece_ks.append(k)
+                return
         # irreducible pair + singles
-        for k2 in range(1, len(self.sigs)):
-            var d2 = List[Int]()
-            var o2 = _split(self.sigs[k2], self.D, d2)
-            if len(d2) != 2:
+        for k2 in range(1, self.nsigs):
+            if self.ndets[k2] != 2:
                 continue
-            if _contains(self.singles, d2[0]) and _contains(self.singles, d2[1]):
+            var a0 = self.det0[k2]
+            var a1 = self.det1[k2]
+            if _contains(self.singles, a0) and _contains(self.singles, a1):
                 continue
-            if not (_contains(dets, d2[0]) and _contains(dets, d2[1])):
+            if not (_contains_prefix(self.sigs[k], nd, a0) and _contains_prefix(self.sigs[k], nd, a1)):
                 continue
-            var rem = List[Int]()
+            self.rem.clear()
             var ok = True
-            for d in dets:
-                if d != d2[0] and d != d2[1]:
+            for i in range(nd):
+                var d = self.sigs[k][i]
+                if d != a0 and d != a1:
                     if not _contains(self.singles, d):
                         ok = False
-                    rem.append(d)
+                        break
+                    self.rem.append(d)
             if not ok:
                 continue
-            var ps = List[List[Int]]()
-            ps.append(self.sigs[k2].copy())
-            if self._singles_cover(rem, 0, obs ^ o2, ps):
-                return ps^
-        return whole^
+            self.piece_ks.clear()
+            self.piece_ks.append(k2)
+            if self._singles_cover_rem(0, obs ^ self.obs[k2]):
+                return
+        self.piece_ks.clear()
+        self.piece_ks.append(k)
 
 
 def _gauge_error(ids: List[Int], num_detectors: Int, where_: String) -> Error:
@@ -417,14 +600,17 @@ def _gauge_error(ids: List[Int], num_detectors: Int, where_: String) -> Error:
     )
 
 
-def _add_1q(mut acc: _DemAccumulator, sx: List[Int], sz: List[Int], qx: Float64, qy: Float64, qz: Float64, decompose: Bool):
-    var basis = List[List[Int]]()
-    basis.append(sx.copy())
-    basis.append(sz.copy())
-    var ch = _Channel(basis, acc.num_detectors, decompose)
-    if qx > 0: acc.add(qx, ch.pieces(1))
-    if qy > 0: acc.add(qy, ch.pieces(3))
-    if qz > 0: acc.add(qz, ch.pieces(2))
+def _add_1q(mut acc: _DemAccumulator, mut ch: _ChannelScratch, sx: List[Int], sz: List[Int], qx: Float64, qy: Float64, qz: Float64):
+    ch.load_1q(sx, sz)
+    if qx > 0:
+        ch.decompose_k(1)
+        acc.add_channel_pieces(qx, ch)
+    if qy > 0:
+        ch.decompose_k(3)
+        acc.add_channel_pieces(qy, ch)
+    if qz > 0:
+        ch.decompose_k(2)
+        acc.add_channel_pieces(qz, ch)
 
 
 def detector_error_model(circuit: Circuit, decompose: Bool = True) raises -> DetectorErrorModel:
@@ -443,42 +629,50 @@ def detector_error_model(circuit: Circuit, decompose: Bool = True) raises -> Det
     var sz = List[List[Int]](length=n, fill=List[Int]())
     var rec_sens = List[List[Int]](length=max(1, prog.num_measurements), fill=List[Int]())
     var acc = _DemAccumulator(D)
+    var ch = _ChannelScratch(D, decompose)
+    var xor_buf = List[Int]()
+    var corr_whole = List[Int]()
+    var by_mask = List[Float64](length=16, fill=0.0)
     var i = len(prog.ops) - 1
-    var empty = List[Int]()
     while i >= 0:
         var fo = prog.ops[i]
         i -= 1
         var k = fo.kind
         if k == FrameKind.CX:
-            sx[fo.a] = _xor_sorted(sx[fo.a], sx[fo.b])
-            sz[fo.b] = _xor_sorted(sz[fo.b], sz[fo.a])
+            _xor_sorted_into(sx[fo.a], sx[fo.b], xor_buf)
+            swap(sx[fo.a], xor_buf)
+            _xor_sorted_into(sz[fo.b], sz[fo.a], xor_buf)
+            swap(sz[fo.b], xor_buf)
         elif k == FrameKind.H:
-            var t = sx[fo.a].copy()
-            sx[fo.a] = sz[fo.a].copy()
-            sz[fo.a] = t^
+            swap(sx[fo.a], sz[fo.a])
         elif k == FrameKind.S:
-            sx[fo.a] = _xor_sorted(sx[fo.a], sz[fo.a])
+            _xor_sorted_into(sx[fo.a], sz[fo.a], xor_buf)
+            swap(sx[fo.a], xor_buf)
         elif k == FrameKind.SX:
-            sz[fo.a] = _xor_sorted(sz[fo.a], sx[fo.a])
+            _xor_sorted_into(sz[fo.a], sx[fo.a], xor_buf)
+            swap(sz[fo.a], xor_buf)
         elif k == FrameKind.CZ:
-            sx[fo.a] = _xor_sorted(sx[fo.a], sz[fo.b])
-            sx[fo.b] = _xor_sorted(sx[fo.b], sz[fo.a])
+            _xor_sorted_into(sx[fo.a], sz[fo.b], xor_buf)
+            swap(sx[fo.a], xor_buf)
+            _xor_sorted_into(sx[fo.b], sz[fo.a], xor_buf)
+            swap(sx[fo.b], xor_buf)
         elif k == FrameKind.SWAP:
-            var tx = sx[fo.a].copy()
-            var tz = sz[fo.a].copy()
-            sx[fo.a] = sx[fo.b].copy()
-            sz[fo.a] = sz[fo.b].copy()
-            sx[fo.b] = tx^
-            sz[fo.b] = tz^
+            swap(sx[fo.a], xor_buf)
+            swap(sx[fo.b], xor_buf)
+            swap(sx[fo.a], xor_buf)
+            swap(sz[fo.a], xor_buf)
+            swap(sz[fo.b], xor_buf)
+            swap(sz[fo.a], xor_buf)
         elif k == FrameKind.M:
             if len(sz[fo.a]) > 0:
                 raise _gauge_error(sz[fo.a], D, "Z-basis measurement of qubit " + String(fo.a))
-            sx[fo.a] = _xor_sorted(sx[fo.a], rec_sens[fo.b])
+            _xor_sorted_into(sx[fo.a], rec_sens[fo.b], xor_buf)
+            swap(sx[fo.a], xor_buf)
         elif k == FrameKind.R:
             if len(sz[fo.a]) > 0:
                 raise _gauge_error(sz[fo.a], D, "reset of qubit " + String(fo.a))
-            sx[fo.a] = empty.copy()
-            sz[fo.a] = empty.copy()
+            sx[fo.a].clear()
+            sz[fo.a].clear()
         elif k == FrameKind.DET:
             for j in range(fo.b):
                 _toggle(rec_sens[prog.records[fo.a + j]], fo.c)
@@ -487,36 +681,30 @@ def detector_error_model(circuit: Circuit, decompose: Bool = True) raises -> Det
                 _toggle(rec_sens[prog.records[fo.a + j]], D + fo.c)
         elif k == FrameKind.FEED:
             if fo.c == 1 or fo.c == 2:
-                rec_sens[fo.a] = _xor_sorted(rec_sens[fo.a], sx[fo.b])
+                _xor_sorted_into(rec_sens[fo.a], sx[fo.b], xor_buf)
+                swap(rec_sens[fo.a], xor_buf)
             if fo.c >= 2:
-                rec_sens[fo.a] = _xor_sorted(rec_sens[fo.a], sz[fo.b])
+                _xor_sorted_into(rec_sens[fo.a], sz[fo.b], xor_buf)
+                swap(rec_sens[fo.a], xor_buf)
         elif k == FrameKind.XE:
-            var one = List[List[Int]]()
-            one.append(sx[fo.a].copy())
-            acc.add(fo.p, one)
+            acc.add_sig(fo.p, sx[fo.a])
         elif k == FrameKind.ZE:
-            var one = List[List[Int]]()
-            one.append(sz[fo.a].copy())
-            acc.add(fo.p, one)
+            acc.add_sig(fo.p, sz[fo.a])
         elif k == FrameKind.YE:
-            _add_1q(acc, sx[fo.a], sz[fo.a], 0.0, fo.p, 0.0, decompose)
+            _add_1q(acc, ch, sx[fo.a], sz[fo.a], 0.0, fo.p, 0.0)
         elif k == FrameKind.DEP1:
             var q = depolarize1_independent(fo.p)
-            _add_1q(acc, sx[fo.a], sz[fo.a], q, q, q, decompose)
+            _add_1q(acc, ch, sx[fo.a], sz[fo.a], q, q, q)
         elif k == FrameKind.PC1:
             var pz = fo.p - fo.px - fo.py
             var qs = pauli_channel_independent(fo.px, fo.py, pz)
-            _add_1q(acc, sx[fo.a], sz[fo.a], qs[0], qs[1], qs[2], decompose)
+            _add_1q(acc, ch, sx[fo.a], sz[fo.a], qs[0], qs[1], qs[2])
         elif k == FrameKind.PC2:
             # disjoint probabilities taken as independent (Stim's approximate_disjoint_errors)
-            var basis = List[List[Int]]()
-            basis.append(sx[fo.a].copy())
-            basis.append(sz[fo.a].copy())
-            basis.append(sx[fo.b].copy())
-            basis.append(sz[fo.b].copy())
-            var ch = _Channel(basis, D, decompose)
+            ch.load_2q(sx[fo.a], sz[fo.a], sx[fo.b], sz[fo.b])
             var prev = 0.0
-            var by_mask = List[Float64](length=16, fill=0.0)
+            for m0 in range(16):
+                by_mask[m0] = 0.0
             for j in range(15):
                 var pj = prog.table[fo.c + j] - prev
                 prev = prog.table[fo.c + j]
@@ -537,31 +725,28 @@ def detector_error_model(circuit: Circuit, decompose: Bool = True) raises -> Det
                     if by_mask[m1] > 0.0 and ch.sigs[m0] == ch.sigs[m1]:
                         total += by_mask[m1]
                         by_mask[m1] = 0.0
-                acc.add(total, ch.pieces(m0))
+                ch.decompose_k(m0)
+                acc.add_channel_pieces(total, ch)
         elif k == FrameKind.CORR:
             if fo.c != 0:
                 raise Error("QM-E733: ELSE_CORRELATED_ERROR has no detector error model: its chance depends on the errors before it. Hint: sample it with the Pauli-frame simulator.")
-            var whole = List[Int]()
+            corr_whole.clear()
             for j in range(fo.b):
                 var q = prog.product[fo.a + 2 * j]
                 var l = prog.product[fo.a + 2 * j + 1]
                 if l == 1 or l == 2:
-                    whole = _xor_sorted(whole, sx[q])
+                    _xor_sorted_into(corr_whole, sx[q], xor_buf)
+                    swap(corr_whole, xor_buf)
                 if l >= 2:
-                    whole = _xor_sorted(whole, sz[q])
-            var one = List[List[Int]]()
-            one.append(whole^)
-            acc.add(fo.p, one)
+                    _xor_sorted_into(corr_whole, sz[q], xor_buf)
+                    swap(corr_whole, xor_buf)
+            acc.add_sig(fo.p, corr_whole)
         elif k == FrameKind.DEP2:
             var q = depolarize2_independent(fo.p)
-            var basis = List[List[Int]]()
-            basis.append(sx[fo.a].copy())
-            basis.append(sz[fo.a].copy())
-            basis.append(sx[fo.b].copy())
-            basis.append(sz[fo.b].copy())
-            var ch = _Channel(basis, D, decompose)
+            ch.load_2q(sx[fo.a], sz[fo.a], sx[fo.b], sz[fo.b])
             for kk in range(1, 16):
-                acc.add(q, ch.pieces(kk))
+                ch.decompose_k(kk)
+                acc.add_channel_pieces(q, ch)
     for q in range(n):
         if len(sz[q]) > 0:
             raise _gauge_error(sz[q], D, "the initial |0> state of qubit " + String(q))

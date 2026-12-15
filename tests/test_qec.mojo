@@ -15,7 +15,8 @@ from qumo.qec.decoders import (
     Decoder, MatchingGraph, UnionFindDecoder, MwpmDecoder, LookupTableDecoder, min_weight_boundary_matching,
     count_logical_errors, UF_SCALE,
 )
-from qumo.qec.experiments import memory_experiment, threshold_sweep
+from qumo.qec.experiments import memory_experiment, threshold_sweep, sample_and_decode
+from qumo.sim.frame import FrameProgram
 from qumo.qec.sparse_blossom import SparseBlossomDecoder
 from qumo.noise.characterization import (
     NoiseModel, apply_noise_model, thermal_pauli_channel, randomized_benchmarking_1q,
@@ -241,6 +242,7 @@ def main() raises:
     assert_true(abs(expectation_z(mit, zz) - 1.0) < 0.02)
 
     test_uf_buffer_reuse()
+    test_custom_decoder_sees_empty_syndromes()
     test_noise_model_arity3()
     test_graphlike_distance()
     print("test_qec OK")
@@ -603,6 +605,27 @@ def test_uf_buffer_reuse() raises:
         total += shots
         print("UF buffer reuse d=" + String(d), "shots=" + String(shots), "nonzero predictions=" + String(nonzero), "identical to the reference")
     assert_true(total >= 5000)
+
+
+struct _FlipOnEmpty(Decoder):
+    """Predicts a flip exactly when no detector fired."""
+
+    def __init__(out self):
+        pass
+
+    def decode(mut self, fired: List[Int]) -> UInt64:
+        return 1 if len(fired) == 0 else 0
+
+    def name(self) -> String:
+        return "flip_on_empty"
+
+
+def test_custom_decoder_sees_empty_syndromes() raises:
+    """`sample_and_decode` calls a user's decoder on every shot, also without fired detectors."""
+    var cc = repetition_code_memory(3, 3, NoiseParams.noiseless())
+    var prog = FrameProgram(cc.circuit)
+    for max_errors in [-1, 100000]:
+        assert_equal(sample_and_decode(prog, _FlipOnEmpty(), 1500, 1, max_errors).errors, 1500)
 
 
 def _with_readout(c: Circuit, m: NoiseModel) raises -> Circuit:

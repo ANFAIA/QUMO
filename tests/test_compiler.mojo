@@ -1063,6 +1063,74 @@ def test_small_rotations_accumulate() raises:
     print("  small rotations accumulate ok")
 
 
+def routed(c: Circuit, t: Target, o: RouteOptions, label: String) raises -> CompileResult:
+    """Route with explicit options and check connectivity and equivalence."""
+    var r = CompileResult(c)
+    var note = String("")
+    _ = route_circuit(r.circuit, t, o, r.initial_layout, r.final_layout, note)
+    assert_conforms(r.circuit, t, label)
+    assert_routed_equiv(c, r, label)
+    return r^
+
+
+def test_routing_scratch() raises:
+    """Scratch buffers shared by the passes of a layout trial: the lookahead
+    list outgrowing its initial size, and a trial that fails half-way."""
+    # Non-commuting front (one unit per qubit) followed by a layer of 28
+    # commuting units: with the "layer" heuristic the lookahead holds all of
+    # them, more than max(lookahead, num_qubits) = 8.
+    var c = Circuit(8, name="wide_layer")
+    for q in range(8):
+        c.h(q)
+    for q in range(4):
+        c.cx(q, q + 4)
+    for q in range(8):
+        c.h(q)
+    for a in range(8):
+        for b in range(a + 1, 8):
+            c.rzz(0.1 + 0.01 * Float64(a + 8 * b), a, b)
+    var o = RouteOptions()
+    o.heuristic = "layer"
+    o.lookahead = 1
+    o.commute_auto = False
+    for lay in ["trivial", "sabre"]:
+        o.layout = lay
+        var r1 = routed(c, Target.line(8), o, "wide layer " + lay)
+        var r2 = routed(c, Target.line(8), o, "wide layer " + lay)
+        assert_equal(String(r1.circuit), String(r2.circuit))
+    # Two disconnected lines: trials that split a cluster fail, the others
+    # must still give a valid routing.
+    var edges: List[Int] = [0, 1, 1, 2, 2, 3, 4, 5, 5, 6, 6, 7]
+    var split = Target.from_edges(8, edges)
+    var d = Circuit(6, name="two_clusters")
+    for k in range(3):
+        for base in [0, 3]:
+            d.cx(base, base + 1)
+            d.ry(0.2 + 0.1 * Float64(k), base + 1)
+            d.cx(base + 1, base + 2)
+            d.rx(0.3, base + 2)
+            d.cx(base + 2, base)
+    var od = RouteOptions()
+    od.layout = "sabre"
+    od.trials = 16
+    for seed in range(4):
+        od.seed = seed
+        _ = routed(d, split, od, "split target seed " + String(seed))
+    # no trial can succeed: five mutually interacting qubits, components of four
+    var f = Circuit(5, name="too_wide")
+    for a in range(5):
+        for b in range(a + 1, 5):
+            f.cx(a, b)
+    var raised = False
+    try:
+        _ = routed(f, split, od, "too wide")
+    except e:
+        raised = True
+        expect_error("QM-E606", String(e))
+    assert_true(raised, "disconnected routing must raise")
+    print("  routing scratch ok (lookahead growth, failed trials)")
+
+
 def main() raises:
     test_targets()
     test_basis_rules()
@@ -1073,6 +1141,7 @@ def main() raises:
     test_pauli_simp()
     test_routing()
     test_routing_extras()
+    test_routing_scratch()
     test_presets()
     test_structured()
     test_dynamic()
