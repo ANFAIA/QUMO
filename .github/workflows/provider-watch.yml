@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: make setup
-      - run: make py
+      - run: make py py-hw
       - name: Install the newest vendor SDKs
         run: |
           uv venv build/ci-venv --python 3.12

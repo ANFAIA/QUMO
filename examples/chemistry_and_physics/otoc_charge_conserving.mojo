@@ -1,8 +1,6 @@
 """Late-time OTOCs of U(1) charge-conserving random circuits against their closed form.
 
-Reproduces: Gharibyan et al., "Heuristic Quantum Advantage from the Butterfly Effect: OTOCs of
-Charge-Conserving Circuits on a Trapped-Ion Processor" - Section 2, Eq. (4) (second-order OTOC)
-and Eq. (8) (large-N fourth-order OTOC), Section 3 circuit model
+Reproduces: Gharibyan et al. - Heuristic Quantum Advantage from the Butterfly Effect: OTOCs of Charge-Conserving Circuits on a Trapped-Ion Processor (Section 2 Eq. (4) and Eq. (8), Section 3 circuit model)
 Source: https://arxiv.org/abs/2612.10163
 Framework: QUMO - https://github.com/ANFAIA/QUMO
 

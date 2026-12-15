@@ -204,40 +204,40 @@ print(qumo.sample(bell, shots=1000))</pre></div>
   <div class="charts">
     <a href="../read#d-docs-benchpress-results" data-ai="0.15" class="card chart link"><h3>Qiskit Benchpress</h3><p class="sub">Qiskit's own compiler benchmark, with Qiskit as 1. QUMO passed 1044 tests, failed 0 and skipped 22, the same as Qiskit.</p>
       <div class="bars">
-      <div class="bar" data-v="0.47" data-max="1" data-q="1" title="Time QUMO: 0.47"><span>Time QUMO</span><canvas></canvas><b>0.47</b></div>
+      <div class="bar" data-v="0.346" data-max="1" data-q="1" title="Time QUMO: 0.35"><span>Time QUMO</span><canvas></canvas><b>0.35</b></div>
       <div class="bar" data-v="1" data-max="1" title="Time Qiskit: 1"><span>Time Qiskit</span><canvas></canvas><b>1</b></div>
-      <div class="bar" data-v="0.878" data-max="1" data-q="1" title="2Q QUMO: 0.878"><span>2Q QUMO</span><canvas></canvas><b>0.878</b></div>
+      <div class="bar" data-v="0.863" data-max="1" data-q="1" title="2Q QUMO: 0.863"><span>2Q QUMO</span><canvas></canvas><b>0.863</b></div>
       <div class="bar" data-v="1" data-max="1" title="2Q Qiskit: 1"><span>2Q Qiskit</span><canvas></canvas><b>1</b></div>
       </div>
       <p class="foot"><b>Shorter is better.</b> QUMO was tuned on part of it.</p>
     <picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture>
     </a>
-    <a href="../read#d-docs-neutral-benchmark-report" class="card chart link" data-ai="0.15"><h3>Compile time</h3><p class="sub">Time to compile the same circuits. QUMO is 1x; 5.8x means that SDK took 5.8 times as long.</p>
+    <a href="../read#d-docs-neutral-benchmark-report" class="card chart link" data-ai="0.15"><h3>Compile time</h3><p class="sub">Time to compile the same circuits. QUMO is 1x; 5.6x means that SDK took 5.6 times as long.</p>
       <div class="bars">
-      <div class="bar" data-v="1" data-max="195" data-q="1" title="QUMO: 1x"><span>QUMO</span><canvas></canvas><b>1x</b></div>
-      <div class="bar" data-v="5.8" data-max="195" title="Qiskit: 5.8x"><span>Qiskit</span><canvas></canvas><b>5.8x</b></div>
-      <div class="bar" data-v="75" data-max="195" title="Cirq: 75x"><span>Cirq</span><canvas></canvas><b>75x</b></div>
-      <div class="bar" data-v="195" data-max="195" title="TKET: 195x"><span>TKET</span><canvas></canvas><b>195x</b></div>
+      <div class="bar" data-v="1" data-max="190" data-q="1" title="QUMO: 1x"><span>QUMO</span><canvas></canvas><b>1x</b></div>
+      <div class="bar" data-v="5.6" data-max="190" title="Qiskit: 5.6x"><span>Qiskit</span><canvas></canvas><b>5.6x</b></div>
+      <div class="bar" data-v="72" data-max="190" title="Cirq: 72x"><span>Cirq</span><canvas></canvas><b>72x</b></div>
+      <div class="bar" data-v="190" data-max="190" title="TKET: 190x"><span>TKET</span><canvas></canvas><b>190x</b></div>
       </div>
       <p class="foot"><b>Shorter is better.</b> Our own benchmark.</p>
     <picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture>
     </a>
-    <a href="../read#d-docs-neutral-benchmark-report" class="card chart link" data-ai="0.15"><h3>Two-qubit gates</h3><p class="sub">Gates used on the same circuits. QUMO is 1x; 1.08x means that SDK used 8% more.</p>
+    <a href="../read#d-docs-neutral-benchmark-report" class="card chart link" data-ai="0.15"><h3>Two-qubit gates</h3><p class="sub">Gates used on the same circuits. QUMO is 1x; 1.13x means that SDK used 13% more.</p>
       <div class="bars">
-      <div class="bar" data-v="1.00" data-max="1.25" data-q="1" title="QUMO: 1.00x"><span>QUMO</span><canvas></canvas><b>1.00x</b></div>
-      <div class="bar" data-v="1.08" data-max="1.25" title="Qiskit: 1.08x"><span>Qiskit</span><canvas></canvas><b>1.08x</b></div>
-      <div class="bar" data-v="1.09" data-max="1.25" title="TKET: 1.09x"><span>TKET</span><canvas></canvas><b>1.09x</b></div>
-      <div class="bar" data-v="1.25" data-max="1.25" title="Cirq: 1.25x"><span>Cirq</span><canvas></canvas><b>1.25x</b></div>
+      <div class="bar" data-v="1.00" data-max="1.31" data-q="1" title="QUMO: 1.00x"><span>QUMO</span><canvas></canvas><b>1.00x</b></div>
+      <div class="bar" data-v="1.13" data-max="1.31" title="Qiskit: 1.13x"><span>Qiskit</span><canvas></canvas><b>1.13x</b></div>
+      <div class="bar" data-v="1.14" data-max="1.31" title="TKET: 1.14x"><span>TKET</span><canvas></canvas><b>1.14x</b></div>
+      <div class="bar" data-v="1.31" data-max="1.31" title="Cirq: 1.31x"><span>Cirq</span><canvas></canvas><b>1.31x</b></div>
       </div>
       <p class="foot"><b>Shorter is better.</b> Our own benchmark.</p>
     <picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture>
     </a>
     <a href="../read#d-docs-simulation" class="card chart link" data-ai="0.05"><h3>State vector, 24 qubits</h3><p class="sub">Seconds to simulate a QFT circuit and a layered circuit, QUMO against Qiskit Aer.</p>
       <div class="bars">
-      <div class="bar" data-v="0.73" data-max="4" data-q="1" title="QFT QUMO: 0.73 s"><span>QFT QUMO</span><canvas></canvas><b>0.73 s</b></div>
-      <div class="bar" data-v="2.95" data-max="4" title="QFT Aer: 2.95 s"><span>QFT Aer</span><canvas></canvas><b>2.95 s</b></div>
-      <div class="bar" data-v="1.5" data-max="4" data-q="1" title="Lay. QUMO: 1.50 s"><span>Lay. QUMO</span><canvas></canvas><b>1.50 s</b></div>
-      <div class="bar" data-v="3.94" data-max="4" title="Lay. Aer: 3.94 s"><span>Lay. Aer</span><canvas></canvas><b>3.94 s</b></div>
+      <div class="bar" data-v="0.18" data-max="1.2" data-q="1" title="QFT QUMO: 0.18 s"><span>QFT QUMO</span><canvas></canvas><b>0.18 s</b></div>
+      <div class="bar" data-v="0.91" data-max="1.2" title="QFT Aer: 0.91 s"><span>QFT Aer</span><canvas></canvas><b>0.91 s</b></div>
+      <div class="bar" data-v="0.34" data-max="1.2" data-q="1" title="Lay. QUMO: 0.34 s"><span>Lay. QUMO</span><canvas></canvas><b>0.34 s</b></div>
+      <div class="bar" data-v="1.12" data-max="1.2" title="Lay. Aer: 1.12 s"><span>Lay. Aer</span><canvas></canvas><b>1.12 s</b></div>
       </div>
       <p class="foot"><b>Shorter is better.</b> CPU, loaded machine.</p>
     <picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture>
@@ -245,12 +245,12 @@ print(qumo.sample(bell, shots=1000))</pre></div>
   </div>
   <div class="scroll"><table>
     <tr><th>Area</th><th>Result (Apple M5)</th><th>Report</th></tr>
-    <tr><td>Qiskit Benchpress, 1066 tests</td><td>1044 pass, 0 fail; 0.878x Qiskit's two-qubit gate count, 2.1x faster</td><td><a href="../read#d-docs-benchpress-results">Benchpress</a></td></tr>
-    <tr><td>State vector, CPU, fp64</td><td>1.4 to 4x faster than Qiskit Aer, 24 and 26 qubits</td><td><a href="../read#d-docs-simulation">Simulation</a></td></tr>
+    <tr><td>Qiskit Benchpress, 1066 tests</td><td>1044 pass, 0 fail; 0.863x Qiskit's two-qubit gate count, 2.9x faster</td><td><a href="../read#d-docs-benchpress-results">Benchpress</a></td></tr>
+    <tr><td>State vector, CPU, fp64</td><td>2.4 to 5.2x faster than Qiskit Aer, 24 and 26 qubits</td><td><a href="../read#d-docs-simulation">Simulation</a></td></tr>
     <tr><td>Error correction</td><td>Detector error model identical to Stim's; frame sampling 3 to 4x Stim</td><td><a href="../read#d-docs-qec">QEC</a></td></tr>
     <tr><td>VQE on H2</td><td>Exact energy reached (error 1e-14)</td><td><a href="../read#d-docs-algorithms">Algorithms</a></td></tr>
   </table></div>
-  <p class="note">The compiler was tuned on part of these benchmarks. Most numbers were measured around 2026-10-13 with Mojo 1.1 and Qiskit 2.5.2 and have not been re-measured with the current Mojo 1.2. Read each report's disclosure section.</p>
+  <p class="note">The compiler was tuned on part of these benchmarks. Benchpress, compile time, gate counts and state vector were measured on 2026-12-10 to 13 with Mojo 1.2 and Qiskit 2.6.1; error correction and VQE around 2026-10-13 with Mojo 1.1. Read each report's disclosure section.</p>
 </section>
 </main>
 <footer class="wrap">

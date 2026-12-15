@@ -20,7 +20,7 @@ def added(path):
     return days[-1] if days else ""
 
 
-def latest(count=4):
+def latest(count=6):
     papers = []
     for line in (ROOT / "examples" / "CATALOG.md").read_text(encoding="utf-8").splitlines():
         if not line.startswith("| [`"):
@@ -37,7 +37,8 @@ def latest(count=4):
             "paper": arxiv[0], "example": REPO + row.group(2)})
     # newest first; several examples of one paper (a Mojo and a Stim version) count once
     seen, out = set(), []
-    for p in sorted(papers, key=lambda p: (p["date"], p["file"]), reverse=True):
+    # within a day the example itself comes before its independent reference (*_ref.py)
+    for p in sorted(papers, key=lambda p: (p["date"], "_ref." not in p["file"], p["file"]), reverse=True):
         if p["paper"] not in seen:
             seen.add(p["paper"])
             out.append(p)

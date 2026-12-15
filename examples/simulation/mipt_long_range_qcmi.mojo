@@ -1,7 +1,6 @@
 """Measurement-induced transition at 128 qubits: conditional mutual information on the tableau.
 
-Reproduces: Otsuka, Seki, Yunoki - Quantum conditional mutual information as a probe of
-measurement-induced entanglement phase transitions (alpha = 4, partition (a))
+Reproduces: Otsuka, Seki, Yunoki - Quantum conditional mutual information as a probe of measurement-induced entanglement phase transitions (alpha = 4, partition (a))
 Source: https://arxiv.org/abs/2504.03472
 Framework: QUMO - https://github.com/ANFAIA/QUMO
 

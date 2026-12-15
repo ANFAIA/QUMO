@@ -177,18 +177,18 @@ def test_isa_payload_is_openqasm3_on_physical_qubits(ibm, compiled):
     ("ecr q[0],q[1];\nmeasure q[0] -> c[0];\n", "stdgates.inc"),
     ("x q[0];\n", "no measurements"),
 ])
-def test_isa_check_refuses(ibm, qumo, body, what):
+def test_isa_check_refuses(ibm, qumo_hw, body, what):
     src = 'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[5];\ncreg c[2];\n' + body
     with pytest.raises(Exception) as exc:
-        qumo.ibm_isa_payload(src, 5, ["rz", "sx", "x", "cz"], [0, 1, 1, 2, 2, 3, 3, 4], True, 3.6e-8, 6.8e-8, 2.7e-6)
+        qumo_hw.ibm_isa_payload(src, 5, ["rz", "sx", "x", "cz"], [0, 1, 1, 2, 2, 3, 3, 4], True, 3.6e-8, 6.8e-8, 2.7e-6)
     assert "QM-E955" in str(exc.value) and what in str(exc.value)
 
 
-def test_direction_is_enforced_for_a_directed_backend(qumo):
+def test_direction_is_enforced_for_a_directed_backend(qumo_hw):
     src = 'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[2];\ncreg c[2];\ncz q[1],q[0];\nmeasure q[0] -> c[0];\n'
     with pytest.raises(Exception, match="native direction"):
-        qumo.ibm_isa_payload(src, 2, ["rz", "sx", "x", "cz"], [0, 1], False, -1.0, -1.0, -1.0)
-    ok = qumo.ibm_isa_payload(src.replace("cz q[1],q[0]", "cz q[0],q[1]"), 2, ["rz", "sx", "x", "cz"], [0, 1], False,
+        qumo_hw.ibm_isa_payload(src, 2, ["rz", "sx", "x", "cz"], [0, 1], False, -1.0, -1.0, -1.0)
+    ok = qumo_hw.ibm_isa_payload(src.replace("cz q[1],q[0]", "cz q[0],q[1]"), 2, ["rz", "sx", "x", "cz"], [0, 1], False,
                               -1.0, -1.0, -1.0)
     assert "cz $0, $1;" in ok[0]
 
@@ -372,10 +372,10 @@ def test_faulty_qubits_and_gates_are_left_out(ibm):
     assert any("not operational" in w for w in spec.extras["warnings"])
 
 
-def test_barrier_and_reset_are_sent(qumo):
+def test_barrier_and_reset_are_sent(qumo_hw):
     src = ('OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[2];\ncreg c[2];\nreset q[0];\nx q[0];\nbarrier q[0],q[1];\n'
            'cz q[0],q[1];\nmeasure q[0] -> c[0];\n')
-    qasm3 = qumo.ibm_isa_payload(src, 2, ["rz", "sx", "x", "cz"], [0, 1], True, -1.0, -1.0, -1.0)[0]
+    qasm3 = qumo_hw.ibm_isa_payload(src, 2, ["rz", "sx", "x", "cz"], [0, 1], True, -1.0, -1.0, -1.0)[0]
     assert "reset $0;" in qasm3 and ("barrier;" in qasm3 or "barrier $0, $1;" in qasm3)
 
 
@@ -405,10 +405,10 @@ def test_private_endpoint_accounts_need_the_fallback(ibm, monkeypatch, tmp_path)
     assert "private endpoint" in str(exc.value) and "--client python" in exc.value.hint
 
 
-def test_62_bit_samples(ibm, compiled, qumo):
+def test_62_bit_samples(ibm, compiled, qumo_hw):
     IBMNativeProvider().submit(compiled, 10, BACKEND, confirm=True)
     ibm.update(samples=["0x3fffffffffffffff", "0x1"])
-    counts = dict(qumo.ibm_result("", "", "d3fakejob0001", 62))
+    counts = dict(qumo_hw.ibm_result("", "", "d3fakejob0001", 62))
     assert counts == {"1" * 62: 1, "0" * 61 + "1": 1}
 
 
