@@ -395,11 +395,68 @@ def test_emulate_tracks_estimate() raises:
     print("  emulate tracks estimate_fidelity on the modalities")
 
 
+def test_density_simd_and_kraus2_order() raises:
+    # Exercise SIMD paths (q >= 2), reversed qubit order (q0 > q1) for DEPOLARIZE2
+    # and complex 2q Kraus channels, plus fidelity_with on a mixed state against a
+    # direct sum_{i,j} conj(psi_i) rho_ij psi_j reference.
+    var c = Circuit(4)
+    c.ry(0.4, 0)
+    c.rx(0.7, 1)
+    c.rz(0.5, 2)
+    c.h(3)
+    c.cx(0, 2)
+    c.cx(3, 1)
+    c.s(2)
+    c.sdg(1)
+    c.t(0)
+    c.tdg(3)
+    c.sx(2)
+    c.sxdg(3)
+    c.cp(0.6, 2, 0)
+    c.rzz(0.3, 3, 2)
+    c.depolarize1(0.08, 2)
+    c.pauli_channel_1(0.03, 0.02, 0.05, 3)
+    c.z_error(0.04, 2)
+    c.depolarize2(0.12, 3, 2)  # q0 > q1 and both >= 2 (hits SIMD path)
+    # Complex 2-qubit Kraus channel on (3, 2): sqrt(0.8) I + sqrt(0.2) (i Z (x) X)
+    var ch = KrausChannel("complex_2q", 2)
+    var a = sqrt(0.8)
+    var b = sqrt(0.2)
+    ch.add_real([a, 0, 0, 0, 0, a, 0, 0, 0, 0, a, 0, 0, 0, 0, a])
+    var re2 = List[Float64](length=16, fill=0.0)
+    var im2 = List[Float64](length=16, fill=0.0)
+    # i * (Z_q1 (x) X_q0)
+    im2[4 * 0 + 1] = b
+    im2[4 * 1 + 0] = b
+    im2[4 * 2 + 3] = -b
+    im2[4 * 3 + 2] = -b
+    ch.add(re2^, im2^)
+    c.apply_channel(ch, 3, 2)
+    var rho = density_evolve(c)
+    assert_almost_equal(rho.trace(), 1.0, atol=1e-12)
+    assert_true(rho.purity() > 0.0 and rho.purity() < 1.0, "mixed state purity")
+    # Independent fidelity reference: <psi|rho|psi>
+    var ref_c = Circuit(4)
+    for q in range(4):
+        ref_c.u(0.2 * Float64(q + 1), 0.3 * Float64(q), 0.1, q)
+    var sv = evolve(ref_c)
+    var f_ref = 0.0
+    for i in range(16):
+        for j in range(16):
+            var e = rho.element(i, j)
+            var ar = sv.re[i] * sv.re[j] + sv.im[i] * sv.im[j]
+            var ai = sv.re[i] * sv.im[j] - sv.im[i] * sv.re[j]
+            f_ref += ar * e[0] - ai * e[1]
+    assert_almost_equal(rho.fidelity_with(sv), f_ref, atol=1e-12)
+    print("  density SIMD/reversed-order/complex-2q-Kraus/fidelity ok")
+
+
 def main() raises:
     test_pure_matches_statevector()
     test_amplitude_damping_analytic()
     test_pauli_noise_exact()
     test_two_qubit_kraus()
+    test_density_simd_and_kraus2_order()
     test_kraus_trajectories_match_density()
     test_limits_and_errors()
     test_ptsbe_same_distribution()
