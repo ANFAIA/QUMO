@@ -79,6 +79,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | Extended stabilizer, TDVP, DMRG | Aer, cuDensityMat | skipped: wait for MPS |
 | FT cost of arbitrary rotations | PennyLane estimator | have (`SynthesisModel` in `qumo.compiler.resources`, commit 5a965fa) |
 | Adaptive stopping with an empirical-Bernstein confidence sequence (`EBConfidenceSequence`, `adaptive_expectation`) | Hart and Cirstoiu, arXiv:2612.06471; research-watch 2026-12-07 | done for one-setting observables, absolute accuracy, `qumo.sim.cseq`, [SIMULATION](SIMULATION.md#10-adaptive-stopping-with-confidence-sequences); relative accuracy and multi-group energies deferred |
+| Pooled read-out and shot allocation with an optimality certificate (`allocate_shots`, `qwc_estimate_pooled`) | Lu, Liu and Zhu, arXiv:2612.17178 (Theorem 1, Eqs. 3-5, Eq. B2); research-watch 2026-12-14 | done for product-basis (QWC) settings, `qumo.sim.qwc`, [SIMULATION](SIMULATION.md#12-shot-allocation-over-measurement-settings); entangling measurement circuits and circuit search deferred (P2, P3 of the deep review); the paper's rounding (S2.5) not used |
 | Measurement-induced transition, long-range Clifford circuits (QCMI crossing) | Otsuka, Seki and Yunoki, arXiv:2504.03472 | example only, `examples/simulation/mipt_long_range_qcmi.mojo` (64 and 128 qubits, tableau); crossing near the paper's p_c = 0.20363 at alpha = 4; no library change, no finite-size fit |
 
 ## QEC and FT
@@ -94,6 +95,7 @@ review are in [their own section](#candidates-of-the-2026-11-26-review).
 | Complementary-gap soft output of matching (`GapDecoder`, `gap_dem`, `postselection_curve`) | Pandey, arXiv:2611.35323 (per-observable gap of rule B; extra-detector construction as cited there from Gidney et al., arXiv:2312.04522, and Meister et al., arXiv:2405.07433); research-watch 2026-11-30 | done, `qumo.qec.gap`, [QEC](QEC.md); example `examples/error_correction/gap_postselection.mojo`. Gap and post-selection curve only: no code-capacity depolarizing model, no exact class posterior, no correlated gap, so the paper's d = 11 comparison is not reproduced |
 | `missing_detectors`, `count_determined_measurements` | Stim 1.16 | done, `qumo.qec.lint`, matches Stim |
 | Sliding-window decoder | cudaq-qec 0.5 | done, `SlidingWindowDecoder[D]` |
+| Paired-shot check of the sliding window against full matching (window-vs-full Delta-b, `count_disagreements`) | Li, arXiv:2612.16049 (the paper's Delta-b, Table 1, is analogous and also counts exact fusion); research-watch 2026-12-14 | done, `qumo.qec.decoders.count_disagreements`, [QEC](QEC.md#paired-shots-delta-b); example `examples/error_correction/window_paired_shots.mojo` with the PyMatching reference `window_paired_shots_ref.py`. Window-vs-full Delta-b only, at d = 3 and 5: no committed weight (Delta-W), far-boundary flag, ragged last block or exact fusion |
 | `reichardt` QEC style | guppyft 0.5 | done; not compared with guppyft on Selene |
 | Iceberg Pauli exponentials | guppyft 0.5 | done, verified at theta = pi/2 |
 | `helix_code()` | arXiv:2609.03194 | done: definition only |

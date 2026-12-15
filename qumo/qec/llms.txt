@@ -6,7 +6,7 @@
 
 - `qumo.qec.codes`: `surface_code_memory(d, rounds, NoiseParams)`, `repetition_code_memory`, `to_stim`
 - `qumo.qec.dem`: `detector_error_model(circuit)`; `parse_dem`, `sample_dem`; `stim_text.from_stim`; `lint.missing_detectors`
-- Decoders: `sparse_blossom.SparseBlossomDecoder` (default, name `mwpm`), `correlated.CorrelatedMatchingDecoder` (`mwpm_correlated`, opt-in, use at d >= 5), `decoders.MwpmDecoder` (`mwpm_dense`), `UnionFindDecoder` (`uf`), `LookupTableDecoder` (`lookup`), `window.SlidingWindowDecoder`
+- Decoders: `sparse_blossom.SparseBlossomDecoder` (default, name `mwpm`), `correlated.CorrelatedMatchingDecoder` (`mwpm_correlated`, opt-in, use at d >= 5), `decoders.MwpmDecoder` (`mwpm_dense`), `UnionFindDecoder` (`uf`), `LookupTableDecoder` (`lookup`), `window.SlidingWindowDecoder`; `decoders.count_disagreements(a, b, samples)` (shots on which two decoders differ: window-vs-full Delta-b, analogous to the paper's Delta-b)
 - `qumo.qec.experiments`: `memory_experiment(code, d, rounds, p, shots, decoder)`
 - `qumo.qec.distance`: `circuit_distance(dem, max_weight, node_limit) -> DistanceResult` (exact circuit distance with hyperedges kept whole; `verify_witness`; `circuit_distance_reduced`, `circuit_distance_with_sectors` / `detector_sectors` / `projected_distance` past d = 5)
 - `qumo.qec.gap`: `GapDecoder`, `gap_dem`, `postselection_curve` (complementary-gap soft output)
@@ -17,5 +17,5 @@
 ## Docs and examples
 
 - [QEC](../../docs/QEC.md) (benchmarks against Stim and PyMatching), [Fault-tolerant programming](../../docs/FT.md)
-- [examples/error_correction/](../../examples/error_correction/): [qec_memory_experiment.mojo](../../examples/error_correction/qec_memory_experiment.mojo), [circuit_distance_exact.mojo](../../examples/error_correction/circuit_distance_exact.mojo), [gap_postselection.mojo](../../examples/error_correction/gap_postselection.mojo), [stim_interop_decoding.mojo](../../examples/error_correction/stim_interop_decoding.mojo)
+- [examples/error_correction/](../../examples/error_correction/): [qec_memory_experiment.mojo](../../examples/error_correction/qec_memory_experiment.mojo), [circuit_distance_exact.mojo](../../examples/error_correction/circuit_distance_exact.mojo), [gap_postselection.mojo](../../examples/error_correction/gap_postselection.mojo), [stim_interop_decoding.mojo](../../examples/error_correction/stim_interop_decoding.mojo), [window_paired_shots.mojo](../../examples/error_correction/window_paired_shots.mojo)
 - [examples/ft/](../../examples/ft/), [examples/noise_and_mitigation/](../../examples/noise_and_mitigation/)

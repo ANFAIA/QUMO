@@ -388,8 +388,9 @@ trait Decoder(Copyable, Deinitable):
   beyond (kept as an independent reference implementation).
 * `LookupTableDecoder(dem, max_weight=2)`: most likely observable per
   syndrome over all ≤ max_weight error combinations; ≤ 64 detectors.
-* Batch helpers: `decode_samples`, `count_logical_errors` (parallel over
-  512-shot batches, one decoder copy per worker).
+* Batch helpers: `decode_samples`, `count_logical_errors`, `count_disagreements`
+  (two decoders on the same shots) (parallel over 512-shot batches, one
+  decoder copy per worker).
 
 All of them correct every single fault of the d = 3, 5, 7 surface codes
 (Z and X memory) — checked in `tests/test_qec.mojo` and
@@ -696,6 +697,52 @@ QUMO's are. Errors touching an already decided round are removed from later wind
 | window 5, step 5 (no buffer) | 2835 |
 
 `window >= rounds` is the plain decoder, shot for shot (tested).
+
+### Paired shots (Delta-b)
+
+The window is an approximation of matching the whole record. Failure counts hide how often the
+two differ, since a failure lost on one shot and one gained on another cancel.
+`count_disagreements(a, b, samples)` (`qumo.qec.decoders`) counts the shots on which two decoders
+predict different observable flips on the same samples. With the window as `a` and plain matching
+as `b` this is QUMO's window-vs-full Delta-b, analogous to the paper's Delta-b: Li,
+[arXiv:2612.16049](https://arxiv.org/abs/2612.16049) (v1, one author, no peer review), counts the
+trajectories on which any two of full matching, exact fusion and the window differ in the logical
+bit (Table 1). There, with blocks of d rounds and a buffer of d rounds at d = 13, 15 and 17 over
+10,000 rounds, that Delta-b was 0 on 10^8 trajectories at p = 0.1%, and 4 / 2 / 0 at 0.2% and
+303 / 76 / 13 at 0.3% (of 10^6 each). The paper does not show the window equals full matching
+in general; neither does QUMO.
+
+The paper's setting is a rotated surface code X-memory, d = 13 to 17, 10,000 rounds, with Stim 1.16.0
+circuit noise (depolarising after Clifford gates and on data qubits, independent reset and measurement
+flips, all four equal to p). The table below is not that setting: it uses a surface_z memory with
+QUMO's uniform circuit noise, so only the trend is compared.
+
+surface_z memory, rounds 6d - 1 (`plan_windows` counts 6d rounds: the final readout detectors are the
+last round), uniform circuit noise, 200000 shots, seed 7, block d rounds; buffer 0 is window d / step d,
+buffer d is 2d / d (the paper's schedule), buffer 2d is 3d / d:
+
+| d | p | full matching | PyMatching 2.4.0 | window 2d / d | Delta-b, buffer 0 | buffer d | buffer 2d |
+|---|---|---|---|---|---|---|---|
+| 3 | 0.001 | 830 | 830 | 832 | 2306 | 2 | 0 |
+| 3 | 0.002 | 3216 | 3216 | 3219 | 4958 | 7 | 0 |
+| 3 | 0.003 | 7059 | 7059 | 7059 | 7738 | 22 | 0 |
+| 3 | 0.005 | 17381 | 17381 | 17390 | 14037 | 65 | 0 |
+| 5 | 0.001 | 162 | 162 | 162 | 624 | 0 | 0 |
+| 5 | 0.002 | 1298 | 1298 | 1299 | 2824 | 3 | 0 |
+| 5 | 0.003 | 4052 | 4052 | 4057 | 6261 | 9 | 0 |
+| 5 | 0.005 | 16437 | 16437 | 16467 | 17203 | 84 | 0 |
+
+Window-vs-full Delta-b rises with p. Its fall as the buffer grows is QUMO's own observation: the
+paper's table uses one buffer of d, so only the rise with p is comparable to it. It is not zero in
+general: at a buffer of d rounds it is 2 shots at d = 3, p = 0.001, and 0 at d = 5, p = 0.001. The
+distances and round counts are far from the paper's, so only the trend is compared. PyMatching decoded the same shots on the graph-like model
+QUMO exports and agreed with QUMO's plain decoder on every shot; the plain decoder's weight equals
+`MatchingOracle`'s optimum on the d = 3 shots checked. Not measured: the window's committed weight
+(Delta-W; the `Decoder` trait returns no weight), the far-boundary flag, a ragged last block (QUMO
+keeps cudaq-qec's rule) and exact fusion. Example:
+[`examples/error_correction/window_paired_shots.mojo`](../examples/error_correction/window_paired_shots.mojo),
+reference [`window_paired_shots_ref.py`](../examples/error_correction/window_paired_shots_ref.py);
+tests: `tests/test_qec_window_paired.mojo`.
 
 ## Readout mitigation past 24 qubits
 

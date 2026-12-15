@@ -163,7 +163,7 @@ The IR is self-contained: `qumo/ir` imports nothing from the simulators, the com
 * **Shot estimator**: `qwc.mojo` is the one implementation of "<H> from shots": a measurement
   setting per qubit-wise-commuting group (`qwc_setting`), the mean and the variance of the per-shot
   weighted sum of the group's terms (`qwc_moments`, `qwc_group_stats`), the loop over groups through a
-  caller's `run(circuit, shots, seed)` closure (`qwc_estimate`) and `shots_for_precision`. The Estimator
+  caller's `run(circuit, shots, seed)` closure (`qwc_estimate`) and `shots_for_precision`, plus the opt-in pooled estimator with unequal shots (`qwc_hits`, `allocate_shots`, `qwc_estimate_pooled`). The Estimator
   primitive, `sampled_expectation` / `noisy_expectation` (so ZNE) and T-REX are callers.
 * **Programs**: `program_runner.mojo` walks the graph shot by shot through a static
   `ShotBackend` (state vector, tableau, branching). A program without runtime regions
