@@ -522,13 +522,103 @@ def _emit_mapped(g: Instruction, l2p: List[Int], mut out: List[Instruction]):
     out.append(x)
 
 
+struct _SabreScratch(Movable):
+    """Reusable per-thread scratch buffers for `sabre_pass` across layout-trial passes."""
+
+    var n: Int
+    var nphys: Int
+    var remaining: List[Int]
+    var stack: List[Int]
+    var front: List[Int]
+    var front_pos: List[Int]
+    var fhead: List[Int]
+    var fnx: List[Int]
+    var fpv: List[Int]
+    var pstamp: List[Int]
+    var fcnt: List[Int]
+    var fmin: List[Int]
+    var fmin2: List[Int]
+    var fcmin: List[Int]
+    var qs: List[Int]
+    var cmin: List[Int]
+    var cat: List[Int]
+    var decay: List[Float64]
+    var decayed: List[Int]
+    var last2q: List[Int]
+    var last_mc: List[Int]
+    var ext_a: List[Int]
+    var ext_b: List[Int]
+    var ext_v: List[Int]
+    var bfs: List[Int]
+    var now: List[Int]
+    var dec: List[Int]
+    var rel: List[Int]
+    var e_first: List[Int]
+    var e_next: List[Int]
+    var ties_p: List[Int]
+    var ties_x: List[Int]
+    var la_eop: List[Int]
+    var la_eold: List[Int]
+    var elig: List[Int]
+    var step: Int
+    var qstamp: Int
+
+    def __init__(out self, n: Int, nphys: Int, lookahead: Int):
+        self.n = n
+        self.nphys = nphys
+        self.remaining = List[Int](length=n, fill=0)
+        self.stack = List[Int](capacity=64)
+        self.front = List[Int](capacity=nphys)
+        self.front_pos = List[Int](length=n, fill=-1)
+        self.fhead = List[Int](length=nphys, fill=-1)
+        self.fnx = List[Int](length=2 * n + 2, fill=-1)
+        self.fpv = List[Int](length=2 * n + 2, fill=-1)
+        self.pstamp = List[Int](length=nphys, fill=-1)
+        self.fcnt = List[Int](length=nphys, fill=0)
+        self.fmin = List[Int](length=nphys, fill=0)
+        self.fmin2 = List[Int](length=nphys, fill=0)
+        self.fcmin = List[Int](length=nphys, fill=0)
+        self.qs = List[Int](length=nphys, fill=-1)
+        self.cmin = List[Int](length=nphys, fill=0)
+        self.cat = List[Int](length=nphys, fill=0)
+        self.decay = List[Float64](length=nphys, fill=1.0)
+        self.decayed = List[Int](capacity=16)
+        self.last2q = List[Int](length=nphys, fill=0)
+        self.last_mc = List[Int](length=nphys, fill=1)
+        self.ext_a = List[Int](capacity=max(lookahead, nphys))
+        self.ext_b = List[Int](capacity=max(lookahead, nphys))
+        self.ext_v = List[Int](capacity=max(lookahead, nphys))
+        self.bfs = List[Int](capacity=max(lookahead, nphys) + nphys)
+        self.now = List[Int](capacity=32)
+        self.dec = List[Int](capacity=64)
+        self.rel = List[Int](capacity=16)
+        self.e_first = List[Int](length=nphys, fill=-1)
+        self.e_next = List[Int](length=2 * max(lookahead, nphys) + 2, fill=-1)
+        self.ties_p = List[Int](capacity=16)
+        self.ties_x = List[Int](capacity=16)
+        self.la_eop = List[Int](capacity=32)
+        self.la_eold = List[Int](capacity=32)
+        self.elig = List[Int](capacity=32)
+        self.step = 0
+        self.qstamp = 0
+
+
 def sabre_pass(ops: List[Instruction], dag: RDag, target: Target, mut l2p: List[Int],
                mut p2l: List[Int], seed: UInt64, emit: Bool, mut out: List[Instruction],
                opts: RouteOptions,
                mut cost: Int, mut mirrors: Int) -> Int:
     """Route one pass; updates l2p/p2l to the final layout; returns #swaps
     emitted, mirrors included (-1 when two interacting qubits sit in
-    disconnected components).
+    disconnected components)."""
+    var sc = _SabreScratch(dag.n, target.num_qubits, opts.lookahead)
+    return _sabre_pass_sc(ops, dag, target, l2p, p2l, seed, emit, out, opts, cost, mirrors, sc)
+
+
+def _sabre_pass_sc(ops: List[Instruction], dag: RDag, target: Target, mut l2p: List[Int],
+                   mut p2l: List[Int], seed: UInt64, emit: Bool, mut out: List[Instruction],
+                   opts: RouteOptions,
+                   mut cost: Int, mut mirrors: Int, mut sc: _SabreScratch) -> Int:
+    """Internal `sabre_pass` using reusable `_SabreScratch` buffers.
 
     The front layer may hold several 2q units on one qubit (commuting units
     of the commutation-aware DAG), kept in per-qubit linked lists; a
@@ -557,63 +647,46 @@ def sabre_pass(ops: List[Instruction], dag: RDag, target: Target, mut l2p: List[
     var n = dag.n
     var nphys = target.num_qubits
     var inf = nphys + 1
-    var remaining = dag.npred.copy()
-    var stack = List[Int](capacity=64)
+    var remp = sc.remaining.unsafe_ptr()
+    var npredp = dag.npred.unsafe_ptr()
+    for i in range(n):
+        remp[unsafe_offset=i] = npredp[unsafe_offset=i]
+    sc.stack.clear()
+    sc.front.clear()
+    sc.decayed.clear()
+    sc.ext_a.clear()
+    sc.ext_b.clear()
+    sc.ext_v.clear()
+    sc.elig.clear()
+    for p in range(nphys):
+        sc.last2q[p] = 0
+        sc.last_mc[p] = 1
+    var ssp = dag.succ_start.unsafe_ptr()
+    var sucp = dag.succ.unsafe_ptr()
+    var lkp = dag.look.unsafe_ptr()
     var v = n - 1
     while v >= 0:
-        if remaining[v] == 0:
-            stack.append(v)
+        if remp[unsafe_offset=v] == 0:
+            sc.stack.append(v)
         v -= 1
-    var front = List[Int]()
-    var front_pos = List[Int](length=n, fill=-1)
-    # per logical qubit: linked list of its front units (slot e = 2u + side)
-    var fhead = List[Int](length=nphys, fill=-1)
-    var fnx = List[Int](length=2 * n + 2, fill=-1)
-    var fpv = List[Int](length=2 * n + 2, fill=-1)
-    var pstamp = List[Int](length=nphys, fill=-1)
-    var fcnt = List[Int](length=nphys, fill=0)  # front units per logical qubit
     var nmulti = 0  # logical qubits with >= 2 front units (commuting units)
-    var fmin = List[Int](length=nphys, fill=0)
-    var fmin2 = List[Int](length=nphys, fill=0)
-    var fcmin = List[Int](length=nphys, fill=0)
-    var qs = List[Int](length=nphys, fill=-1)
-    var cmin = List[Int](length=nphys, fill=0)
-    var cat = List[Int](length=nphys, fill=0)
-    var qstamp = 0
-    var decay = List[Float64](length=nphys, fill=1.0)
-    var decayed = List[Int]()
-    # last 2q event per physical qubit (id; swaps get negative ids): a swap on a
-    # pair whose last event was a gate on that same pair is absorbed by KAK
-    var last2q = List[Int](length=nphys, fill=0)
-    var last_mc = List[Int](length=nphys, fill=1)  # mirror cost of that last gate
     var ev = 0
-    var ext_a = List[Int]()
-    var ext_b = List[Int]()
-    var ext_v = List[Int]()
-    var bfs = List[Int]()
-    var now = List[Int]()
-    var dec = List[Int]()
-    var rel = List[Int]()
-    var e_first = List[Int](length=nphys, fill=-1)
-    var e_next = List[Int](length=2 * max(opts.lookahead, n) + 2, fill=-1)
     var rng = Rng(seed)
     var swaps = 0
     var since_progress = 0
     var swaps_since_decay = 0
-    var step = 0
     var valve = opts.valve if opts.valve > 0 else 10 * nphys
     var layered = opts.heuristic == "layer"
     var look_w = opts.weight / Float64(nphys)
     var valves = 0
-    var cand_p = List[Int]()
-    var cand_x = List[Int]()
-    var ties = List[Int]()
+    var fsum = 0
+    var esum = 0
+    var sums_valid = False
     var mirror_on = opts.mirror
-    var elig = List[Int]()  # physical pairs of executed 2q gates (mirror candidates)
     while True:
         var progressed = False
-        while len(stack) > 0:
-            var u = stack.pop()
+        while len(sc.stack) > 0:
+            var u = sc.stack.pop()
             if dag.is2q[u]:
                 var pa = l2p[dag.a[u]]
                 var pb = l2p[dag.b[u]]
@@ -622,19 +695,19 @@ def sabre_pass(ops: List[Instruction], dag: RDag, target: Target, mut l2p: List[
                         cost = -1
                         return -1
                     # front_add(u)
-                    front_pos[u] = len(front)
-                    front.append(u)
+                    sc.front_pos[u] = len(sc.front)
+                    sc.front.append(u)
                     for side in range(2):
                         var lq = dag.a[u] if side == 0 else dag.b[u]
                         var e = 2 * u + side
-                        var h = fhead[lq]
-                        fnx[e] = h
-                        fpv[e] = -1
+                        var h = sc.fhead[lq]
+                        sc.fnx[e] = h
+                        sc.fpv[e] = -1
                         if h >= 0:
-                            fpv[h] = e
-                        fhead[lq] = e
-                        fcnt[lq] += 1
-                        if fcnt[lq] == 2:
+                            sc.fpv[h] = e
+                        sc.fhead[lq] = e
+                        sc.fcnt[lq] += 1
+                        if sc.fcnt[lq] == 2:
                             nmulti += 1
                     continue
             if emit:
@@ -644,27 +717,29 @@ def sabre_pass(ops: List[Instruction], dag: RDag, target: Target, mut l2p: List[
                 ev += 1
                 var qa = l2p[dag.a[u]]
                 var qb = l2p[dag.b[u]]
-                last2q[qa] = ev
-                last2q[qb] = ev
-                last_mc[qa] = dag.mc[u]
-                last_mc[qb] = dag.mc[u]
+                sc.last2q[qa] = ev
+                sc.last2q[qb] = ev
+                sc.last_mc[qa] = dag.mc[u]
+                sc.last_mc[qb] = dag.mc[u]
                 if mirror_on and dag.look[u]:
-                    elig.append(qa)
-                    elig.append(qb)
+                    sc.elig.append(qa)
+                    sc.elig.append(qb)
             progressed = True
-            for e in range(dag.succ_start[u], dag.succ_start[u + 1]):
-                var s = dag.succ[e]
-                remaining[s] -= 1
-                if remaining[s] == 0:
-                    stack.append(s)
-        if len(front) == 0:
+            for e in range(ssp[unsafe_offset=u], ssp[unsafe_offset=u + 1]):
+                var s = sucp[unsafe_offset=e]
+                var nr = remp[unsafe_offset=s] - 1
+                remp[unsafe_offset=s] = nr
+                if nr == 0:
+                    sc.stack.append(s)
+        if len(sc.front) == 0:
             break
-        step += 1
+        sc.step += 1
+        var step = sc.step
         if progressed:
             since_progress = 0
-            for p in decayed:
-                decay[p] = 1.0
-            decayed.clear()
+            for p in sc.decayed:
+                sc.decay[p] = 1.0
+            sc.decayed.clear()
             swaps_since_decay = 0
             # rebuild the extended set: the next `lookahead` 2q gates in
             # topological order assuming the front layer were executed
@@ -672,70 +747,93 @@ def sabre_pass(ops: List[Instruction], dag: RDag, target: Target, mut l2p: List[
             # Built level by level and cut in DAG order, so it does not depend
             # on the order gates entered the front: the 2q skeleton (trials)
             # and the full circuit (final pass) see the same set.
-            for i in range(len(ext_a)):
-                e_first[ext_a[i]] = -1
-                e_first[ext_b[i]] = -1
-            ext_a.clear()
-            ext_b.clear()
-            ext_v.clear()
-            bfs.clear()
-            dec.clear()
-            for f in front:
-                bfs.append(f)
+            var efp_r = sc.e_first.unsafe_ptr()
+            for i in range(len(sc.ext_a)):
+                efp_r[unsafe_offset=sc.ext_a[i]] = -1
+                efp_r[unsafe_offset=sc.ext_b[i]] = -1
+            sc.ext_a.clear()
+            sc.ext_b.clear()
+            sc.ext_v.clear()
+            sc.bfs.clear()
+            sc.dec.clear()
+            for f in sc.front:
+                sc.bfs.append(f)
             var lvl_lo = 0
-            var lvl_hi = len(bfs)
+            var lvl_hi = len(sc.bfs)
             while lvl_lo < lvl_hi:
                 for i_vis in range(lvl_lo, lvl_hi):
-                    now.clear()
-                    now.append(bfs[i_vis])
-                    var j_vis = 0
-                    while j_vis < len(now):
-                        var u = now[j_vis]
-                        j_vis += 1
-                        for e in range(dag.succ_start[u], dag.succ_start[u + 1]):
-                            var s = dag.succ[e]
-                            remaining[s] -= 1
-                            dec.append(s)
-                            if remaining[s] == 0:
-                                if dag.look[s]:
-                                    ext_v.append(s)
-                                    if not layered:
-                                        bfs.append(s)
-                                else:
-                                    now.append(s)
-                if layered or len(ext_v) >= opts.lookahead:
+                    var u0 = sc.bfs[i_vis]
+                    for e in range(ssp[unsafe_offset=u0], ssp[unsafe_offset=u0 + 1]):
+                        var s = sucp[unsafe_offset=e]
+                        var nr = remp[unsafe_offset=s] - 1
+                        remp[unsafe_offset=s] = nr
+                        sc.dec.append(s)
+                        if nr == 0:
+                            if lkp[unsafe_offset=s]:
+                                sc.ext_v.append(s)
+                                if not layered:
+                                    sc.bfs.append(s)
+                            else:
+                                sc.now.append(s)
+                    if len(sc.now) > 0:
+                        var j_vis = 0
+                        while j_vis < len(sc.now):
+                            var u = sc.now[j_vis]
+                            j_vis += 1
+                            for e in range(ssp[unsafe_offset=u], ssp[unsafe_offset=u + 1]):
+                                var s = sucp[unsafe_offset=e]
+                                var nr = remp[unsafe_offset=s] - 1
+                                remp[unsafe_offset=s] = nr
+                                sc.dec.append(s)
+                                if nr == 0:
+                                    if lkp[unsafe_offset=s]:
+                                        sc.ext_v.append(s)
+                                        if not layered:
+                                            sc.bfs.append(s)
+                                    else:
+                                        sc.now.append(s)
+                        sc.now.clear()
+                if layered or len(sc.ext_v) >= opts.lookahead:
                     break
                 lvl_lo = lvl_hi
-                lvl_hi = len(bfs)
-            for s in dec:
-                remaining[s] += 1
+                lvl_hi = len(sc.bfs)
+            var decp_r = sc.dec.unsafe_ptr()
+            for i in range(len(sc.dec)):
+                var s = decp_r[unsafe_offset=i]
+                remp[unsafe_offset=s] += 1
             # (layer heuristic with commuting fronts: the next layer can hold
             # hundreds of units; it is cut the same way)
-            if (not layered or nmulti > 0) and len(ext_v) > opts.lookahead:
+            if (not layered or nmulti > 0) and len(sc.ext_v) > opts.lookahead:
                 # keep the first `lookahead` in DAG (program) order
-                for i in range(1, len(ext_v)):
-                    var x = ext_v[i]
+                for i in range(1, len(sc.ext_v)):
+                    var x = sc.ext_v[i]
                     var j = i - 1
-                    while j >= 0 and ext_v[j] > x:
-                        ext_v[j + 1] = ext_v[j]
+                    while j >= 0 and sc.ext_v[j] > x:
+                        sc.ext_v[j + 1] = sc.ext_v[j]
                         j -= 1
-                    ext_v[j + 1] = x
-                ext_v.resize(opts.lookahead, 0)
-            for s in ext_v:
-                ext_a.append(dag.a[s])
-                ext_b.append(dag.b[s])
-            for i in range(len(ext_a)):
-                e_next[2 * i] = e_first[ext_a[i]]
-                e_first[ext_a[i]] = 2 * i
-                e_next[2 * i + 1] = e_first[ext_b[i]]
-                e_first[ext_b[i]] = 2 * i + 1
+                    sc.ext_v[j + 1] = x
+                sc.ext_v.resize(opts.lookahead, 0)
+            var n_ext = len(sc.ext_v)
+            if 2 * n_ext > len(sc.e_next):
+                sc.e_next.resize(2 * n_ext + 2, -1)
+            var enp_r = sc.e_next.unsafe_ptr()
+            for i in range(n_ext):
+                var s = sc.ext_v[i]
+                var ea = dag.a[s]
+                var eb = dag.b[s]
+                sc.ext_a.append(ea)
+                sc.ext_b.append(eb)
+                enp_r[unsafe_offset=2 * i] = efp_r[unsafe_offset=ea]
+                efp_r[unsafe_offset=ea] = 2 * i
+                enp_r[unsafe_offset=2 * i + 1] = efp_r[unsafe_offset=eb]
+                efp_r[unsafe_offset=eb] = 2 * i + 1
         # release valve: route the closest front gate along a shortest path
         if since_progress > valve:
             valves += 1
-            var best_u = front[0]
+            var best_u = sc.front[0]
             var best_d = inf + 1
             var best_k = 1 << 60
-            for f in front:
+            for f in sc.front:
                 var d = target.distance(l2p[dag.a[f]], l2p[dag.b[f]])
                 var kf = min(l2p[dag.a[f]], l2p[dag.b[f]]) * nphys + max(l2p[dag.a[f]], l2p[dag.b[f]])
                 if d < best_d or (d == best_d and kf < best_k):
@@ -760,84 +858,95 @@ def sabre_pass(ops: List[Instruction], dag: RDag, target: Target, mut l2p: List[
                 p2l[nxt] = la
                 if emit:
                     out.append(Instruction.make(Op.SWAP, pa, nxt))
-                if last2q[pa] > 0 and last2q[pa] == last2q[nxt]:
-                    acc += last_mc[pa] if last_mc[pa] < 9 else 0
+                if sc.last2q[pa] > 0 and sc.last2q[pa] == sc.last2q[nxt]:
+                    acc += sc.last_mc[pa] if sc.last_mc[pa] < 9 else 0
                     absorbed += 1
                 else:
                     acc += 3
                 ev += 1
-                last2q[pa] = -ev
-                last2q[nxt] = -ev
+                sc.last2q[pa] = -ev
+                sc.last2q[nxt] = -ev
                 swaps += 1
                 pa = nxt
             # release every front gate that is now executable (best_u included)
-            rel.clear()
-            for f in front:
+            sc.rel.clear()
+            for f in sc.front:
                 if target.are_connected(l2p[dag.a[f]], l2p[dag.b[f]]):
-                    rel.append(f)
-            for u in rel:
-                _front_remove(u, dag, front, front_pos, fhead, fnx, fpv)
+                    sc.rel.append(f)
+            for u in sc.rel:
+                _front_remove(u, dag, sc.front, sc.front_pos, sc.fhead, sc.fnx, sc.fpv)
                 for side in range(2):
                     var lq = dag.a[u] if side == 0 else dag.b[u]
-                    fcnt[lq] -= 1
-                    if fcnt[lq] == 1:
+                    sc.fcnt[lq] -= 1
+                    if sc.fcnt[lq] == 1:
                         nmulti -= 1
-                stack.append(u)
+                sc.stack.append(u)
             since_progress = 0
+            sums_valid = False
             continue
         # score candidate swaps (raw pointers: this is the hot loop)
         var dp = target.dist.unsafe_ptr()
         var l2pp = l2p.unsafe_ptr()
         var dap = dag.a.unsafe_ptr()
         var dbp = dag.b.unsafe_ptr()
-        var eap = ext_a.unsafe_ptr()
-        var ebp = ext_b.unsafe_ptr()
+        var eap = sc.ext_a.unsafe_ptr()
+        var ebp = sc.ext_b.unsafe_ptr()
+        var efp = sc.e_first.unsafe_ptr()
+        var enp = sc.e_next.unsafe_ptr()
         var p2lp = p2l.unsafe_ptr()
-        var fhp = fhead.unsafe_ptr()
+        var fhp = sc.fhead.unsafe_ptr()
         var adjp = target.adj.unsafe_ptr()
         var adjs = target.adj_start.unsafe_ptr()
-        var l2qp = last2q.unsafe_ptr()
+        var l2qp = sc.last2q.unsafe_ptr()
+        var decp = sc.decay.unsafe_ptr()
+        var pstp = sc.pstamp.unsafe_ptr()
         var multi = nmulti > 0
         var fscale = 1.0
-        var fsum = 0
         var nfq = 0  # distinct front qubits (multi mode)
         if multi:
             # nearest-front-partner sum (see `_front_min_delta`)
             fscale = 0.5
-            for f in front:
+            fsum = 0
+            sums_valid = False
+            for f in sc.front:
                 for side in range(2):
                     var lq = dap[unsafe_offset=f] if side == 0 else dbp[unsafe_offset=f]
-                    fmin[lq] = 1 << 30
-                    fmin2[lq] = 1 << 30
-                    fcmin[lq] = 0
-            for f in front:
+                    sc.fmin[lq] = 1 << 30
+                    sc.fmin2[lq] = 1 << 30
+                    sc.fcmin[lq] = 0
+            for f in sc.front:
                 var d = dp[unsafe_offset=l2pp[unsafe_offset=dap[unsafe_offset=f]] * nphys + l2pp[unsafe_offset=dbp[unsafe_offset=f]]]
                 for side in range(2):
                     var lq = dap[unsafe_offset=f] if side == 0 else dbp[unsafe_offset=f]
-                    if d < fmin[lq]:
-                        fmin2[lq] = fmin[lq]
-                        fmin[lq] = d
-                        fcmin[lq] = 1
-                    elif d == fmin[lq]:
-                        fcmin[lq] += 1
-                    elif d < fmin2[lq]:
-                        fmin2[lq] = d
-            qstamp += 1
-            for f in front:
+                    if d < sc.fmin[lq]:
+                        sc.fmin2[lq] = sc.fmin[lq]
+                        sc.fmin[lq] = d
+                        sc.fcmin[lq] = 1
+                    elif d == sc.fmin[lq]:
+                        sc.fcmin[lq] += 1
+                    elif d < sc.fmin2[lq]:
+                        sc.fmin2[lq] = d
+            sc.qstamp += 1
+            for f in sc.front:
                 for side in range(2):
                     var lq = dap[unsafe_offset=f] if side == 0 else dbp[unsafe_offset=f]
-                    if qs[lq] != qstamp:
-                        qs[lq] = qstamp
-                        fsum += fmin[lq]
+                    if sc.qs[lq] != sc.qstamp:
+                        sc.qs[lq] = sc.qstamp
+                        fsum += sc.fmin[lq]
                         nfq += 1
-        else:
-            for f in front:
+            esum = 0
+            for i in range(len(sc.ext_a)):
+                esum += dp[unsafe_offset=l2pp[unsafe_offset=eap[unsafe_offset=i]] * nphys + l2pp[unsafe_offset=ebp[unsafe_offset=i]]]
+        elif progressed or not sums_valid:
+            fsum = 0
+            for f in sc.front:
                 fsum += dp[unsafe_offset=l2pp[unsafe_offset=dap[unsafe_offset=f]] * nphys + l2pp[unsafe_offset=dbp[unsafe_offset=f]]]
-        var esum = 0
-        for i in range(len(ext_a)):
-            esum += dp[unsafe_offset=l2pp[unsafe_offset=eap[unsafe_offset=i]] * nphys + l2pp[unsafe_offset=ebp[unsafe_offset=i]]]
-        var nf = Float64(len(front))
-        var ne = Float64(len(ext_a))
+            esum = 0
+            for i in range(len(sc.ext_a)):
+                esum += dp[unsafe_offset=l2pp[unsafe_offset=eap[unsafe_offset=i]] * nphys + l2pp[unsafe_offset=ebp[unsafe_offset=i]]]
+            sums_valid = True
+        var nf = Float64(len(sc.front))
+        var ne = Float64(len(sc.ext_a))
         # weights of the front / lookahead distance sums
         var wf: Float64
         var we: Float64
@@ -852,28 +961,30 @@ def sabre_pass(ops: List[Instruction], dag: RDag, target: Target, mut l2p: List[
         var best_mirror_p = -1
         var best_mirror_x = -1
         var best_mval = 0.0
-        if mirror_on and len(elig) > 0:
+        var best_mdf = 0
+        var best_mde = 0
+        if mirror_on and len(sc.elig) > 0:
             # mirror candidates: pairs whose last event is the gate just executed
             # there (free when that block is a >= 3-CX unitary, else 1 CX)
             var keep = 0
-            for i in range(len(elig) // 2):
-                var p = elig[2 * i]
-                var x = elig[2 * i + 1]
+            for i in range(len(sc.elig) // 2):
+                var p = sc.elig[2 * i]
+                var x = sc.elig[2 * i + 1]
                 var lp = l2qp[unsafe_offset=p]
                 if lp <= 0 or lp != l2qp[unsafe_offset=x]:
                     continue  # superseded by a later gate / swap
-                elig[2 * keep] = p
-                elig[2 * keep + 1] = x
+                sc.elig[2 * keep] = p
+                sc.elig[2 * keep + 1] = x
                 keep += 1
                 var df = 0
                 var de = 0
-                _swap_delta(p, x, l2p, p2l, fhead, fnx, dag, ext_a, ext_b, e_first, e_next, target.dist, nphys, not multi, df, de)
+                _swap_delta(p, x, l2p, p2l, sc.fhead, sc.fnx, dag, sc.ext_a, sc.ext_b, sc.e_first, sc.e_next, target.dist, nphys, not multi, df, de)
                 if multi:
-                    qstamp += 1
-                    df = _front_min_delta(p, x, p2l[p], p2l[x], fhead, fnx, dag, l2p, target.dist, nphys, fmin, fcmin, fmin2, qs, cmin, cat, qstamp)
+                    sc.qstamp += 1
+                    df = _front_min_delta(p, x, p2l[p], p2l[x], sc.fhead, sc.fnx, dag, l2p, target.dist, nphys, sc.fmin, sc.fcmin, sc.fmin2, sc.qs, sc.cmin, sc.cat, sc.qstamp)
                 # gain in front-distance units
                 var gain = -(fscale * Float64(df) + we / wf * Float64(de))
-                var mc = last_mc[p]
+                var mc = sc.last_mc[p]
                 if (mc == 0 and gain > 1e-9) or (mc == 1 and gain >= opts.mirror_gain - 1e-9):
                     var val = 3.0 * gain - Float64(mc)
                     # ties -> lowest physical qubit (independent of execution order)
@@ -881,67 +992,150 @@ def sabre_pass(ops: List[Instruction], dag: RDag, target: Target, mut l2p: List[
                         best_mval = val
                         best_mirror_p = p
                         best_mirror_x = x
-            elig.resize(2 * keep, 0)
+                        best_mdf = df
+                        best_mde = de
+            sc.elig.resize(2 * keep, 0)
         var is_mirror = best_mirror_p >= 0
         var sp: Int
         var sx: Int
+        var chosen_df = 0
+        var chosen_de = 0
         if is_mirror:
             sp = best_mirror_p
             sx = best_mirror_x
+            chosen_df = best_mdf
+            chosen_de = best_mde
         else:
-            cand_p.clear()
-            cand_x.clear()
-            for f in front:
-                for side in range(2):
-                    var lq = dap[unsafe_offset=f] if side == 0 else dbp[unsafe_offset=f]
-                    var p = l2pp[unsafe_offset=lq]
-                    if pstamp[p] == step:
-                        continue  # qubit already expanded (several front units on it)
-                    pstamp[p] = step
-                    for k in range(adjs[unsafe_offset=p], adjs[unsafe_offset=p + 1]):
-                        var x = adjp[unsafe_offset=k]
-                        # a swap between two front qubits is generated from both ends: keep one
-                        if x < p and fhp[unsafe_offset=p2lp[unsafe_offset=x]] >= 0:
-                            continue
-                        cand_p.append(p)
-                        cand_x.append(x)
             var best = 1e300
-            ties.clear()
-            var cpp = cand_p.unsafe_ptr()
-            var cxp = cand_x.unsafe_ptr()
-            for ci in range(len(cand_p)):
-                var p = cpp[unsafe_offset=ci]
-                var x = cxp[unsafe_offset=ci]
-                var df = 0
-                var de = 0
-                _swap_delta(p, x, l2p, p2l, fhead, fnx, dag, ext_a, ext_b, e_first, e_next, target.dist, nphys, not multi, df, de)
-                if multi:
-                    qstamp += 1
-                    df = _front_min_delta(p, x, p2l[p], p2l[x], fhead, fnx, dag, l2p, target.dist, nphys, fmin, fcmin, fmin2, qs, cmin, cat, qstamp)
-                var h = (wf * fscale * Float64(fsum + df) + we * Float64(esum + de)) * max(decay[p], decay[x])
-                var lp = l2qp[unsafe_offset=p]
-                if lp > 0 and lp == l2qp[unsafe_offset=x]:
-                    h *= opts.absorb
-                if h < best - 1e-10:
-                    best = h
-                    ties.clear()
-                    ties.append(ci)
-                elif h <= best + 1e-10:
-                    ties.append(ci)
-            if len(ties) > 1:
+            sc.ties_p.clear()
+            sc.ties_x.clear()
+            if not multi:
+                for f in sc.front:
+                    var fa = dap[unsafe_offset=f]
+                    var fb = dbp[unsafe_offset=f]
+                    for side in range(2):
+                        var la = fa if side == 0 else fb
+                        var p = l2pp[unsafe_offset=la]
+                        var p_row = p * nphys
+                        var decay_p = decp[unsafe_offset=p]
+                        var lp = l2qp[unsafe_offset=p]
+                        var other_a = fb if side == 0 else fa
+                        var op_a = l2pp[unsafe_offset=other_a]
+                        var old_fa = dp[unsafe_offset=p_row + op_a]
+                        sc.la_eop.clear()
+                        sc.la_eold.clear()
+                        var slot_a = efp[unsafe_offset=la]
+                        while slot_a >= 0:
+                            var ei = slot_a >> 1
+                            var oa = ebp[unsafe_offset=ei] if (slot_a & 1) == 0 else eap[unsafe_offset=ei]
+                            slot_a = enp[unsafe_offset=slot_a]
+                            var opa = l2pp[unsafe_offset=oa]
+                            sc.la_eop.append(opa)
+                            sc.la_eold.append(dp[unsafe_offset=p_row + opa])
+                        var n_la_e = len(sc.la_eop)
+                        var la_eop_p = sc.la_eop.unsafe_ptr()
+                        var la_eold_p = sc.la_eold.unsafe_ptr()
+                        for k in range(adjs[unsafe_offset=p], adjs[unsafe_offset=p + 1]):
+                            var x = adjp[unsafe_offset=k]
+                            var lb = p2lp[unsafe_offset=x]
+                            var eb = fhp[unsafe_offset=lb]
+                            # a swap between two front qubits is generated from both ends: keep one
+                            if x < p and eb >= 0:
+                                continue
+                            var x_row = x * nphys
+                            var df = 0
+                            if other_a != lb:
+                                df = dp[unsafe_offset=x_row + op_a] - old_fa
+                            if eb >= 0:
+                                var ub = eb >> 1
+                                var ob = dbp[unsafe_offset=ub] if (eb & 1) == 0 else dap[unsafe_offset=ub]
+                                if ob != la:
+                                    var opb = l2pp[unsafe_offset=ob]
+                                    df += dp[unsafe_offset=p_row + opb] - dp[unsafe_offset=x_row + opb]
+                            var de = 0
+                            for m in range(n_la_e):
+                                var opa = la_eop_p[unsafe_offset=m]
+                                if opa != x:
+                                    de += dp[unsafe_offset=x_row + opa] - la_eold_p[unsafe_offset=m]
+                            var slot_b = efp[unsafe_offset=lb]
+                            while slot_b >= 0:
+                                var ei = slot_b >> 1
+                                var ob = ebp[unsafe_offset=ei] if (slot_b & 1) == 0 else eap[unsafe_offset=ei]
+                                slot_b = enp[unsafe_offset=slot_b]
+                                if ob != la:
+                                    var opb = l2pp[unsafe_offset=ob]
+                                    de += dp[unsafe_offset=p_row + opb] - dp[unsafe_offset=x_row + opb]
+                            var h = (wf * Float64(fsum + df) + we * Float64(esum + de)) * max(decay_p, decp[unsafe_offset=x])
+                            if lp > 0 and lp == l2qp[unsafe_offset=x]:
+                                h *= opts.absorb
+                            if h < best - 1e-10:
+                                best = h
+                                sc.ties_p.clear()
+                                sc.ties_x.clear()
+                                sc.ties_p.append(p)
+                                sc.ties_x.append(x)
+                                chosen_df = df
+                                chosen_de = de
+                            elif h <= best + 1e-10:
+                                sc.ties_p.append(p)
+                                sc.ties_x.append(x)
+            else:
+                for f in sc.front:
+                    for side in range(2):
+                        var lq = dap[unsafe_offset=f] if side == 0 else dbp[unsafe_offset=f]
+                        var p = l2pp[unsafe_offset=lq]
+                        if pstp[unsafe_offset=p] == step:
+                            continue  # qubit already expanded (several front units on it)
+                        pstp[unsafe_offset=p] = step
+                        var decay_p = decp[unsafe_offset=p]
+                        var lp = l2qp[unsafe_offset=p]
+                        for k in range(adjs[unsafe_offset=p], adjs[unsafe_offset=p + 1]):
+                            var x = adjp[unsafe_offset=k]
+                            # a swap between two front qubits is generated from both ends: keep one
+                            if x < p and fhp[unsafe_offset=p2lp[unsafe_offset=x]] >= 0:
+                                continue
+                            var df = 0
+                            var de = 0
+                            _swap_delta(p, x, l2p, p2l, sc.fhead, sc.fnx, dag, sc.ext_a, sc.ext_b, sc.e_first, sc.e_next, target.dist, nphys, False, df, de)
+                            sc.qstamp += 1
+                            df = _front_min_delta(p, x, p2l[p], p2l[x], sc.fhead, sc.fnx, dag, l2p, target.dist, nphys, sc.fmin, sc.fcmin, sc.fmin2, sc.qs, sc.cmin, sc.cat, sc.qstamp)
+                            var h = (wf * fscale * Float64(fsum + df) + we * Float64(esum + de)) * max(decay_p, decp[unsafe_offset=x])
+                            if lp > 0 and lp == l2qp[unsafe_offset=x]:
+                                h *= opts.absorb
+                            if h < best - 1e-10:
+                                best = h
+                                sc.ties_p.clear()
+                                sc.ties_x.clear()
+                                sc.ties_p.append(p)
+                                sc.ties_x.append(x)
+                            elif h <= best + 1e-10:
+                                sc.ties_p.append(p)
+                                sc.ties_x.append(x)
+            if len(sc.ties_p) > 1:
                 # canonical order (the candidate list follows the front order,
                 # which differs between the skeleton and the full circuit)
-                for i in range(1, len(ties)):
-                    var t = ties[i]
-                    var kt = min(cand_p[t], cand_x[t]) * nphys + max(cand_p[t], cand_x[t])
+                for i in range(1, len(sc.ties_p)):
+                    var tp = sc.ties_p[i]
+                    var tx = sc.ties_x[i]
+                    var kt = min(tp, tx) * nphys + max(tp, tx)
                     var j = i - 1
-                    while j >= 0 and min(cand_p[ties[j]], cand_x[ties[j]]) * nphys + max(cand_p[ties[j]], cand_x[ties[j]]) > kt:
-                        ties[j + 1] = ties[j]
+                    while j >= 0 and min(sc.ties_p[j], sc.ties_x[j]) * nphys + max(sc.ties_p[j], sc.ties_x[j]) > kt:
+                        sc.ties_p[j + 1] = sc.ties_p[j]
+                        sc.ties_x[j + 1] = sc.ties_x[j]
                         j -= 1
-                    ties[j + 1] = t
-            var pick = ties[0] if len(ties) == 1 else ties[rng.below(len(ties))]
-            sp = cand_p[pick]
-            sx = cand_x[pick]
+                    sc.ties_p[j + 1] = tp
+                    sc.ties_x[j + 1] = tx
+                var pick = rng.below(len(sc.ties_p))
+                sp = sc.ties_p[pick]
+                sx = sc.ties_x[pick]
+                if sums_valid:
+                    _swap_delta(sp, sx, l2p, p2l, sc.fhead, sc.fnx, dag, sc.ext_a, sc.ext_b, sc.e_first, sc.e_next, target.dist, nphys, True, chosen_df, chosen_de)
+            else:
+                sp = sc.ties_p[0]
+                sx = sc.ties_x[0]
+        if sums_valid:
+            fsum += chosen_df
+            esum += chosen_de
         var l1 = p2l[sp]
         var l2 = p2l[sx]
         l2p[l1] = sx
@@ -950,51 +1144,58 @@ def sabre_pass(ops: List[Instruction], dag: RDag, target: Target, mut l2p: List[
         p2l[sx] = l1
         if emit:
             out.append(Instruction.make(Op.SWAP, sp, sx))
-        if last2q[sp] > 0 and last2q[sp] == last2q[sx]:
+        if sc.last2q[sp] > 0 and sc.last2q[sp] == sc.last2q[sx]:
             absorbed += 1
-            acc += last_mc[sp] if last_mc[sp] < 9 else 0
+            acc += sc.last_mc[sp] if sc.last_mc[sp] < 9 else 0
         else:
             acc += 3
         ev += 1
-        last2q[sp] = -ev
-        last2q[sx] = -ev
+        sc.last2q[sp] = -ev
+        sc.last2q[sx] = -ev
         swaps += 1
         if is_mirror:
             mirrors += 1
         else:
             since_progress += 1
-            if decay[sp] == 1.0:
-                decayed.append(sp)
-            if decay[sx] == 1.0:
-                decayed.append(sx)
-            decay[sp] += opts.decay
-            decay[sx] += opts.decay
+            if sc.decay[sp] == 1.0:
+                sc.decayed.append(sp)
+            if sc.decay[sx] == 1.0:
+                sc.decayed.append(sx)
+            sc.decay[sp] += opts.decay
+            sc.decay[sx] += opts.decay
             swaps_since_decay += 1
             if swaps_since_decay >= 5:
-                for p in decayed:
-                    decay[p] = 1.0
-                decayed.clear()
+                for p in sc.decayed:
+                    sc.decay[p] = 1.0
+                sc.decayed.clear()
                 swaps_since_decay = 0
         # front gates that became executable
-        rel.clear()
+        sc.rel.clear()
         for side in range(2):
             var lq = l1 if side == 0 else l2
-            var e = fhead[lq]
+            var e = sc.fhead[lq]
             while e >= 0:
                 var u = e >> 1
-                e = fnx[e]
+                e = sc.fnx[e]
                 if side == 1 and (dag.a[u] == l1 or dag.b[u] == l1):
                     continue  # already seen from l1
                 if target.are_connected(l2p[dag.a[u]], l2p[dag.b[u]]):
-                    rel.append(u)
-        for u in rel:
-            _front_remove(u, dag, front, front_pos, fhead, fnx, fpv)
+                    sc.rel.append(u)
+        for u in sc.rel:
+            _front_remove(u, dag, sc.front, sc.front_pos, sc.fhead, sc.fnx, sc.fpv)
             for side in range(2):
                 var lq = dag.a[u] if side == 0 else dag.b[u]
-                fcnt[lq] -= 1
-                if fcnt[lq] == 1:
+                sc.fcnt[lq] -= 1
+                if sc.fcnt[lq] == 1:
                     nmulti -= 1
-            stack.append(u)
+            sc.stack.append(u)
+    # restore sparse per-pass state so `sc` is clean for the next pass
+    for i in range(len(sc.ext_a)):
+        sc.e_first[sc.ext_a[i]] = -1
+        sc.e_first[sc.ext_b[i]] = -1
+    for p in sc.decayed:
+        sc.decay[p] = 1.0
+    sc.decayed.clear()
     if emit:
         _ = valves
     _ = absorbed
@@ -1131,40 +1332,43 @@ def _swap_delta(p: Int, x: Int, l2p: List[Int], p2l: List[Int], fhead: List[Int]
     var enp = e_next.unsafe_ptr()
     var la = p2lp[unsafe_offset=p]
     var lb = p2lp[unsafe_offset=x]
+    var p_row = p * nphys
+    var x_row = x * nphys
     df = 0
     de = 0
-    for side in range(2):
-        if not front_part:
-            break
-        var lq = la if side == 0 else lb
-        var e = fhp[unsafe_offset=lq]
+    if front_part:
+        var e = fhp[unsafe_offset=la]
         while e >= 0:
             var u = e >> 1
+            var other = dbp[unsafe_offset=u] if (e & 1) == 0 else dap[unsafe_offset=u]
             e = fnp[unsafe_offset=e]
-            var qa = dap[unsafe_offset=u]
-            var qb = dbp[unsafe_offset=u]
-            if side == 1 and (qa == la or qb == la):
-                continue
-            var oa = l2pp[unsafe_offset=qa]
-            var ob = l2pp[unsafe_offset=qb]
-            var na = x if qa == la else (p if qa == lb else oa)
-            var nb = x if qb == la else (p if qb == lb else ob)
-            df += dp[unsafe_offset=na * nphys + nb] - dp[unsafe_offset=oa * nphys + ob]
-    for side in range(2):
-        var lq = la if side == 0 else lb
-        var slot = efp[unsafe_offset=lq]
-        while slot >= 0:
-            var i = slot >> 1
-            slot = enp[unsafe_offset=slot]
-            var qa = eap[unsafe_offset=i]
-            var qb = ebp[unsafe_offset=i]
-            if side == 1 and (qa == la or qb == la):
-                continue
-            var oa = l2pp[unsafe_offset=qa]
-            var ob = l2pp[unsafe_offset=qb]
-            var na = x if qa == la else (p if qa == lb else oa)
-            var nb = x if qb == la else (p if qb == lb else ob)
-            de += dp[unsafe_offset=na * nphys + nb] - dp[unsafe_offset=oa * nphys + ob]
+            if other != lb:
+                var op = l2pp[unsafe_offset=other]
+                df += dp[unsafe_offset=x_row + op] - dp[unsafe_offset=p_row + op]
+        e = fhp[unsafe_offset=lb]
+        while e >= 0:
+            var u = e >> 1
+            var other = dbp[unsafe_offset=u] if (e & 1) == 0 else dap[unsafe_offset=u]
+            e = fnp[unsafe_offset=e]
+            if other != la:
+                var op = l2pp[unsafe_offset=other]
+                df += dp[unsafe_offset=p_row + op] - dp[unsafe_offset=x_row + op]
+    var slot = efp[unsafe_offset=la]
+    while slot >= 0:
+        var i = slot >> 1
+        var other = ebp[unsafe_offset=i] if (slot & 1) == 0 else eap[unsafe_offset=i]
+        slot = enp[unsafe_offset=slot]
+        if other != lb:
+            var op = l2pp[unsafe_offset=other]
+            de += dp[unsafe_offset=x_row + op] - dp[unsafe_offset=p_row + op]
+    slot = efp[unsafe_offset=lb]
+    while slot >= 0:
+        var i = slot >> 1
+        var other = ebp[unsafe_offset=i] if (slot & 1) == 0 else eap[unsafe_offset=i]
+        slot = enp[unsafe_offset=slot]
+        if other != la:
+            var op = l2pp[unsafe_offset=other]
+            de += dp[unsafe_offset=p_row + op] - dp[unsafe_offset=x_row + op]
 
 
 # ----------------------------------------------------------------------------
@@ -1744,22 +1948,30 @@ def _layout_trial(t: Int, ops: List[Instruction], fwd: RDag, rev: RDag, target: 
         l2p = greedy_layout(ig, target, starts[t % len(starts)])
     var p2l = _inverse(l2p)
     var scratch = List[Instruction]()
+    var sc = _SabreScratch(max(fwd.n, rev.n), N, o.lookahead)
+    var failed = False
     if not random_only:
         for _ in range(max(opts.iterations, 0)):
             var c1 = 0
             var m1 = 0
-            var s1 = sabre_pass(ops, fwd, target, l2p, p2l, trng.next_u64(), False, scratch, o, c1, m1)
+            var s1 = _sabre_pass_sc(ops, fwd, target, l2p, p2l, trng.next_u64(), False, scratch, o, c1, m1, sc)
             if s1 < 0:
+                failed = True
                 break
             var c2 = 0
             var m2 = 0
-            var s2 = sabre_pass(ops, rev, target, l2p, p2l, trng.next_u64(), False, scratch, o, c2, m2)
+            var s2 = _sabre_pass_sc(ops, rev, target, l2p, p2l, trng.next_u64(), False, scratch, o, c2, m2, sc)
             if s2 < 0:
+                failed = True
                 break
     start = l2p.copy()
     var cst = 0
     var mm = 0
-    var sw = sabre_pass(ops, fwd, target, l2p, p2l, UInt64(opts.seed) + 17, False, scratch, o, cst, mm)
+    var sw: Int
+    if failed:
+        sw = sabre_pass(ops, fwd, target, l2p, p2l, UInt64(opts.seed) + 17, False, scratch, o, cst, mm)
+    else:
+        sw = _sabre_pass_sc(ops, fwd, target, l2p, p2l, UInt64(opts.seed) + 17, False, scratch, o, cst, mm, sc)
     return cst if sw >= 0 else -1
 
 
@@ -1991,10 +2203,19 @@ def plan_route(c: Circuit, target: Target, opts: RouteOptions) raises -> RoutePl
             # SabreLayout: independent seeded trials (greedy / dense / random
             # seeds, forward-backward refinement) in parallel, best kept
             var ops = skel.copy()
-            var f_on = RDag(c.ops, units, n, False, True)
-            var r_on = RDag(c.ops, units, n, True, True)
-            var f_off = RDag(c.ops, units_off, n, False, True)
-            var r_off = RDag(c.ops, units_off, n, True, True)
+            var need_on = False
+            var need_off = False
+            for v in range(nv):
+                if v_comm[v]:
+                    need_on = True
+                else:
+                    need_off = True
+            var empty_ops = List[Instruction]()
+            var empty_u = RUnits(empty_ops, 0, False)
+            var f_on = RDag(c.ops, units, n, False, True) if (need_on and not plan.commute) else RDag(empty_ops, empty_u, 0, False, True)
+            var r_on = RDag(c.ops, units, n, True, True) if need_on else RDag(empty_ops, empty_u, 0, True, True)
+            var f_off = RDag(c.ops, units_off, n, False, True) if (need_off and plan.commute) else RDag(empty_ops, empty_u, 0, False, True)
+            var r_off = RDag(c.ops, units_off, n, True, True) if need_off else RDag(empty_ops, empty_u, 0, True, True)
             var TB = max(ropts.trials, 1)
             var T = TB * nv
             var sws = List[Int](length=T, fill=0)
@@ -2010,17 +2231,24 @@ def plan_route(c: Circuit, target: Target, opts: RouteOptions) raises -> RoutePl
                 for p in range(N):
                     maxdeg = max(maxdeg, target.degree(p))
                 seed_layout = relaxed_vf2_seed(ops, n, target, maxdeg, opts.vf2_steps)
+            var plan_comm = plan.commute
 
-            def task(t: Int) {imm ops, imm f_on, imm r_on, imm f_off, imm r_off, imm target, imm ropts, imm n, imm N, imm random_only, imm swp, imm lyp, imm ig, imm starts, imm seed_layout, imm nv, imm v_comm, imm v_mir}:
+            def task(t: Int) {imm ops, imm sfwd, imm f_on, imm r_on, imm f_off, imm r_off, imm plan_comm, imm target, imm ropts, imm n, imm N, imm random_only, imm swp, imm lyp, imm ig, imm starts, imm seed_layout, imm nv, imm v_comm, imm v_mir}:
                 var start = List[Int]()
                 var v = t % nv
                 var o = ropts.copy()
                 o.mirror = v_mir[v]
                 var sw: Int
                 if v_comm[v]:
-                    sw = _layout_trial(t // nv, ops, f_on, r_on, target, o, n, random_only, ig, starts, seed_layout, start)
+                    if plan_comm:
+                        sw = _layout_trial(t // nv, ops, sfwd, r_on, target, o, n, random_only, ig, starts, seed_layout, start)
+                    else:
+                        sw = _layout_trial(t // nv, ops, f_on, r_on, target, o, n, random_only, ig, starts, seed_layout, start)
                 else:
-                    sw = _layout_trial(t // nv, ops, f_off, r_off, target, o, n, random_only, ig, starts, seed_layout, start)
+                    if not plan_comm:
+                        sw = _layout_trial(t // nv, ops, sfwd, r_off, target, o, n, random_only, ig, starts, seed_layout, start)
+                    else:
+                        sw = _layout_trial(t // nv, ops, f_off, r_off, target, o, n, random_only, ig, starts, seed_layout, start)
                 swp[unsafe_offset=t] = sw
                 for i in range(N):
                     lyp[unsafe_offset=t * N + i] = start[i]
