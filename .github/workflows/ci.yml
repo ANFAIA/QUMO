@@ -64,8 +64,14 @@ jobs:
       - name: Independence of rl/ from qumo.*
         run: make check-independence
 
+      - name: Pure-Mojo training path (no Python/Rust in rl/)
+        run: make check-pure-mojo
+
       - name: Neutrality of qumo/ (no vendor module imported)
         run: make check-neutrality
+
+      - name: Package layering DAG of qumo/
+        run: make check-layering
 
       - name: Example headers and generated indexes are current
         run: python3 examples/run_examples.py --check-index

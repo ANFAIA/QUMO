@@ -91,7 +91,7 @@ bench-rl:  ## performance gates G1-G10 of docs/MOJO_PORT.md section 15, one JSON
 	@mkdir -p build
 	$(MOJO) build -I . -o build/bench_rl bench/bench_rl.mojo && ./build/bench_rl
 
-check-pure-mojo:  ## the no-Python / no-Rust scans of the training path (runs from QUMO_ROOT; check_pure_mojo.sh)
+check-pure-mojo:  ## pure-Mojo source, recipe, env and binary scans of the training path (runs from QUMO_ROOT; check_pure_mojo.sh)
 	cd $(QUMO_ROOT) && rl/check_pure_mojo.sh
 
 check-independence:  ## fails if qrl/, drivers/ or tests/ import qumo.* (and compiles a core module with -I . only)

@@ -16,7 +16,7 @@ cd "$(dirname "$0")/.." || exit 2
 HW=plugins/hardware/native/qumo_hw
 fail=0
 
-hits=$(grep -rn -E '^[[:space:]]*(from[[:space:]]+qumo_hw([.[:space:]]|$)|import[[:space:]]+qumo_hw([.[:space:],]|$))' \
+hits=$(grep -rn -E '^[[:space:]]*(from[[:space:]]+qumo_hw([.[:space:]]|$)|import[[:space:]]+([^#]*,[[:space:]]*)?qumo_hw([.[:space:],]|$))' \
     --include='*.mojo' qumo cli 2>/dev/null)
 if [ -n "$hits" ]; then
     echo "check-neutrality: FAIL core files import a vendor module (only python/, examples/ and plugins/ may):"

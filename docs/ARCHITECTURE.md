@@ -28,8 +28,9 @@ flowchart TD
 
 ## Package layering
 
-A package imports only from packages on lower rows. The right column is what each package imports
-today (`qumo/*/*.mojo`, `from qumo.X` lines).
+A package imports only from packages on lower rows (`make check-layering`, `tests/check_layering.sh`,
+part of `make test` and of the CI checks job). The right column is what each package imports
+today (`qumo/*/*.mojo`, `from qumo.X` and `import qumo.X` lines).
 
 | Row | Package | Role | Imports |
 |---|---|---|---|
@@ -281,8 +282,9 @@ Simulator selection, the device emulator and resource estimation are not here: s
 no vendor wire format; `make check-neutrality` (`tests/check_neutrality.sh`, part of `make test` and of
 the CI checks job) fails if a file under `qumo/` or `cli/` has a `from qumo_hw...` or `import qumo_hw...`
 line, or if a file under `qumo/` is named after one of the clients (`<vendor>*.mojo` for each
-`<vendor>_api.mojo`). It is a text scan: it does not see `qumo_hw` listed after another module in one
-`import` statement, or a new vendor's file in `qumo/`. The build is the other guard (below).
+`<vendor>_api.mojo`). It is a text scan: it catches both single- and multi-module `import` lines,
+though not a new vendor's file in `qumo/` until its `<vendor>_api.mojo` exists in `qumo_hw`. The
+build is the other guard (below).
 
 Vendor code is in `plugins/hardware`:
 
