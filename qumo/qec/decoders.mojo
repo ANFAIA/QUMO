@@ -507,61 +507,67 @@ struct UnionFindDecoder(Decoder):
     def name(self) -> String:
         return "union_find"
 
+    @always_inline
     def _make(mut self, v: Int):
-        if self.vstamp[v] != self.shot:
-            self.vstamp[v] = self.shot
-            self.parent[v] = v
-            self.csize[v] = 1
-            self.odd[v] = 0
-            self.grounded[v] = 1 if v == self.g.boundary else 0
-            self.nxt[v] = v
-            self.defect[v] = 0
+        if self.vstamp.unsafe_get(v) != self.shot:
+            self.vstamp.unsafe_get(v) = self.shot
+            self.parent.unsafe_get(v) = v
+            self.csize.unsafe_get(v) = 1
+            self.odd.unsafe_get(v) = 0
+            self.grounded.unsafe_get(v) = UInt8(1) if v == self.g.boundary else UInt8(0)
+            self.nxt.unsafe_get(v) = v
+            self.defect.unsafe_get(v) = 0
             self.touched_v.append(v)
 
+    @always_inline
     def _find(mut self, v: Int) -> Int:
         var r = v
-        while self.parent[r] != r:
-            r = self.parent[r]
+        while self.parent.unsafe_get(r) != r:
+            r = self.parent.unsafe_get(r)
         var c = v
-        while self.parent[c] != r:
-            var nx = self.parent[c]
-            self.parent[c] = r
+        while self.parent.unsafe_get(c) != r:
+            var nx = self.parent.unsafe_get(c)
+            self.parent.unsafe_get(c) = r
             c = nx
         return r
 
+    @always_inline
     def _union(mut self, a: Int, b: Int):
         var ra = self._find(a)
         var rb = self._find(b)
         if ra == rb:
             return
-        if self.csize[ra] < self.csize[rb]:
+        if self.csize.unsafe_get(ra) < self.csize.unsafe_get(rb):
             var t = ra
             ra = rb
             rb = t
-        self.parent[rb] = ra
-        self.csize[ra] += self.csize[rb]
-        self.odd[ra] ^= self.odd[rb]
-        self.grounded[ra] |= self.grounded[rb]
-        var t2 = self.nxt[ra]
-        self.nxt[ra] = self.nxt[rb]
-        self.nxt[rb] = t2
+        self.parent.unsafe_get(rb) = ra
+        self.csize.unsafe_get(ra) += self.csize.unsafe_get(rb)
+        self.odd.unsafe_get(ra) ^= self.odd.unsafe_get(rb)
+        self.grounded.unsafe_get(ra) |= self.grounded.unsafe_get(rb)
+        var t2 = self.nxt.unsafe_get(ra)
+        self.nxt.unsafe_get(ra) = self.nxt.unsafe_get(rb)
+        self.nxt.unsafe_get(rb) = t2
 
+    @always_inline
     def _edge(mut self, e: Int):
         """Lazy reset of edge `e` on its first visit in this shot."""
-        if self.estamp[e] != self.shot:
-            self.estamp[e] = self.shot
-            self.growth[e] = 0
-            self.grown[e] = 0
-            self.rate[e] = 0
+        if self.estamp.unsafe_get(e) != self.shot:
+            self.estamp.unsafe_get(e) = self.shot
+            self.growth.unsafe_get(e) = 0
+            self.grown.unsafe_get(e) = 0
+            self.rate.unsafe_get(e) = 0
             self.touched_e.append(e)
 
     def decode(mut self, fired: List[Int]) -> UInt64:
         if len(fired) == 0:
             return 0
+        var nn = len(self.vstamp)
         for d in fired:
+            debug_assert[assert_mode="safe"](0 <= d and d < nn, "UnionFindDecoder.decode: detector id out of range")
             self._make(d)
-            self.defect[d] = 1
-            self.odd[d] = 1
+            self.defect.unsafe_get(d) = 1
+            self.odd.unsafe_get(d) = 1
         self.cand.clear()
         for d in fired:
             self.cand.append(d)
@@ -570,36 +576,45 @@ struct UnionFindDecoder(Decoder):
             self.stamp += 1
             self.roots.clear()
             for i in range(len(self.cand)):
-                var r = self._find(self.cand[i])
-                if self.seen[r] != self.stamp:
-                    self.seen[r] = self.stamp
-                    if self.odd[r] != 0 and self.grounded[r] == 0:
+                var r = self._find(self.cand.unsafe_get(i))
+                if self.seen.unsafe_get(r) != self.stamp:
+                    self.seen.unsafe_get(r) = self.stamp
+                    if self.odd.unsafe_get(r) != 0 and self.grounded.unsafe_get(r) == 0:
                         self.roots.append(r)
             if len(self.roots) == 0:
                 break
             self.bedges.clear()
+            var shot = self.shot
             for i in range(len(self.roots)):
-                var r = self.roots[i]
+                var r = self.roots.unsafe_get(i)
                 var prev = r
                 var v = r
                 while True:
                     var frontier = False
-                    for a in range(self.g.adj_off[v], self.g.adj_off[v + 1]):
-                        var e = self.g.adj_edge[a]
-                        self._edge(e)
-                        if self.grown[e] == 0:
+                    var a0 = self.g.adj_off.unsafe_get(v)
+                    var a1 = self.g.adj_off.unsafe_get(v + 1)
+                    for a in range(a0, a1):
+                        var e = self.g.adj_edge.unsafe_get(a)
+                        if self.estamp.unsafe_get(e) != shot:
+                            self.estamp.unsafe_get(e) = shot
+                            self.growth.unsafe_get(e) = 0
+                            self.grown.unsafe_get(e) = 0
+                            self.rate.unsafe_get(e) = 0
+                            self.touched_e.append(e)
+                        if self.grown.unsafe_get(e) == 0:
                             frontier = True
-                            if self.rate[e] == 0:
+                            var re = self.rate.unsafe_get(e)
+                            if re == 0:
                                 self.bedges.append(e)
-                            self.rate[e] += 1
-                    var nx = self.nxt[v]
+                            self.rate.unsafe_get(e) = re + 1
+                    var nx = self.nxt.unsafe_get(v)
                     if frontier or v == r:
                         prev = v
                     else:
                         # interior vertex (every incident edge grown): it can
                         # never contribute again, so unlink it from the scan
                         # ring; the order of the remaining vertices is kept.
-                        self.nxt[prev] = nx
+                        self.nxt.unsafe_get(prev) = nx
                     v = nx
                     if v == r:
                         break
@@ -607,30 +622,33 @@ struct UnionFindDecoder(Decoder):
                 self.failures += 1  # isolated odd cluster: cannot be neutralised
                 break
             var delta = -1
-            for i in range(len(self.bedges)):
-                var e = self.bedges[i]
-                var rem = self.elen[e] - self.growth[e]
-                var steps = (rem + self.rate[e] - 1) // self.rate[e]
+            var nbe = len(self.bedges)
+            for i in range(nbe):
+                var e = self.bedges.unsafe_get(i)
+                var rem = self.elen.unsafe_get(e) - self.growth.unsafe_get(e)
+                var r = self.rate.unsafe_get(e)
+                var steps = rem if r == 1 else (((rem + 1) >> 1) if r == 2 else (rem + r - 1) // r)
                 if delta < 0 or steps < delta:
                     delta = steps
             self.newly.clear()
-            for i in range(len(self.bedges)):
-                var e = self.bedges[i]
-                self.growth[e] += delta * self.rate[e]
-                self.rate[e] = 0
-                if self.growth[e] >= self.elen[e]:
-                    self.grown[e] = 1
+            for i in range(nbe):
+                var e = self.bedges.unsafe_get(i)
+                var g_new = self.growth.unsafe_get(e) + delta * self.rate.unsafe_get(e)
+                self.growth.unsafe_get(e) = g_new
+                self.rate.unsafe_get(e) = 0
+                if g_new >= self.elen.unsafe_get(e):
+                    self.grown.unsafe_get(e) = 1
                     self.newly.append(e)
             for i in range(len(self.newly)):
-                var e = self.newly[i]
-                var u = self.g.eu[e]
-                var w = self.g.ev[e]
+                var e = self.newly.unsafe_get(i)
+                var u = self.g.eu.unsafe_get(e)
+                var w = self.g.ev.unsafe_get(e)
                 self._make(u)
                 self._make(w)
                 self._union(u, w)
             self.cand.clear()
             for i in range(len(self.roots)):
-                self.cand.append(self.roots[i])
+                self.cand.append(self.roots.unsafe_get(i))
         var obs = self._peel()
         # lazy reset: bumping the shot stamp invalidates all vertex/edge state
         self.touched_v.clear()
@@ -642,67 +660,75 @@ struct UnionFindDecoder(Decoder):
         """Spanning forest of the grown subgraph, then leaf-to-root peeling."""
         var nv = len(self.touched_v)
         for i in range(nv):
-            self.lid[self.touched_v[i]] = i
+            self.lid.unsafe_get(self.touched_v.unsafe_get(i)) = i
         self.deg.clear()
         self.deg.resize(nv + 1, 0)
         self.gl.clear()
         for i in range(len(self.touched_e)):
-            var e = self.touched_e[i]
-            if self.grown[e] != 0:
+            var e = self.touched_e.unsafe_get(i)
+            if self.grown.unsafe_get(e) != 0:
                 self.gl.append(e)
-                self.deg[self.lid[self.g.eu[e]]] += 1
-                self.deg[self.lid[self.g.ev[e]]] += 1
+                self.deg.unsafe_get(self.lid.unsafe_get(self.g.eu.unsafe_get(e))) += 1
+                self.deg.unsafe_get(self.lid.unsafe_get(self.g.ev.unsafe_get(e))) += 1
         self.off.clear()
         self.off.resize(nv + 1, 0)
-        for i in range(nv):
-            self.off[i + 1] = self.off[i] + self.deg[i]
         self.fillp.clear()
-        for i in range(nv + 1):
-            self.fillp.append(self.off[i])
+        self.fillp.resize(nv + 1, 0)
+        for i in range(nv):
+            var nx = self.off.unsafe_get(i) + self.deg.unsafe_get(i)
+            self.off.unsafe_get(i + 1) = nx
+            self.fillp.unsafe_get(i + 1) = nx
         self.ladj.clear()
-        self.ladj.resize(max(1, self.off[nv]), 0)
+        self.ladj.resize(max(1, self.off.unsafe_get(nv)), 0)
         for i in range(len(self.gl)):
-            var e = self.gl[i]
-            var a = self.lid[self.g.eu[e]]
-            var b = self.lid[self.g.ev[e]]
-            self.ladj[self.fillp[a]] = e
-            self.fillp[a] += 1
-            self.ladj[self.fillp[b]] = e
-            self.fillp[b] += 1
+            var e = self.gl.unsafe_get(i)
+            var a = self.lid.unsafe_get(self.g.eu.unsafe_get(e))
+            var b = self.lid.unsafe_get(self.g.ev.unsafe_get(e))
+            var fa = self.fillp.unsafe_get(a)
+            self.ladj.unsafe_get(fa) = e
+            self.fillp.unsafe_get(a) = fa + 1
+            var fb = self.fillp.unsafe_get(b)
+            self.ladj.unsafe_get(fb) = e
+            self.fillp.unsafe_get(b) = fb + 1
         self.pe.clear()
         self.pe.resize(nv, -2)  # -2 unvisited, -1 root
         self.order.clear()
-        var bl = self.lid[self.g.boundary] if self.vstamp[self.g.boundary] == self.shot else -1
+        var bl = self.lid.unsafe_get(self.g.boundary) if self.vstamp.unsafe_get(self.g.boundary) == self.shot else -1
         # BFS roots: the boundary first (if touched), then every vertex in touch order
         for si in range(-1, nv):
             var s = bl if si < 0 else si
-            if s < 0 or self.pe[s] != -2:
+            if s < 0 or self.pe.unsafe_get(s) != -2:
                 continue
-            self.pe[s] = -1
+            self.pe.unsafe_get(s) = -1
             var head = len(self.order)
             self.order.append(s)
             while head < len(self.order):
-                var x = self.order[head]
+                var x = self.order.unsafe_get(head)
                 head += 1
-                var vx = self.touched_v[x]
-                for a in range(self.off[x], self.off[x + 1]):
-                    var e = self.ladj[a]
-                    var y = self.lid[self.g.other(e, vx)]
-                    if self.pe[y] == -2:
-                        self.pe[y] = e
+                var vx = self.touched_v.unsafe_get(x)
+                var o0 = self.off.unsafe_get(x)
+                var o1 = self.off.unsafe_get(x + 1)
+                for a in range(o0, o1):
+                    var e = self.ladj.unsafe_get(a)
+                    var eu = self.g.eu.unsafe_get(e)
+                    var ov = self.g.ev.unsafe_get(e) if eu == vx else eu
+                    var y = self.lid.unsafe_get(ov)
+                    if self.pe.unsafe_get(y) == -2:
+                        self.pe.unsafe_get(y) = e
                         self.order.append(y)
         var obs: UInt64 = 0
         var i = len(self.order) - 1
         while i >= 0:
-            var x = self.order[i]
+            var x = self.order.unsafe_get(i)
             i -= 1
-            var vx = self.touched_v[x]
-            if self.defect[vx] != 0 and self.pe[x] >= 0:
-                var e = self.pe[x]
-                obs ^= self.g.eobs[e]
-                self.defect[vx] = 0
-                var u = self.g.other(e, vx)
-                self.defect[u] ^= 1
+            var vx = self.touched_v.unsafe_get(x)
+            var pe_x = self.pe.unsafe_get(x)
+            if self.defect.unsafe_get(vx) != 0 and pe_x >= 0:
+                obs ^= self.g.eobs.unsafe_get(pe_x)
+                self.defect.unsafe_get(vx) = 0
+                var eu = self.g.eu.unsafe_get(pe_x)
+                var u = self.g.ev.unsafe_get(pe_x) if eu == vx else eu
+                self.defect.unsafe_get(u) ^= 1
         return obs
 
 
