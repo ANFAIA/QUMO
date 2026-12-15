@@ -614,46 +614,102 @@ def test_emulate_tracks_estimate() raises:
 
 
 def test_density_simd_and_kraus2_order() raises:
-    # Exercise SIMD paths (q >= 2), reversed qubit order (q0 > q1) for DEPOLARIZE2
-    # and complex 2q Kraus channels, plus fidelity_with on a mixed state against a
-    # direct sum_{i,j} conj(psi_i) rho_ij psi_j reference.
-    var c = Circuit(4)
-    c.ry(0.4, 0)
-    c.rx(0.7, 1)
-    c.rz(0.5, 2)
-    c.h(3)
-    c.cx(0, 2)
-    c.cx(3, 1)
-    c.s(2)
-    c.sdg(1)
-    c.t(0)
-    c.tdg(3)
-    c.sx(2)
-    c.sxdg(3)
-    c.cp(0.6, 2, 0)
-    c.rzz(0.3, 3, 2)
-    c.depolarize1(0.08, 2)
-    c.pauli_channel_1(0.03, 0.02, 0.05, 3)
-    c.z_error(0.04, 2)
-    c.depolarize2(0.12, 3, 2)  # q0 > q1 and both >= 2 (hits SIMD path)
-    # Complex 2-qubit Kraus channel on (3, 2): sqrt(0.8) I + sqrt(0.2) (i Z (x) X)
+    # 1. Every specialized gate in _apply_conj_unitary matches |psi><psi| from evolve().
+    var u = Circuit(4)
+    u.ry(0.4, 0)
+    u.rx(0.7, 1)
+    u.rz(0.5, 2)
+    u.p(0.9, 3)
+    u.h(3)
+    u.x(0)
+    u.z(1)
+    u.s(2)
+    u.sdg(1)
+    u.t(0)
+    u.tdg(3)
+    u.sx(2)
+    u.sxdg(3)
+    u.cx(0, 2)
+    u.cz(3, 1)
+    u.swap(1, 3)
+    u.ch(2, 0)
+    u.crx(0.35, 3, 2)
+    u.cry(0.45, 2, 1)
+    u.crz(0.55, 1, 3)
+    u.cp(0.6, 2, 0)
+    u.rzz(0.3, 3, 2)
+    var rho_u = density_evolve(u)
+    var sv_u = evolve(u)
+    for i in range(16):
+        for j in range(16):
+            var e = rho_u.element(i, j)
+            var er = sv_u.re[i] * sv_u.re[j] + sv_u.im[i] * sv_u.im[j]
+            var ei = sv_u.im[i] * sv_u.re[j] - sv_u.re[i] * sv_u.im[j]
+            assert_true(abs(e[0] - er) < 1e-12 and abs(e[1] - ei) < 1e-12, "conj unitary mismatch")
+
+    # 2. DEPOLARIZE2 in both qubit orders (2, 3) and (3, 2) (SIMD path q >= 2)
+    #    matches the explicit 16-Pauli sum over state vectors.
+    var p_dep = 0.12
+    var c_dep_fwd = u.copy()
+    c_dep_fwd.depolarize2(p_dep, 2, 3)
+    var c_dep_rev = u.copy()
+    c_dep_rev.depolarize2(p_dep, 3, 2)
+    var rho_fwd = density_evolve(c_dep_fwd)
+    var rho_rev = density_evolve(c_dep_rev)
+    var ref_re = List[Float64](length=256, fill=0.0)
+    var ref_im = List[Float64](length=256, fill=0.0)
+    for pa in range(4):
+        for pb in range(4):
+            var w = (1.0 - p_dep) if (pa == 0 and pb == 0) else (p_dep / 15.0)
+            var br = u.copy()
+            if pa == 1: br.x(2)
+            elif pa == 2: br.y(2)
+            elif pa == 3: br.z(2)
+            if pb == 1: br.x(3)
+            elif pb == 2: br.y(3)
+            elif pb == 3: br.z(3)
+            var sv_b = evolve(br)
+            for i in range(16):
+                for j in range(16):
+                    ref_re[16 * i + j] += w * (sv_b.re[i] * sv_b.re[j] + sv_b.im[i] * sv_b.im[j])
+                    ref_im[16 * i + j] += w * (sv_b.im[i] * sv_b.re[j] - sv_b.re[i] * sv_b.im[j])
+    for i in range(16):
+        for j in range(16):
+            var ef = rho_fwd.element(i, j)
+            var er = rho_rev.element(i, j)
+            var wr = ref_re[16 * i + j]
+            var wi = ref_im[16 * i + j]
+            assert_true(abs(ef[0] - wr) < 1e-12 and abs(ef[1] - wi) < 1e-12, "depolarize2 (2,3) mismatch")
+            assert_true(abs(er[0] - wr) < 1e-12 and abs(er[1] - wi) < 1e-12, "depolarize2 (3,2) mismatch")
+
+    # 3. Complex 2-qubit Kraus channel on reversed qubits (3, 2):
+    #    K0 = sqrt(0.8) I, K1 = sqrt(0.2) * i * (Z_{q1=2} (x) X_{q0=3}).
     var ch = KrausChannel("complex_2q", 2)
     var a = sqrt(0.8)
     var b = sqrt(0.2)
     ch.add_real([a, 0, 0, 0, 0, a, 0, 0, 0, 0, a, 0, 0, 0, 0, a])
     var re2 = List[Float64](length=16, fill=0.0)
     var im2 = List[Float64](length=16, fill=0.0)
-    # i * (Z_q1 (x) X_q0)
     im2[4 * 0 + 1] = b
     im2[4 * 1 + 0] = b
     im2[4 * 2 + 3] = -b
     im2[4 * 3 + 2] = -b
     ch.add(re2^, im2^)
-    c.apply_channel(ch, 3, 2)
-    var rho = density_evolve(c)
-    assert_almost_equal(rho.trace(), 1.0, atol=1e-12)
-    assert_true(rho.purity() > 0.0 and rho.purity() < 1.0, "mixed state purity")
-    # Independent fidelity reference: <psi|rho|psi>
+    var c_k = u.copy()
+    c_k.apply_channel(ch, 3, 2)
+    var rho_k = density_evolve(c_k)
+    var u_k1 = u.copy()
+    u_k1.x(3)
+    u_k1.z(2)
+    var sv_k1 = evolve(u_k1)
+    for i in range(16):
+        for j in range(16):
+            var e = rho_k.element(i, j)
+            var wr = 0.8 * (sv_u.re[i] * sv_u.re[j] + sv_u.im[i] * sv_u.im[j]) + 0.2 * (sv_k1.re[i] * sv_k1.re[j] + sv_k1.im[i] * sv_k1.im[j])
+            var wi = 0.8 * (sv_u.im[i] * sv_u.re[j] - sv_u.re[i] * sv_u.im[j]) + 0.2 * (sv_k1.im[i] * sv_k1.re[j] - sv_k1.re[i] * sv_k1.im[j])
+            assert_true(abs(e[0] - wr) < 1e-12 and abs(e[1] - wi) < 1e-12, "complex KRAUS2 (3,2) mismatch")
+
+    # 4. Mixed-state fidelity_with against direct quadratic form.
     var ref_c = Circuit(4)
     for q in range(4):
         ref_c.u(0.2 * Float64(q + 1), 0.3 * Float64(q), 0.1, q)
@@ -661,11 +717,11 @@ def test_density_simd_and_kraus2_order() raises:
     var f_ref = 0.0
     for i in range(16):
         for j in range(16):
-            var e = rho.element(i, j)
+            var e = rho_k.element(i, j)
             var ar = sv.re[i] * sv.re[j] + sv.im[i] * sv.im[j]
             var ai = sv.re[i] * sv.im[j] - sv.im[i] * sv.re[j]
             f_ref += ar * e[0] - ai * e[1]
-    assert_almost_equal(rho.fidelity_with(sv), f_ref, atol=1e-12)
+    assert_almost_equal(rho_k.fidelity_with(sv), f_ref, atol=1e-12)
     print("  density SIMD/reversed-order/complex-2q-Kraus/fidelity ok")
 
 
