@@ -122,6 +122,106 @@ def check_svd_size(rows: Int, cols: Int) raises:
         raise Error("QM-E430: svd of a " + String(rows) + " x " + String(cols) + " matrix is over the limit (min(m, n) <= " + String(SVD_MAX_MIN_DIM) + " and m * n <= 2^22). Hint: the one-sided Jacobi SVD costs O(m n^2) per sweep; reduce the matrix (for an MPS, a smaller max_bond).")
 
 
+comptime _SVDW = 4
+
+
+@always_inline
+def _rot_cols(
+    gr: MutPointer[Float64, MutAnyOrigin],
+    gi: MutPointer[Float64, MutAnyOrigin],
+    oi: Int,
+    oj: Int,
+    n: Int,
+    cs: Float64,
+    sn: Float64,
+    er: Float64,
+    ei: Float64,
+):
+    """Apply the 2x2 unitary [[cs, sn], [-sn e^{-i phi}, cs e^{-i phi}]] to columns oi, oj."""
+    var k = 0
+    while k + _SVDW <= n:
+        var xr = gr.unsafe_load[width=_SVDW](oi + k)
+        var xi = gi.unsafe_load[width=_SVDW](oi + k)
+        var yr = gr.unsafe_load[width=_SVDW](oj + k)
+        var yi = gi.unsafe_load[width=_SVDW](oj + k)
+        var ypr = er * yr - ei * yi
+        var ypi = er * yi + ei * yr
+        gr.unsafe_store(oi + k, cs * xr - sn * ypr)
+        gi.unsafe_store(oi + k, cs * xi - sn * ypi)
+        gr.unsafe_store(oj + k, sn * xr + cs * ypr)
+        gi.unsafe_store(oj + k, sn * xi + cs * ypi)
+        k += _SVDW
+    while k < n:
+        var xr = gr[unsafe_offset=oi + k]
+        var xi = gi[unsafe_offset=oi + k]
+        var yr = gr[unsafe_offset=oj + k]
+        var yi = gi[unsafe_offset=oj + k]
+        var ypr = er * yr - ei * yi
+        var ypi = er * yi + ei * yr
+        gr[unsafe_offset=oi + k] = cs * xr - sn * ypr
+        gi[unsafe_offset=oi + k] = cs * xi - sn * ypi
+        gr[unsafe_offset=oj + k] = sn * xr + cs * ypr
+        gi[unsafe_offset=oj + k] = sn * xi + cs * ypi
+        k += 1
+
+
+@always_inline
+def _rot_cols_norms(
+    gr: MutPointer[Float64, MutAnyOrigin],
+    gi: MutPointer[Float64, MutAnyOrigin],
+    oi: Int,
+    oj: Int,
+    n: Int,
+    cs: Float64,
+    sn: Float64,
+    er: Float64,
+    ei: Float64,
+) -> Tuple[Float64, Float64]:
+    """Apply the 2x2 unitary to columns oi, oj and return their updated squared norms."""
+    var va = SIMD[DType.float64, _SVDW](0.0)
+    var vb = SIMD[DType.float64, _SVDW](0.0)
+    var k = 0
+    while k + _SVDW <= n:
+        var xr = gr.unsafe_load[width=_SVDW](oi + k)
+        var xi = gi.unsafe_load[width=_SVDW](oi + k)
+        var yr = gr.unsafe_load[width=_SVDW](oj + k)
+        var yi = gi.unsafe_load[width=_SVDW](oj + k)
+        var ypr = er * yr - ei * yi
+        var ypi = er * yi + ei * yr
+        var nxr = cs * xr - sn * ypr
+        var nxi = cs * xi - sn * ypi
+        var nyr = sn * xr + cs * ypr
+        var nyi = sn * xi + cs * ypi
+        gr.unsafe_store(oi + k, nxr)
+        gi.unsafe_store(oi + k, nxi)
+        gr.unsafe_store(oj + k, nyr)
+        gi.unsafe_store(oj + k, nyi)
+        va += nxr * nxr + nxi * nxi
+        vb += nyr * nyr + nyi * nyi
+        k += _SVDW
+    var na = va.reduce_add()
+    var nb = vb.reduce_add()
+    while k < n:
+        var xr = gr[unsafe_offset=oi + k]
+        var xi = gi[unsafe_offset=oi + k]
+        var yr = gr[unsafe_offset=oj + k]
+        var yi = gi[unsafe_offset=oj + k]
+        var ypr = er * yr - ei * yi
+        var ypi = er * yi + ei * yr
+        var nxr = cs * xr - sn * ypr
+        var nxi = cs * xi - sn * ypi
+        var nyr = sn * xr + cs * ypr
+        var nyi = sn * xi + cs * ypi
+        gr[unsafe_offset=oi + k] = nxr
+        gi[unsafe_offset=oi + k] = nxi
+        gr[unsafe_offset=oj + k] = nyr
+        gi[unsafe_offset=oj + k] = nyi
+        na += nxr * nxr + nxi * nxi
+        nb += nyr * nyr + nyi * nyi
+        k += 1
+    return (na, nb)
+
+
 def _jacobi_sweeps(mut wr: List[Float64], mut wi: List[Float64], p: Int, q: Int,
                    mut vr: List[Float64], mut vi: List[Float64]) raises -> Int:
     """Orthogonalize the q columns (length p, column-major) of W; accumulate the
@@ -131,30 +231,64 @@ def _jacobi_sweeps(mut wr: List[Float64], mut wi: List[Float64], p: Int, q: Int,
     var gi = wi.unsafe_ptr().as_unsafe_any_origin()
     var pr = vr.unsafe_ptr().as_unsafe_any_origin()
     var pi_ = vi.unsafe_ptr().as_unsafe_any_origin()
+    var norm2 = List[Float64](length=q, fill=0.0)
+    var norm = List[Float64](length=q, fill=0.0)
+    for j in range(q):
+        var oj = j * p
+        var vs = SIMD[DType.float64, _SVDW](0.0)
+        var k = 0
+        while k + _SVDW <= p:
+            var xr = gr.unsafe_load[width=_SVDW](oj + k)
+            var xi = gi.unsafe_load[width=_SVDW](oj + k)
+            vs += xr * xr + xi * xi
+            k += _SVDW
+        var s2 = vs.reduce_add()
+        while k < p:
+            var xr = gr[unsafe_offset=oj + k]
+            var xi = gi[unsafe_offset=oj + k]
+            s2 += xr * xr + xi * xi
+            k += 1
+        norm2[j] = s2
+        norm[j] = sqrt(s2)
     for sweep in range(SVD_MAX_SWEEPS):
         var rotated = False
         for i in range(q - 1):
+            var a = norm2[i]
+            if a < SVD_TINY:
+                continue
+            var ni = norm[i]
             var oi = i * p
             for j in range(i + 1, q):
+                var b = norm2[j]
+                if b < SVD_TINY:
+                    continue
                 var oj = j * p
-                var a = 0.0
-                var b = 0.0
-                var cr = 0.0
-                var ci = 0.0
-                for k in range(p):
+                var vcr = SIMD[DType.float64, _SVDW](0.0)
+                var vci = SIMD[DType.float64, _SVDW](0.0)
+                var k = 0
+                while k + _SVDW <= p:
+                    var xr = gr.unsafe_load[width=_SVDW](oi + k)
+                    var xi = gi.unsafe_load[width=_SVDW](oi + k)
+                    var yr = gr.unsafe_load[width=_SVDW](oj + k)
+                    var yi = gi.unsafe_load[width=_SVDW](oj + k)
+                    vcr += xr * yr + xi * yi
+                    vci += xr * yi - xi * yr
+                    k += _SVDW
+                var cr = vcr.reduce_add()
+                var ci = vci.reduce_add()
+                while k < p:
                     var xr = gr[unsafe_offset=oi + k]
                     var xi = gi[unsafe_offset=oi + k]
                     var yr = gr[unsafe_offset=oj + k]
                     var yi = gi[unsafe_offset=oj + k]
-                    a += xr * xr + xi * xi
-                    b += yr * yr + yi * yi
                     cr += xr * yr + xi * yi  # conj(x) * y
                     ci += xr * yi - xi * yr
-                if a < SVD_TINY or b < SVD_TINY:
+                    k += 1
+                var thr = tol * ni * norm[j]
+                var c2 = cr * cr + ci * ci
+                if c2 <= thr * thr:
                     continue
-                var cabs = sqrt(cr * cr + ci * ci)
-                if cabs <= tol * sqrt(a) * sqrt(b):
-                    continue
+                var cabs = sqrt(c2)
                 rotated = True
                 var zeta = (b - a) / (2.0 * cabs)
                 var t: Float64
@@ -167,30 +301,16 @@ def _jacobi_sweeps(mut wr: List[Float64], mut wi: List[Float64], p: Int, q: Int,
                 var sn = cs * t
                 var er = cr / cabs  # e^{-i phi} = conj(c) / |c|
                 var ei = -ci / cabs
-                for k in range(p):
-                    var xr = gr[unsafe_offset=oi + k]
-                    var xi = gi[unsafe_offset=oi + k]
-                    var yr = gr[unsafe_offset=oj + k]
-                    var yi = gi[unsafe_offset=oj + k]
-                    var ypr = er * yr - ei * yi
-                    var ypi = er * yi + ei * yr
-                    gr[unsafe_offset=oi + k] = cs * xr - sn * ypr
-                    gi[unsafe_offset=oi + k] = cs * xi - sn * ypi
-                    gr[unsafe_offset=oj + k] = sn * xr + cs * ypr
-                    gi[unsafe_offset=oj + k] = sn * xi + cs * ypi
-                var vi0 = i * q
-                var vj0 = j * q
-                for k in range(q):
-                    var xr = pr[unsafe_offset=vi0 + k]
-                    var xi = pi_[unsafe_offset=vi0 + k]
-                    var yr = pr[unsafe_offset=vj0 + k]
-                    var yi = pi_[unsafe_offset=vj0 + k]
-                    var ypr = er * yr - ei * yi
-                    var ypi = er * yi + ei * yr
-                    pr[unsafe_offset=vi0 + k] = cs * xr - sn * ypr
-                    pi_[unsafe_offset=vi0 + k] = cs * xi - sn * ypi
-                    pr[unsafe_offset=vj0 + k] = sn * xr + cs * ypr
-                    pi_[unsafe_offset=vj0 + k] = sn * xi + cs * ypi
+                var nn = _rot_cols_norms(gr, gi, oi, oj, p, cs, sn, er, ei)
+                a = nn[0]
+                ni = sqrt(a)
+                norm2[i] = a
+                norm[i] = ni
+                norm2[j] = nn[1]
+                norm[j] = sqrt(nn[1])
+                _rot_cols(pr, pi_, i * q, j * q, q, cs, sn, er, ei)
+                if a < SVD_TINY:
+                    break
         if not rotated:
             _ = len(wr)
             _ = len(wi)
@@ -337,3 +457,156 @@ def _complete_columns(mut ur: List[Float64], mut ui: List[Float64], p: Int, k: I
             ur[o + i] = xr[i] * inv
             ui[o + i] = xi[i] * inv
             res[i] -= ur[o + i] * ur[o + i] + ui[o + i] * ui[o + i]
+
+
+@always_inline
+def _apply_householder_col(
+    ur: MutPointer[Float64, MutAnyOrigin],
+    ui: MutPointer[Float64, MutAnyOrigin],
+    uo: Int,
+    cr: MutPointer[Float64, MutAnyOrigin],
+    ci: MutPointer[Float64, MutAnyOrigin],
+    co: Int,
+    n: Int,
+    beta: Float64,
+):
+    """Apply H = I - beta u u^H to column c[co : co+n] using vector u[uo : uo+n]."""
+    var vdr = SIMD[DType.float64, _SVDW](0.0)
+    var vdi = SIMD[DType.float64, _SVDW](0.0)
+    var k = 0
+    while k + _SVDW <= n:
+        var xr = ur.unsafe_load[width=_SVDW](uo + k)
+        var xi = ui.unsafe_load[width=_SVDW](uo + k)
+        var yr = cr.unsafe_load[width=_SVDW](co + k)
+        var yi = ci.unsafe_load[width=_SVDW](co + k)
+        vdr += xr * yr + xi * yi
+        vdi += xr * yi - xi * yr
+        k += _SVDW
+    var dr = vdr.reduce_add()
+    var di = vdi.reduce_add()
+    while k < n:
+        var xr = ur[unsafe_offset=uo + k]
+        var xi = ui[unsafe_offset=uo + k]
+        var yr = cr[unsafe_offset=co + k]
+        var yi = ci[unsafe_offset=co + k]
+        dr += xr * yr + xi * yi
+        di += xr * yi - xi * yr
+        k += 1
+    var sr = beta * dr
+    var si = beta * di
+    if sr == 0.0 and si == 0.0:
+        return
+    k = 0
+    while k + _SVDW <= n:
+        var xr = ur.unsafe_load[width=_SVDW](uo + k)
+        var xi = ui.unsafe_load[width=_SVDW](uo + k)
+        cr.unsafe_store(co + k, cr.unsafe_load[width=_SVDW](co + k) - (sr * xr - si * xi))
+        ci.unsafe_store(co + k, ci.unsafe_load[width=_SVDW](co + k) - (sr * xi + si * xr))
+        k += _SVDW
+    while k < n:
+        var xr = ur[unsafe_offset=uo + k]
+        var xi = ui[unsafe_offset=uo + k]
+        cr[unsafe_offset=co + k] -= sr * xr - si * xi
+        ci[unsafe_offset=co + k] -= sr * xi + si * xr
+        k += 1
+
+
+def thin_qr(a: CMatrix) raises -> Tuple[CMatrix, CMatrix]:
+    """Thin complex Householder QR decomposition A = Q R.
+
+    For m x n matrix A with k = min(m, n), returns (Q, R) where Q is m x k
+    with orthonormal columns (Q^H Q = I_k) and R is k x n upper trapezoidal.
+    """
+    var m = a.rows
+    var n = a.cols
+    var k = min(m, n)
+    # Column-major working copy of A (m x n) with finiteness check
+    var rr = List[Float64](length=m * n, fill=0.0)
+    var ri = List[Float64](length=m * n, fill=0.0)
+    for r in range(m):
+        for c in range(n):
+            var x = a.re[r * n + c]
+            var y = a.im[r * n + c]
+            if not (abs(x) <= 1.7976931348623157e308 and abs(y) <= 1.7976931348623157e308):
+                raise Error("QM-E430: thin_qr got a non-finite entry (NaN or infinity) at row " + String(r) + ", column " + String(c) + ". Hint: the matrix entries must be finite.")
+            rr[c * m + r] = x
+            ri[c * m + r] = y
+    var vr = List[Float64](length=m * k, fill=0.0)
+    var vi = List[Float64](length=m * k, fill=0.0)
+    var betas = List[Float64](length=k, fill=0.0)
+    var rrp = rr.unsafe_ptr().as_unsafe_any_origin()
+    var rip = ri.unsafe_ptr().as_unsafe_any_origin()
+    var vrp = vr.unsafe_ptr().as_unsafe_any_origin()
+    var vip = vi.unsafe_ptr().as_unsafe_any_origin()
+    for j in range(k):
+        var len_x = m - j
+        var o = j * m + j
+        var xmax = 0.0
+        for t in range(len_x):
+            xmax = max(xmax, max(abs(rrp[unsafe_offset=o + t]), abs(rip[unsafe_offset=o + t])))
+        if xmax == 0.0:
+            betas[j] = 0.0
+            continue
+        var n2 = 0.0
+        for t in range(len_x):
+            var xr = rrp[unsafe_offset=o + t] / xmax
+            var xi = rip[unsafe_offset=o + t] / xmax
+            n2 += xr * xr + xi * xi
+        var norm_s = sqrt(n2)
+        var norm_x = norm_s * xmax
+        var x0r = rrp[unsafe_offset=o] / xmax
+        var x0i = rip[unsafe_offset=o] / xmax
+        var r0 = sqrt(x0r * x0r + x0i * x0i)
+        var er: Float64
+        var ei: Float64
+        if r0 > 0.0:
+            er = x0r / r0
+            ei = x0i / r0
+        else:
+            er = 1.0
+            ei = 0.0
+        var alr = -er * norm_x
+        var ali = -ei * norm_x
+        var vo = j * m + j
+        var inv_rs = 1.0 / (r0 + norm_s)
+        vrp[unsafe_offset=vo] = er
+        vip[unsafe_offset=vo] = ei
+        for t in range(1, len_x):
+            vrp[unsafe_offset=vo + t] = (rrp[unsafe_offset=o + t] / xmax) * inv_rs
+            vip[unsafe_offset=vo + t] = (rip[unsafe_offset=o + t] / xmax) * inv_rs
+        var beta = (r0 + norm_s) / norm_s  # always in [1, 2]
+        betas[j] = beta
+        rrp[unsafe_offset=o] = alr
+        rip[unsafe_offset=o] = ali
+        for t in range(1, len_x):
+            rrp[unsafe_offset=o + t] = 0.0
+            rip[unsafe_offset=o + t] = 0.0
+        for c in range(j + 1, n):
+            _apply_householder_col(vrp, vip, vo, rrp, rip, c * m + j, len_x, beta)
+    # Accumulate Q (m x k, column-major) from I_{m x k} backwards
+    var qr = List[Float64](length=m * k, fill=0.0)
+    var qi = List[Float64](length=m * k, fill=0.0)
+    for j in range(k):
+        qr[j * m + j] = 1.0
+    var qrp = qr.unsafe_ptr().as_unsafe_any_origin()
+    var qip = qi.unsafe_ptr().as_unsafe_any_origin()
+    var j = k - 1
+    while j >= 0:
+        var beta = betas[j]
+        if beta != 0.0:
+            var len_x = m - j
+            var vo = j * m + j
+            for c in range(j, k):
+                _apply_householder_col(vrp, vip, vo, qrp, qip, c * m + j, len_x, beta)
+        j -= 1
+    _ = len(rr); _ = len(ri); _ = len(vr); _ = len(vi); _ = len(qr); _ = len(qi)
+    var qmat = CMatrix(m, k)
+    var rmat = CMatrix(k, n)
+    for c in range(k):
+        for r in range(m):
+            qmat.set(r, c, qr[c * m + r], qi[c * m + r])
+    for c in range(n):
+        var lim = min(k, c + 1)
+        for r in range(lim):
+            rmat.set(r, c, rr[c * m + r], ri[c * m + r])
+    return (qmat^, rmat^)
