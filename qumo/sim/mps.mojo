@@ -58,6 +58,7 @@ D = 128, 1.6 s at D = 256), plus up to
 
 from std.math import sqrt, cos, sin, isnan, isinf
 from std.collections import Dict
+from max.algorithm import parallelize
 from qumo.core.rng import Rng
 from qumo.core.svd import CMatrix, svd, thin_qr
 from qumo.ir.circuit import Circuit, Instruction, check_finite_values
@@ -239,20 +240,40 @@ struct MPS(Copyable):
         var b = MPSSite(prv.dl, keep)
         var brp = b.re.unsafe_ptr().as_unsafe_any_origin()
         var bip = b.im.unsafe_ptr().as_unsafe_any_origin()
+        var prp = prv.re.unsafe_ptr().as_unsafe_any_origin()
+        var pip = prv.im.unsafe_ptr().as_unsafe_any_origin()
+        var rrp = rmat.re.unsafe_ptr().as_unsafe_any_origin()
+        var rip = rmat.im.unsafe_ptr().as_unsafe_any_origin()
         for row in range(prv.dl * 2):
+            var po = row * dl
             var bo = row * keep
-            for y in range(dl):
-                var pr = prv.re[row * dl + y]
-                var pim = prv.im[row * dl + y]
-                if pr == 0.0 and pim == 0.0:
-                    continue
-                var lim = min(keep, y + 1)  # R^H[y, x] = conj(R[x, y]) = 0 for x > y
-                for x in range(lim):
-                    var ur = rmat.re[x * dl + y]
-                    var ui = -rmat.im[x * dl + y]
-                    brp[unsafe_offset=bo + x] += pr * ur - pim * ui
-                    bip[unsafe_offset=bo + x] += pr * ui + pim * ur
-        _ = len(b.re); _ = len(b.im)
+            for x in range(keep):
+                # R^H[y, x] = conj(R[x, y]) = 0 for y < x
+                var ro = x * dl
+                var y = x
+                var sr4 = SIMD[DType.float64, 4](0.0)
+                var si4 = SIMD[DType.float64, 4](0.0)
+                while y + 4 <= dl:
+                    var pr = prp.unsafe_load[width=4](po + y)
+                    var pim = pip.unsafe_load[width=4](po + y)
+                    var ur = rrp.unsafe_load[width=4](ro + y)
+                    var ui = -rip.unsafe_load[width=4](ro + y)
+                    sr4 += pr * ur - pim * ui
+                    si4 += pr * ui + pim * ur
+                    y += 4
+                var sr = sr4.reduce_add()
+                var si = si4.reduce_add()
+                while y < dl:
+                    var pr = prp[unsafe_offset=po + y]
+                    var pim = pip[unsafe_offset=po + y]
+                    var ur = rrp[unsafe_offset=ro + y]
+                    var ui = -rip[unsafe_offset=ro + y]
+                    sr += pr * ur - pim * ui
+                    si += pr * ui + pim * ur
+                    y += 1
+                brp[unsafe_offset=bo + x] = sr
+                bip[unsafe_offset=bo + x] = si
+        _ = len(b.re); _ = len(b.im); _ = len(prv.re); _ = len(prv.im); _ = len(rmat.re); _ = len(rmat.im)
         self.sites[k] = a^
         self.sites[k - 1] = b^
         self.center = k - 1
@@ -362,7 +383,43 @@ struct MPS(Copyable):
             var b11 = (l * 4 + 3) * dr
             var d0 = (l * 2) * stride
             var d1 = (l * 2 + 1) * stride
-            for r in range(dr):
+            var r = 0
+            while r + 4 <= dr:
+                var v0r = trp.unsafe_load[width=4](b00 + r)
+                var v0i = tip.unsafe_load[width=4](b00 + r)
+                var v1r = trp.unsafe_load[width=4](b01 + r)
+                var v1i = tip.unsafe_load[width=4](b01 + r)
+                var v2r = trp.unsafe_load[width=4](b10 + r)
+                var v2i = tip.unsafe_load[width=4](b10 + r)
+                var v3r = trp.unsafe_load[width=4](b11 + r)
+                var v3i = tip.unsafe_load[width=4](b11 + r)
+                comptime for t in range(4):
+                    var sr = (
+                        gre[t * 4 + 0] * v0r - gim[t * 4 + 0] * v0i
+                        + gre[t * 4 + 1] * v1r - gim[t * 4 + 1] * v1i
+                        + gre[t * 4 + 2] * v2r - gim[t * 4 + 2] * v2i
+                        + gre[t * 4 + 3] * v3r - gim[t * 4 + 3] * v3i
+                    )
+                    var si = (
+                        gre[t * 4 + 0] * v0i + gim[t * 4 + 0] * v0r
+                        + gre[t * 4 + 1] * v1i + gim[t * 4 + 1] * v1r
+                        + gre[t * 4 + 2] * v2i + gim[t * 4 + 2] * v2r
+                        + gre[t * 4 + 3] * v3i + gim[t * 4 + 3] * v3r
+                    )
+                    comptime if t == 0:
+                        thr.unsafe_store(d0 + r, sr)
+                        thi.unsafe_store(d0 + r, si)
+                    elif t == 1:
+                        thr.unsafe_store(d0 + dr + r, sr)
+                        thi.unsafe_store(d0 + dr + r, si)
+                    elif t == 2:
+                        thr.unsafe_store(d1 + r, sr)
+                        thi.unsafe_store(d1 + r, si)
+                    else:
+                        thr.unsafe_store(d1 + dr + r, sr)
+                        thi.unsafe_store(d1 + dr + r, si)
+                r += 4
+            while r < dr:
                 var vr = SIMD[DType.float64, 4](
                     trp[unsafe_offset=b00 + r], trp[unsafe_offset=b01 + r],
                     trp[unsafe_offset=b10 + r], trp[unsafe_offset=b11 + r],
@@ -388,6 +445,7 @@ struct MPS(Copyable):
                     else:
                         thr[unsafe_offset=d1 + dr + r] = sr
                         thi[unsafe_offset=d1 + dr + r] = si
+                r += 1
         _ = len(tr); _ = len(ti); _ = len(b.re); _ = len(b.im); _ = len(th.re); _ = len(th.im)
         var f = svd(th)
         var smax = f.s[0] if len(f.s) > 0 else 0.0
@@ -476,63 +534,207 @@ struct MPS(Copyable):
 
     def _pauli_value(self, ops: List[Int]) -> Tuple[Float64, Float64]:
         """<phi|P|phi> for P = tensor of ops[q] (0 I, 1 X, 2 Y, 3 Z); not normalized."""
-        var lr = List[Float64](length=1, fill=1.0)  # L[l, l'] row-major, dl x dl
-        var li = List[Float64](length=1, fill=0.0)
+        # Mixed canonical form: sites < center are left isometries (A^H A = I) and
+        # sites > center are right isometries (A A^H = I), so identity sites outside
+        # [min(first, center), max(last, center)] contract to the identity matrix.
+        var first = -1
+        var last = -1
         for k in range(self.num_qubits):
+            if ops[k] != 0:
+                if first < 0:
+                    first = k
+                last = k
+        if first < 0:
+            return (self.norm_sq(), 0.0)
+        var lo = min(first, self.center)
+        var hi = max(last, self.center)
+        var max_d = 1
+        for k in range(lo, hi + 1):
+            ref st = self.sites[k]
+            if st.dl > max_d:
+                max_d = st.dl
+            if st.dr > max_d:
+                max_d = st.dr
+        var sz2 = 2 * max_d * max_d
+        var sz1 = max_d * max_d if lo < hi else 1
+        var br = List[Float64](length=sz2, fill=0.0)
+        var bi = List[Float64](length=sz2, fill=0.0)
+        var tr = List[Float64](length=sz2, fill=0.0)
+        var ti = List[Float64](length=sz2, fill=0.0)
+        var lr = List[Float64](length=sz1, fill=0.0)
+        var li = List[Float64](length=sz1, fill=0.0)
+        var nr = List[Float64](length=sz1, fill=0.0)
+        var ni = List[Float64](length=sz1, fill=0.0)
+        var brp = br.unsafe_ptr().as_unsafe_any_origin()
+        var bip = bi.unsafe_ptr().as_unsafe_any_origin()
+        var trp = tr.unsafe_ptr().as_unsafe_any_origin()
+        var tip = ti.unsafe_ptr().as_unsafe_any_origin()
+        var lrp = lr.unsafe_ptr().as_unsafe_any_origin()
+        var lip = li.unsafe_ptr().as_unsafe_any_origin()
+        var nrp = nr.unsafe_ptr().as_unsafe_any_origin()
+        var nip = ni.unsafe_ptr().as_unsafe_any_origin()
+        var zero4 = SIMD[DType.float64, 4](0.0)
+        for k in range(lo, hi + 1):
             ref st = self.sites[k]
             var dl = st.dl
             var dr = st.dr
+            var stride = 2 * dr
             var p = ops[k]
+            var arp = st.re.unsafe_ptr().as_unsafe_any_origin()
+            var aip = st.im.unsafe_ptr().as_unsafe_any_origin()
             # B[l', s, r'] = sum_s' P[s, s'] A[l', s', r']
-            var br = List[Float64](length=dl * 2 * dr, fill=0.0)
-            var bi = List[Float64](length=dl * 2 * dr, fill=0.0)
-            for l in range(dl):
-                for r in range(dr):
-                    var a0r = st.re[st.at(l, 0, r)]
-                    var a0i = st.im[st.at(l, 0, r)]
-                    var a1r = st.re[st.at(l, 1, r)]
-                    var a1i = st.im[st.at(l, 1, r)]
-                    var o0 = st.at(l, 0, r)
-                    var o1 = st.at(l, 1, r)
-                    if p == 0:
-                        br[o0] = a0r; bi[o0] = a0i; br[o1] = a1r; bi[o1] = a1i
-                    elif p == 1:
-                        br[o0] = a1r; bi[o0] = a1i; br[o1] = a0r; bi[o1] = a0i
+            var b_re = arp
+            var b_im = aip
+            if p != 0:
+                b_re = brp
+                b_im = bip
+                for l in range(dl):
+                    var o0 = (l * 2) * dr
+                    var o1 = o0 + dr
+                    var r = 0
+                    if p == 1:
+                        while r + 4 <= dr:
+                            brp.unsafe_store(o0 + r, arp.unsafe_load[width=4](o1 + r))
+                            bip.unsafe_store(o0 + r, aip.unsafe_load[width=4](o1 + r))
+                            brp.unsafe_store(o1 + r, arp.unsafe_load[width=4](o0 + r))
+                            bip.unsafe_store(o1 + r, aip.unsafe_load[width=4](o0 + r))
+                            r += 4
+                        while r < dr:
+                            brp[unsafe_offset=o0 + r] = arp[unsafe_offset=o1 + r]
+                            bip[unsafe_offset=o0 + r] = aip[unsafe_offset=o1 + r]
+                            brp[unsafe_offset=o1 + r] = arp[unsafe_offset=o0 + r]
+                            bip[unsafe_offset=o1 + r] = aip[unsafe_offset=o0 + r]
+                            r += 1
                     elif p == 2:  # Y = [[0, -i], [i, 0]]
-                        br[o0] = a1i; bi[o0] = -a1r; br[o1] = -a0i; bi[o1] = a0r
-                    else:
-                        br[o0] = a0r; bi[o0] = a0i; br[o1] = -a1r; bi[o1] = -a1i
-            # T[l, s, r'] = sum_l' L[l, l'] B[l', s, r']
-            var tr = List[Float64](length=dl * 2 * dr, fill=0.0)
-            var ti = List[Float64](length=dl * 2 * dr, fill=0.0)
-            for l in range(dl):
-                for lp in range(dl):
-                    var xr = lr[l * dl + lp]
-                    var xi = li[l * dl + lp]
-                    if xr == 0.0 and xi == 0.0:
-                        continue
-                    for j in range(2 * dr):
-                        var yr = br[lp * 2 * dr + j]
-                        var yi = bi[lp * 2 * dr + j]
-                        tr[l * 2 * dr + j] += xr * yr - xi * yi
-                        ti[l * 2 * dr + j] += xr * yi + xi * yr
+                        while r + 4 <= dr:
+                            brp.unsafe_store(o0 + r, aip.unsafe_load[width=4](o1 + r))
+                            bip.unsafe_store(o0 + r, -arp.unsafe_load[width=4](o1 + r))
+                            brp.unsafe_store(o1 + r, -aip.unsafe_load[width=4](o0 + r))
+                            bip.unsafe_store(o1 + r, arp.unsafe_load[width=4](o0 + r))
+                            r += 4
+                        while r < dr:
+                            brp[unsafe_offset=o0 + r] = aip[unsafe_offset=o1 + r]
+                            bip[unsafe_offset=o0 + r] = -arp[unsafe_offset=o1 + r]
+                            brp[unsafe_offset=o1 + r] = -aip[unsafe_offset=o0 + r]
+                            bip[unsafe_offset=o1 + r] = arp[unsafe_offset=o0 + r]
+                            r += 1
+                    else:  # Z
+                        while r + 4 <= dr:
+                            brp.unsafe_store(o0 + r, arp.unsafe_load[width=4](o0 + r))
+                            bip.unsafe_store(o0 + r, aip.unsafe_load[width=4](o0 + r))
+                            brp.unsafe_store(o1 + r, -arp.unsafe_load[width=4](o1 + r))
+                            bip.unsafe_store(o1 + r, -aip.unsafe_load[width=4](o1 + r))
+                            r += 4
+                        while r < dr:
+                            brp[unsafe_offset=o0 + r] = arp[unsafe_offset=o0 + r]
+                            bip[unsafe_offset=o0 + r] = aip[unsafe_offset=o0 + r]
+                            brp[unsafe_offset=o1 + r] = -arp[unsafe_offset=o1 + r]
+                            bip[unsafe_offset=o1 + r] = -aip[unsafe_offset=o1 + r]
+                            r += 1
+            # T[l, s, r'] = sum_l' L[l, l'] B[l', s, r']; at k == lo, L = I so T = B.
+            var t_re = b_re
+            var t_im = b_im
+            if k > lo:
+                t_re = trp
+                t_im = tip
+                var total_t = dl * stride
+                var z = 0
+                while z + 4 <= total_t:
+                    trp.unsafe_store(z, zero4)
+                    tip.unsafe_store(z, zero4)
+                    z += 4
+                while z < total_t:
+                    trp[unsafe_offset=z] = 0.0
+                    tip[unsafe_offset=z] = 0.0
+                    z += 1
+                for l in range(dl):
+                    var to = l * stride
+                    var loff = l * dl
+                    for lp in range(dl):
+                        var xr = lrp[unsafe_offset=loff + lp]
+                        var xi = lip[unsafe_offset=loff + lp]
+                        if xr == 0.0 and xi == 0.0:
+                            continue
+                        var bo = lp * stride
+                        var j = 0
+                        while j + 4 <= stride:
+                            var yr = b_re.unsafe_load[width=4](bo + j)
+                            var yi = b_im.unsafe_load[width=4](bo + j)
+                            trp.unsafe_store(to + j, trp.unsafe_load[width=4](to + j) + (xr * yr - xi * yi))
+                            tip.unsafe_store(to + j, tip.unsafe_load[width=4](to + j) + (xr * yi + xi * yr))
+                            j += 4
+                        while j < stride:
+                            var yr = b_re[unsafe_offset=bo + j]
+                            var yi = b_im[unsafe_offset=bo + j]
+                            trp[unsafe_offset=to + j] += xr * yr - xi * yi
+                            tip[unsafe_offset=to + j] += xr * yi + xi * yr
+                            j += 1
+            if k == hi:
+                # Right environment is I_{dr}, so <phi|P|phi> = Tr(A^H T) = sum_i conj(A[i]) * T[i].
+                var n_elem = dl * stride
+                var sr4 = zero4
+                var si4 = zero4
+                var i = 0
+                while i + 4 <= n_elem:
+                    var ar = arp.unsafe_load[width=4](i)
+                    var ai = -aip.unsafe_load[width=4](i)
+                    var yr = t_re.unsafe_load[width=4](i)
+                    var yi = t_im.unsafe_load[width=4](i)
+                    sr4 += ar * yr - ai * yi
+                    si4 += ar * yi + ai * yr
+                    i += 4
+                var sr = sr4.reduce_add()
+                var si = si4.reduce_add()
+                while i < n_elem:
+                    var ar = arp[unsafe_offset=i]
+                    var ai = -aip[unsafe_offset=i]
+                    var yr = t_re[unsafe_offset=i]
+                    var yi = t_im[unsafe_offset=i]
+                    sr += ar * yr - ai * yi
+                    si += ar * yi + ai * yr
+                    i += 1
+                _ = len(br); _ = len(bi); _ = len(tr); _ = len(ti)
+                _ = len(lr); _ = len(li); _ = len(nr); _ = len(ni)
+                _ = len(st.re); _ = len(st.im)
+                return (sr, si)
             # L'[r, r'] = sum_{l, s} conj(A[l, s, r]) T[l, s, r']
-            var nr = List[Float64](length=dr * dr, fill=0.0)
-            var ni = List[Float64](length=dr * dr, fill=0.0)
+            var dr2 = dr * dr
+            var z = 0
+            while z + 4 <= dr2:
+                nrp.unsafe_store(z, zero4)
+                nip.unsafe_store(z, zero4)
+                z += 4
+            while z < dr2:
+                nrp[unsafe_offset=z] = 0.0
+                nip[unsafe_offset=z] = 0.0
+                z += 1
             for ls in range(dl * 2):
+                var ao = ls * dr
                 for r in range(dr):
-                    var ar = st.re[ls * dr + r]
-                    var ai = -st.im[ls * dr + r]
+                    var ar = arp[unsafe_offset=ao + r]
+                    var ai = -aip[unsafe_offset=ao + r]
                     if ar == 0.0 and ai == 0.0:
                         continue
-                    for rp in range(dr):
-                        var yr = tr[ls * dr + rp]
-                        var yi = ti[ls * dr + rp]
-                        nr[r * dr + rp] += ar * yr - ai * yi
-                        ni[r * dr + rp] += ar * yi + ai * yr
-            lr = nr^
-            li = ni^
-        return (lr[0], li[0])
+                    var no = r * dr
+                    var rp = 0
+                    while rp + 4 <= dr:
+                        var yr = t_re.unsafe_load[width=4](ao + rp)
+                        var yi = t_im.unsafe_load[width=4](ao + rp)
+                        nrp.unsafe_store(no + rp, nrp.unsafe_load[width=4](no + rp) + (ar * yr - ai * yi))
+                        nip.unsafe_store(no + rp, nip.unsafe_load[width=4](no + rp) + (ar * yi + ai * yr))
+                        rp += 4
+                    while rp < dr:
+                        var yr = t_re[unsafe_offset=ao + rp]
+                        var yi = t_im[unsafe_offset=ao + rp]
+                        nrp[unsafe_offset=no + rp] += ar * yr - ai * yi
+                        nip[unsafe_offset=no + rp] += ar * yi + ai * yr
+                        rp += 1
+            var tmp_r = lrp; lrp = nrp; nrp = tmp_r
+            var tmp_i = lip; lip = nip; nip = tmp_i
+            _ = len(st.re); _ = len(st.im)
+        _ = len(br); _ = len(bi); _ = len(tr); _ = len(ti)
+        _ = len(lr); _ = len(li); _ = len(nr); _ = len(ni)
+        return (lrp[unsafe_offset=0], lip[unsafe_offset=0])
 
     def expectation_ops(self, ops: List[Int]) raises -> Float64:
         """<P> in the normalized state, P = tensor of ops[q] (0 I, 1 X, 2 Y, 3 Z), any width."""
@@ -573,16 +775,42 @@ struct MPS(Copyable):
         """<H> in the normalized state for a Pauli sum (its terms address qubits < 64)."""
         if h.num_qubits() > self.num_qubits:
             raise Error("QM-E405: observable acts on qubit " + String(h.num_qubits() - 1) + " but the MPS has " + String(self.num_qubits) + " qubits. Hint: check Pauli indices (0-based, qubit 0 = least significant).")
+        var n_terms = len(h.terms)
+        if n_terms == 0:
+            return 0.0
+        var nn = self.norm_sq()
+        if nn <= 0.0:
+            raise Error("QM-E434: the MPS has zero norm (everything was truncated). Hint: raise max_bond or lower cutoff.")
+        var q_lim = min(self.num_qubits, 64)
         var total = 0.0
-        for t in h.terms:
-            var ops = List[Int](length=self.num_qubits, fill=0)
-            for q in range(min(self.num_qubits, 64)):
+        if n_terms >= 4 and self.max_bond_seen >= 8:
+            var partials = List[Float64](length=n_terms, fill=0.0)
+            var pp = partials.unsafe_ptr().as_unsafe_any_origin()
+
+            def worker(idx: Int) {imm self, imm h, imm q_lim, imm pp}:
+                var t = h.terms[idx]
+                var ops = List[Int](length=self.num_qubits, fill=0)
+                for q in range(q_lim):
+                    var b = UInt64(1) << UInt64(q)
+                    var x = (t.x & b) != 0
+                    var z = (t.z & b) != 0
+                    ops[q] = 2 if (x and z) else (1 if x else (3 if z else 0))
+                pp[unsafe_offset=idx] = t.coeff * self._pauli_value(ops)[0]
+
+            parallelize(worker, n_terms)
+            for idx in range(n_terms):
+                total += partials[idx]
+            return total / nn
+        var ops = List[Int](length=self.num_qubits, fill=0)
+        for idx in range(n_terms):
+            var t = h.terms[idx]
+            for q in range(q_lim):
                 var b = UInt64(1) << UInt64(q)
                 var x = (t.x & b) != 0
                 var z = (t.z & b) != 0
                 ops[q] = 2 if (x and z) else (1 if x else (3 if z else 0))
-            total += t.coeff * self.expectation_ops(ops)
-        return total
+            total += t.coeff * self._pauli_value(ops)[0]
+        return total / nn
 
     def sample(mut self, shots: Int, seed: UInt64) raises -> Dict[String, Int]:
         """Counts of `shots` samples of every qubit, from the normalized state. Keys are
@@ -598,49 +826,115 @@ struct MPS(Copyable):
         var counts = Dict[String, Int]()
         var n = self.num_qubits
         var chars = List[UInt8](length=n, fill=UInt8(ord("0")))
+        var max_d = 1
+        for k in range(n):
+            ref st = self.sites[k]
+            if st.dl > max_d:
+                max_d = st.dl
+            if st.dr > max_d:
+                max_d = st.dr
+        var vr = List[Float64](length=max_d, fill=0.0)
+        var vi = List[Float64](length=max_d, fill=0.0)
+        var w0r = List[Float64](length=max_d, fill=0.0)
+        var w0i = List[Float64](length=max_d, fill=0.0)
+        var w1r = List[Float64](length=max_d, fill=0.0)
+        var w1i = List[Float64](length=max_d, fill=0.0)
+        var vrp = vr.unsafe_ptr().as_unsafe_any_origin()
+        var vip = vi.unsafe_ptr().as_unsafe_any_origin()
+        var w0rp = w0r.unsafe_ptr().as_unsafe_any_origin()
+        var w0ip = w0i.unsafe_ptr().as_unsafe_any_origin()
+        var w1rp = w1r.unsafe_ptr().as_unsafe_any_origin()
+        var w1ip = w1i.unsafe_ptr().as_unsafe_any_origin()
+        var zero4 = SIMD[DType.float64, 4](0.0)
         for _ in range(shots):
-            var vr = List[Float64](length=1, fill=1.0)
-            var vi = List[Float64](length=1, fill=0.0)
+            vrp[unsafe_offset=0] = 1.0
+            vip[unsafe_offset=0] = 0.0
             for k in range(n):
                 ref st = self.sites[k]
-                var w0r = List[Float64](length=st.dr, fill=0.0)
-                var w0i = List[Float64](length=st.dr, fill=0.0)
-                var w1r = List[Float64](length=st.dr, fill=0.0)
-                var w1i = List[Float64](length=st.dr, fill=0.0)
-                for l in range(st.dl):
-                    var xr = vr[l]
-                    var xi = vi[l]
+                var dl = st.dl
+                var dr = st.dr
+                var arp = st.re.unsafe_ptr().as_unsafe_any_origin()
+                var aip = st.im.unsafe_ptr().as_unsafe_any_origin()
+                var z = 0
+                while z + 4 <= dr:
+                    w0rp.unsafe_store(z, zero4)
+                    w0ip.unsafe_store(z, zero4)
+                    w1rp.unsafe_store(z, zero4)
+                    w1ip.unsafe_store(z, zero4)
+                    z += 4
+                while z < dr:
+                    w0rp[unsafe_offset=z] = 0.0
+                    w0ip[unsafe_offset=z] = 0.0
+                    w1rp[unsafe_offset=z] = 0.0
+                    w1ip[unsafe_offset=z] = 0.0
+                    z += 1
+                for l in range(dl):
+                    var xr = vrp[unsafe_offset=l]
+                    var xi = vip[unsafe_offset=l]
                     if xr == 0.0 and xi == 0.0:
                         continue
-                    for r in range(st.dr):
-                        var o0 = st.at(l, 0, r)
-                        var o1 = st.at(l, 1, r)
-                        w0r[r] += xr * st.re[o0] - xi * st.im[o0]
-                        w0i[r] += xr * st.im[o0] + xi * st.re[o0]
-                        w1r[r] += xr * st.re[o1] - xi * st.im[o1]
-                        w1i[r] += xr * st.im[o1] + xi * st.re[o1]
-                var p0 = 0.0
-                var p1 = 0.0
-                for r in range(st.dr):
-                    p0 += w0r[r] * w0r[r] + w0i[r] * w0i[r]
-                    p1 += w1r[r] * w1r[r] + w1i[r] * w1i[r]
+                    var o0 = (l * 2) * dr
+                    var o1 = o0 + dr
+                    var r = 0
+                    while r + 4 <= dr:
+                        var a0r = arp.unsafe_load[width=4](o0 + r)
+                        var a0i = aip.unsafe_load[width=4](o0 + r)
+                        var a1r = arp.unsafe_load[width=4](o1 + r)
+                        var a1i = aip.unsafe_load[width=4](o1 + r)
+                        w0rp.unsafe_store(r, w0rp.unsafe_load[width=4](r) + (xr * a0r - xi * a0i))
+                        w0ip.unsafe_store(r, w0ip.unsafe_load[width=4](r) + (xr * a0i + xi * a0r))
+                        w1rp.unsafe_store(r, w1rp.unsafe_load[width=4](r) + (xr * a1r - xi * a1i))
+                        w1ip.unsafe_store(r, w1ip.unsafe_load[width=4](r) + (xr * a1i + xi * a1r))
+                        r += 4
+                    while r < dr:
+                        var a0r = arp[unsafe_offset=o0 + r]
+                        var a0i = aip[unsafe_offset=o0 + r]
+                        var a1r = arp[unsafe_offset=o1 + r]
+                        var a1i = aip[unsafe_offset=o1 + r]
+                        w0rp[unsafe_offset=r] += xr * a0r - xi * a0i
+                        w0ip[unsafe_offset=r] += xr * a0i + xi * a0r
+                        w1rp[unsafe_offset=r] += xr * a1r - xi * a1i
+                        w1ip[unsafe_offset=r] += xr * a1i + xi * a1r
+                        r += 1
+                var p0v = zero4
+                var p1v = zero4
+                var r = 0
+                while r + 4 <= dr:
+                    var u0r = w0rp.unsafe_load[width=4](r)
+                    var u0i = w0ip.unsafe_load[width=4](r)
+                    var u1r = w1rp.unsafe_load[width=4](r)
+                    var u1i = w1ip.unsafe_load[width=4](r)
+                    p0v += u0r * u0r + u0i * u0i
+                    p1v += u1r * u1r + u1i * u1i
+                    r += 4
+                var p0 = p0v.reduce_add()
+                var p1 = p1v.reduce_add()
+                while r < dr:
+                    var u0r = w0rp[unsafe_offset=r]
+                    var u0i = w0ip[unsafe_offset=r]
+                    var u1r = w1rp[unsafe_offset=r]
+                    var u1i = w1ip[unsafe_offset=r]
+                    p0 += u0r * u0r + u0i * u0i
+                    p1 += u1r * u1r + u1i * u1i
+                    r += 1
                 var bit = 0 if rng.uniform() * (p0 + p1) < p0 else 1
                 var inv = 1.0 / sqrt(p1 if bit == 1 else p0)
-                if bit == 0:
-                    for r in range(st.dr):
-                        w0r[r] *= inv
-                        w0i[r] *= inv
-                    vr = w0r^
-                    vi = w0i^
-                else:
-                    for r in range(st.dr):
-                        w1r[r] *= inv
-                        w1i[r] *= inv
-                    vr = w1r^
-                    vi = w1i^
+                var srp = w0rp if bit == 0 else w1rp
+                var sip = w0ip if bit == 0 else w1ip
+                r = 0
+                while r + 4 <= dr:
+                    vrp.unsafe_store(r, srp.unsafe_load[width=4](r) * inv)
+                    vip.unsafe_store(r, sip.unsafe_load[width=4](r) * inv)
+                    r += 4
+                while r < dr:
+                    vrp[unsafe_offset=r] = srp[unsafe_offset=r] * inv
+                    vip[unsafe_offset=r] = sip[unsafe_offset=r] * inv
+                    r += 1
                 chars[n - 1 - k] = UInt8(ord("1")) if bit == 1 else UInt8(ord("0"))
+                _ = len(st.re); _ = len(st.im)
             var key = String(unsafe_from_utf8=Span(chars))
             counts[key] = counts.get(key, 0) + 1
+        _ = len(vr); _ = len(vi); _ = len(w0r); _ = len(w0i); _ = len(w1r); _ = len(w1i)
         return counts^
 
 
