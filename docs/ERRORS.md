@@ -237,7 +237,7 @@ Fix: Pass a finite matrix within the cap; for an MPS, lower max_bond.
 
 ### QM-E431
 
-**The one-sided Jacobi SVD did not converge within its sweep limit (60).**  
+**The complex SVD did not converge within its iteration limit (60 Jacobi sweeps for min(m, n) < 25, or 60 * min(m, n) bidiagonal QR iterations otherwise).**  
 Fix: Report the matrix; check it for entries spanning more than about 300 orders of magnitude.
 
 ### QM-E432

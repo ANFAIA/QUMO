@@ -22,9 +22,11 @@ apart is applied by swapping the farther qubit next to the nearer one with adjac
 gates, applying the gate and swapping back: the qubit order of the MPS never changes.
 
 Truncation. At each split the singular values s_0 >= s_1 >= ... are kept while
-i < max_bond, s_i > 0 and s_i > cutoff * s_0 (at least one is always kept). Exactly zero
-singular values are dropped silently, since that changes nothing. The state is NOT
-renormalized after a truncation, and two numbers are accumulated:
+i < max_bond, s_i > 0 and s_i > cutoff * s_0 (at least one is always kept). Singular values
+returned as 0.0 are dropped silently (for splits with min(2 D_{k-1}, 2 D_{k+1}) >= 25, the
+bidiagonal SVD in `qumo.core.svd` zeroes singular values at or below ~eps * ||B||, i.e.
+backward-error level ~1e-16). The state is NOT renormalized after a truncation, and two numbers
+are accumulated:
 
 * `discarded_weight` = sum over truncations of w_i, the sum of the squared singular values
   dropped at that truncation. Because the environment of the split is orthonormal, each
@@ -782,8 +784,13 @@ struct MPS(Copyable):
         if nn <= 0.0:
             raise Error("QM-E434: the MPS has zero norm (everything was truncated). Hint: raise max_bond or lower cutoff.")
         var q_lim = min(self.num_qubits, 64)
+        var cur_max_d = 1
+        for k in range(self.num_qubits):
+            ref st = self.sites[k]
+            if st.dr > cur_max_d:
+                cur_max_d = st.dr
         var total = 0.0
-        if n_terms >= 4 and self.max_bond_seen >= 8:
+        if n_terms >= 4 and n_terms * cur_max_d * cur_max_d * cur_max_d >= 65536:
             var partials = List[Float64](length=n_terms, fill=0.0)
             var pp = partials.unsafe_ptr().as_unsafe_any_origin()
 

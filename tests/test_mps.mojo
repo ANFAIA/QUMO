@@ -385,10 +385,10 @@ def test_errors() raises:
 def test_expectation_canonical_and_parallel() raises:
     """Verify canonical-form support restriction and parallel PauliSum expectation
     against the exact state-vector simulator across multiple orthogonality centres."""
-    var n = 10
+    var n = 12
     var c = Circuit(n)
     var rng = Rng(12345)
-    for d in range(8):
+    for d in range(10):
         for q in range(n):
             c.ry(rng.uniform() * 2.0 - 1.0, q)
             c.rz(rng.uniform() * 2.0 - 1.0, q)
@@ -399,18 +399,22 @@ def test_expectation_canonical_and_parallel() raises:
             q += 2
     var sv = evolve(c)
     var st = mps_evolve(c, max_bond=32, cutoff=0.0)
-    assert_true(st.max_bond_seen >= 16, "expected bond >= 16 to exercise parallel expectation & bidiag SVD")
+    var cur_max_d = 1
+    for k in range(n):
+        if st.sites[k].dr > cur_max_d:
+            cur_max_d = st.sites[k].dr
+    assert_true(cur_max_d >= 32, "expected bond >= 32 to exercise parallel expectation & bidiag SVD")
     var h = PauliSum()
-    h.add_label(0.35, "IIIIIIIIII")
-    h.add_label(-0.7, "IIIIIIIIIZ")
-    h.add_label(0.45, "IIIIXIIIII")
-    h.add_label(0.85, "YIIIIIIIII")
-    h.add_label(-0.6, "IIIIIIZZII")
-    h.add_label(0.55, "XIIIIIIIIZ")
-    h.add_label(-0.4, "IIYIIIIXII")
-    h.add_label(0.25, "XYZIXYZIXY")
+    h.add_label(0.35, "IIIIIIIIIIII")
+    h.add_label(-0.7, "IIIIIIIIIIIZ")
+    h.add_label(0.45, "IIIIIIXIIIII")
+    h.add_label(0.85, "YIIIIIIIIIII")
+    h.add_label(-0.6, "IIIIIIIIZZII")
+    h.add_label(0.55, "XIIIIIIIIIIZ")
+    h.add_label(-0.4, "IIYIIIIIIXII")
+    h.add_label(0.25, "XYZIXYZIXYZI")
     var exact = sv.expectation(h)
-    for center in [0, 5, 9]:
+    for center in [0, 6, 11]:
         st.move_center(center)
         var got = st.expectation(h)
         assert_true(

@@ -129,7 +129,7 @@ The IR is self-contained: `qumo/ir` imports nothing from the simulators, the com
 * **JSON**: `qumo/ir/json.mojo` writes and reads `qumo.circuit.v1` and `qumo.program.v1`
   (`circuit_to_json`, `circuit_from_json`, `program_to_json`, `program_from_json`);
   `qumo.ai.describe` keeps only the agent-facing descriptions.
-* **Shared utilities**: `qumo/core` (JSON writer and parser, the seeded `Rng`, and the complex one-sided Jacobi SVD `qumo.core.svd`) imports nothing from QUMO and is
+* **Shared utilities**: `qumo/core` (JSON writer and parser, the seeded `Rng`, and the complex thin SVD / Householder QR `qumo.core.svd`) imports nothing from QUMO and is
   used by every layer above the IR. `GateSet` and the multi-qubit rewrite rules (`expand_rule`)
   live in `qumo/ir/gateset.mojo`, so the simulator does not depend on the compiler.
 

@@ -1,4 +1,4 @@
-"""Complex singular value decomposition by one-sided Jacobi.
+"""Complex thin singular value decomposition (`svd`) and thin Householder QR (`thin_qr`).
 
 `svd(a)` returns the thin SVD A = U diag(s) V^H of a complex m x n matrix: k = min(m, n),
 U is m x k with orthonormal columns, s holds k singular values in non-increasing order and
@@ -6,47 +6,35 @@ V is n x k with orthonormal columns. It is the decomposition the matrix product 
 simulator (`qumo.sim.mps`) truncates, and it is a plain numerical kernel: it imports nothing
 from QUMO, so every layer may use it.
 
-Method: one-sided Jacobi (Hestenes), Algorithm 4.1 of J. Demmel and K. Veselic, "Jacobi's
-method is more accurate than QR", LAPACK Working Note 15 (1989), section 4,
-https://www.netlib.org/lapack/lawnspdf/lawn15.pdf (SIAM J. Matrix Anal. Appl. 13 (1992)
-1204-1245). Plane rotations are applied to pairs of columns of a working copy G of A (and
-accumulated in V) until every pair is orthogonal to working precision; the singular values
-are then the column norms of G and the left singular vectors its normalized columns.
+Method (hybrid by min(m, n)):
 
-* A^H A is never formed. Each rotation needs only the three numbers ||g_i||^2, ||g_j||^2 and
-  g_i^H g_j of the pair it acts on (the 2 x 2 pivot of the paper). The inner product is
-  recomputed from the current columns every time; the squared norms are kept per column and
-  recomputed from the new entries whenever a rotation changes the column.
-* Complex entries: write g_i^H g_j = |c| e^{i phi}. Multiplying column j by e^{-i phi} makes the
-  pivot real, and the paper's real rotation (zeta = (b - a) / (2|c|),
-  t = sign(zeta) / (|zeta| + sqrt(1 + zeta^2)), cs = 1 / sqrt(1 + t^2), sn = cs t) then
-  orthogonalizes the pair. The combined 2 x 2 matrix [[cs, sn], [-sn e^{-i phi}, cs e^{-i phi}]]
-  is unitary, so A = G V^H holds throughout.
-* Stopping rule: the paper's relative criterion |g_i^H g_j| <= tol sqrt(||g_i||^2 ||g_j||^2) for
-  every pair, with tol = max(m, n) * 2^-52 here. A sweep that rotates no pair ends the
-  iteration. At most SVD_MAX_SWEEPS sweeps run; a matrix that has not converged by then raises
-  QM-E431 (it has not happened in the tests; Jacobi converges quadratically).
+* For min(m, n) < 25: one-sided Jacobi (Hestenes), Algorithm 4.1 of J. Demmel and K. Veselic,
+  "Jacobi's method is more accurate than QR", LAPACK Working Note 15 (1989), section 4,
+  https://www.netlib.org/lapack/lawnspdf/lawn15.pdf (SIAM J. Matrix Anal. Appl. 13 (1992)
+  1204-1245). Plane rotations are applied to pairs of columns of a working copy G of A (and
+  accumulated in V) until every pair is orthogonal to working precision (`max(m, n) * 2^-52`),
+  preserving Demmel-Veselic relative accuracy on graded small matrices. A column whose norm
+  falls below 1e-40 (of the scaled matrix) is not rotated further and its left vector is
+  completed by two-pass Gram-Schmidt. At most SVD_MAX_SWEEPS (60) sweeps run; non-convergence
+  raises QM-E431.
+* For min(m, n) >= 25: complex Golub-Kahan Householder bidiagonalization (absorbing phases so
+  the bidiagonal B is real), followed by implicit QR iterations with Wilkinson shift and
+  subnormal-safe Givens rotations. Singular values at or below `eps * ||B||` (backward-error
+  level, ~1e-16 relative to the largest singular value) are deflated to exact 0.0, trading
+  Jacobi's relative accuracy on tiny singular values for O(m n^2) speed. At most
+  `SVD_MAX_SWEEPS * min(m, n)` QR iterations run; non-convergence raises QM-E431.
+
+Common properties:
+
 * Wide matrices (m < n) are decomposed through A^H, so the working matrix always has at least
   as many rows as columns.
-* The input is divided by its largest entry modulus before the sweeps (a division, so a
-  subnormal largest entry works too) and the singular values are multiplied back. Nothing
-  overflows inside the sweeps; a singular value above the largest double (possible only when
-  entries are within a factor sqrt(m n) of it) comes back as inf, and singular values in the
-  subnormal range lose relative precision as such numbers do.
-* Negligible columns: a column of G whose norm falls below 1e-40 (of the scaled matrix) is not
-  rotated any more. In a rank-deficient matrix the columns that carry rounding noise shrink by
-  about 2^-52 per sweep; rotating them on into subnormal numbers made the complex phase of a
-  rotation lose its unit modulus, so the rotation was no longer unitary and the large singular
-  values went wrong (at 1e-6 in a case met by the MPS simulator). Such a column, and a column
-  that is exactly zero, has its left singular vector completed by Gram-Schmidt (two passes)
-  against the other columns of U, so U has orthonormal columns also for rank-deficient input.
-  Its singular value is the column norm as computed: below 1e-40 times the largest entry
-  modulus, with no relative accuracy.
+* The input is divided by its largest entry modulus before factoring (a division, so a
+  subnormal largest entry works too) and the singular values are multiplied back. A singular
+  value above the largest double comes back as inf, and singular values in the subnormal range
+  lose relative precision as such numbers do.
 
 Bounds (QM-E430): min(m, n) <= SVD_MAX_MIN_DIM (1024) and m * n <= SVD_MAX_ENTRIES (2^22, 64 MiB
-of complex entries); entries must be finite. A sweep costs O(m n^2) flops for n <= m, and so
-does the completion of the left vectors of zero singular values (O(p k) per vector), so with
-at most SVD_MAX_SWEEPS sweeps the cap also bounds the running time.
+of complex entries); entries must be finite.
 
 `thin_qr(a)` is the thin Householder QR A = Q R that the MPS simulator uses to move its
 orthogonality centre, where no singular values are needed.
@@ -108,7 +96,7 @@ struct SVDResult(Copyable):
     var u: CMatrix
     var s: List[Float64]
     var v: CMatrix
-    var sweeps: Int  # Jacobi sweeps run, the last one rotating no pair
+    var sweeps: Int  # Jacobi sweeps (min(m, n) < 25) or bidiagonal QR iterations (min(m, n) >= 25)
 
     def __init__(out self, var u: CMatrix, var s: List[Float64], var v: CMatrix, sweeps: Int):
         self.u = u^
@@ -642,7 +630,7 @@ def _bidiag_svd(
                 # row_k * H_R has first entry conj(hr[1] + i hr[2])
                 er_c[k] = hr[1]
                 ei_c[k] = -hr[2]
-                if rb != 0.0 and k + 1 < p:
+                if rb != 0.0:
                     var m_rem = p - (k + 1)
                     var r0 = k + 1
                     for t in range(m_rem):
@@ -893,7 +881,7 @@ def _bidiag_svd(
 
 
 def svd(a: CMatrix) raises -> SVDResult:
-    """Thin SVD of `a` by one-sided Jacobi (see the module docstring)."""
+    """Thin SVD of `a` (one-sided Jacobi for min(m, n) < 25, Golub-Kahan bidiagonal QR otherwise)."""
     var m = a.rows
     var n = a.cols
     check_svd_size(m, n)
