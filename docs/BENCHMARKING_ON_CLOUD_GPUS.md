@@ -4,10 +4,12 @@ QUMO's GPU code is vendor-neutral Mojo (the MAX `DeviceContext` API, see [GPU.md
 how to benchmark it on GPUs you rent or own, and how to compare results across machines:
 
 * **Google Colab** (NVIDIA T4 / L4 / A100 / H100 / G4): `examples/colab/QUMO_GPU_Benchmark_Colab.ipynb`
+* **Google Colab, CPU only** (full compiler benchmark, state vector, Benchpress; does not use the runner below):
+  `examples/colab/QUMO_CPU_Benchmark_Colab.ipynb`
 * **AMD GPUs on any ROCm Jupyter host** (AMD Developer Cloud MI300X, Azure ND MI300X v5, a local
   Radeon / Instinct box): `examples/colab/QUMO_GPU_Benchmark_AMD.ipynb`
 * **Any Linux GPU host or a Mac (Metal), headless:** `examples/colab/run_on_any_gpu.sh`
-* **One runner behind all three:** `bench/run_benchmarks.py` + presets in `bench/configs/`
+* **One runner behind the GPU notebooks and the script:** `bench/run_benchmarks.py` + presets in `bench/configs/`
 * **Comparison of several runs:** `examples/colab/compare_results.py`
 * **CUDA-Q kernel count per call (optional, NVIDIA + Nsight Systems):** `examples/colab/count_gpu_kernels.py`
 

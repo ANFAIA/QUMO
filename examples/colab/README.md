@@ -7,6 +7,7 @@ CPUs for reference. Method, timing rules and sources: [docs/BENCHMARKING_ON_CLOU
 | File | Use it for |
 |---|---|
 | [`QUMO_GPU_Benchmark_Colab.ipynb`](QUMO_GPU_Benchmark_Colab.ipynb) | Google Colab, NVIDIA GPUs (T4, L4, A100, H100, G4) |
+| [`QUMO_CPU_Benchmark_Colab.ipynb`](QUMO_CPU_Benchmark_Colab.ipynb) | Google Colab, CPU: the full compiler benchmark, state vector against Aer and Benchpress, for two QUMO versions; resumes from Drive, downloads or commits the results |
 | [`QUMO_GPU_Benchmark_AMD.ipynb`](QUMO_GPU_Benchmark_AMD.ipynb) | AMD GPUs on any Jupyter with ROCm (AMD Developer Cloud, Azure ND MI300X, local) |
 | [`run_on_any_gpu.sh`](run_on_any_gpu.sh) | headless: any Linux GPU host (auto-detects NVIDIA / AMD / none) or a Mac (Metal) |
 | [`compare_results.py`](compare_results.py) | merge several result JSONs into one markdown table + plots |
@@ -14,7 +15,7 @@ CPUs for reference. Method, timing rules and sources: [docs/BENCHMARKING_ON_CLOU
 | [`count_gpu_kernels.py`](count_gpu_kernels.py) | optional, NVIDIA: kernels one CUDA-Q `get_state` launches, counted with Nsight Systems (notebook step 9) |
 | [`plot_t4_vs_m5.py`](plot_t4_vs_m5.py) | the figure of the first T4 run next to the Apple M5 (states that the two ran different QUMO GPU engines) |
 
-Everything calls the same runner, [`bench/run_benchmarks.py`](../../bench/run_benchmarks.py), with a
+The GPU notebooks and the script call the same runner, [`bench/run_benchmarks.py`](../../bench/run_benchmarks.py), with a
 preset from [`bench/configs/`](../../bench/configs/).
 
 ## Google Colab (NVIDIA)
@@ -60,6 +61,24 @@ durations are estimates from the presets' sizes, not yet measured on Colab (the 
 `bench_gpu` build and the fp64 series of every GPU engine, including the diagnostic variants); the result
 JSON records the real `duration_s` of each suite. Unit rates: March 2026 measurements, 100 units ~ US$10
 (see the doc's sources).
+
+## Google Colab (CPU)
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ANFAIA/QUMO/blob/main/examples/colab/QUMO_CPU_Benchmark_Colab.ipynb)
+The notebook has two cells. The first measures `NEW_REF` and `OLD_REF` of QUMO, Qiskit and optionally TKET and Cirq with the
+harnesses behind the published CPU figures (`bench/neutral`, `bench_sv`, Benchpress); tick `QUICK` first for a smoke test. The
+second downloads a zip, or commits the files to `bench/results/cloud/<run>/` on a new branch with a GitHub token from Colab's
+Secrets. If Colab ends the session, run the first cell again: finished steps come back from Drive. Colab is a shared virtual
+machine: compare the ratios of one run, and do not mix its files with those of another computer.
+
+Or paste this into one cell of an empty notebook; it runs the whole benchmark and downloads the zip:
+
+```python
+import json, urllib.request
+nb = json.load(urllib.request.urlopen("https://raw.githubusercontent.com/ANFAIA/QUMO/main/examples/colab/QUMO_CPU_Benchmark_Colab.ipynb"))
+code = "\n".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+exec(code)  # smoke test: exec(code.replace("QUICK = False", "QUICK = True"))
+```
 
 ## AMD GPUs (ROCm, no Colab)
 
