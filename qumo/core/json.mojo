@@ -22,7 +22,7 @@ Errors carry the stable code `QM-E900` plus line/col/offset so agents can fix
 malformed tool arguments mechanically.
 """
 
-from std.memory import ArcPointer
+from std.memory import ArcPointer, bitcast
 from std.math import isnan, isinf
 
 
@@ -76,11 +76,92 @@ def json_quote(s: String) -> String:
     return out^
 
 
+def float_text(v: Float64) -> String:
+    """`v` as the shortest decimal that reads back as `v`: `String(v)`, except where Mojo
+    1.2.0's `String(Float64)` gets it wrong. For some whole numbers with |v| from 2^54 to
+    below 2^129 and an odd significand its printer returns the midpoint between `v` and a
+    neighbour, which reads back as the neighbour: `4.9973449272394984e16` is written
+    `4.997344927239498e+16`, `1.0000000000000001e23` is written `1e+23`. Below 1e16 it is
+    right, so from 1e16 up the text is read back, and when it is another double the
+    decimal is built from the exact digits of `v` (`_whole_float_text`). NaN and the
+    infinities give `String(v)` (`nan`, `inf`, `-inf`)."""
+    var s = String(v)
+    if not (abs(v) >= 1e16) or isinf(v):  # NaN fails the comparison
+        return s^
+    try:
+        if bitcast[DType.uint64](Float64(s)) == bitcast[DType.uint64](v):
+            return s^
+    except:
+        pass
+    return _whole_float_text(v)
+
+
+def _whole_float_text(v: Float64) -> String:
+    """Shortest decimal `d[.ddd]e+XX` that reads back as `v`, a whole number with |v| >= 1e16.
+
+    The exact digits of |v| = m * 2^e (e >= 1 here) are those of the 53-bit significand m,
+    doubled e times. For p = 1, 2, ... 17 they are rounded half up to p significant digits;
+    the first text that reads back as `v` is returned (17 digits always do). The last line,
+    the exact digits as `ddd.0`, is never reached; it denotes `v` for any correctly rounded
+    reader."""
+    var bits = bitcast[DType.uint64](v)
+    var mag = bits & 0x7FFFFFFFFFFFFFFF
+    var m = (mag & 0xFFFFFFFFFFFFF) | 0x10000000000000
+    var e = Int(mag >> 52) - 1075
+    var d = List[Int]()  # decimal digits of |v|, least significant first
+    while m > 0:
+        d.append(Int(m % 10))
+        m //= 10
+    for _ in range(e):
+        var carry = 0
+        for i in range(len(d)):
+            var x = d[i] * 2 + carry
+            d[i] = x % 10
+            carry = x // 10
+        if carry > 0:
+            d.append(carry)
+    var n = len(d)
+    var sign = String("-") if v < 0 else String()
+    for p in range(1, 18):
+        var head = List[Int]()
+        for i in range(p):
+            head.append(d[n - 1 - i])
+        var exp10 = n - 1
+        if p < n and d[n - 1 - p] >= 5:
+            var i = p - 1
+            while i >= 0 and head[i] == 9:
+                head[i] = 0
+                i -= 1
+            if i >= 0:
+                head[i] += 1
+            else:  # 99..9 -> 100..0
+                head[0] = 1
+                exp10 += 1
+        var last = p - 1
+        while last > 0 and head[last] == 0:
+            last -= 1
+        var s = sign + String(head[0])
+        if last > 0:
+            s += "."
+            for i in range(1, last + 1):
+                s += String(head[i])
+        s += "e+" + String(exp10)
+        try:
+            if bitcast[DType.uint64](Float64(s)) == bits:
+                return s^
+        except:
+            pass
+    var s = sign
+    for i in range(n - 1, -1, -1):
+        s += String(d[i])
+    return s + ".0"
+
+
 def json_number(v: Float64) -> String:
-    """Shortest round-trip decimal for `v`; non-finite values become `null`."""
+    """Shortest round-trip decimal for `v` (`float_text`); non-finite values become `null`."""
     if isnan(v) or isinf(v):
         return "null"
-    return String(v)
+    return float_text(v)
 
 
 # ---------------------------------------------------------------------------

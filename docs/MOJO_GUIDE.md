@@ -74,6 +74,9 @@ Full notes: [v1.2.0 release notes](https://github.com/modular/modular/blob/main/
 * Substring from bytes: `String(unsafe_from_utf8=bs[a:b])`, or `s[byte=a:b]`.
 * Methods: `split`, `strip`, `startswith`, `endswith`, `find`, `replace`, `lower`, `upper`, `join`.
 * Parse numbers: `Int("42")`, `Float64("3.5")` (raise on bad input). Template strings: `String(t"{x} and {y}")`.
+* `String(Float64)` is not always round trip on 1.2.0: for some whole numbers with |v| from 2^54 to below 2^129
+  it is one ulp off (`4.9973449272394984e16` gives `4.997344927239498e+16`). Write a number that must read back
+  (OpenQASM, JSON) with `qumo.core.json.float_text(v)`.
 * `s = String(s[byte=a:])` is an aliasing error (the call reads `s` while building its result). Use a temporary:
   `var tail = String(s[byte=a:]); s = tail^`.
 
