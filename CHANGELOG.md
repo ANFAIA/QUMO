@@ -54,6 +54,10 @@ QUMO is a research prototype. Its version string is `0.6.0` (`build/qumo version
 - IBM hardware results show the estimate, the requested QPU limit, and finalized IBM-reported QPU usage in seconds. Pending or unavailable metrics do not block measurement counts.
 - Hardware plugin: `python -m qumo_hardware schedule` runs several jobs over several backends from one manifest (`qumo.schedule.v1`). Jobs are placed by QUMO's HEFT planner (or pinned), compiled and priced with each provider's estimate, and submitted in dependency order; `status`, `resume` and `result` work from a stored record, since remote queues take hours. Remote submission needs `--yes` and a `max_cost` on every remote device that receives a job; a provider without estimates cannot be scheduled. The core is unchanged: `Workflow.run()` still emulates QPU jobs. Example manifests in `examples/hardware/schedule/`; docs in `docs/HARDWARE_PLUGINS.md#schedules`. Tested with the local providers and a fake remote one, not on a real device.
 
+### Fixed
+
+- `bench/qir_perf.py` reported the script's own peak RSS, not the command's, once the script had grown: on Linux a child's `ru_maxrss` (`os.wait4`) also counts the memory it had before `exec`, which under `vfork` is the parent's peak. After the native 10^6 run, whose 94 MB QIR module the script read whole, the lowered rows read 224 / 224 MiB at 10^4 gates and 231 / 224 at 10^5 (qir / qasm3, on main 38947d4); the commands' own peaks are 32 / 24 and 231 / 112. The script now writes its inputs and reads the outputs line by line (the inputs are byte for byte the same), prints its own peak (19 MiB) and marks with `<=` a figure that is not above it. It also prints `qir / qasm3` per gate with the QIR calls per gate, and labels the scaling check of #112. The native rows do not change.
+
 ### Changed
 
 - Benchmarks re-run on 2026-12-10: neutral harness (four runs), Qiskit Benchpress on commit `4c04b38` (QUMO, Qiskit, TKET, Cirq), state vector against Qiskit Aer and container costs. README, website and results page updated, with new QUMO-against-TKET charts.
