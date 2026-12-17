@@ -15,12 +15,19 @@ For each circuit the script runs
     QUMO convert IN --to qasm3 -o /dev/null
 
 alternately, R times each (default 5), and reports every run, the median wall time, the largest
-peak RSS of the runs (os.wait4 rusage), the time per gate and the difference qir - qasm3. Then it
-runs each command once more into a file and checks the output (equal work): the QIR module has
-the expected number of gate calls, 16 mz calls, 16 output records and the required counts 16/16;
-the OpenQASM 3 text has one gate line per input gate and 16 measurements. The last lines give,
-per mix, the ratio of the per-gate time of `--to qir` at the largest N to that at the smallest
-(the issue asks for < 2).
+peak RSS of the runs, the time per gate, the difference qir - qasm3 and the ratio qir / qasm3 per
+gate (with the number of QIR calls per gate: one on the native mix, 3 to 13 on the lowered mix).
+Then it runs each command once more into a file and checks the output (equal work): the QIR
+module has the expected number of gate calls, 16 mz calls, 16 output records and the required
+counts 16/16; the OpenQASM 3 text has one gate line per input gate and 16 measurements. The last
+lines are the scaling check, per mix: the ratio of the per-gate time of `--to qir` at the largest
+N to that at the smallest (the issue asks for < 2).
+
+Peak RSS is the command's ru_maxrss from os.wait4. On Linux that also counts the memory the child
+had before exec, which is this script's (its peak so far, since subprocess starts the child with
+vfork); so the script writes the circuits and reads the outputs line by line, prints its own peak
+at the end, and marks with <= a figure that is not above its own peak (then it is only an upper
+bound of the command's peak).
 
 The binary's commit cannot be read from the binary. The script prints its sha256 and mtime, and
 refuses to time it when it is older than a Mojo source under qumo/ or cli/ of this checkout
@@ -39,6 +46,7 @@ import os
 import platform
 import random
 import re
+import resource
 import shlex
 import statistics
 import subprocess
@@ -58,43 +66,55 @@ def write_circuit(path: str, n: int, seed: int, mix: str) -> int:
     one = ["h", "x", "y", "z", "s", "sdg", "t", "tdg"]
     rot = ["rx", "ry", "rz"]
     two = ["cx", "cz", "swap"]
-    lines = ["OPENQASM 3.0;", 'include "stdgates.inc";', f"qubit[{NQ}] q;", f"bit[{NQ}] c;"]
+    # written line by line, so that this process stays small (see run_once)
+    f = open(path, "w")
+    f.write(f'OPENQASM 3.0;\ninclude "stdgates.inc";\nqubit[{NQ}] q;\nbit[{NQ}] c;\n')
     calls = 0
     for _ in range(n):
         if mix == "native":
             k = rng.random()
             if k < 0.4:
-                lines.append(f"{rng.choice(one)} q[{rng.randrange(NQ)}];")
+                f.write(f"{rng.choice(one)} q[{rng.randrange(NQ)}];\n")
             elif k < 0.7:
-                lines.append(f"{rng.choice(rot)}({rng.uniform(-3.2, 3.2)!r}) q[{rng.randrange(NQ)}];")
+                f.write(f"{rng.choice(rot)}({rng.uniform(-3.2, 3.2)!r}) q[{rng.randrange(NQ)}];\n")
             elif k < 0.95:
                 a, b = rng.sample(range(NQ), 2)
-                lines.append(f"{rng.choice(two)} q[{a}], q[{b}];")
+                f.write(f"{rng.choice(two)} q[{a}], q[{b}];\n")
             else:
                 a, b, c = rng.sample(range(NQ), 3)
-                lines.append(f"ccx q[{a}], q[{b}], q[{c}];")
+                f.write(f"ccx q[{a}], q[{b}], q[{c}];\n")
             calls += 1
         else:
             g = rng.choice(sorted(LOWERED_CALLS))
             qs = rng.sample(range(NQ), 3)
             ang = lambda: repr(rng.uniform(-3.2, 3.2))  # noqa: E731
             if g in ("ccz", "cswap"):
-                lines.append(f"{g} q[{qs[0]}], q[{qs[1]}], q[{qs[2]}];")
+                f.write(f"{g} q[{qs[0]}], q[{qs[1]}], q[{qs[2]}];\n")
             elif g in ("ch", "iswap"):
-                lines.append(f"{g} q[{qs[0]}], q[{qs[1]}];")
+                f.write(f"{g} q[{qs[0]}], q[{qs[1]}];\n")
             elif g in ("cp", "crx"):
-                lines.append(f"{g}({ang()}) q[{qs[0]}], q[{qs[1]}];")
+                f.write(f"{g}({ang()}) q[{qs[0]}], q[{qs[1]}];\n")
             else:
-                lines.append(f"u({ang()}, {ang()}, {ang()}) q[{qs[0]}];")
+                f.write(f"u({ang()}, {ang()}, {ang()}) q[{qs[0]}];\n")
             calls += LOWERED_CALLS[g]
-    lines.append("c = measure q;")
-    with open(path, "w") as f:
-        f.write("\n".join(lines) + "\n")
+    f.write("c = measure q;\n")
+    f.close()
     return calls
 
 
-def run_once(cmd: list[str]) -> tuple[float, float]:
-    """Wall seconds and peak RSS (MiB) of one child; exits on failure."""
+def mib(ru: resource.struct_rusage) -> float:
+    """ru_maxrss in MiB (KiB on Linux, bytes on macOS)."""
+    return ru.ru_maxrss / (1024.0 * 1024.0) if sys.platform == "darwin" else ru.ru_maxrss / 1024.0
+
+
+def run_once(cmd: list[str]) -> tuple[float, float, bool]:
+    """Wall seconds and peak RSS (MiB) of one child, and whether that figure is the child's own;
+    exits on failure.
+
+    On Linux the child's ru_maxrss (os.wait4) also counts the memory it had before exec, which is
+    this process's: its peak so far when subprocess starts the child with vfork, its current size
+    after a fork. So this process stays small, and a figure that is not above this process's own
+    peak is only an upper bound of the child's own peak."""
     t0 = time.perf_counter()
     p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     _, status, ru = os.wait4(p.pid, 0)
@@ -102,28 +122,39 @@ def run_once(cmd: list[str]) -> tuple[float, float]:
     err = p.stderr.read().decode(errors="replace") if p.stderr else ""
     if os.waitstatus_to_exitcode(status) != 0:
         sys.exit(f"{' '.join(cmd)} failed: {err.strip()[:400]}")
-    rss = ru.ru_maxrss / (1024.0 * 1024.0) if sys.platform == "darwin" else ru.ru_maxrss / 1024.0
-    return wall, rss
+    rss = mib(ru)
+    return wall, rss, rss > mib(resource.getrusage(resource.RUSAGE_SELF))
 
 
 def check_output(qumo: str, path: str, to: str, n: int, calls: int, tmp: str) -> str:
     """Run once into a file and check that the output did the expected work; exits on a mismatch."""
     out = os.path.join(tmp, "out." + to)
     subprocess.run([qumo, "convert", path, "--to", to, "-o", out], check=True, capture_output=True)
-    text = open(out).read()
-    os.remove(out)
     if to == "qir":
-        gate = len(re.findall(r"^  call void @__quantum__qis__(?!mz__body)\w+\(", text, re.M))
-        mz = text.count("\n  call void @__quantum__qis__mz__body(")
-        rec = text.count("\n  call void @__quantum__rt__result_record_output(")
-        req = f'"required_num_qubits"="{NQ}" "required_num_results"="{NQ}"' in text
+        # read line by line, so that this process stays small (see run_once)
+        gate = mz = rec = 0
+        req = False
+        call = re.compile(r"^  call void @__quantum__qis__(?!mz__body)\w+\(")
+        with open(out) as f:
+            for line in f:
+                gate += bool(call.match(line))
+                mz += line.startswith("  call void @__quantum__qis__mz__body(")
+                rec += line.startswith("  call void @__quantum__rt__result_record_output(")
+                req = req or f'"required_num_qubits"="{NQ}" "required_num_results"="{NQ}"' in line
+        os.remove(out)
         got = (gate, mz, rec, req)
         want = (calls, NQ, NQ, True)
         what = "gate calls, mz calls, records, required counts"
     else:
-        body = [l for l in text.split("\n") if l.endswith(";") and "q[" in l]
-        meas = [l for l in body if "measure" in l]
-        got = (len(body) - len(meas), len(meas))
+        body = meas = 0
+        with open(out) as f:
+            for line in f:
+                line = line.rstrip("\n")
+                if line.endswith(";") and "q[" in line:
+                    body += 1
+                    meas += "measure" in line
+        os.remove(out)
+        got = (body - meas, meas)
         want = (n, NQ)
         what = "gate lines, measurements"
     if got != want:
@@ -152,7 +183,11 @@ def git(*args: str) -> str:
 def binary_report(qumo: str, label: str | None) -> str:
     """What was timed; exits when the binary is older than this checkout's Mojo sources."""
     st = os.stat(qumo)
-    digest = hashlib.sha256(open(qumo, "rb").read()).hexdigest()[:16]
+    h = hashlib.sha256()
+    with open(qumo, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    digest = h.hexdigest()[:16]
     when = datetime.datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds")
     newest, newest_path = 0.0, ""
     for top in ("qumo", "cli"):
@@ -195,7 +230,8 @@ def main() -> int:
     print(f"machine: {machine()}")
     print(f"load average before: {' '.join(f'{x:.2f}' for x in os.getloadavg())}")
     print(f"{args.reps} runs of each command, alternating qir and qasm3; reported: every run, the median wall time "
-          f"and the largest peak RSS of the runs\n")
+          f"and the largest peak RSS of the runs (the command's own, from os.wait4; <= marks a figure that is not above "
+          f"this script's own peak, so only an upper bound)\n")
     print(f"{'mix':>8} {'gates':>9} {'to':>6} {'median s':>9} {'runs s':>{7 * args.reps}} {'peak RSS MiB':>13} {'us/gate':>8}")
     per_gate: dict[str, dict[int, float]] = {"native": {}, "lowered": {}}
     checks = []
@@ -205,27 +241,37 @@ def main() -> int:
                 path = os.path.join(tmp, f"{mix}{n}.qasm")
                 calls = write_circuit(path, n, args.seed, mix)
                 walls: dict[str, list[float]] = {"qir": [], "qasm3": []}
-                rss: dict[str, list[float]] = {"qir": [], "qasm3": []}
+                rss: dict[str, list[tuple[float, bool]]] = {"qir": [], "qasm3": []}
                 for _ in range(args.reps):
                     for to in ("qir", "qasm3"):
-                        w, r = run_once([qumo, "convert", path, "--to", to, "-o", os.devnull])
+                        w, r, own = run_once([qumo, "convert", path, "--to", to, "-o", os.devnull])
                         walls[to].append(w)
-                        rss[to].append(r)
+                        rss[to].append((r, own))
                 med = {to: statistics.median(walls[to]) for to in walls}
                 for to in ("qir", "qasm3"):
                     runs = " ".join(f"{w:.3f}" for w in walls[to])
-                    print(f"{mix:>8} {n:>9} {to:>6} {med[to]:>9.3f} {runs:>{7 * args.reps}} {max(rss[to]):>13.0f} {med[to] / n * 1e6:>8.3f}")
+                    r, own = max(rss[to])
+                    peak = f"{r:.0f}" if own else f"<={r:.0f}"
+                    print(f"{mix:>8} {n:>9} {to:>6} {med[to]:>9.3f} {runs:>{7 * args.reps}} {peak:>13} {med[to] / n * 1e6:>8.3f}")
                 print(f"{mix:>8} {n:>9} {'qir - qasm3':>16} {med['qir'] - med['qasm3']:>+9.3f} s, {(med['qir'] - med['qasm3']) / n * 1e6:+.3f} us/gate")
+                print(f"{mix:>8} {n:>9} {'qir / qasm3':>16} {med['qir'] / med['qasm3']:>9.2f}x per gate (ratio of the medians); "
+                      f"{calls / n:.2f} QIR calls per gate")
                 per_gate[mix][n] = med["qir"] / n
                 for to in ("qir", "qasm3"):
                     checks.append(f"  {mix} {n} --to {to}: {check_output(qumo, path, to, n, calls, tmp)}, as expected")
     print("\nequal work (each command run once more into a file):")
     print("\n".join(checks))
     print(f"load average after: {' '.join(f'{x:.2f}' for x in os.getloadavg())}")
+    print(f"peak RSS of this script: {mib(resource.getrusage(resource.RUSAGE_SELF)):.0f} MiB (a command's figure "
+          f"is its own only above this)")
+    print("scaling check (the issue's bound: the per-gate time of --to qir at the larger size within 2x of that at "
+          "the smaller size):")
     for mix, pg in per_gate.items():
         if len(pg) > 1:
             lo, hi = min(pg), max(pg)
-            print(f"{mix}: per-gate time of --to qir at {hi} gates / at {lo} gates: {pg[hi] / pg[lo]:.2f}")
+            ratio = pg[hi] / pg[lo]
+            print(f"  {mix}: per-gate time of --to qir at {hi} gates / at {lo} gates: {ratio:.2f} "
+                  f"({'within 2x' if ratio < 2 else 'NOT within 2x'})")
     return 0
 
 
