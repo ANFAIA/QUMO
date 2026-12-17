@@ -12,7 +12,7 @@ from numbers import Complex, Real
 
 from ._native import native as _q
 from .circuit import Circuit, _call, _native_of, param_values
-from .errors import QumoError, QumoTypeError, from_native
+from .errors import QumoError, QumoTypeError, from_native, quote_text
 
 __all__ = [
     "Counts", "Emulation", "sample", "run", "statevector", "probabilities", "expectation", "emulate",
@@ -153,7 +153,7 @@ def sample(circuit, shots: int = 1024, seed: int = 1234, *, params=None, device:
 
 def _sample_method(nat, circuit, shots, seed, params, method, out):
     if method not in _METHODS:
-        raise QumoError(f"unknown sampling method '{method}'", "QM-E913",
+        raise QumoError(f"unknown sampling method {quote_text(str(method))}", "QM-E913",
                         "use 'auto', 'statevector', 'ptsbe' or 'branching'.")
     if params is not None:
         nat = nat.bind(param_values(circuit, params))
@@ -333,7 +333,7 @@ def _real_term(term):
         value = complex(coeff)
         if value.imag != 0:
             raise QumoError(
-                f"the observable has the complex coefficient {value} on '{label}': a Pauli sum must have real "
+                f"the observable has the complex coefficient {value} on {quote_text(label)}: a Pauli sum must have real "
                 "coefficients (its imaginary part must be zero)", "QM-E913",
                 "check the operator is Hermitian (for a SparsePauliOp: simplify() and drop the imaginary parts), "
                 "or pass the real part.")
@@ -372,7 +372,7 @@ def expectation(circuit, observable, params=None, *, noise: str = "auto", device
     nat = _native_of(circuit)
     obs = _observable(observable)
     if noise not in ("auto", "ignore", "error"):
-        raise QumoError(f"unknown noise option '{noise}'", "QM-E913", "use 'auto', 'ignore' or 'error'.")
+        raise QumoError(f"unknown noise option {quote_text(str(noise))}", "QM-E913", "use 'auto', 'ignore' or 'error'.")
     if noise == "ignore" and nat.has_noise():
         nat = nat.without_noise()  # explicit: the native expectation refuses noisy circuits (QM-E416)
     if noise != "ignore" and nat.has_noise():

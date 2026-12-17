@@ -19,6 +19,7 @@ from qumo.ir.pauli import parse_pauli_sum
 from qumo.ir.program import Program
 from qumo.ir.qasm import to_qasm
 from qumo.core.json import JsonWriter, JsonValue
+from qumo.core.error_text import find_hint
 from qumo.ai.tools import (
     ToolRegistry, ToolResult, ToolContext, tool_ok, arg_circuit, arg_int, arg_max_iterations, arg_program,
     arg_program_params, arg_required, arg_params, write_program_outputs, write_warnings,
@@ -311,10 +312,10 @@ def _emulate_tool(args: JsonValue, ctx: ToolContext) raises -> ToolResult:
         r = emulate(compiled, t, shots, UInt64(seed))
     except e:
         var msg = String(e)
-        var h = msg.find(" Hint: ")
+        var h = find_hint(msg)
         if do_compile or not msg.startswith("QM-E615") or h < 0:
             raise e^
-        raise Error(String(msg[byte=0:h]) + " Hint: pass \"compile\": true to transpile it for the target before emulating (CLI: 'qumo emulate <file> --target " + t.name + "' compiles when needed), or compile it first with qumo_transpile and the same target.")
+        raise Error(String(msg[byte=0:h]) + " Hint: pass \"compile\": true to transpile it for the target before emulating (CLI: 'qumo emulate <file> --target <target>' compiles when needed), or compile it first with qumo_transpile and the same target.")
     var w = JsonWriter()
     w.begin_object()
     _write_counts(w, r)

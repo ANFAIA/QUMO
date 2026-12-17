@@ -50,6 +50,7 @@ from qumo.algorithms.library import (
 from qumo.algorithms.qml import append_rot, append_angle_embedding, projector_zero
 from qumo.algorithms.qkernels import kernel_circuit
 from qumo.core.json import JsonWriter, JsonValue
+from qumo.core.error_text import quote_text
 from qumo.ai.tools import ToolRegistry, ToolResult, ToolContext, tool_ok
 
 
@@ -380,7 +381,7 @@ def _build_circuit_tool(args: JsonValue, ctx: ToolContext) raises -> ToolResult:
     var kind = kv.as_string()
     var format = args.get_string("format", "qasm3")
     if format != "qasm3" and format != "qasm2":
-        raise Error("QM-E801: format must be 'qasm3' or 'qasm2', got '" + format + "'.")
+        raise Error("QM-E801: format must be 'qasm3' or 'qasm2', got " + quote_text(format) + ".")
     var measure = args.get_bool("measure", False)
     var b = build_algorithm_circuit(kind, args.get("args"), measure)
     var w = JsonWriter()

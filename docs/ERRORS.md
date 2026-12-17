@@ -22,7 +22,8 @@ QM-E510: unknown gate 'cnto' (line 6, col 1). Hint: did you mean 'cnot'?
   `qumo.ai.diagnostics.diagnostic_from_error(text)` ->
   `{"code", "severity", "message", "hint", "line", "col", "snippet", "instruction", "docs"}`
   (`line`/`col`/`snippet` only for source errors, `instruction` only for lint findings).
-* Errors without a QUMO code (e.g. from the Mojo standard library) map to `QM-E999`.
+* Errors without a QUMO code at the start (e.g. from the Mojo standard library) map to `QM-E999`,
+  with the whole text as the message; nothing else is read from them.
 * `QM-Wxxx` are warnings: lint findings from `qumo.ai.diagnostics.lint()`, execution notes
   in tool results (e.g. QM-W020, GPU fallback) and OpenQASM parser warnings. Severity is
   `warning` or `info` (QM-W014 is reported with severity `error`).
@@ -31,6 +32,42 @@ QM-E510: unknown gate 'cnto' (line 6, col 1). Hint: did you mean 'cnot'?
 
 Machine-readable catalog: `qumo describe errors --json`, or the MCP tool
 `qumo_describe {"topic": "errors"}` (single code: `{"topic": "error", "name": "QM-E510"}`).
+
+## Which fields input can set
+
+Messages repeat input on purpose: a gate name, a parameter, a file name, an argument value.
+The other fields are read only where QUMO writes them (`qumo/core/error_text.mojo`), so text
+in the input cannot set them:
+
+* `code`: the `QM-Xnnn:` at the very start of the text. A code anywhere else is input or a
+  wrapped error.
+* `snippet`: the last two lines of the text, exactly in the form above (` L | <source line>`,
+  then the caret line). The source line is written with control and invisible characters as
+  escapes, and the caret is padded to match, so it still points at the token.
+* `hint`: what follows the last ` Hint: `. QUMO writes its hint after the message, so input
+  repeated in the message cannot replace it.
+* `line`, `col`: a ` (line L)`, ` (line L, col C)` or ` (line L, col C, offset P)` that ends the
+  message (before the hint). A position inside the message is input.
+* Message and hint come back with control and invisible characters (Unicode categories Cc, Cf,
+  Zs other than the space, Zl, Zp, and default-ignorable code points) written as escapes:
+  `\n`, `\x1b`, `\u200b`, `\U000e0041`.
+
+Where input could otherwise come after QUMO's last hint (a message with no hint, or a name inside
+a hint), it is one token written by `quote_text`: single quotes, `\` and `'` escaped, control and
+invisible characters as escapes, and the colon of `: ` written `\x3a`, so the token cannot hold
+` Hint: `, a line break or a position of its own (it may hold ASCII spaces). OpenQASM identifiers
+inside the code examples of a hint are written with `escape_text` (no quotes; an identifier has
+no whitespace). Treat quoted names as data. A hint that is a command to run uses placeholders
+(`<file>`, `<target>`), never input. For a program loaded from program JSON, `line` is the line
+number its statements carry, which is part of the program like a source line.
+
+The `qumo` Python package reads the text by the same rules (`python/qumo/errors.py`), and the
+errors it builds itself quote names the same way. One limit: CPython ends an exception text at
+its first NUL character. QUMO's own texts hold none (names are escaped, the OpenQASM lexer
+refuses NUL bytes, snippets are escaped), but a string argument passed from Python straight into
+a native call and repeated in a message without quoting (a decoder name, Stim or DEM text, the
+OpenQASM 2 text of `inject_noise`, the hardware clients of `qumo_hw_py`) can still cut the text
+at a NUL it holds, and QUMO's hint with it.
 
 ## Code ranges
 
@@ -58,6 +95,9 @@ A code belongs to the narrowest range that contains it (QM-E472 is in QM-E47x, n
 Adding a code: raise `Error("QM-Exxx: <message>. Hint: <fix>.")` from your module
 (inside your range), add one `_e(c, ...)` line to `error_catalog()` in
 `qumo/ai/diagnostics.mojo`, then regenerate this file (command in the header comment).
+Write a name from the input with `quote_text` or `quote_list` (`qumo.core.error_text`) when
+nothing of yours follows it, or when it goes inside the hint; a hint that is a command to run
+names no input (use `<file>`, `<target>`).
 `make test` fails while a raised code is missing from the catalogue or this file is stale.
 
 ## QM-E0xx — Circuit structure

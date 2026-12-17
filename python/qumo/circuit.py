@@ -18,7 +18,7 @@ from html import escape as _escape
 from numbers import Real
 
 from ._native import native as _q
-from .errors import QumoError, QumoTypeError, from_native
+from .errors import QumoError, QumoTypeError, _quote_list, from_native, quote_text
 
 __all__ = ["Circuit", "Parameter", "load", "load_qasm", "from_stim"]
 
@@ -70,7 +70,7 @@ class Parameter:
             return Parameter(self.name, self.coeff + other.coeff, self.offset + other.offset)
         if isinstance(other, Parameter):
             raise QumoError(
-                f"cannot add parameters '{self.name}' and '{other.name}': a gate angle is an affine function of "
+                f"cannot add parameters {quote_text(self.name)} and {quote_text(other.name)}: a gate angle is an affine function of "
                 "one parameter", "QM-E913",
                 "declare a third parameter for the sum, or split the rotation into two gates.")
         return NotImplemented
@@ -628,7 +628,7 @@ class Circuit:
 
     def count_gate(self, name: str) -> int:
         if name not in _OPS:
-            raise QumoError(f"unknown gate name '{name}'", "QM-E913", "names are lower case: 'cx', 'cz', 'rz', ...")
+            raise QumoError(f"unknown gate name {quote_text(str(name))}", "QM-E913", "names are lower case: 'cx', 'cz', 'rz', ...")
         return self._flush().count_gate(name)
 
     def num_2q_gates(self) -> int:
@@ -814,21 +814,21 @@ def param_values(circuit, values) -> list[float]:
         if missing or extra:
             problem = []
             if missing:
-                problem.append("no value for " + ", ".join(repr(n) for n in missing))
+                problem.append("no value for " + ", ".join(quote_text(str(n)) for n in missing))
             if extra:
-                problem.append("unknown parameter " + ", ".join(repr(k) for k in extra))
+                problem.append("unknown parameter " + ", ".join(quote_text(str(k)) for k in extra))
             raise QumoError("; ".join(problem), "QM-E101",
-                            f"the circuit's parameters are {names}." if names else "the circuit has no parameters.")
+                            f"the circuit's parameters are {_quote_list(names)}." if names else "the circuit has no parameters.")
         out = [values[n] for n in names]
     else:
         if isinstance(values, (str, bytes)) or isinstance(values, Real):
             raise QumoTypeError(
                 f"parameter values are a dict {{name: value}} or a sequence, got {type(values).__name__}",
-                "QM-E911", f"the circuit's parameters are {names}.")
+                "QM-E911", f"the circuit's parameters are {_quote_list(names)}.")
         out = list(values)
         if len(out) != len(names):
             raise QumoError(
-                f"the circuit has {len(names)} parameter(s) {names} but {len(out)} value(s) were given", "QM-E101",
+                f"the circuit has {len(names)} parameter(s) {_quote_list(names)} but {len(out)} value(s) were given", "QM-E101",
                 "pass one value per parameter, or a dict {name: value}.")
     try:
         return [float(v) for v in out]

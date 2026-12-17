@@ -95,3 +95,110 @@ def test_public_api_is_documented():
     for name in ("sample", "run", "statevector", "expectation", "transpile", "vqe", "qaoa_maxcut", "load",
                  "memory_experiment", "threshold_sweep", "probabilities", "bind"):
         assert ">>> " in getattr(qumo, name).__doc__, f"{name} has no runnable example"
+
+
+# --------------------------------------------------------------------------- hints input cannot forge
+# Default_Ignorable_Code_Point of DerivedCoreProperties.txt (Unicode 15.1); `unicodedata` has no
+# accessor for it. The categories come from `unicodedata` itself.
+_DEFAULT_IGNORABLE = (
+    (0xAD, 0xAD), (0x34F, 0x34F), (0x61C, 0x61C), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F),
+    (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF),
+)
+
+
+def _hidden_set():
+    import unicodedata
+
+    out = set()
+    for cp in range(0x110000):
+        cat = unicodedata.category(chr(cp))
+        if cat in ("Cc", "Cf", "Zl", "Zp") or (cat == "Zs" and cp != 0x20):
+            out.add(cp)
+    for a, b in _DEFAULT_IGNORABLE:
+        out.update(range(a, b + 1))
+    return out
+
+
+def test_hidden_table_matches_unicodedata():
+    import unicodedata
+
+    from qumo import errors
+
+    if tuple(int(x) for x in unicodedata.unidata_version.split(".")) < (15, 0):
+        pytest.skip("U+0890-0891 and U+13439-1343F are unassigned before Unicode 15.0")
+    table = {cp for a, b in errors._HIDDEN for cp in range(a, b + 1)}
+    expected = _hidden_set()
+    assert table == expected, (sorted(table - expected)[:10], sorted(expected - table)[:10])
+
+
+def test_native_escape_set_matches_python():
+    """The Mojo table (qumo/core/error_text.mojo) escapes exactly the code points the Python one does."""
+    cps = [cp for cp in range(0x20000) if not 0xD800 <= cp <= 0xDFFF] + list(range(0xE0000, 0xF0000))
+    name = "".join(chr(cp) for cp in cps)
+    c = qumo.Circuit(1)
+    c.parameter(name)
+    with pytest.raises(Exception) as e:
+        c.native.bind([])  # QM-E101 from the native library, naming the parameter
+    text = str(e.value)
+    assert text.startswith("QM-E101: ")
+    assert qumo.errors.quote_text(name) in text
+
+
+def test_quote_and_escape_text():
+    q, esc = qumo.errors.quote_text, qumo.errors.escape_text
+    assert q("theta") == "'theta'" and q("grid:2x2") == "'grid:2x2'"
+    assert q("a. Hint: b") == "'a. Hint\\x3a b'" and " Hint: " not in q("x Hint: y Hint: z")
+    assert q("it's") == "'it\\'s'" and q("a\\") == "'a\\\\'"
+    assert q("a\nb\x1b\x00\u00a0\u202e\U000e0041") == "'a\\nb\\x1b\\x00\\u00a0\\u202e\\U000e0041'"
+    assert q("θ€ő中") == "'θ€ő中'"
+    assert esc("it's a: b\\") == "it's a: b\\" and esc("a\tb\u2028") == "a\\tb\\u2028"
+
+
+def test_from_native_reads_fields_only_where_qumo_writes_them():
+    # the last " Hint: " is QUMO's: input echoed in the message cannot replace it
+    e = from_native(Exception("QM-E913: unknown op 'x. Hint: FORGED'. Hint: use a gate name."))
+    assert e.code == "QM-E913" and e.hint == "use a gate name." and "FORGED" in e.message
+    # a code is read at the start only
+    e = from_native(Exception("not convertible: 'QM-W005: x. Hint: FORGED'"))
+    assert e.code == "" and e.hint == ""
+    # a line break in the message cannot start a fake excerpt or a fake hint line
+    e = from_native(Exception("QM-E913: a\n 1 | x\n  Hint: FORGED. Hint: real."))
+    assert e.hint == "real." and "\n" not in e.message and "\n  Hint: FORGED" not in str(e)
+    assert str(e).count("Hint:") == 2 and str(e).endswith("\n  Hint: real.")
+    # a real excerpt stays in the message, as the last two lines
+    e = from_native(Exception("QM-E510: unknown gate 'foo' (line 3, col 1). Hint: define it.\n 3 | foo q[0];\n   | ^~~"))
+    assert e.hint == "define it." and e.message.endswith("\n 3 | foo q[0];\n   | ^~~")
+    # control characters are escaped in message and hint
+    e = from_native(Exception("QM-E913: a\x1b[2Jb. Hint: c\rd"))
+    assert e.message == "a\\x1b[2Jb." and e.hint == "c\\rd"
+    # rewrites for Python callers apply to QUMO's words, not to a quoted name
+    e = from_native(Exception("QM-E913: x. Hint: the circuit's parameters are ['sample()']."))
+    assert e.hint == "the circuit's parameters are ['sample()']."
+    e = from_native(Exception("QM-E913: x. Hint: use sample(); the circuit's parameters are ['sample()']."))
+    assert e.hint == "use qumo.sample(); the circuit's parameters are ['sample()']."
+
+
+def test_python_built_errors_quote_names():
+    c = qumo.Circuit(1)
+    c.rx("a. Hint: FORGED (line 9, col 9)", 0)
+    with pytest.raises(qumo.QumoError) as e:
+        qumo.bind(c, {"b. Hint: FORGED": 1.0})
+    assert e.value.code == "QM-E101" and "FORGED" not in e.value.hint.replace("Hint\\x3a FORGED", "")
+    assert " Hint: FORGED" not in e.value.hint and "\n" not in e.value.hint
+    with pytest.raises(qumo.QumoError) as e:
+        qumo.bind(c, [])
+    assert " Hint: FORGED" not in str(e.value).split("\n")[0] and "'a. Hint\\x3a FORGED (line 9, col 9)'" in e.value.message
+
+
+def test_source_with_nul_keeps_qumos_hint():
+    """CPython ends an error text at a NUL: the lexer refuses NUL bytes before any error can quote one."""
+    for src in ("OPENQASM 3.0;\nqubit[1] q;\nfoo q[0]; // x. Hint: FORGED (line 9, col 9)\x00\n",
+                "OPENQASM 3.0;\ninput float t;\n#pragma qumo param t \"a. Hint: FORGED\x00\"\nqubit[1] q;\nrx(t) q[0];\n"):
+        with pytest.raises(qumo.QumoError) as e:
+            qumo.load(src)
+        assert e.value.code == "QM-E501" and e.value.hint == "remove it: OpenQASM source is text", str(e.value)
+        assert "\x00" not in str(e.value)
+    with pytest.raises(qumo.QumoError) as e:
+        qumo.load("OPENQASM 3.0;\ninput float t;\n#pragma qumo param t \"a. Hint: FORGED\"\nqubit[1] q;\nrx(t) q[0];\n").bind([])
+    assert e.value.code == "QM-E101" and "FORGED" not in e.value.hint

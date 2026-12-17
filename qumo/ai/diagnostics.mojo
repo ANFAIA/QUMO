@@ -8,7 +8,12 @@ Philosophy (rustc/clang diagnostics + LSP, applied to quantum programs):
   message, and apply the hint.
 * `diagnostic_from_error()` turns that text back into a `Diagnostic`
   {code, severity, message, hint, line, col, snippet}, so tools/CLI/MCP all
-  return the same JSON shape (`Diagnostic.to_json()`).
+  return the same JSON shape (`Diagnostic.to_json()`). It reads each field
+  only where QUMO writes it (the code at the start, the snippet as the last two
+  lines, the hint after the last " Hint: ", the position at the end of the
+  message), so input repeated in a message cannot set them; names from the
+  input are written with `quote_text` (`qumo.core.error_text`) where they could
+  otherwise end the text or sit in a hint.
 * `lint()` adds `QM-Wxxx` findings that are legal but probably unintended
   (unused qubits, gates after measurement, overwritten bits, cancelling
   pairs, ...), each pointing at an instruction index.
@@ -38,6 +43,7 @@ from qumo.ir.gates import (
     op_is_annotation, op_is_self_inverse, op_inverse_kind, op_is_symmetric,
 )
 from qumo.core.json import JsonWriter
+from qumo.core.error_text import error_code_prefix, escape_text, snippet_start, find_hint, position_start
 
 
 # ---------------------------------------------------------------------------
@@ -109,17 +115,11 @@ def _is_d(c: Int) -> Bool:
 
 
 def parse_error_code(err: String) -> String:
-    """First `QM-[EWI]ddd` occurring in `err`; `QM-E999` when there is none."""
-    var bs = err.as_bytes()
-    var n = len(bs)
-    var i = 0
-    while i + 7 <= n:
-        if Int(bs[i]) == ord("Q") and Int(bs[i + 1]) == ord("M") and Int(bs[i + 2]) == ord("-"):
-            var k = Int(bs[i + 3])
-            if (k == ord("E") or k == ord("W") or k == ord("I")) and _is_d(Int(bs[i + 4])) and _is_d(Int(bs[i + 5])) and _is_d(Int(bs[i + 6])):
-                return String(unsafe_from_utf8=bs[i:i + 7])
-        i += 1
-    return "QM-E999"
+    """The `QM-[EWI]ddd` that starts `err` (followed by ':'); `QM-E999` when it does not start
+    with one. A code further on is input echoed in a message, or the text of another error,
+    never the code of this one."""
+    var code = error_code_prefix(err)
+    return code if code.byte_length() > 0 else String("QM-E999")
 
 
 def _severity_of(code: String) -> String:
@@ -151,41 +151,44 @@ def _rstrip_dot(s: String) -> String:
 
 
 def diagnostic_from_error(err: String) -> Diagnostic:
-    """Parse `QM-Exxx: message (line L, col C). Hint: fix\\n<snippet>` (every
-    part optional) into a `Diagnostic`. Non-QUMO errors map to QM-E999."""
-    var code = parse_error_code(err)
-    var nl = err.find("\n")
-    var first = String(err) if nl < 0 else String(err[byte=0:nl])
-    var snippet = String() if nl < 0 else String(err[byte=nl + 1:])
-    var body = first
-    var prefix = code + ": "
-    if first.startswith(prefix):
-        body = String(first[byte=prefix.byte_length():])
-    elif code == "QM-E999":
-        body = "internal error: " + first
+    """Parse `QM-Exxx: message (line L, col C). Hint: fix\\n<snippet>` (every part but the code
+    optional) into a `Diagnostic`, reading each field where only QUMO writes it
+    (qumo/core/error_text.mojo): the code at the start, the snippet as the last two lines, the
+    hint after the last " Hint: ", the position only where it ends the message. Message and hint
+    are returned with control and invisible characters escaped. A text that does not start with
+    a code (Mojo standard library errors) is QM-E999 with the whole text as its message."""
+    var code = error_code_prefix(err)
+    if code.byte_length() == 0:
+        return Diagnostic("QM-E999", "error", "internal error: " + escape_text(err), default_hint("QM-E999"), 0, 0, String(), -1)
+    var rest = String(err[byte=8:])
+    if rest.startswith(" "):
+        var t = String(rest[byte=1:])
+        rest = t^
+    var snippet = String()
+    var s = snippet_start(rest)
+    if s >= 0:
+        snippet = String(rest[byte=s + 1:])
+        var head = String(rest[byte=0:s])
+        rest = head^
     var hint = String()
-    var h = body.find(" Hint: ")
-    var hl = 7
-    if h < 0:
-        h = body.find("Hint: ")
-        hl = 6
+    var h = find_hint(rest)
     if h >= 0:
-        hint = _rstrip_dot(String(body[byte=h + hl:]))
-        var head = String(body[byte=0:h])
-        body = head^
+        hint = _rstrip_dot(String(rest[byte=h + 7:]))
+        var head = String(rest[byte=0:h])
+        rest = head^
     var line = 0
     var col = 0
-    var l = body.find(" (line ")
-    if l >= 0:
-        line = _parse_int_at(body, l + 7)
-        var c = body.find(", col ", l)
-        if c >= 0:
-            col = _parse_int_at(body, c + 6)
-        var head = String(body[byte=0:l])
-        body = head^
-    var msg = _rstrip_dot(body)
+    var p = position_start(rest)
+    if p[0] >= 0:
+        line = p[1]
+        col = p[2]
+        var head = String(rest[byte=0:p[0]])
+        rest = head^
+    var msg = escape_text(_rstrip_dot(rest))
     if hint.byte_length() == 0:
         hint = default_hint(code)
+    else:
+        hint = escape_text(hint)
     return Diagnostic(code, _severity_of(code), msg, hint, line, col, snippet, -1)
 
 
