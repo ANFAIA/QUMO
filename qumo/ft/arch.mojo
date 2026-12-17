@@ -49,6 +49,7 @@ Error codes: QM-E727 (invalid architecture or policy option).
 from qumo.ft.code import StabilizerCode, steane_code, iceberg_code
 from qumo.ft.logical import LogicalOpKind, lop_name
 from qumo.core.json import JsonWriter
+from qumo.core.error_text import quote_text
 
 
 struct QECPolicy(Copyable, Writable):
@@ -166,7 +167,7 @@ struct Architecture(Copyable, Writable):
         if self.qec.threshold <= 0.0:
             raise Error("QM-E727: QEC threshold must be > 0. Hint: e.g. 1.0.")
         if self.feed_forward != "frame" and self.feed_forward != "eager":
-            raise Error("QM-E727: feed_forward must be 'frame' or 'eager' (got '" + self.feed_forward + "').")
+            raise Error("QM-E727: feed_forward must be 'frame' or 'eager' (got " + quote_text(self.feed_forward) + ").")
         if self.magic_prep != "ft" and self.magic_prep != "nonft":
             raise Error("QM-E727: magic_prep must be 'ft' or 'nonft'.")
         if self.zero_prep != "ft" and self.zero_prep != "nonft":
@@ -174,7 +175,7 @@ struct Architecture(Copyable, Writable):
         if self.zero_factory.size < 0 or self.zero_factory.max_attempts < 1 or self.magic_factory.size < 0 or self.magic_factory.max_attempts < 1:
             raise Error("QM-E727: factory size must be >= 0 and max_attempts >= 1. Hint: FactoryConf(size=1, max_attempts=5).")
         if self.kind == "steane" and self.rz_mode != "static" and self.rz_mode != "comparator" and self.rz_mode != "exact":
-            raise Error("QM-E727: rz_mode for Steane must be 'static', 'comparator' or 'exact' (got '" + self.rz_mode + "').")
+            raise Error("QM-E727: rz_mode for Steane must be 'static', 'comparator' or 'exact' (got " + quote_text(self.rz_mode) + ").")
         if self.kind == "iceberg" and self.rz_mode != "native":
             raise Error("QM-E727: Iceberg implements rotations natively; rz_mode must be 'native'.")
         if self.rz_epsilon <= 0.0 or self.rz_epsilon >= 1.0:

@@ -39,6 +39,7 @@ from qumo.ir.gates import Op, op_is_noise, op_is_pauli_noise, op_is_unitary
 from qumo.ir.program import Cfg, ForRangeField, Program, StmtKind, TermKind, check_program, slot_prefix
 from qumo.sim.branching import BranchingSimulator
 from qumo.core.rng import Rng
+from qumo.core.error_text import quote_text, quote_list
 from qumo.sim.runner import (
     Fuser, KOp, PAR_SHOTS_MAX_QUBITS, SampleResult, build_plan, check_statevector_size, execute_plan,
     run_trajectory_ops, sample,
@@ -76,7 +77,7 @@ struct ProgramResult(Copyable, Writable):
         for j in range(len(self.out_names)):
             if self.out_names[j] == name:
                 return j
-        raise Error("QM-E913: no output named '" + name + "'. Hint: declare it 'output int " + name + ";' or read one of the declared outputs.")
+        raise Error("QM-E913: no output named " + quote_text(name) + ". Hint: declare it (e.g. 'output int <name>;') or read one of the declared outputs.")
 
     def int_output(self, name: String) raises -> List[Int]:
         """Value of an integer, bool or angle output per shot (angle: its bits). A uint
@@ -549,10 +550,7 @@ def shot_params(p: Program, params: List[Float64]) raises -> List[Float64]:
     """The full parameter vector of a shot: `input` values, slots at 0."""
     check_finite_values(params)
     if len(params) != p.num_params():
-        var names = String()
-        for nm in p.user_param_names():
-            names += " " + nm
-        raise Error("QM-E101: program has " + String(p.num_params()) + " parameters [" + names + " ] but " + String(len(params)) + " values were given.")
+        raise Error("QM-E101: program has " + String(p.num_params()) + " parameters " + quote_list(p.user_param_names()) + " but " + String(len(params)) + " values were given.")
     var out = List[Float64](length=p.body.num_params(), fill=0.0)
     for i in range(len(params)):
         out[p.user_params[i]] = params[i]

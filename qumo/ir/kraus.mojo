@@ -7,6 +7,7 @@ Pauli-frame simulators need Pauli noise and report that with QM-E414.
 """
 
 from std.math import sqrt, exp
+from qumo.core.error_text import quote_text
 
 
 struct KrausChannel(Copyable, Writable):
@@ -42,10 +43,10 @@ struct KrausChannel(Copyable, Writable):
         """Trace preservation: sum_k K_k^dag K_k = identity."""
         var d = self.dim()
         if len(self.re) == 0:
-            raise Error("QM-E414: Kraus channel '" + self.name + "' has no operators. Hint: pass at least one matrix.")
+            raise Error("QM-E414: Kraus channel " + quote_text(self.name) + " has no operators. Hint: pass at least one matrix.")
         for k in range(self.count()):
             if len(self.re[k]) != d * d or len(self.im[k]) != d * d:
-                raise Error("QM-E414: Kraus operator " + String(k) + " of '" + self.name + "' needs " + String(d * d) + " entries. Hint: matrices are row-major with dimension 2^num_qubits.")
+                raise Error("QM-E414: Kraus operator " + String(k) + " of " + quote_text(self.name) + " needs " + String(d * d) + " entries. Hint: matrices are row-major with dimension 2^num_qubits.")
         for r in range(d):
             for c in range(d):
                 var sr = 0.0
@@ -60,7 +61,7 @@ struct KrausChannel(Copyable, Writable):
                         si += ar * bi + ai * br
                 var want = 1.0 if r == c else 0.0
                 if abs(sr - want) > 1e-9 or abs(si) > 1e-9:
-                    raise Error("QM-E414: Kraus channel '" + self.name + "' is not trace preserving. Hint: sum_k K_k^dag K_k must be the identity.")
+                    raise Error("QM-E414: Kraus channel " + quote_text(self.name) + " is not trace preserving. Hint: sum_k K_k^dag K_k must be the identity.")
 
     def write_to(self, mut w: Some[Writer]):
         w.write("KrausChannel(", self.name, ", qubits=", self.num_qubits, ", operators=", self.count(), ")")

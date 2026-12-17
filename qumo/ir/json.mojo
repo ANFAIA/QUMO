@@ -19,6 +19,7 @@ from qumo.ir.classical import CFunc, CNodeOp, CNode, CTypeKind, CType, type_name
 from qumo.ir.program import CReg, CVar, ForRangeField, MAX_NESTING, Program, StmtKind, Stmt, TapeBuilder, check_program
 from qumo.ir.qasm import builtin_gate_table, format_param
 from qumo.core.json import JsonWriter, JsonValue, JsonKind, parse_json
+from qumo.core.error_text import quote_text
 
 
 def _kv_number(mut w: JsonWriter, key: StringSlice, v: Float64):
@@ -263,7 +264,7 @@ def circuit_from_json(v: JsonValue) raises -> Circuit:
         else:
             var code = table.get(nm)
             if not code or code.value() < 0:
-                raise Error("QM-E913: " + path + ": unknown op '" + nm + "'. Hint: use a gate name from describe(gates); composite aliases (u2, u3, cu, csx) are QASM-only.")
+                raise Error("QM-E913: " + path + ": unknown op " + quote_text(nm) + ". Hint: use a gate name from describe(gates); composite aliases (u2, u3, cu, csx) are QASM-only.")
             k = code.value()
         if k == Op.DETECTOR or k == Op.OBSERVABLE:
             var recs = List[Int]()
@@ -359,7 +360,7 @@ def circuit_from_json(v: JsonValue) raises -> Circuit:
                         if c.param_names[t] == pn:
                             idx = t
                     if idx < 0:
-                        raise Error("QM-E913: " + path + ".params[" + String(j) + "]: unknown parameter '" + pn + "'. Hint: list it in circuit.params.")
+                        raise Error("QM-E913: " + path + ".params[" + String(j) + "]: unknown parameter " + quote_text(pn) + ". Hint: list it in circuit.params.")
                     pp.append(Param(_read_number(x, "offset", 0.0), idx, _read_number(x, "coeff", 1.0)))
                 else:
                     raise _path_err(path + ".params[" + String(j) + "]", "expected a number or parameter object", "e.g. 0.5 or {\"param\": \"theta\", \"coeff\": 2.0, \"offset\": 0.0}")
@@ -555,11 +556,11 @@ def _type_from_name(s: String, what: String) raises -> CType:
         try:
             width = Int(String(s[byte=open + 1:s.byte_length() - 1]))
         except:
-            raise _bad_program(what + ": bad type '" + s + "'")
+            raise _bad_program(what + ": bad type " + quote_text(s))
         var tag = CTypeKind.BIT if nm == "bit" else (CTypeKind.INT if nm == "int" else (CTypeKind.UINT if nm == "uint" else (CTypeKind.ANGLE if nm == "angle" else -1)))
         if tag >= 0 and width >= 1 and width <= 64:
             return CType(tag, width, False)
-    raise _bad_program(what + ": bad type '" + s + "'")
+    raise _bad_program(what + ": bad type " + quote_text(s))
 
 
 def _is_float(t: CType) -> Bool:
@@ -666,15 +667,15 @@ def _check_tables(p: Program) raises:
             raise _bad_program("user_params names a parameter outside the circuit")
     for r in p.cregs:
         if r.first < 0 or r.width < 0 or r.first > p.num_clbits() - r.width:
-            raise _bad_program("register '" + r.name + "' lies outside the circuit")
+            raise _bad_program("register " + quote_text(r.name) + " lies outside the circuit")
     for v in p.vars:
         if v.ty.tag == CTypeKind.BIT:
             if v.store < 0 or v.store > p.num_clbits() - v.ty.width:
-                raise _bad_program("variable '" + v.name + "' lies outside the circuit")
+                raise _bad_program("variable " + quote_text(v.name) + " lies outside the circuit")
         elif v.store < 0 or v.store >= nv:
-            raise _bad_program("variable '" + v.name + "' lies outside the store")
+            raise _bad_program("variable " + quote_text(v.name) + " lies outside the store")
         if v.slot < -1 or v.slot >= p.body.num_params() or (v.slot >= 0 and v.ty.tag == CTypeKind.BIT):
-            raise _bad_program("variable '" + v.name + "' has a slot it cannot hold")
+            raise _bad_program("variable " + quote_text(v.name) + " has a slot it cannot hold")
     if len(p.expr_lo) != len(p.expr_root):
         raise _bad_program("expressions must be [lo, root] pairs")
     for e in range(len(p.expr_lo)):
@@ -780,7 +781,7 @@ def program_from_json(v: JsonValue) raises -> Program:
             if names[k] == nm:
                 op = k
         if op < 0:
-            raise _bad_program(what + ": unknown op '" + nm + "'")
+            raise _bad_program(what + ": unknown op " + quote_text(nm))
         p.nodes.append(CNode(op, _type_from_name(_json_string(x, "type", what), what), _json_int_or(x, "x", 0, what),
                              _json_int_or(x, "y", 0, what), _json_int_or(x, "i", 0, what), _json_float(x, what)))
     var exprs = _json_array(v, "expressions")
@@ -809,7 +810,7 @@ def program_from_json(v: JsonValue) raises -> Program:
             if kinds[k] == nm:
                 kind = k
         if kind < 0:
-            raise _bad_program(what + ": unknown kind '" + nm + "'")
+            raise _bad_program(what + ": unknown kind " + quote_text(nm))
         var s = Stmt(kind, _json_int_or(x, "a", -1, what), _json_int_or(x, "b", -1, what), -1, -1, _json_int_or(x, "line", 0, what))
         _check_statement(p, s, i)
         if kind != StmtKind.OPS and kind != StmtKind.ASSIGN:

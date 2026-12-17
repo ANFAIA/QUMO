@@ -29,6 +29,7 @@ from std.math import pi
 from qumo.ir.circuit import Circuit
 from qumo.ir.qasm import to_qasm, parse_qasm_with_warnings
 from qumo.core.json import JsonWriter, JsonValue
+from qumo.core.error_text import quote_text
 from qumo.ai.tools import ToolRegistry, ToolResult, ToolContext, tool_ok, arg_circuit, arg_int, arg_required
 from qumo.compiler.resources import estimate_resources
 from qumo.qec.codes import NoiseParams
@@ -250,7 +251,7 @@ def _ft_verify_tool(args: JsonValue, ctx: ToolContext) raises -> ToolResult:
     elif kind == "state":
         rep = valid_stabilizer_state_preparation(sem, imp, code, nb, na)
     else:
-        raise Error("QM-E913: argument 'kind' must be 'clifford' or 'state' (got '" + kind + "').")
+        raise Error("QM-E913: argument 'kind' must be 'clifford' or 'state' (got " + quote_text(kind) + ").")
     var w = JsonWriter()
     w.begin_object()
     w.kv_string("code", code.name)

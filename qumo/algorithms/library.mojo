@@ -28,6 +28,7 @@ QM-E810 (QPE options).
 from std.math import pi, sqrt, asin, acos, floor, sin
 from std.bit import pop_count
 from std.collections import Optional
+from qumo.core.error_text import quote_text
 from qumo.ir.circuit import Circuit
 from qumo.ir.gates import Op
 from qumo.ir.param import Param
@@ -389,7 +390,7 @@ def grover_bitstrings(keys: List[String], iterations: Int = -1, measure: Bool = 
     var marked = List[Int]()
     for k in keys:
         if k.byte_length() != n:
-            raise Error("QM-E802: marked bitstrings must all have the same length (got '" + keys[0] + "' and '" + k + "').")
+            raise Error("QM-E802: marked bitstrings must all have the same length (got " + quote_text(keys[0]) + " and " + quote_text(k) + "). Hint: pad the shorter ones with leading zeros.")
         marked.append(bitstring_to_int(k))
     return grover(n, marked, iterations, measure)
 

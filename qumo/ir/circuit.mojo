@@ -14,6 +14,7 @@ Design (best-of synthesis):
 """
 
 from std.math import isinf, isnan, pi
+from qumo.core.error_text import quote_list, quote_text
 from qumo.ir.gates import (
     Op,
     op_name,
@@ -333,7 +334,7 @@ struct Circuit(Copyable, Writable, Sized):
         """General noise channel on 1 or 2 qubits (density matrix, trajectories)."""
         channel.validate()
         if channel.num_qubits != (1 if q1 < 0 else 2):
-            raise Error("QM-E414: channel '" + channel.name + "' acts on " + String(channel.num_qubits) + " qubit(s). Hint: pass that many qubits.")
+            raise Error("QM-E414: channel " + quote_text(channel.name) + " acts on " + String(channel.num_qubits) + " qubit(s). Hint: pass that many qubits.")
         var index = len(self.kraus)
         self.kraus.append(channel.copy())
         self.add(Op.KRAUS1 if q1 < 0 else Op.KRAUS2, q0, q1, p0=Float64(index))
@@ -569,11 +570,10 @@ struct Circuit(Copyable, Writable, Sized):
         return out^
 
     def param_names_str(self) -> String:
-        var s = String("[")
-        for i in range(len(self.param_names)):
-            if i > 0: s += ", "
-            s += self.param_names[i]
-        return s + "]"
+        """`['a', 'b']`: the names come from the input (circuit JSON, `#pragma qumo param`), so
+        each goes through `quote_text` and cannot act as a hint, a position or a line break
+        in the error messages that list them."""
+        return quote_list(self.param_names)
 
     # ---------------------------------------------------------------- analysis
     def count(self, kind: Int) -> Int:

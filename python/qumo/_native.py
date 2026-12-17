@@ -22,7 +22,7 @@ import os
 import sys
 from pathlib import Path
 
-from .errors import QumoNativeMissing
+from .errors import _type_name, QumoNativeMissing
 
 _NAME = "qumo_py"
 
@@ -66,7 +66,7 @@ def load():
     except Exception as exc:  # wrong Python ABI, missing Modular runtime, stale build
         sys.modules.pop(_NAME, None)
         raise QumoNativeMissing(
-            f"cannot load {path} ({type(exc).__name__}: {exc})",
+            f"cannot load {path} ({_type_name(exc)}: {exc})",
             "QM-E950",
             "rebuild it with `make py` using the same Python that imports it; the library links the "
             "Modular runtime of the checkout's .venv, so that environment must still exist.",
