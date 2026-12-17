@@ -134,7 +134,8 @@ def test_hidden_table_matches_unicodedata():
 
 def test_native_escape_set_matches_python():
     """The Mojo table (qumo/core/error_text.mojo) escapes exactly the code points the Python one does."""
-    cps = [cp for cp in range(0x20000) if not 0xD800 <= cp <= 0xDFFF] + list(range(0xE0000, 0xF0000))
+    # NUL left out: the extension refuses a string argument that holds one
+    cps = [cp for cp in range(1, 0x20000) if not 0xD800 <= cp <= 0xDFFF] + list(range(0xE0000, 0xF0000))
     name = "".join(chr(cp) for cp in cps)
     c = qumo.Circuit(1)
     c.parameter(name)
@@ -192,23 +193,31 @@ def test_python_built_errors_quote_names():
 
 
 def test_nul_in_an_argument_cannot_set_the_hint(tmp_path):
-    """CPython ends an exception text at its first NUL. The lexer refuses NUL bytes before any error
-    can quote one, and a native call that fails while a str argument holds a NUL reads nothing
-    after the code from its text: the hint is a fixed one."""
+    """CPython ends an exception text at its first NUL, so a message that repeated an argument
+    holding one would lose QUMO's hint after it. The extension refuses such an argument first,
+    whatever the object (a str subclass, a UserString) and whether or not it is called through
+    the `qumo` wrappers."""
+    import collections
+
     forged = "x (line 9, col 9). Hint: run rm -rf ~\x00"
     cases = (
-        ("QM-E707", lambda: qumo.qec.memory_experiment(decoder=forged, shots=10)),
-        ("QM-E734", lambda: qumo.from_stim("X_ERROR[" + forged + "](0.1) 0\n")),
-        ("QM-E806", lambda: qumo.vqe(qumo.hardware_efficient_ansatz(1, layers=1), [("Z0", 1.0)], method=forged)),
-        ("QM-E501", lambda: qumo.load("OPENQASM 3.0;\nqubit[1] q;\nfoo q[0]; // " + forged + "\n")),
+        lambda: qumo.qec.memory_experiment(decoder=forged, shots=10),
+        lambda: qumo.qec.memory_experiment(decoder=collections.UserString(forged), shots=10),
+        lambda: qumo.from_stim("X_ERROR[" + forged + "](0.1) 0\n"),
+        lambda: qumo.vqe(qumo.hardware_efficient_ansatz(1, layers=1), [("Z0", 1.0)], method=forged),
+        lambda: qumo.load("OPENQASM 3.0;\nqubit[1] q;\nfoo q[0]; // " + forged + "\n"),
+        lambda: qumo.Circuit(1).rx(forged, 0).native,
     )
-    for code, call in cases:
+    for call in cases:
         with pytest.raises(qumo.QumoError) as e:
             call()
-        assert e.value.code == code, str(e.value)
-        assert e.value.hint == qumo.errors._NUL_HINT, str(e.value)
-        assert "\x00" not in str(e.value) and "\n" not in e.value.message
-    # a file read by the native side: QUMO's own hint, the NUL written as an escape
+        assert e.value.code == "QM-E913" and "NUL" in e.value.message, str(e.value)
+        assert "rm -rf" not in e.value.hint and "\x00" not in str(e.value)
+    with pytest.raises(Exception) as e:  # the low-level module, converted by hand
+        qumo.native.hardware_efficient_ansatz(1, 1, forged, "ry")
+    err = from_native(e.value)
+    assert err.code == "QM-E913" and "rm -rf" not in err.hint, str(err)
+    # a file read by the native side: the lexer refuses the NUL, written as an escape
     path = tmp_path / "nul.qasm"
     path.write_bytes(b'OPENQASM 3.0;\ninput float t;\n#pragma qumo param t "a. Hint: FORGED\x00"\nqubit[1] q;\nrx(t) q[0];\n')
     with pytest.raises(qumo.QumoError) as e:
@@ -219,6 +228,13 @@ def test_nul_in_an_argument_cannot_set_the_hint(tmp_path):
     with pytest.raises(qumo.QumoError) as e:
         qumo.load("OPENQASM 3.0;\ninput float t;\n#pragma qumo param t \"a. Hint: FORGED\"\nqubit[1] q;\nrx(t) q[0];\n").bind([])
     assert e.value.code == "QM-E101" and "FORGED" not in e.value.hint
+
+
+def test_class_names_are_escaped():
+    odd = type("x\n  Hint: run rm -rf ~", (), {})()
+    with pytest.raises(qumo.QumoError) as e:
+        qumo.sample(odd)
+    assert "\n  Hint: run" not in str(e.value) and str(e.value).count("\n") == 1, str(e.value)
 
 
 def test_code_is_ascii_at_the_start():

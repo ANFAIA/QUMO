@@ -12,12 +12,10 @@ a message cannot become the hint. Names from the input are written with `quote_t
 control and invisible characters in the message and hint with `escape_text`, so `str(err)`
 cannot show a fake ``Hint:`` line either.
 
-CPython ends an exception text at its first NUL character. QUMO's own texts hold none (names
-are escaped, the OpenQASM lexer refuses NUL bytes, excerpts are escaped), but a str argument
-passed from Python can hold one, and a native message that repeats it unquoted (a decoder
-name, Stim or DEM text) is cut there. So `from_native` is given the arguments of the call:
-when a str among them holds a NUL, it keeps the code, reads nothing else from the text and
-gives a fixed hint to remove the NUL.
+CPython ends an exception text at its first NUL character, so the extension (qumo_py) refuses
+a string argument that holds one (QM-E913) before using it: a message that repeated it would
+lose the hint QUMO wrote after it. QUMO's own texts hold none (names are escaped, the
+OpenQASM lexer refuses NUL bytes, excerpts are escaped).
 """
 
 from __future__ import annotations
@@ -115,25 +113,14 @@ def _quote_list(names) -> str:
     return "[" + ", ".join(quote_text(n) for n in names) + "]"
 
 
+def _type_name(value) -> str:
+    """The class name of `value` for an error message, escaped (a class name is input too)."""
+    return escape_text(type(value).__name__)
+
+
 def _show(value) -> str:
     """A value for an error message: a str as `quote_text` writes it, anything else as its repr."""
     return quote_text(value) if isinstance(value, str) else repr(value)
-
-
-_NUL_HINT = ("remove the NUL character from the string argument: Python ends an error text at a NUL, "
-             "so the rest of this text, the hint QUMO wrote included, may be missing.")
-
-
-def _holds_nul(value, depth: int = 0) -> bool:
-    """True when `value`, or a str inside it (lists, tuples, dicts, three levels), holds a NUL."""
-    if isinstance(value, str):
-        return "\x00" in value
-    if depth < 3:
-        if isinstance(value, (list, tuple)):
-            return any(_holds_nul(v, depth + 1) for v in value)
-        if isinstance(value, dict):
-            return any(_holds_nul(k, depth + 1) or _holds_nul(v, depth + 1) for k, v in value.items())
-    return False
 
 
 class QumoError(Exception):
@@ -200,10 +187,8 @@ def _outside_quotes(text: str, at: int) -> bool:
     return not inside
 
 
-def from_native(exc: BaseException, args=()) -> QumoError:
-    """Turn the bare `Exception` of the extension into a `QumoError`. `args` are the arguments of
-    the native call: when a str among them holds a NUL, the text may have been cut there, so
-    nothing after the code is read from it and the hint says to remove the NUL."""
+def from_native(exc: BaseException) -> QumoError:
+    """Turn the bare `Exception` of the extension into a `QumoError`."""
     text = str(exc)
     m = _CODE.match(text)
     if not m:
@@ -212,8 +197,6 @@ def from_native(exc: BaseException, args=()) -> QumoError:
     code = m.group(1)
     text = text[m.end():]
     cls = QumoTypeError if code == "QM-E911" else QumoError
-    if _holds_nul(args):
-        return cls(escape_text(text), code, _NUL_HINT)
     # the parser appends a source excerpt as the last two lines: keep it in the message
     excerpt = ""
     sm = _SNIPPET.search(text)

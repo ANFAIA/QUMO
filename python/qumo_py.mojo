@@ -24,6 +24,7 @@ from std.python.bindings import PythonModuleBuilder
 from std.os import abort, setenv, unsetenv
 from std.time import perf_counter_ns
 
+from qumo.core.error_text import escape_text
 from qumo.ir.circuit import Circuit
 from qumo.ir.mc import append_mcx
 from qumo.sim.ptsbe import sample_ptsbe, plan_trajectories
@@ -93,7 +94,19 @@ from qumo.bench.circuits import (
 
 
 def _type_name(x: PythonObject) raises -> String:
-    return String(py=Python.import_module("builtins").type(x).__name__)
+    # escaped: a class name is input too, and a NUL in it would end the error text in CPython
+    return escape_text(String(py=Python.import_module("builtins").type(x).__name__))
+
+
+def _py_str(x: PythonObject) raises -> String:
+    """`x` as a String; a NUL character is refused (QM-E913). CPython ends an error text at its
+    first NUL, so a message that repeats an argument holding one would lose the hint QUMO wrote
+    after it, and the argument's own text could pass for one."""
+    var s = String(py=x)
+    var at = s.find("\x00")
+    if at >= 0:
+        raise Error("QM-E913: a string argument holds a NUL character (at byte " + String(at) + "). Hint: remove it; QUMO takes text without NUL characters.")
+    return s^
 
 
 def _is_str(x: PythonObject) raises -> Bool:
@@ -164,7 +177,7 @@ struct PyCircuit(Movable, Writable):
 
     @staticmethod
     def count_gate(py_self: PythonObject, name: PythonObject) raises -> PythonObject:
-        var k = op_from_name(String(py=name))
+        var k = op_from_name(_py_str(name))
         if k < 0:
             return 0
         return Self._get(py_self)[].c.count(k)
@@ -175,7 +188,7 @@ struct PyCircuit(Movable, Writable):
         ref c = Self._get(py_self)[].c
         var names = List[String]()
         if _is_str(name):
-            names.append(String(py=name))
+            names.append(_py_str(name))
         else:
             var ok = True
             try:
@@ -183,7 +196,7 @@ struct PyCircuit(Movable, Writable):
                     if not _is_str(item):
                         ok = False
                         break
-                    names.append(String(py=item))
+                    names.append(_py_str(item))
             except:
                 ok = False
             if not ok or len(names) == 0:
@@ -242,7 +255,7 @@ struct PyCircuit(Movable, Writable):
         var k = _int_arg(arity, "add_kraus", "arity")
         var a = _int_arg(q0, "add_kraus", "qubit")
         var b = _int_arg(q1, "add_kraus", "qubit")
-        var channel_name = String(py=name)
+        var channel_name = _py_str(name)
         if k != 1 and k != 2:
             raise Error("QM-E414: Kraus channel '" + channel_name + "' acts on " + String(k) + " qubit(s). Hint: kraus1 or kraus2.")
         ref c = Self._get(py_self)[].c
@@ -337,7 +350,7 @@ struct PyCircuit(Movable, Writable):
                       num_params: PythonObject, new_parameters: PythonObject) raises -> PythonObject:
         ref c = Self._get(py_self)[].c
         for nm in new_parameters:
-            _ = c.parameter(String(py=nm))
+            _ = c.parameter(_py_str(nm))
         var n = Int(py=num_ops)
         var np_total = Int(py=num_params)
         if n == 0:
@@ -470,18 +483,18 @@ def py_load_program(text: PythonObject) raises -> PythonObject:
     """Parse OpenQASM 2/3 into a Program: anything a Circuit holds keeps its exact
     meaning, and while, break, continue and classical variables are added."""
     var warnings = List[String]()
-    var p = load_any_with_warnings(String(py=text), warnings)
+    var p = load_any_with_warnings(_py_str(text), warnings)
     return PythonObject(alloc=PyProgram(p^, warnings^))
 
 
 def py_program_from_json(text: PythonObject) raises -> PythonObject:
     """Inverse of Program.to_json. Malformed input raises QM-E587."""
-    return PythonObject(alloc=PyProgram(program_from_json(parse_json(String(py=text)))))
+    return PythonObject(alloc=PyProgram(program_from_json(parse_json(_py_str(text)))))
 
 
 def py_draw_program(prog: PythonObject, width: PythonObject, style: PythonObject) raises -> PythonObject:
     """Text drawing by blocks: (program, width, style) -> str."""
-    return PythonObject(draw_program(PyProgram._get(prog)[].p, Int(py=width), String(py=style)))
+    return PythonObject(draw_program(PyProgram._get(prog)[].p, Int(py=width), _py_str(style)))
 
 
 def py_sample_program(prog: PythonObject, shots: PythonObject, seed: PythonObject,
@@ -503,7 +516,7 @@ def py_sample_program(prog: PythonObject, shots: PythonObject, seed: PythonObjec
         elif kv.key == "max_iterations":
             max_iterations = Int(py=kv.value)
         elif kv.key == "method":
-            method = String(py=kv.value)
+            method = _py_str(kv.value)
         else:
             raise Error("QM-E913: sample_program() got an unexpected keyword argument '" + kv.key + "'. Hint: the keyword arguments are params, max_iterations and method.")
     var r = sample_program(PyProgram._get(prog)[].p, Int(py=shots), UInt64(Int(py=seed)), params, max_iterations, method)
@@ -566,7 +579,7 @@ def py_quantum_volume(n: PythonObject, depth: PythonObject, seed: PythonObject) 
 
 
 def py_efficient_su2(n: PythonObject, reps: PythonObject, ent: PythonObject) raises -> PythonObject:
-    return _wrap(efficient_su2(Int(py=n), Int(py=reps), String(py=ent)))
+    return _wrap(efficient_su2(Int(py=n), Int(py=reps), _py_str(ent)))
 
 
 def py_dtc_unitary(n: PythonObject, g: PythonObject, seed: PythonObject) raises -> PythonObject:
@@ -600,7 +613,7 @@ def py_twirl(circ: PythonObject, seed: PythonObject) raises -> PythonObject:
 def py_hamiltonian_circuit(labels: PythonObject, coeffs: PythonObject, time: PythonObject) raises -> PythonObject:
     var ls = List[String]()
     for l in labels:
-        ls.append(String(py=l))
+        ls.append(_py_str(l))
     var cs = List[Float64]()
     for c in coeffs:
         cs.append(Float64(py=c))
@@ -615,23 +628,23 @@ def py_version() raises -> PythonObject:
 
 
 def py_load_qasm(text: PythonObject) raises -> PythonObject:
-    return _wrap(parse_qasm(String(py=text)))
+    return _wrap(parse_qasm(_py_str(text)))
 
 
 def py_load_qasm_file(path: PythonObject) raises -> PythonObject:
-    return _wrap(load_qasm(String(py=path)))
+    return _wrap(load_qasm(_py_str(path)))
 
 
 def _basis_spec(basis: PythonObject) raises -> String:
     """Gate names -> the spec text Target takes. A str is one spec: a basis-set
     name ('sc_cz') or a comma list ('rz,sx,x,cz'), not a sequence of characters."""
     if _is_str(basis):
-        return String(py=basis)
+        return _py_str(basis)
     var spec = String()
     for b in basis:
         if spec.byte_length() > 0:
             spec += ","
-        spec += String(py=b)
+        spec += _py_str(b)
     return spec
 
 
@@ -677,14 +690,14 @@ def _apply_calibration(mut t: Target, cal: PythonObject) raises:
     if cal.__contains__("edge_errors"):
         var d = cal["edge_errors"]
         for key in d:
-            var parts = String(py=key).split("-")
+            var parts = _py_str(key).split("-")
             t.set_edge_error(Int(parts[0]), Int(parts[1]), Float64(py=d[key]))
     if cal.__contains__("angle_bounds"):
         var d = cal["angle_bounds"]
         for key in d:
-            var k = op_from_name(String(py=key))
+            var k = op_from_name(_py_str(key))
             if k < 0:
-                raise Error("QM-E610: unknown gate '" + String(py=key) + "' in angle_bounds. Hint: use gate names such as rzz.")
+                raise Error("QM-E610: unknown gate '" + _py_str(key) + "' in angle_bounds. Hint: use gate names such as rzz.")
             t.set_angle_bounds(k, Float64(py=d[key][0]), Float64(py=d[key][1]))
 
 
@@ -716,13 +729,13 @@ def py_mcx_circuit(num_controls: PythonObject, mode: PythonObject, num_ancillas:
     for i in range(na):
         ancillas.append(k + 1 + i)
     var c = Circuit(k + 1 + na, name="mcx")
-    append_mcx(c, controls, k, ancillas, String(py=mode), Bool(py=clean))
+    append_mcx(c, controls, k, ancillas, _py_str(mode), Bool(py=clean))
     return _wrap(c^)
 
 
 def py_draw(circ: PythonObject, width: PythonObject, style: PythonObject) raises -> PythonObject:
     """Text drawing: (circuit, width, style) -> str; style 'ascii' or 'unicode', width 0 = no fold."""
-    return PythonObject(PyCircuit._get(circ)[].c.draw(Int(py=width), String(py=style)))
+    return PythonObject(PyCircuit._get(circ)[].c.draw(Int(py=width), _py_str(style)))
 
 
 def _counts_dict(r: SampleResult) raises -> PythonObject:
@@ -740,7 +753,7 @@ def py_sample_ptsbe(circ: PythonObject, shots: PythonObject, seed: PythonObject)
 
 def py_inject_noise(text: PythonObject, p1: PythonObject, p2: PythonObject, pm: PythonObject) raises -> PythonObject:
     """OpenQASM 2 text + gate/measure rates -> (text with #pragma qumo channels, inserted 1q, 2q, readout)."""
-    var r = inject_noise(String(py=text), Float64(py=p1), Float64(py=p2), Float64(py=pm))
+    var r = inject_noise(_py_str(text), Float64(py=p1), Float64(py=p2), Float64(py=pm))
     return Python.tuple(String(r.text), r.depolarize1, r.depolarize2, r.x_error)
 
 
@@ -787,7 +800,7 @@ def py_mitigate_m3(counts: PythonObject, p01: PythonObject, p10: PythonObject, h
     """M3 readout mitigation: ({bitstring: count}, p01, p10, hamming) -> {bitstring: quasi-probability}."""
     var c = Dict[String, Int]()
     for key in counts:
-        c[String(py=key)] = Int(py=counts[key])
+        c[_py_str(key)] = Int(py=counts[key])
     var e01 = _floats(p01)
     var e10 = _floats(p10)
     var cal = ReadoutCalibration(len(e01))
@@ -809,7 +822,7 @@ def py_to_pbc(circ: PythonObject, fix_clifford: PythonObject) raises -> PythonOb
 
 def py_from_stim(text: PythonObject) raises -> PythonObject:
     """Stim circuit text -> Circuit."""
-    return _wrap(from_stim(String(py=text)).circuit.copy())
+    return _wrap(from_stim(_py_str(text)).circuit.copy())
 
 
 def py_to_stim(circ: PythonObject) raises -> PythonObject:
@@ -824,13 +837,13 @@ def py_dem_text(circ: PythonObject) raises -> PythonObject:
 
 def py_parse_dem(text: PythonObject) raises -> PythonObject:
     """Round trip Stim DEM text through QUMO: (num_detectors, num_observables, num_errors, text)."""
-    var d = parse_dem(String(py=text))
+    var d = parse_dem(_py_str(text))
     return Python.tuple(d.num_detectors, d.num_observables, d.num_errors(), d.to_text())
 
 
 def py_sample_dem(text: PythonObject, shots: PythonObject, seed: PythonObject) raises -> PythonObject:
     """Detector firing rates of `shots` samples of a DEM: list per detector, then per observable."""
-    var d = parse_dem(String(py=text))
+    var d = parse_dem(_py_str(text))
     var n = Int(py=shots)
     var s = sample_dem(d, n, UInt64(Int(py=seed)))
     var out = Python.list()
@@ -855,12 +868,12 @@ def py_decode_dem(text: PythonObject, shots: PythonObject, decoder: PythonObject
         raise Error("QM-E911: decode_dem() argument 'shots' must be a list with one list of fired detector ids per shot, got " + _type_name(shots) + ". Hint: decode_dem(dem_text, [[0, 3], [], [1]], 'mwpm'); a number of shots belongs to sample_dem(dem_text, shots, seed).")
     if not _is_str(decoder):
         raise Error("QM-E911: decode_dem() argument 'decoder' must be a str, got " + _type_name(decoder) + ". Hint: use 'mwpm' or 'mwpm_correlated'.")
-    var d = parse_dem(String(py=text))
-    var name = canonical_decoder_name(String(py=decoder))
+    var d = parse_dem(_py_str(text))
+    var name = canonical_decoder_name(_py_str(decoder))
     if name == "sparse_blossom":
         name = "mwpm"
     if name != "mwpm" and name != "mwpm_correlated":
-        raise Error("QM-E707: unknown decoder '" + String(py=decoder) + "'. Hint: decode_dem takes 'mwpm' or 'mwpm_correlated'.")
+        raise Error("QM-E707: unknown decoder '" + _py_str(decoder) + "'. Hint: decode_dem takes 'mwpm' or 'mwpm_correlated'.")
     var out = Python.list()
     if name == "mwpm_correlated":
         var dec = CorrelatedMatchingDecoder(d)
@@ -907,7 +920,7 @@ def py_compile_spec(circ: PythonObject, num_qubits: PythonObject, edges: PythonO
                     basis: PythonObject, spec: PythonObject) raises -> PythonObject:
     """Run an explicit text pipeline; returns (circuit, report_json)."""
     var t = _target(num_qubits, edges, basis)
-    var r = compile_spec(PyCircuit._get(circ)[].c, t, String(py=spec), 7)
+    var r = compile_spec(PyCircuit._get(circ)[].c, t, _py_str(spec), 7)
     return Python.tuple(_wrap(r.circuit.copy()), r.to_json())
 
 
@@ -952,7 +965,7 @@ def py_compile_spec_full(circ: PythonObject, num_qubits: PythonObject, edges: Py
     """Explicit text pipeline with a seed and layouts:
     -> (circuit, initial, final, report_json)."""
     var t = _target(num_qubits, edges, basis)
-    var r = compile_spec(PyCircuit._get(circ)[].c, t, String(py=spec), Int(py=seed))
+    var r = compile_spec(PyCircuit._get(circ)[].c, t, _py_str(spec), Int(py=seed))
     var lay = _layouts(r)
     return Python.tuple(_wrap(r.circuit.copy()), lay[0], lay[1], r.to_json())
 
@@ -1003,7 +1016,7 @@ def py_sample_device(circ: PythonObject, shots: PythonObject, seed: PythonObject
     var d = Python.dict()
     for kv in kwargs.items():
         if kv.key == "precision":
-            precision = String(py=kv.value)
+            precision = _py_str(kv.value)
         elif kv.key == "params":
             params = _floats(kv.value)
         elif kv.key == "counts":
@@ -1012,7 +1025,7 @@ def py_sample_device(circ: PythonObject, shots: PythonObject, seed: PythonObject
             raise Error("QM-E913: sample_device() got an unexpected keyword argument '" + kv.key + "'. Hint: the keyword arguments are precision='auto'|'fp32'|'fp64', params=[...] and counts=<dict to fill>.")
     var note = String()
     var r = sample_on(PyCircuit._get(circ)[].c, _int_arg(shots, "sample_device", "shots"),
-                      UInt64(_int_arg(seed, "sample_device", "seed")), params, String(py=device), note, precision)
+                      UInt64(_int_arg(seed, "sample_device", "seed")), params, _py_str(device), note, precision)
     for kv in r.counts.items():
         d[kv.key] = kv.value
     return Python.tuple(d, r.method, note)
@@ -1084,14 +1097,14 @@ def py_expectation_device(circ: PythonObject, observable: PythonObject, device: 
     var prec = String("auto")
     for kv in kwargs.items():
         if kv.key == "precision":
-            prec = String(py=kv.value)
+            prec = _py_str(kv.value)
         else:
             raise Error("QM-E913: expectation_device() got an unexpected keyword argument '" + kv.key + "'. Hint: the only keyword argument is precision='auto'|'fp32'|'fp64'.")
     var obs = List[PauliSum]()
     obs.append(_pauli(observable))
     var note = String()
     var method = String()
-    var vals = expectations_on(PyCircuit._get(circ)[].c, obs, List[Float64](), String(py=device), note, method, prec)
+    var vals = expectations_on(PyCircuit._get(circ)[].c, obs, List[Float64](), _py_str(device), note, method, prec)
     return Python.tuple(vals[0], method, note)
 
 
@@ -1105,7 +1118,7 @@ def py_expectations_device(circ: PythonObject, observables: PythonObject, device
     var prec = String("auto")
     for kv in kwargs.items():
         if kv.key == "precision":
-            prec = String(py=kv.value)
+            prec = _py_str(kv.value)
         else:
             raise Error("QM-E913: expectations_device() got an unexpected keyword argument '" + kv.key + "'. Hint: the only keyword argument is precision='auto'|'fp32'|'fp64'.")
     var obs = List[PauliSum]()
@@ -1113,7 +1126,7 @@ def py_expectations_device(circ: PythonObject, observables: PythonObject, device
         obs.append(_pauli(o))
     var note = String()
     var method = String()
-    var vals = expectations_on(PyCircuit._get(circ)[].c, obs, List[Float64](), String(py=device), note, method, prec)
+    var vals = expectations_on(PyCircuit._get(circ)[].c, obs, List[Float64](), _py_str(device), note, method, prec)
     return Python.tuple(_float_list(vals), method, note)
 
 
@@ -1131,9 +1144,9 @@ def py_value_and_gradient(circ: PythonObject, observable: PythonObject, params: 
     var prec = String("auto")
     for kv in kwargs.items():
         if kv.key == "device":
-            dev = String(py=kv.value)
+            dev = _py_str(kv.value)
         elif kv.key == "precision":
-            prec = String(py=kv.value)
+            prec = _py_str(kv.value)
         else:
             raise Error("QM-E913: value_and_gradient() got an unexpected keyword argument '" + kv.key + "'. Hint: keyword arguments: device, precision.")
     var note = String()
@@ -1223,13 +1236,13 @@ def py_schedule(jobs: PythonObject, devices: PythonObject, var **kwargs: PythonO
             raise Error("QM-E913: schedule() got an unexpected keyword argument '" + kv.key + "'. Hint: keyword argument: cost_weight.")
     var pool = List[Device]()
     for d in devices:
-        var name = String(py=d["name"])
-        var kind = String(py=_dget(d, "kind", "cpu"))
+        var name = _py_str(d["name"])
+        var kind = _py_str(_dget(d, "kind", "cpu"))
         var mq = Int(py=_dget(d, "max_qubits", 30))
         if kind == "cpu":
             pool.append(Device.cpu(name, mq))
         elif kind == "gpu":
-            pool.append(Device.gpu(name, mq, String(py=_dget(d, "precision", "auto"))))
+            pool.append(Device.gpu(name, mq, _py_str(_dget(d, "precision", "auto"))))
         elif kind == "stabilizer":
             pool.append(Device.stabilizer(name))
         elif kind == "qpu":
@@ -1239,15 +1252,15 @@ def py_schedule(jobs: PythonObject, devices: PythonObject, var **kwargs: PythonO
             raise Error("QM-E913: device '" + name + "' has unknown kind '" + kind + "'. Hint: use cpu, gpu, qpu or stabilizer.")
     var wf = Workflow()
     for j in jobs:
-        var name = String(py=j["name"])
+        var name = _py_str(j["name"])
         ref c = PyCircuit._get(j["circuit"])[].c
-        var kind = String(py=_dget(j, "kind", "sample"))
+        var kind = _py_str(_dget(j, "kind", "sample"))
         var deps = List[Int]()
         for x in _dget(j, "deps", Python.list()):
             deps.append(Int(py=x))
-        var pin = String(py=_dget(j, "device", ""))
+        var pin = _py_str(_dget(j, "device", ""))
         if kind == "estimate":
-            _ = wf.add_estimate(name, c, parse_pauli_sum(String(py=_dget(j, "observable", "Z0"))), List[Float64](), deps,
+            _ = wf.add_estimate(name, c, parse_pauli_sum(_py_str(_dget(j, "observable", "Z0"))), List[Float64](), deps,
                                 1234, "auto", pin)
         else:
             _ = wf.add_sample(name, c, Int(py=_dget(j, "shots", 1000)), List[Float64](), deps, 1234, "auto", pin)
@@ -1341,7 +1354,7 @@ struct PyQecMemory(Movable, Writable):
         frame workers (0 = all cores)."""
         ref m = Self._get(py_self)[]
         var n = Int(py=shots)
-        var dev = String(py=device)
+        var dev = _py_str(device)
         if dev != "cpu" and dev != "gpu" and dev != "auto":
             raise Error("QM-E940: unknown device '" + dev + "'. Hint: use 'auto', 'cpu' or 'gpu'.")
         var note = String()
@@ -1401,7 +1414,7 @@ struct PyQecMemory(Movable, Writable):
         (predictions_hex, seconds, detection_events). threads=1: this thread
         only (one decoder worker); 0: every core (decode_samples)."""
         ref m = Self._get(py_self)[]
-        var text = String(py=dets_hex)
+        var text = _py_str(dets_hex)
         var bs = text.as_bytes()
         var n = Int(py=shots)
         var D = m.num_detectors
@@ -1464,7 +1477,7 @@ struct PyQecMemory(Movable, Writable):
 def py_qec_memory(code: PythonObject, distance: PythonObject, rounds: PythonObject, p: PythonObject) raises -> PythonObject:
     """QecMemory for a generated memory circuit ('surface_z', 'surface_x',
     'repetition') under uniform circuit noise p (Stim/Sinter convention)."""
-    var cc = generate_code(String(py=code), Int(py=distance), Int(py=rounds), NoiseParams.uniform(Float64(py=p)))
+    var cc = generate_code(_py_str(code), Int(py=distance), Int(py=rounds), NoiseParams.uniform(Float64(py=p)))
     return PythonObject(alloc=PyQecMemory(cc^))
 
 
@@ -1487,7 +1500,7 @@ def _pauli(obs: PythonObject) raises -> PauliSum:
     or a list of (label, coeff) pairs ((coeff, label) is taken too). A label is
     dense ("XZI", leftmost = highest qubit) or sparse ("Z0 Z1")."""
     if _is_str(obs):
-        return parse_pauli_sum(String(py=obs))
+        return parse_pauli_sum(_py_str(obs))
     var out = PauliSum()
     var ok = True
     var count = 0
@@ -1497,10 +1510,10 @@ def _pauli(obs: PythonObject) raises -> PauliSum:
             var label: String
             var coeff: Float64
             if _is_str(first):
-                label = String(py=first)
+                label = _py_str(first)
                 coeff = Float64(py=term[1])
             else:
-                label = String(py=term[1])
+                label = _py_str(term[1])
                 coeff = Float64(py=first)
             if _dense_label(label):
                 out.add_label(coeff, label)
@@ -1646,7 +1659,7 @@ def _target_dict(t: Target) raises -> PythonObject:
 
 
 def py_parse_target(spec: PythonObject) raises -> PythonObject:
-    return _target_dict(parse_target(String(py=spec)))
+    return _target_dict(parse_target(_py_str(spec)))
 
 
 def _compile_tuple(r: CompileResult) raises -> PythonObject:
@@ -1655,7 +1668,7 @@ def _compile_tuple(r: CompileResult) raises -> PythonObject:
 
 
 def py_transpile_target(circ: PythonObject, spec: PythonObject, level: PythonObject, seed: PythonObject) raises -> PythonObject:
-    var t = parse_target(String(py=spec))
+    var t = parse_target(_py_str(spec))
     return _compile_tuple(transpile(PyCircuit._get(circ)[].c, t, _int_arg(level, "transpile_target", "level"),
                                     _int_arg(seed, "transpile_target", "seed")))
 
@@ -1675,7 +1688,7 @@ def py_emulate(circ: PythonObject, spec: PythonObject, shots: PythonObject, seed
     compile=True transpiles to the target first; compile=False requires a circuit that already fits it
     (QM-E615 otherwise). The Python `qumo.emulate` retries with compile=True, as the CLI does.
     """
-    var t = parse_target(String(py=spec))
+    var t = parse_target(_py_str(spec))
     var c = PyCircuit._get(circ)[].c.copy()
     var sd = _int_arg(seed, "emulate", "seed")
     if Bool(py=compile):
@@ -1697,8 +1710,8 @@ def _grad_method(name: String) raises -> Int:
 
 def py_vqe(circ: PythonObject, observable: PythonObject, method: PythonObject, x0: PythonObject,
            maxiter: PythonObject, tol: PythonObject, grad: PythonObject, seed: PythonObject) raises -> PythonObject:
-    var r = vqe(PyCircuit._get(circ)[].c, _pauli(observable), String(py=method), _floats(x0),
-                _int_arg(maxiter, "vqe", "maxiter"), Float64(py=tol), _grad_method(String(py=grad)),
+    var r = vqe(PyCircuit._get(circ)[].c, _pauli(observable), _py_str(method), _floats(x0),
+                _int_arg(maxiter, "vqe", "maxiter"), Float64(py=tol), _grad_method(_py_str(grad)),
                 UInt64(_int_arg(seed, "vqe", "seed")))
     var d = Python.dict()
     d["energy"] = r.energy
@@ -1723,7 +1736,7 @@ def py_vqe(circ: PythonObject, observable: PythonObject, method: PythonObject, x
 def py_qaoa_maxcut(num_nodes: PythonObject, edges: PythonObject, p: PythonObject, method: PythonObject,
                    restarts: PythonObject, shots: PythonObject, seed: PythonObject, maxiter: PythonObject) raises -> PythonObject:
     var g = _graph(num_nodes, edges)
-    var r = qaoa_maxcut(g, _int_arg(p, "qaoa_maxcut", "p"), String(py=method), _int_arg(restarts, "qaoa_maxcut", "restarts"),
+    var r = qaoa_maxcut(g, _int_arg(p, "qaoa_maxcut", "p"), _py_str(method), _int_arg(restarts, "qaoa_maxcut", "restarts"),
                         _int_arg(shots, "qaoa_maxcut", "shots"), UInt64(_int_arg(seed, "qaoa_maxcut", "seed")),
                         _int_arg(maxiter, "qaoa_maxcut", "maxiter"))
     var d = Python.dict()
@@ -1788,7 +1801,7 @@ def py_qft(n: PythonObject, do_swaps: PythonObject) raises -> PythonObject:
 
 def py_hardware_efficient_ansatz(n: PythonObject, layers: PythonObject, entanglement: PythonObject,
                                  rotations: PythonObject) raises -> PythonObject:
-    return _wrap(hardware_efficient_ansatz(Int(py=n), Int(py=layers), String(py=entanglement), String(py=rotations)))
+    return _wrap(hardware_efficient_ansatz(Int(py=n), Int(py=layers), _py_str(entanglement), _py_str(rotations)))
 
 
 def py_qaoa_maxcut_ansatz(num_nodes: PythonObject, edges: PythonObject, p: PythonObject) raises -> PythonObject:
@@ -1806,7 +1819,7 @@ def py_h2_ansatz() raises -> PythonObject:
 def py_trotter(observable: PythonObject, time: PythonObject, steps: PythonObject, order: PythonObject,
                num_qubits: PythonObject, scheme: PythonObject) raises -> PythonObject:
     return _wrap(trotter(_pauli(observable), Float64(py=time), Int(py=steps), Int(py=order), Int(py=num_qubits), "",
-                         String(py=scheme)))
+                         _py_str(scheme)))
 
 
 def _experiment_dict(r: ExperimentResult) raises -> PythonObject:
@@ -1839,8 +1852,8 @@ def py_memory_experiment(code: PythonObject, distance: PythonObject, rounds: Pyt
                          shots: PythonObject, decoder: PythonObject, seed: PythonObject,
                          max_errors: PythonObject) raises -> PythonObject:
     return _experiment_dict(memory_experiment(
-        String(py=code), _int_arg(distance, "memory_experiment", "distance"), _int_arg(rounds, "memory_experiment", "rounds"),
-        Float64(py=p), _int_arg(shots, "memory_experiment", "shots"), String(py=decoder),
+        _py_str(code), _int_arg(distance, "memory_experiment", "distance"), _int_arg(rounds, "memory_experiment", "rounds"),
+        Float64(py=p), _int_arg(shots, "memory_experiment", "shots"), _py_str(decoder),
         UInt64(_int_arg(seed, "memory_experiment", "seed")), _int_arg(max_errors, "memory_experiment", "max_errors")))
 
 
@@ -1848,7 +1861,7 @@ def py_threshold_sweep(code: PythonObject, distances: PythonObject, ps: PythonOb
                        decoder: PythonObject, seed: PythonObject, max_errors: PythonObject,
                        rounds: PythonObject) raises -> PythonObject:
     var rs = threshold_sweep_results(
-        String(py=code), _int_list(distances), _floats(ps), _int_arg(shots, "threshold_sweep", "shots"), String(py=decoder),
+        _py_str(code), _int_list(distances), _floats(ps), _int_arg(shots, "threshold_sweep", "shots"), _py_str(decoder),
         UInt64(_int_arg(seed, "threshold_sweep", "seed")), _int_arg(max_errors, "threshold_sweep", "max_errors"),
         _int_arg(rounds, "threshold_sweep", "rounds"))
     var shots_out = Python.list()
@@ -1907,7 +1920,7 @@ def _restore_host_environment():
         var keys: List[String] = ["PYTHONEXECUTABLE", "PYTHONPATH", "PYTHONHOME", "MOJO_PYTHON_LIBRARY"]
         for key in keys:
             if Bool(environ.__contains__(key)):
-                _ = setenv(key, String(py=environ[key]), True)
+                _ = setenv(key, _py_str(environ[key]), True)
             else:
                 _ = unsetenv(key)
     except:

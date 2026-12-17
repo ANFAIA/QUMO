@@ -43,7 +43,7 @@ in the input cannot set them:
   wrapped error.
 * `snippet`: the last two lines of the text, exactly in the form above (` L | <source line>`,
   then the caret line). The source line is written with control and invisible characters as
-  escapes, and the caret is padded to match, so it still points at the token.
+  escapes (a tab stays a tab), and the caret is padded to match, so it still points at the token.
 * `hint`: what follows the last ` Hint: `. QUMO writes its hint after the message, so input
   repeated in the message cannot replace it.
 * `line`, `col`: a ` (line L)`, ` (line L, col C)` or ` (line L, col C, offset P)` that ends the
@@ -56,18 +56,21 @@ Where input could otherwise come after QUMO's last hint (a message with no hint,
 a hint), it is one token written by `quote_text`: single quotes, `\` and `'` escaped, control and
 invisible characters as escapes, and the colon of `: ` written `\x3a`, so the token cannot hold
 ` Hint: `, a line break or a position of its own (it may hold ASCII spaces). OpenQASM identifiers
-inside the code examples of a hint are written with `escape_text` (no quotes; an identifier has
-no whitespace). Treat quoted names as data. A hint that is a command to run uses placeholders
+inside the code examples of a hint are written with `escape_text`, without quotes: an identifier
+is letters, digits, `_` and non-ASCII characters, so it holds no ASCII space, quote, colon or line
+break, and its invisible characters are escaped (look-alike characters, such as a non-ASCII
+colon, can remain). Treat quoted names as data. A hint that is a command to run uses placeholders
 (`<file>`, `<target>`), never input. For a program loaded from program JSON, `line` is the line
 number its statements carry, which is part of the program like a source line.
 
-The `qumo` Python package reads the text by the same rules (`python/qumo/errors.py`), and the
-errors it builds itself quote names the same way. One limit: CPython ends an exception text at
-its first NUL character. QUMO's own texts hold none (names are escaped, the OpenQASM lexer
-refuses NUL bytes, snippets are escaped), but a string argument passed from Python straight into
-a native call and repeated in a message without quoting (a decoder name, Stim or DEM text, the
-OpenQASM 2 text of `inject_noise`, the hardware clients of `qumo_hw_py`) can still cut the text
-at a NUL it holds, and QUMO's hint with it.
+The `qumo` Python package reads the code, the hint and the snippet by the same rules
+(`python/qumo/errors.py`; the position and the snippet stay in `message`). The errors it builds
+itself carry their hint apart from the message, so nothing is read back from their text, and
+they write string values with `quote_text`. CPython ends an exception text at its first NUL
+character, so a message that repeated an argument holding one would lose the hint after it:
+the extension (`qumo_py`) refuses a string argument that holds a NUL (QM-E913) before using
+it, and QUMO's own texts hold none (names are escaped, the OpenQASM lexer refuses NUL bytes,
+snippets are escaped). The hardware clients (`qumo_hw_py`, plugins/hardware) do not refuse it yet.
 
 ## Code ranges
 
