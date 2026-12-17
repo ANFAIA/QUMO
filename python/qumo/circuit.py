@@ -18,7 +18,7 @@ from html import escape as _escape
 from numbers import Real
 
 from ._native import native as _q
-from .errors import QumoError, QumoTypeError, _quote_list, from_native, quote_text
+from .errors import QumoError, QumoTypeError, _quote_list, _show, from_native, quote_text
 
 __all__ = ["Circuit", "Parameter", "load", "load_qasm", "from_stim"]
 
@@ -340,7 +340,7 @@ class Circuit:
         """A qubit number as an int (NumPy integers pass; bool, float and str do not)."""
         if isinstance(q, bool) or not hasattr(q, "__index__"):
             raise QumoTypeError(
-                f"{gate}(): a qubit is an int, got {type(q).__name__} ({q!r})", "QM-E911",
+                f"{gate}(): a qubit is an int, got {type(q).__name__} ({_show(q)})", "QM-E911",
                 f"qubits are numbered 0..{self._n - 1}; angles come before qubits, e.g. c.rx(0.5, 0).")
         return q.__index__()
 
@@ -516,7 +516,7 @@ class Circuit:
                     try:
                         z = complex(x)
                     except (TypeError, ValueError):
-                        raise QumoTypeError(f"{gate}(): matrix entries are numbers, got {x!r}", "QM-E911",
+                        raise QumoTypeError(f"{gate}(): matrix entries are numbers, got {_show(x)}", "QM-E911",
                                             "e.g. 1, 0.5j or 0.5+0.5j.") from None
                     data.append(z.real)
                     data.append(z.imag)
@@ -575,10 +575,10 @@ class Circuit:
             clbit = self._index("c_if", clbit)
         if not 0 <= clbit < self._nclbits:
             raise QumoError(
-                f"c_if() conditions on classical bit {clbit!r} but the circuit has {self._nclbits}", "QM-E003",
+                f"c_if() conditions on classical bit {_show(clbit)} but the circuit has {self._nclbits}", "QM-E003",
                 "measure into that bit first: c.measure(q, clbit).")
         if value not in (0, 1):
-            raise QumoError(f"c_if() value must be 0 or 1, got {value!r}", "QM-E913", "one classical bit is 0 or 1.")
+            raise QumoError(f"c_if() value must be 0 or 1, got {_show(value)}", "QM-E913", "one classical bit is 0 or 1.")
         self._ops.extend((_C_IF, clbit, int(value), -1, -1))
         return self
 
@@ -706,7 +706,7 @@ class Circuit:
             return str(_call(self._flush().to_qasm3))
         if version == 2:
             return str(_call(self._flush().to_qasm2))
-        raise QumoError(f"to_qasm(version={version!r}): unknown OpenQASM version", "QM-E913", "use 2 or 3.")
+        raise QumoError(f"to_qasm(version={_show(version)}): unknown OpenQASM version", "QM-E913", "use 2 or 3.")
 
     def to_qasm2(self) -> str:
         return self.to_qasm(2)
@@ -783,7 +783,7 @@ def _call(fn, *args, **kwargs):
     except QumoError:
         raise
     except Exception as exc:
-        raise from_native(exc) from None
+        raise from_native(exc, (args, kwargs)) from None
 
 
 def _native_of(circuit):
@@ -871,7 +871,7 @@ def load(source) -> Circuit:
                             "e.g. qumo.load('bell.qasm').")
     if not os.path.isfile(path):
         raise FileNotFoundError(
-            f"no such file: {path!r}. qumo.load() takes a file path or OpenQASM text; text has a newline or ';' "
+            f"no such file: {_show(path)}. qumo.load() takes a file path or OpenQASM text; text has a newline or ';' "
             "(e.g. 'OPENQASM 3.0; qubit[1] q; h q[0];').")
     return Circuit.from_native(_call(_q.load_qasm_file, path))
 

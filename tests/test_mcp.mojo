@@ -812,6 +812,18 @@ def test_error_reader() raises:
     assert_equal(j.code, "QM-E999")
     assert_equal(j.snippet, "")
     assert_equal(diagnostic_from_error("QM-E70: x").code, "QM-E999")
+    # invalid UTF-8 right after a marker is read and escaped, not a crash
+    var raw = List[Byte]()
+    for b in "QM-E913: ".as_bytes():
+        raw.append(b)
+    raw.append(Byte(0x80))
+    raw.append(Byte(0xFF))
+    for b in ". Hint: ".as_bytes():
+        raw.append(b)
+    raw.append(Byte(0x80))
+    var k = diagnostic_from_error(String(unsafe_from_utf8=Span(raw)))
+    assert_equal(k.message, "\\x80\\xff")
+    assert_equal(k.hint, "\\x80")
     print("  error text reader")
 
 

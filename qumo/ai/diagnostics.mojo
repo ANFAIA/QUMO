@@ -43,7 +43,7 @@ from qumo.ir.gates import (
     op_is_annotation, op_is_self_inverse, op_inverse_kind, op_is_symmetric,
 )
 from qumo.core.json import JsonWriter
-from qumo.core.error_text import error_code_prefix, escape_text, snippet_start, find_hint, position_start
+from qumo.core.error_text import byte_slice, error_code_prefix, escape_text, snippet_start, find_hint, position_start
 
 
 # ---------------------------------------------------------------------------
@@ -147,7 +147,7 @@ def _rstrip_dot(s: String) -> String:
     var e = len(bs)
     while e > 0 and (Int(bs[e - 1]) == ord(".") or Int(bs[e - 1]) == ord(" ")):
         e -= 1
-    return String(s[byte=0:e])
+    return byte_slice(s, 0, e)
 
 
 def diagnostic_from_error(err: String) -> Diagnostic:
@@ -160,21 +160,19 @@ def diagnostic_from_error(err: String) -> Diagnostic:
     var code = error_code_prefix(err)
     if code.byte_length() == 0:
         return Diagnostic("QM-E999", "error", "internal error: " + escape_text(err), default_hint("QM-E999"), 0, 0, String(), -1)
-    var rest = String(err[byte=8:])
-    if rest.startswith(" "):
-        var t = String(rest[byte=1:])
-        rest = t^
+    # byte_slice, not [byte=...]: the text may hold invalid UTF-8 right after a marker
+    var rest = byte_slice(err, 9 if err.byte_length() > 8 and Int(err.as_bytes()[8]) == 0x20 else 8, err.byte_length())
     var snippet = String()
     var s = snippet_start(rest)
     if s >= 0:
-        snippet = String(rest[byte=s + 1:])
-        var head = String(rest[byte=0:s])
+        snippet = byte_slice(rest, s + 1, rest.byte_length())
+        var head = byte_slice(rest, 0, s)
         rest = head^
     var hint = String()
     var h = find_hint(rest)
     if h >= 0:
-        hint = _rstrip_dot(String(rest[byte=h + 7:]))
-        var head = String(rest[byte=0:h])
+        hint = _rstrip_dot(byte_slice(rest, h + 7, rest.byte_length()))
+        var head = byte_slice(rest, 0, h)
         rest = head^
     var line = 0
     var col = 0
@@ -182,7 +180,7 @@ def diagnostic_from_error(err: String) -> Diagnostic:
     if p[0] >= 0:
         line = p[1]
         col = p[2]
-        var head = String(rest[byte=0:p[0]])
+        var head = byte_slice(rest, 0, p[0])
         rest = head^
     var msg = escape_text(_rstrip_dot(rest))
     if hint.byte_length() == 0:

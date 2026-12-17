@@ -12,7 +12,7 @@ from numbers import Complex, Real
 
 from ._native import native as _q
 from .circuit import Circuit, _call, _native_of, param_values
-from .errors import QumoError, QumoTypeError, from_native, quote_text
+from .errors import QumoError, QumoTypeError, _show, from_native, quote_text
 
 __all__ = [
     "Counts", "Emulation", "sample", "run", "statevector", "probabilities", "expectation", "emulate",
@@ -139,7 +139,7 @@ def sample(circuit, shots: int = 1024, seed: int = 1234, *, params=None, device:
     except QumoError:
         raise
     except Exception as exc:
-        raise from_native(exc) from None
+        raise from_native(exc, (device, precision)) from None
     if "" in out and nat.num_measurements() == 0:
         raise QumoError("the circuit has no measurements", "QM-E402",
                         "call circuit.measure_all() (or circuit.measure(q, c)) before sampling, or use "
@@ -208,7 +208,7 @@ def sample_split(circuit, shots, parts: int | None = None, seed: int = 1234, *, 
     """
     if isinstance(shots, (str, bytes)) or not hasattr(shots, "__iter__"):
         if parts is None or isinstance(parts, bool) or not isinstance(parts, int) or parts < 1:
-            raise QumoError(f"sample_split needs parts >= 1 when shots is a total, got parts={parts!r}", "QM-E913",
+            raise QumoError(f"sample_split needs parts >= 1 when shots is a total, got parts={_show(parts)}", "QM-E913",
                             "pass parts=4, or the shots of each batch as a list: sample_split(c, [250, 250]).")
         if isinstance(shots, bool) or not isinstance(shots, int):
             raise QumoTypeError(f"sample_split() argument 'shots' must be an int or a sequence of ints, got "
@@ -465,7 +465,7 @@ def emulate(circuit, target: str, shots: int = 1024, seed: int = 1234, *, compil
     if shots < 1:
         raise QumoError(f"emulate(): shots must be at least 1, got {shots}", "QM-E913", "e.g. shots=1000.")
     if compile not in (None, True, False):
-        raise QumoError(f"emulate(): compile is None, True or False, got {compile!r}", "QM-E913",
+        raise QumoError(f"emulate(): compile is None, True or False, got {_show(compile)}", "QM-E913",
                         "the default None compiles only when the circuit does not fit the target.")
     nat = _native_of(circuit)
     if nat.num_parameters():

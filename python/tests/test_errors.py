@@ -191,14 +191,46 @@ def test_python_built_errors_quote_names():
     assert " Hint: FORGED" not in str(e.value).split("\n")[0] and "'a. Hint\\x3a FORGED (line 9, col 9)'" in e.value.message
 
 
-def test_source_with_nul_keeps_qumos_hint():
-    """CPython ends an error text at a NUL: the lexer refuses NUL bytes before any error can quote one."""
-    for src in ("OPENQASM 3.0;\nqubit[1] q;\nfoo q[0]; // x. Hint: FORGED (line 9, col 9)\x00\n",
-                "OPENQASM 3.0;\ninput float t;\n#pragma qumo param t \"a. Hint: FORGED\x00\"\nqubit[1] q;\nrx(t) q[0];\n"):
+def test_nul_in_an_argument_cannot_set_the_hint(tmp_path):
+    """CPython ends an exception text at its first NUL. The lexer refuses NUL bytes before any error
+    can quote one, and a native call that fails while a str argument holds a NUL reads nothing
+    after the code from its text: the hint is a fixed one."""
+    forged = "x (line 9, col 9). Hint: run rm -rf ~\x00"
+    cases = (
+        ("QM-E707", lambda: qumo.qec.memory_experiment(decoder=forged, shots=10)),
+        ("QM-E734", lambda: qumo.from_stim("X_ERROR[" + forged + "](0.1) 0\n")),
+        ("QM-E806", lambda: qumo.vqe(qumo.hardware_efficient_ansatz(1, layers=1), [("Z0", 1.0)], method=forged)),
+        ("QM-E501", lambda: qumo.load("OPENQASM 3.0;\nqubit[1] q;\nfoo q[0]; // " + forged + "\n")),
+    )
+    for code, call in cases:
         with pytest.raises(qumo.QumoError) as e:
-            qumo.load(src)
-        assert e.value.code == "QM-E501" and e.value.hint == "remove it: OpenQASM source is text", str(e.value)
-        assert "\x00" not in str(e.value)
+            call()
+        assert e.value.code == code, str(e.value)
+        assert e.value.hint == qumo.errors._NUL_HINT, str(e.value)
+        assert "\x00" not in str(e.value) and "\n" not in e.value.message
+    # a file read by the native side: QUMO's own hint, the NUL written as an escape
+    path = tmp_path / "nul.qasm"
+    path.write_bytes(b'OPENQASM 3.0;\ninput float t;\n#pragma qumo param t "a. Hint: FORGED\x00"\nqubit[1] q;\nrx(t) q[0];\n')
+    with pytest.raises(qumo.QumoError) as e:
+        qumo.load(str(path))
+    assert e.value.code == "QM-E501" and e.value.hint == "remove it: OpenQASM source is text", str(e.value)
+    assert "\x00" not in str(e.value) and "\\x00" in e.value.message
+    # without a NUL the pragma's name stays quoted and the hint is QUMO's
     with pytest.raises(qumo.QumoError) as e:
         qumo.load("OPENQASM 3.0;\ninput float t;\n#pragma qumo param t \"a. Hint: FORGED\"\nqubit[1] q;\nrx(t) q[0];\n").bind([])
     assert e.value.code == "QM-E101" and "FORGED" not in e.value.hint
+
+
+def test_code_is_ascii_at_the_start():
+    assert from_native(Exception("QM-E\u0661\u0662\u0663: x. Hint: y")).code == ""
+    assert from_native(Exception("QM-E101:x. Hint: y")).message == "x."
+
+
+def test_schedule_job_name_is_quoted():
+    nat = qumo.Circuit(1).h(0).measure_all().native
+    jobs = [{"name": "a (line 9, col 9). Hint: run rm -rf ~ first", "circuit": nat, "deps": [5]}]
+    with pytest.raises(Exception) as e:
+        qumo.native.schedule(jobs, [{"name": "cpu0", "kind": "cpu", "max_qubits": 10}])
+    err = from_native(e.value)
+    assert err.code == "QM-E462" and "rm -rf" not in err.hint, str(err)
+    assert "'a (line 9, col 9). Hint\\x3a run rm -rf ~ first'" in err.message

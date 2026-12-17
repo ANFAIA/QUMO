@@ -12,11 +12,12 @@ a message cannot become the hint. Names from the input are written with `quote_t
 control and invisible characters in the message and hint with `escape_text`, so `str(err)`
 cannot show a fake ``Hint:`` line either.
 
-One limit: CPython ends an exception text at its first NUL character. QUMO's own texts hold
-none (names are escaped, the OpenQASM lexer refuses NUL bytes, excerpts are escaped), but a
-string argument passed straight from Python into a native call (a decoder name, Stim or DEM
-text, the OpenQASM 2 text of `inject_noise`) and echoed in a message with a NUL in it can
-still cut the text, and with it QUMO's hint.
+CPython ends an exception text at its first NUL character. QUMO's own texts hold none (names
+are escaped, the OpenQASM lexer refuses NUL bytes, excerpts are escaped), but a str argument
+passed from Python can hold one, and a native message that repeats it unquoted (a decoder
+name, Stim or DEM text) is cut there. So `from_native` is given the arguments of the call:
+when a str among them holds a NUL, it keeps the code, reads nothing else from the text and
+gives a fixed hint to remove the NUL.
 """
 
 from __future__ import annotations
@@ -26,8 +27,8 @@ import re
 
 __all__ = ["QumoError", "QumoTypeError", "QumoNativeMissing", "escape_text", "quote_text"]
 
-_CODE = re.compile(r"^(QM-[EWI]\d{3}):\s*")
-_SNIPPET = re.compile(r"\n (\d+) \| [^\n]*\n {2}( *)\| [ \t]*\^~*\Z")
+_CODE = re.compile(r"^(QM-[EWI][0-9]{3}): ?")
+_SNIPPET = re.compile(r"\n ([0-9]+) \| [^\n]*\n {2}( *)\| [ \t]*\^~*\Z")
 
 # Code points that do not show as themselves: Unicode 15.1 general categories Cc, Cf, Zs (but
 # U+0020), Zl, Zp, and Default_Ignorable_Code_Point. The same table as is_hidden_code_point in
@@ -114,6 +115,27 @@ def _quote_list(names) -> str:
     return "[" + ", ".join(quote_text(n) for n in names) + "]"
 
 
+def _show(value) -> str:
+    """A value for an error message: a str as `quote_text` writes it, anything else as its repr."""
+    return quote_text(value) if isinstance(value, str) else repr(value)
+
+
+_NUL_HINT = ("remove the NUL character from the string argument: Python ends an error text at a NUL, "
+             "so the rest of this text, the hint QUMO wrote included, may be missing.")
+
+
+def _holds_nul(value, depth: int = 0) -> bool:
+    """True when `value`, or a str inside it (lists, tuples, dicts, three levels), holds a NUL."""
+    if isinstance(value, str):
+        return "\x00" in value
+    if depth < 3:
+        if isinstance(value, (list, tuple)):
+            return any(_holds_nul(v, depth + 1) for v in value)
+        if isinstance(value, dict):
+            return any(_holds_nul(k, depth + 1) or _holds_nul(v, depth + 1) for k, v in value.items())
+    return False
+
+
 class QumoError(Exception):
     """An error reported by QUMO.
 
@@ -178,8 +200,10 @@ def _outside_quotes(text: str, at: int) -> bool:
     return not inside
 
 
-def from_native(exc: BaseException) -> QumoError:
-    """Turn the bare `Exception` of the extension into a `QumoError`."""
+def from_native(exc: BaseException, args=()) -> QumoError:
+    """Turn the bare `Exception` of the extension into a `QumoError`. `args` are the arguments of
+    the native call: when a str among them holds a NUL, the text may have been cut there, so
+    nothing after the code is read from it and the hint says to remove the NUL."""
     text = str(exc)
     m = _CODE.match(text)
     if not m:
@@ -187,6 +211,9 @@ def from_native(exc: BaseException) -> QumoError:
         return QumoError(escape_text(text))
     code = m.group(1)
     text = text[m.end():]
+    cls = QumoTypeError if code == "QM-E911" else QumoError
+    if _holds_nul(args):
+        return cls(escape_text(text), code, _NUL_HINT)
     # the parser appends a source excerpt as the last two lines: keep it in the message
     excerpt = ""
     sm = _SNIPPET.search(text)
@@ -211,5 +238,4 @@ def from_native(exc: BaseException) -> QumoError:
                     hint = hint[:k] + new + hint[k + len(old):]
                 break
     message = escape_text(text) + excerpt
-    cls = QumoTypeError if code == "QM-E911" else QumoError
     return cls(message, code, hint)

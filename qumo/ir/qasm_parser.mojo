@@ -6,7 +6,7 @@ The design notes are in qumo/ir/qasm.mojo.
 
 from std.collections import Dict
 from std.math import pi, sin, cos, tan, sqrt, exp, log, asin, acos, atan, floor, ceil, isnan, isinf
-from qumo.core.error_text import error_code_prefix, escape_text, snippet_start, find_hint, position_start
+from qumo.core.error_text import byte_slice, error_code_prefix, escape_text, snippet_start, find_hint, position_start
 from qumo.ir.gates import Op, op_arity, op_num_params, op_period
 from qumo.ir.circuit import UNUSED_WIRES, Circuit, Instruction
 from qumo.ir.mc import controlled_by
@@ -285,17 +285,14 @@ struct QasmParser(Movable):
         var code = error_code_prefix(e)
         if code.byte_length() == 0:
             return self.err("QM-E500", escape_text(e), t)
-        var body = String(e[byte=8:])
-        if body.startswith(" "):
-            var b = String(body[byte=1:])
-            body = b^
+        var body = byte_slice(e, 9 if e.byte_length() > 8 and Int(e.as_bytes()[8]) == 0x20 else 8, e.byte_length())
         if snippet_start(body) >= 0:
             return Error(e)
         var hint = String()
         var h = find_hint(body)
         if h >= 0:
-            hint = String(body[byte=h + 7:])
-            var head = String(body[byte=0:h])
+            hint = byte_slice(body, h + 7, body.byte_length())
+            var head = byte_slice(body, 0, h)
             body = head^
         if position_start(body)[0] >= 0:
             return Error(e)
@@ -303,7 +300,7 @@ struct QasmParser(Movable):
         var bl = len(bb)
         while bl > 0 and (Int(bb[bl - 1]) == 0x2E or Int(bb[bl - 1]) == 0x20):
             bl -= 1
-        return self.err(code, String(body[byte=0:bl]), t, hint)
+        return self.err(code, byte_slice(body, 0, bl), t, hint)
 
     def expect_punct(mut self, sub: Int, what: String, hint: String = "") raises -> Token:
         var t = self.peek()

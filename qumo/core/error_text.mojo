@@ -275,6 +275,16 @@ def snippet_start(text: StringSlice) -> Int:
     return p1 if j == n else -1
 
 
+def byte_slice(s: StringSlice, start: Int, end: Int) -> String:
+    """Bytes `[start, end)` of `s` as a String. Unlike `s[byte=start:end]`, it does not stop on a
+    cut inside a code point: an error text may hold invalid UTF-8, which the escapes show as
+    `\\xHH`, and the readers cut at the ASCII markers they find."""
+    var bs = s.as_bytes()
+    var a = max(0, min(start, len(bs)))
+    var b = max(a, min(end, len(bs)))
+    return String(unsafe_from_utf8=bs[a:b])
+
+
 def find_hint(head: StringSlice) -> Int:
     """Byte index of the LAST " Hint: " in `head` (the hint is what follows it), or -1. QUMO
     writes its hint after the message, so input echoed in the message cannot replace it."""
