@@ -669,8 +669,11 @@ var counts = sample_analog(probs, 5, 200, 7)            # {"10101": 178, ...}, a
 ```
 
 How it works: a dense state vector of 2^n amplitudes (`MAX_ATOMS` = 20), advanced by a second-order
-splitting per step (half the diagonal part, the drive as exact single-atom rotations, the other
-half), with the waveforms read at the middle of the step. `step_ns` (default 1.0) sets the step.
+Strang splitting per step (half the diagonal part, the drive as exact single-atom rotations, the
+other half), with the waveforms read at the middle of the step. Adjacent interior half-steps are
+fused into a single diagonal phase using precomputed interaction phases `exp(-i V_b dt)` per pulse
+step size and an `(n + 1)`-entry detuning table, fused with L1-blocked SIMD low-qubit drive passes
+(and multithreaded across blocks/pairs on larger registers). `step_ns` (default 1.0) sets the step.
 What it does not model: noise of any kind (preparation and measurement errors, dephasing, decay,
 atom motion), local addressing, and levels other than the two. A device gives broader distributions.
 

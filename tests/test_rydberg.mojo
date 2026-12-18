@@ -373,6 +373,90 @@ def test_sampling() raises:
     assert_equal(e.get("10", 0) + e.get("11", 0), 2000)
 
 
+def test_multi_pulse_varying_dt_and_single_step() raises:
+    # Exercises single-step pulses, omega==0 / delta==0 segments, and cached_dt invalidation
+    var prog = AnalogProgram("varying_dt")
+    prog.add_atom(0.0, 0.0)
+    prog.add_atom(6.5, 0.0)
+    prog.add_atom(3.2, 5.8)
+    prog.add_pulse(_square(1, 7.0, -3.0, 0.2))       # steps == 1 at step_ns = 1.0
+    prog.add_pulse(_square(43, 6.0, 0.0, 0.5))       # delta == 0, dt_us != 0.001 when step_ns = 2.0
+    prog.add_pulse(_square(27, 0.0, 5.5))            # omega == 0, different dt_us
+    prog.add_pulse(_square(60, 5.0, -2.5, -0.8))     # dt_us == 0.002 at step_ns = 2.0
+    var ref_p = reference(prog, C6)
+    var d_fine = _max_diff(simulate_analog(prog, C6, 0.05), ref_p)
+    assert_true(d_fine < 1e-6, "fine step diff: " + String(d_fine))
+    # Also run with step_ns = 2.0 so duration=1 hits steps==1 and 43/27/60 have distinct dt_us
+    var p_coarse = simulate_analog(prog, C6, 2.0)
+    var total = 0.0
+    for x in p_coarse:
+        total += x
+    assert_almost_equal(total, 1.0, atol=1e-12)
+    assert_true(_max_diff(p_coarse, ref_p) < 5e-4, "coarse diff: " + String(_max_diff(p_coarse, ref_p)))
+
+
+def test_large_register_blocked_and_parallel() raises:
+    # Exercises block boundary (n=11 low-only, n=12 first high qubit), parallel fused blocks
+    # (n=14), and parallel high-qubit / direct / precompute passes (n=17) with non-zero C6.
+    # Atoms 0 and n-1 sit 6.0 um apart (V = C6/6^6 ~ 18.55 rad/us), while atoms 1..n-2 sit far
+    # apart (x = 200*i, V < 2e-8). Independent oracles: 2-atom dense propagator for the (0, n-1)
+    # marginal and closed-form detuned Rabi for an isolated middle atom.
+    var omega = TWO_PI
+    var delta = 4.2
+    var phi = 0.65
+    var t_ns = 120
+    var w = sqrt(omega * omega + delta * delta)
+    var want_mid = omega * omega / (w * w) * sin(w * Float64(t_ns) / 1000.0 / 2.0) ** 2
+
+    var pair_prog = _atoms([0.0, 6.0])
+    pair_prog.add_pulse(_square(t_ns, omega, delta, phi))
+    var ref_pair = reference(pair_prog, C6)
+
+    for pair in [(11, 4.0), (12, 4.0), (14, 10.0), (17, 20.0)]:
+        var n = pair[0]
+        var step_ns = pair[1]
+        var prog = AnalogProgram("large_" + String(n))
+        prog.add_atom(0.0, 0.0)
+        for i in range(1, n - 1):
+            prog.add_atom(200.0 * Float64(i), 0.0)
+        prog.add_atom(6.0, 0.0)  # atom n-1 paired with atom 0 (exercises upper DP & high qubit)
+        prog.add_pulse(_square(t_ns, omega, delta, phi))
+
+        var probs = simulate_analog(prog, C6, step_ns)
+        var dim = 1 << n
+        var hi_bit = 1 << (n - 1)
+        var mid_bit = 1 << (n // 2)
+        var m00 = 0.0
+        var m10 = 0.0
+        var m01 = 0.0
+        var m11 = 0.0
+        var p_mid = 0.0
+        var total = 0.0
+        for b in range(dim):
+            var p = probs[b]
+            total += p
+            if (b & mid_bit) != 0:
+                p_mid += p
+            var a0 = b & 1
+            var an = 1 if (b & hi_bit) != 0 else 0
+            var idx = a0 | (an << 1)
+            if idx == 0:
+                m00 += p
+            elif idx == 1:
+                m10 += p
+            elif idx == 2:
+                m01 += p
+            else:
+                m11 += p
+        assert_almost_equal(total, 1.0, atol=1e-11)
+        var tol = 5e-4 if step_ns <= 10.0 else 2e-3
+        assert_almost_equal(p_mid, want_mid, atol=tol)
+        assert_almost_equal(m00, ref_pair[0], atol=tol)
+        assert_almost_equal(m10, ref_pair[1], atol=tol)
+        assert_almost_equal(m01, ref_pair[2], atol=tol)
+        assert_almost_equal(m11, ref_pair[3], atol=tol)
+
+
 def main() raises:
     test_waveforms()
     test_program_model()
@@ -389,4 +473,6 @@ def main() raises:
     test_limits()
     test_bit_order()
     test_sampling()
+    test_multi_pulse_varying_dt_and_single_step()
+    test_large_register_blocked_and_parallel()
     print("test_rydberg OK")
