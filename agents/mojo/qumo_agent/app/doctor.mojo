@@ -87,7 +87,7 @@ def _exports_fresh(root: String) -> String:
             return f + " is missing"
     try:
         var specs = read_text_lossy(join_path(root, "agents/prompts/specs.json"))
-        if specs.find("generated_tools") < 0:
+        if "generated_tools" not in specs:
             return "agents/prompts/specs.json has no generated_tools"
         _ = Registry(root)
     except e:

@@ -1,6 +1,6 @@
 # QUMO
 
-> QUMO is a fast, AI-native, hardware-neutral quantum software stack written in Mojo 1.2. It provides a flat circuit IR with affine symbolic parameters, OpenQASM 2/3 input and output, QIR export, SIMD and multithreaded state-vector simulation, optional GPU acceleration through MAX (NVIDIA, AMD and Apple GPUs with the same kernels), stabilizer, Pauli-frame, MPS and Pauli-propagation simulation, a vendor-neutral compiler (optimization, routing, basis translation), QEC (codes, detector error models, sparse-blossom MWPM, union-find and lookup decoders), and an algorithms library (VQE, QAOA, QPE, Grover, gradients). LLM agents use it through an MCP server and a JSON-speaking CLI. A Python package (`import qumo`) wraps the compiled core. Python plugins run compiled circuits on quantum hardware.
+> QUMO is a fast, AI-native, hardware-neutral quantum software stack written in Mojo 1.3. It provides a flat circuit IR with affine symbolic parameters, OpenQASM 2/3 input and output, QIR export, SIMD and multithreaded state-vector simulation, optional GPU acceleration through MAX (NVIDIA, AMD and Apple GPUs with the same kernels), stabilizer, Pauli-frame, MPS and Pauli-propagation simulation, a vendor-neutral compiler (optimization, routing, basis translation), QEC (codes, detector error models, sparse-blossom MWPM, union-find and lookup decoders), and an algorithms library (VQE, QAOA, QPE, Grover, gradients). LLM agents use it through an MCP server and a JSON-speaking CLI. A Python package (`import qumo`) wraps the compiled core. Python plugins run compiled circuits on quantum hardware.
 
 This file is the root of a hierarchy. Each area has its own `llms.txt` next to its code with the signatures and details; read only the ones the task needs. To write QUMO code, read [qumo/llms.txt](qumo/llms.txt) first.
 
@@ -19,7 +19,7 @@ Conventions an agent must know:
 ## Start
 
 - [Agent reference](docs/AGENT_REFERENCE.md): one page: setup, rules, every MCP tool with its key arguments, recipes, which simulator to use
-- [Writing QUMO code](qumo/llms.txt): Mojo 1.2 dialect, efficient patterns, Mojo and Python templates, correctness rules
+- [Writing QUMO code](qumo/llms.txt): Mojo 1.3 dialect, efficient patterns, Mojo and Python templates, correctness rules
 - [Getting started](docs/GETTING_STARTED.md): install, CLI, MCP, Python, GPU, hardware
 - [Error and warning codes](docs/ERRORS.md): every QM-Exxx and QM-Wxxx code with its meaning and fix
 
@@ -41,6 +41,6 @@ Conventions an agent must know:
 - [Tutorial](docs/TUTORIAL.md): eight steps (Bell pair to Grover and VQE) in the CLI, Python and Mojo, with real outputs
 - [From Qiskit, Cirq or PennyLane](docs/FROM_QISKIT.md): call-by-call mapping and OpenQASM round trips
 - [Extending QUMO](docs/EXTENDING.md): custom gates, noise channels, compiler passes, decoders, targets
-- [Mojo 1.2 contributor guide](docs/MOJO_GUIDE.md): the exact Mojo dialect QUMO uses
+- [Mojo 1.3 contributor guide](docs/MOJO_GUIDE.md): the exact Mojo dialect QUMO uses
 - [Benchmarking on cloud GPUs](docs/BENCHMARKING_ON_CLOUD_GPUS.md): `bench/run_benchmarks.py` and the Colab notebooks
 - [Framework updates](docs/FRAMEWORK_UPDATES.md) and [framework analysis](docs/ANALYSIS.md)

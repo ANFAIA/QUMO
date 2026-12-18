@@ -23,11 +23,11 @@ from qumo.qec.window import plan_windows, detector_rounds
 
 
 def _has(text: String, part: String, what: String) raises:
-    assert_true(text.find(part) >= 0, what + " does not mention '" + part + "': " + text)
+    assert_true(part in text, what + " does not mention '" + part + "': " + text)
 
 
 def _lacks(text: String, part: String, what: String) raises:
-    assert_true(text.find(part) < 0, what + " still says '" + part + "': " + text)
+    assert_true(part not in text, what + " still says '" + part + "': " + text)
 
 
 # --- QM-E707 ----------------------------------------------------------------

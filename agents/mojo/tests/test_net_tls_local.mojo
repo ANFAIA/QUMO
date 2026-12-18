@@ -138,7 +138,7 @@ def _get(mut client: HttpClient, url: String) -> String:
 
 
 def _expect_err(got: String, part: String) raises:
-    assert_true(got.startswith("ERR QM-E959: TLS handshake with ") and got.find(part) >= 0,
+    assert_true(got.startswith("ERR QM-E959: TLS handshake with ") and part in got,
                 "expected '" + part + "', got: " + got)
 
 

@@ -22,7 +22,7 @@ rl/
 
 ## Using it standalone
 
-Requirements: the Mojo toolchain QUMO pins (Mojo 1.2.0, MAX 26.7.0; `parallelize` comes from `max.algorithm`). From
+Requirements: the Mojo toolchain QUMO pins (Mojo 1.3.0, MAX 26.8.0; `parallelize` comes from `max.algorithm`). From
 `rl/`:
 
 ```bash

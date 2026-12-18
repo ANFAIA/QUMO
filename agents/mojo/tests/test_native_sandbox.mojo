@@ -274,7 +274,7 @@ def test_confined_runs(tramp: String, work: String) raises:
         r = run_capture(_spec("/bin/sh", ["sh", "-c", fork_cmd], env), 20000, 4000, "")
         assert_equal(r.stdout, "forked\n")
         r = run_capture(confine(_spec("/bin/sh", ["sh", "-c", fork_cmd], env), tool, tramp), 20000, 4000, "")
-        assert_true(r.exit_code != 0 and r.stdout.find("forked") < 0, "fork allowed: " + r.stdout)
+        assert_true(r.exit_code != 0 and "forked" not in r.stdout, "fork allowed: " + r.stdout)
 
     # RLIMIT_CPU kills a busy loop (SIGXCPU; SIGKILL on Linux when soft == hard).
     # A shell loop is used: a Mojo-built binary installs a SIGXCPU handler (the
@@ -346,7 +346,7 @@ def test_home_is_denied_by_default(tramp: String) raises:
         var c = Confinement(prof, [inside, fake + "/work"], [fake + "/checkout/qumo"], [fake + "/checkout"], fake, 0, 0)
         for f in secrets:
             var r = run_capture(confine(_spec("/bin/cat", ["cat", fake + "/" + f], env), c, tramp), 20000, 4000, "")
-            assert_true(r.exit_code != 0 and r.stdout.find("secret") < 0, "profile " + String(prof) + " read $HOME/" + f)
+            assert_true(r.exit_code != 0 and "secret" not in r.stdout, "profile " + String(prof) + " read $HOME/" + f)
         for d in ["", "/Documents", "/code"]:
             var r = run_capture(confine(_spec("/bin/ls", ["ls", fake + d], env), c, tramp), 20000, 4000, "")
             assert_true(r.exit_code != 0 and r.stdout == "", "profile " + String(prof) + " listed $HOME" + d + ": " + r.stdout)

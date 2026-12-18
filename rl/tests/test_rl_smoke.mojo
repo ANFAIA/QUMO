@@ -154,7 +154,7 @@ def count_lines_with(text: String, needle: String) -> Int:
     var n = 0
     var parts = text.split("\n")
     for i in range(len(parts)):
-        if String(parts[i]).find(needle) >= 0:
+        if needle in String(parts[i]):
             n += 1
     return n
 
@@ -287,14 +287,14 @@ def test_resume() raises:
     _ = run_args("--out " + d + " --iters 6 --checkpoint-every 4 --cores 1 --lane-log " + lane + " --tag e/s1" + TINY)
     expect(sha(a + "/last/weights.bin") == sha(d + "/last/weights.bin"), "checkpoint-every 4, cores 1")
     var ll = read_text(lane)
-    expect(count_lines_with(ll, '"tag":"e/s1"') == 2 and ll.find('"it":4') >= 0 and ll.find('"it":6') >= 0, "lane log: a line at every checkpoint: " + ll)
+    expect(count_lines_with(ll, '"tag":"e/s1"') == 2 and '"it":4' in ll and '"it":6' in ll, "lane log: a line at every checkpoint: " + ll)
     # option checks
     var e = error_of("--out " + b + " --resume --iters 8 --seed 2 --quiet")
-    expect(e.startswith("QM-E640") and e.find("--seed") >= 0, "seed change on resume: " + e)
+    expect(e.startswith("QM-E640") and "--seed" in e, "seed change on resume: " + e)
     e = error_of("--out " + b + " --resume --iters 8 --emb 64 --quiet")
-    expect(e.startswith("QM-E640") and e.find("--emb") >= 0, "emb change on resume: " + e)
+    expect(e.startswith("QM-E640") and "--emb" in e, "emb change on resume: " + e)
     e = error_of("--out " + b + " --iters 8" + TINY)
-    expect(e.startswith("QM-E640") and e.find("already holds a run") >= 0, "fresh run over a run: " + e)
+    expect(e.startswith("QM-E640") and "already holds a run" in e, "fresh run over a run: " + e)
     # --resume without a run starts a fresh one
     var f = WORK + "/res_f"
     var s3 = run_args("--out " + f + " --resume --iters 2 --cores 4" + TINY)
@@ -319,10 +319,10 @@ def test_det_and_budget() raises:
     # the non-faithful switches (masked new logits, evaluated weights as best) run and change the result
     var fx = WORK + "/det_fixed"
     _ = run_args("--out " + fx + " --iters 4 --cores 2 --fidelity fixed" + TINY)
-    expect(read_text(fx + "/run.json").find('"fidelity": "fixed"') >= 0, "fidelity recorded in run.json")
+    expect('"fidelity": "fixed"' in read_text(fx + "/run.json"), "fidelity recorded in run.json")
     expect(has_checkpoint(fx + "/best") and sha(c1 + "/last/weights.bin") != sha(fx + "/last/weights.bin"), "fixed fidelity differs from the faithful run")
     var e = error_of("--out " + fx + " --resume --iters 6 --fidelity faithful --quiet")
-    expect(e.startswith("QM-E640") and e.find("--fidelity") >= 0, "fidelity change on resume: " + e)
+    expect(e.startswith("QM-E640") and "--fidelity" in e, "fidelity change on resume: " + e)
     # different seeds differ
     var s2 = WORK + "/det_seed2"
     _ = run_args("--out " + s2 + " --iters 4 --cores 4 --seed 2" + TINY)
@@ -581,16 +581,16 @@ def test_campaign_run() raises:
     var log = read_text(calls)
     expect(count_lines_with(log, "train") >= 5, "trainer calls")
     # chained stage: --init <prev> --start-diff <prev final_difficulty>
-    expect(log.find("--init " + work + "/ok1/s1 --start-diff 11") >= 0, "stage 2 warm start: " + log)
-    expect(log.find("--budget-s 50.0") >= 0 and log.find("--iters 3") >= 0, "stage stop rules")
-    expect(log.find("--lane-log " + work + "/lane1.log --tag ok1/s2") >= 0, "lane log and tag")
-    expect(log.find("nodecision/s1 --iters 2 --cores 2 --seed 1 --emb 512 --common 256 --episodes 1024 --diff-max 256 --lane-log " + work + "/lane1.log --tag nodecision/s1 --resume") >= 0, "interrupted stage is resumed")
-    expect(log.find("--cores 2") >= 0, "defaults.cores")
+    expect("--init " + work + "/ok1/s1 --start-diff 11" in log, "stage 2 warm start: " + log)
+    expect("--budget-s 50.0" in log and "--iters 3" in log, "stage stop rules")
+    expect("--lane-log " + work + "/lane1.log --tag ok1/s2" in log, "lane log and tag")
+    expect("nodecision/s1 --iters 2 --cores 2 --seed 1 --emb 512 --common 256 --episodes 1024 --diff-max 256 --lane-log " + work + "/lane1.log --tag nodecision/s1 --resume" in log, "interrupted stage is resumed")
+    expect("--cores 2" in log, "defaults.cores")
     var s = read_status(work, "ok1")
     expect(s.state == "done" and s.kept and s.stage == 2 and s.stages == 2 and s.iteration == 7, "ok1 status " + s.state)
     expect(model_ok(root, "ok1"), "ok1 exported")
     s = read_status(work, "fail_me")
-    expect(s.state == "failed" and s.error.find("QM-E643") >= 0, "fail_me status: " + s.error)
+    expect(s.state == "failed" and "QM-E643" in s.error, "fail_me status: " + s.error)
     expect(not isdir(root + "/fail_me"), "failed entry not exported")
     s = read_status(work, "reject_me")
     expect(s.state == "failed" and s.error.startswith("QM-E649") and not s.kept, "reject_me status: " + s.error)
@@ -599,20 +599,20 @@ def test_campaign_run() raises:
     expect(s.state == "failed" and s.error.startswith("QM-E649"), "nodecision status: " + s.error)
     expect(read_status(work, "off").state == "pending", "disabled entry untouched")
     var lanelog = read_text(work + "/lane1.log")
-    expect(lanelog.find('"event":"done"') >= 0 and lanelog.find('"event":"rejected"') >= 0 and lanelog.find('"event":"failed"') >= 0, "lane log events")
+    expect('"event":"done"' in lanelog and '"event":"rejected"' in lanelog and '"event":"failed"' in lanelog, "lane log events")
     # second pass: ok1 is skipped, the failures run again
     remove_tree(calls)
     failed = run_campaign(o)
     expect(failed == 3, "the same three fail again")
     log = read_text(calls)
-    expect(log.find("ok1") < 0, "a finished entry is not trained or evaluated again: " + log)
+    expect("ok1" not in log, "a finished entry is not trained or evaluated again: " + log)
     expect(count_lines_with(log, "fail_me") >= 1, "failed entries run again")
     # a finished stage is not trained again: a rerun of reject_me only evaluates
     expect(count_lines_with(log, "--tag reject_me/s1") == 0 and count_lines_with(log, "eval") >= 2, "finished stages are skipped, evaluation repeats: " + log)
     # a model that disappeared from the root is rebuilt although the status says done
     remove_tree(root + "/ok1")
     remove_tree(calls)
-    failed = run_campaign(o)
+    _ = run_campaign(o)
     expect(model_ok(root, "ok1"), "ok1 rebuilt")
     expect(count_lines_with(read_text(calls), "train") == count_lines_with(read_text(calls), "fail_me"), "only the failing entry trains again; ok1's stages are finished")
     # --no-eval exports directly; lanes and --only
@@ -626,7 +626,7 @@ def test_campaign_run() raises:
     remove_tree(calls)
     failed = run_campaign(o2)
     expect(failed == 0 and model_ok(o2.root, "ok1"), "--no-eval --only ok1")
-    expect(read_text(calls).find("export ") >= 0 and read_text(calls).find("eval ") < 0, "export_synth instead of eval_synth")
+    expect("export " in read_text(calls) and "eval " not in read_text(calls), "export_synth instead of eval_synth")
     # the budget cap clips a stage and fails an entry that finds nothing left
     var o3 = o2.copy()
     o3.work = WORK + "/fake_work3"
@@ -636,13 +636,13 @@ def test_campaign_run() raises:
     remove_tree(o3.root)
     remove_tree(calls)
     failed = run_campaign(o3)
-    expect(failed == 0 and read_text(calls).find("--budget-s 29.") >= 0, "budget clipped to the cap: " + read_text(calls))
+    expect(failed == 0 and "--budget-s 29." in read_text(calls), "budget clipped to the cap: " + read_text(calls))
     var o4 = o3.copy()
     o4.work = WORK + "/fake_work4"
     o4.budget_cap_s = 0.5
     remove_tree(o4.work)
     failed = run_campaign(o4)
-    expect(failed == 1 and read_status(o4.work, "ok1").error.find("budget cap") >= 0, "an exhausted cap fails the entry")
+    expect(failed == 1 and "budget cap" in read_status(o4.work, "ok1").error, "an exhausted cap fails the entry")
     # a missing tool is reported before anything runs
     var o5 = o2.copy()
     o5.bin_dir = WORK + "/no_such_bin"

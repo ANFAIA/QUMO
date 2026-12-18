@@ -306,7 +306,7 @@ struct GpuFrameSampler(Movable):
     var thr: List[UInt32]
     var recl: List[Int32]
     var nops: Int
-    var ctx: Optional[DeviceContext]
+    var ctx: Optional[DeviceContext[]]
     var d_opi: Optional[DeviceBuffer[DType.int32]]
     var d_thr: Optional[DeviceBuffer[DType.uint32]]
     var d_recl: Optional[DeviceBuffer[DType.int32]]

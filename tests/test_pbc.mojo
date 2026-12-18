@@ -132,7 +132,7 @@ def test_objective_t() raises:
     var r = compile_spec(c, t, "pauli_simp(objective=t)")
     assert_true(r.circuit.t_count() < c.t_count() or r.circuit.count(Op.T) < 2, "merged the two T gates")
     # the default objective still needs 2q savings, and O0-O3 stay as they are
-    assert_true(transpile(c, t, 2).pipeline.find("objective") < 0, "not in presets")
+    assert_true("objective" not in transpile(c, t, 2).pipeline, "not in presets")
     var ladder = toffoli_ladder(6)
     var base = compile_spec(ladder, t, "unroll3q,fixpoint(cancel,merge,commute,phase_fold,cancel,merge,max=6)")
     var obj = compile_spec(ladder, t, "unroll3q,pauli_simp(objective=t),fixpoint(cancel,merge,commute,phase_fold,cancel,merge,max=6)")
@@ -161,7 +161,7 @@ def test_e604_names_the_input_gate() raises:
             _ = transpile(c, parse_target("line:3/clifford_t"), lvl)
         except e:
             var s = String(e)
-            raised = s.startswith("QM-E604") and s.find("rz(0.3) q1") >= 0 and s.find("instruction #1") >= 0 and s.find("not universal") >= 0
+            raised = s.startswith("QM-E604") and "rz(0.3) q1" in s and "instruction #1" in s and "not universal" in s
             assert_true(raised, "level " + String(lvl) + ": " + s)
     assert_true(raised, "QM-E604 raised")
     print("  QM-E604 names rz(0.3) q1, instruction #1")

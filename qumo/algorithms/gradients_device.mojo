@@ -252,10 +252,10 @@ def gpu_value_and_gradient[dt: DType](circuit: Circuit, h: PauliSum, params: Lis
     res.grad = List[Float64](length=circuit.num_params(), fill=0.0)
     # forward pass on the device, then lam = H psi on the host (fp64)
     # one device context for both registers (context creation dominates small problems)
-    var ctx = Optional[DeviceContext]()
+    var ctx = Optional[DeviceContext[]]()
     comptime if device_kernels_enabled[dt]():
         if not emulate:
-            ctx = Optional[DeviceContext](DeviceContext())
+            ctx = Optional[DeviceContext[]](DeviceContext())
     var fwd = GpuStateVector[dt](n, emulate, ctx)
     fwd.evolve(circuit, params)
     var psi = fwd.to_host()

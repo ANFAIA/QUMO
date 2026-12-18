@@ -230,7 +230,7 @@ def test_config_checks() raises:
     except e:
         refused = String(e)
     assert_true(refused.startswith("QA-E140: refusing to send ALPHAXIV_API_KEY to http://example.org over plain http"), refused)
-    assert_false(refused.find(KEY) >= 0)
+    assert_false(KEY in refused)
     _ = unsetenv(URL_ENV)
     # the default endpoint
     var ax2 = make_alphaxiv()
@@ -309,7 +309,7 @@ def test_flow() raises:
     except e:
         raised = String(e)
     assert_true(raised.startswith("QA-E130: MCP error -32001 on tools/call: bad key "), raised)
-    assert_false(raised.find(KEY) >= 0, raised)
+    assert_false(KEY in raised, raised)
     assert_equal(ax.sessions, 4)
     assert_equal(fx.finish(), 0)
 

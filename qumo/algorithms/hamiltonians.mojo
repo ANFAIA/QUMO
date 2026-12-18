@@ -152,11 +152,11 @@ struct Graph(Copyable, Writable, Sized):
                 continue
             var w = 1.0
             var body = tok
-            var colon = tok.find(":")
+            var colon = tok.find(":").or_else(-1)
             if colon >= 0:
                 w = Float64(String(tok[byte=colon + 1:]))
                 body = String(tok[byte=:colon])
-            var dash = body.find("-")
+            var dash = body.find("-").or_else(-1)
             if dash <= 0:
                 raise Error("QM-E809: cannot parse edge '" + tok + "'. Hint: write edges as 'u-v' or 'u-v:weight', e.g. '0-1 1-2:0.5'.")
             var u = Int(String(body[byte=:dash]))

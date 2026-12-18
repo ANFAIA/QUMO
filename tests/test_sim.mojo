@@ -197,7 +197,7 @@ def _split_refuses(batches: List[Int]) -> Bool:
         _ = sample_split(c, batches, 5)
     except e:
         var msg = String(e)
-        return msg.startswith("QM-E913") and msg.find("Hint:") >= 0
+        return msg.startswith("QM-E913") and "Hint:" in msg
     return False
 
 

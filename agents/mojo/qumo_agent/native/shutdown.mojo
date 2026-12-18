@@ -46,7 +46,7 @@ comptime SIGINT = 2
 
 
 def _registry_addr() -> Int:
-    var p = c_getenv_addr(Int(REGISTRY_ENV.unsafe_ptr()))   # a literal: no allocation (signal handler)
+    var p = c_getenv_addr(Int(REGISTRY_ENV.ptr()))   # a literal: no allocation (signal handler)
     if p == 0:
         return 0
     return c_strtoll(p)

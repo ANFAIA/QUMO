@@ -31,7 +31,7 @@ the call (`_ = len(buf)` after the last use of an address taken from it).
 
 from std.ffi import external_call, c_int, c_char, get_errno, OwnedDLHandle, RTLD
 from std.sys import CompilationTarget
-from std.memory import OpaquePointer
+from std.memory import OpaquePointer, Pointer
 
 # aliased: `native/libc.mojo` of the agent harness re-exports this module with `import *`
 from qumo.net.errors import E_NETWORK as _E_NETWORK
@@ -183,7 +183,15 @@ comptime _VP = OpaquePointer[MutAnyOrigin]
 
 
 def _p(addr: Int) -> _VP:
-    return _VP(unsafe_from_address=addr)
+    """The address `addr` as an untyped pointer argument; 0 is C NULL.
+
+    Mojo 1.3 pointers are non-nullable: `_VP(unsafe_from_address=0)` aborts, and the
+    nullable type, `Optional[OpaquePointer]`, cannot be used because every call to one C
+    symbol must have the same signature (the standard library calls `write` and others with
+    plain pointers). The bits of the integer are therefore reinterpreted as the pointer. The
+    result only ever goes straight into an `external_call`; never keep or dereference it."""
+    var bits = addr
+    return Pointer(to=bits).unsafe_bitcast[_VP]()[]
 
 
 struct CStr(Movable):
@@ -656,7 +664,7 @@ def c_getenv_addr(name_addr: Int) -> Int:
     """Address of the value of the environment variable whose NUL-terminated name is at
     `name_addr`, or 0."""
     # The return type must match the one `std.os.getenv` declares for the same symbol.
-    var v = external_call["getenv", Optional[UnsafePointer[c_char, ImmutAnyOrigin]]](_p(name_addr))
+    var v = external_call["getenv", Optional[Pointer[c_char, ImmAnyOrigin]]](_p(name_addr))
     if v:
         return Int(v.value())
     return 0

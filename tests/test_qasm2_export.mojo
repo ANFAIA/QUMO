@@ -41,7 +41,7 @@ def _lead_ident(stmt: String) -> String:
     """Leading identifier of a statement, after an optional `if(...)` prefix."""
     var s = String(stmt.strip())
     if s.startswith("if("):
-        var close = s.find(")")
+        var close = s.find(")").or_else(-1)
         s = String(String(s[byte=close + 1:]).strip())
     var bs = s.as_bytes()
     var e = 0
@@ -52,8 +52,8 @@ def _lead_ident(stmt: String) -> String:
 
 def _body_statements(line: String) -> List[String]:
     """Statements inside `gate ... { a; b; }`."""
-    var lb = line.find("{")
-    var rb = line.find("}")
+    var lb = line.find("{").or_else(-1)
+    var rb = line.find("}").or_else(-1)
     var out = List[String]()
     for part in String(line[byte=lb + 1:rb]).split(";"):
         var t = String(part.strip())
@@ -108,7 +108,7 @@ def rename_defined(text: String, defined: List[String]) -> String:
             continue
         var head = _lead_ident(line)
         if head.byte_length() > 0 and _contains(defined, head):
-            var at = line.find(head)
+            var at = line.find(head).or_else(-1)
             out += String(line[byte=0:at]) + head + "_def" + String(line[byte=at + head.byte_length():]) + "\n"
             continue
         out += line + "\n"
@@ -186,8 +186,8 @@ def test_angles() raises:
     for v in vals:
         var s = qasm2_real(v)
         # OpenQASM 2 `real` needs a '.' before an exponent
-        if s.find("e") >= 0:
-            assert_true(s.find(".") >= 0 and s.find(".") < s.find("e"), s)
+        if "e" in s:
+            assert_true("." in s and s.find(".").or_else(-1) < s.find("e").or_else(-1), s)
         assert_almost_equal(Float64(s), v)
     var c = Circuit(1)
     c.rz(1e-7, 0)
@@ -207,9 +207,9 @@ def test_non_unitary_and_errors() raises:
     c.global_phase = 0.5
     var text = to_qasm2(c)
     _ = check_contract(text)
-    assert_true(text.find("// noise channel not exported: depolarize1(0.01) q[0]\n") >= 0, text)
-    assert_true(text.find("barrier q;\nmeasure q[0] -> c[0];\nif(c==1) x q[1];\nreset q[0];\n") >= 0, text)
-    assert_true(text.find("// global phase 0.5") >= 0, text)
+    assert_true("// noise channel not exported: depolarize1(0.01) q[0]\n" in text, text)
+    assert_true("barrier q;\nmeasure q[0] -> c[0];\nif(c==1) x q[1];\nreset q[0];\n" in text, text)
+    assert_true("// global phase 0.5" in text, text)
     # unbound parameters -> QM-E102
     var p = Circuit(1)
     var t = p.parameter("t")
@@ -219,7 +219,7 @@ def test_non_unitary_and_errors() raises:
         _ = to_qasm2(p)
     except e:
         code = String(e)
-    assert_true(code.startswith("QM-E102:") and code.find("Hint:") > 0, code)
+    assert_true(code.startswith("QM-E102:") and code.find("Hint:").or_else(-1) > 0, code)
     # single-bit condition on a multi-bit register -> QM-E552
     var d = Circuit(2, 2)
     d.measure(0, 1)
@@ -230,7 +230,7 @@ def test_non_unitary_and_errors() raises:
         _ = to_qasm2(d)
     except e:
         code = String(e)
-    assert_true(code.startswith("QM-E552:") and code.find("Hint:") > 0, code)
+    assert_true(code.startswith("QM-E552:") and code.find("Hint:").or_else(-1) > 0, code)
 
 
 def main() raises:

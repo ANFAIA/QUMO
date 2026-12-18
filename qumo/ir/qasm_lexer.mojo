@@ -254,7 +254,7 @@ def _is_digit(c: Int) -> Bool:
     return c >= 0x30 and c <= 0x39
 
 
-def _span_eq(bs: Span[Byte, _], start: Int, end: Int, w: StringSlice) -> Bool:
+def _span_eq(bs: Span[Byte, _], start: Int, end: Int, w: StringSpan) -> Bool:
     var wb = w.as_bytes()
     if end - start != len(wb):
         return False
@@ -301,7 +301,7 @@ def tokenize_qasm(src: String) raises -> List[Token]:
     var n = len(bs)
     # A NUL byte is refused anywhere, comments and strings included: CPython ends an error text at
     # the first NUL, which would drop QUMO's hint from any later error that quotes the source.
-    var nul = src.find("\x00")
+    var nul = src.find("\x00").or_else(-1)
     if nul >= 0:
         var nl = 1
         for j in range(nul):
@@ -420,7 +420,7 @@ def tokenize_qasm(src: String) raises -> List[Token]:
             if is_float:
                 var v: Float64
                 try:
-                    v = Float64(StringSlice(unsafe_from_utf8=bs[i:j]))
+                    v = Float64(StringSpan(unsafe_from_utf8=bs[i:j]))
                 except:
                     raise _lex_error(src, "QM-E501", "malformed number", i, line, "write numbers like 0.5, 1e-3 or 3")
                 _push(toks, TokenKind.FLOAT, 0, i, j, line, v)

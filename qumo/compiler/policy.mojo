@@ -298,7 +298,7 @@ def _check_weights_name(dir: String, wfile: String) raises:
     (so it is neither absolute nor a way out of the directory), and not a
     symbolic link that resolves outside the directory."""
     var bad = wfile.byte_length() == 0 or wfile == "." or wfile == ".."
-    if wfile.find("/") >= 0 or wfile.find("\\") >= 0 or wfile.find(":") >= 0:
+    if "/" in wfile or "\\" in wfile or ":" in wfile:
         bad = True
     for b in wfile.as_bytes():
         if b < 32:
@@ -546,7 +546,7 @@ def read_model_index_checked(root: String, sub: String, mut problem: String) -> 
     except e:
         var where = String(" (row ") + String(row) + ")" if row >= 0 else String()
         var raw = String(e)
-        var hint_at = raw.find(" Hint:")
+        var hint_at = raw.find(" Hint:").or_else(-1)
         var full = String(raw[byte=0:hint_at]) if hint_at > 0 else raw.copy()
         var cause = full.replace("\\", "/").replace("\"", "'").replace("\n", " ")
         problem = "model index " + ipath + " is unreadable" + where + ", its models are ignored: " + cause

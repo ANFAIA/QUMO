@@ -26,7 +26,7 @@ def _run(label: String, args: List[String]) raises -> String:
     var r = run_live(args, "", RUN_MS)
     assert_true(r.exit_code == 0, label + " failed, " + fail_text(r))
     assert_true(r.stdout.byte_length() > 0, label + " printed no answer")
-    assert_true(r.stderr.find("sk-or-") < 0, label + " leaked a key")
+    assert_true("sk-or-" not in r.stderr, label + " leaked a key")
     print("  " + label + ": " + _last_line(r.stderr))
     return r.stdout
 
@@ -35,7 +35,7 @@ def test_operator_ghz() raises:
     var out = _run("operator ghz", [
         "run", "qumo-operator", "-q",
         "Build a 3-qubit GHZ, simulate 1000 shots with seed 7, check the counts"])
-    assert_true(out.find("000") >= 0 and out.find("111") >= 0, out)
+    assert_true("000" in out and "111" in out, out)
 
 
 def test_operator_qm_e521() raises:
@@ -44,14 +44,14 @@ def test_operator_qm_e521() raises:
         "This OpenQASM fails with QM-E521: OPENQASM 3.0; include \"stdgates.inc\"; qubit[3] q; bit[3] c; "
         "h q[0]; cx q[0], q[1]; cx q[1], q[2]; c = measure q; h q[7];\n"
         "Find and fix the error, simulate with 2000 shots and seed 11, and check the counts."])
-    assert_true(out.find("000") >= 0 and out.find("111") >= 0, out)
+    assert_true("000" in out and "111" in out, out)
 
 
 def test_execution_20_qubits() raises:
     var out = _run("execution 20q", [
         "run", "execution", "-q",
         "Run a 20-qubit GHZ circuit with 100 shots: estimate the resources, choose a simulator and report the counts"])
-    assert_true(out.find("20") >= 0, out)
+    assert_true("20" in out, out)
 
 
 def test_research_watch() raises:

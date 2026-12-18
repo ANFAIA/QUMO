@@ -20,7 +20,7 @@ from std.os import abort
 from qrl.tensor import FPtr, sumsq_f64, scale_inplace
 
 comptime _F32 = DType.float32
-comptime _CPtr = Pointer[Float32, ImmutAnyOrigin]  # read-only gradient pointer
+comptime _CPtr = Pointer[Float32, ImmAnyOrigin]  # read-only gradient pointer
 comptime _KIND_FROZEN = 1
 comptime _KIND_SPARSE = 2
 

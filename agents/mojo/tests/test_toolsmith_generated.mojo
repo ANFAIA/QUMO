@@ -258,7 +258,7 @@ def test_specs_for(env: Env) raises:
 
 
 def dir_of(path: String) -> String:
-    var i = path.rfind("/")
+    var i = path.rfind("/").or_else(-1)
     return String(path[byte=0:i])
 
 
@@ -279,7 +279,7 @@ def test_calls(env: Env) raises:
     r = g.call("gen_where", "{\"mode\":\"exe\"}")
     assert_false(r.is_error)
     var exe = r.parts[0]
-    assert_true(exe.find("/qumo-tool-") > 0, exe)
+    assert_true(exe.find("/qumo-tool-").or_else(-1) > 0, exe)
     assert_false(exe.startswith(realpath_strict(store)))
     assert_true(exe.endswith("/gen_where"))
     assert_false(exists(exe))

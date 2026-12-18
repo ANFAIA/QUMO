@@ -310,7 +310,7 @@ def cmd_eval(jobs_path: String, out_path: String, model_arg: String, level: Int)
         var rec = String("{\"circuit\":\"") + cnames[ci] + "\",\"target\":\"" + tnames[ti] + "\",\"n\":" + String(c.num_qubits) + ",\"seed\":" + String(sd)
         # SABRE O2 / O3 route options
         for lv in range(2):
-            if lv == 1 and configs.find("sabre_o3") < 0:
+            if lv == 1 and "sabre_o3" not in configs:
                 continue
             var ro = RouteOptions()
             ro.seed = sd
@@ -332,7 +332,7 @@ def cmd_eval(jobs_path: String, out_path: String, model_arg: String, level: Int)
             var p = pols[pi_]
             if (p == "policy" or p == "portfolio" or p == "scored") and not model.ok:
                 continue
-            if configs.find(p) < 0:
+            if p not in configs:
                 continue
             var ao = AIRouteOptions()
             ao.level = level
@@ -355,8 +355,8 @@ def cmd_eval(jobs_path: String, out_path: String, model_arg: String, level: Int)
                 rec += ",\"" + p + "\":null"
                 continue
             var rc = routed_cost(out, t)
-            var won = 1 if note.find("policy won") >= 0 else 0
-            var rejected = 1 if note.find("rejected by verification") >= 0 else 0
+            var won = 1 if ("policy won" in note) else 0
+            var rejected = 1 if ("rejected by verification" in note) else 0
             rec += ",\"" + p + "\":[" + String(rc[0]) + "," + String(rc[1]) + "," + String(ms) + "," + String(won) + "," + String(rejected) + "]"
         rec += "}\n"
         lines += rec

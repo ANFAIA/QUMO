@@ -886,15 +886,15 @@ def gk_tile[dt: DType, FULL: Bool, HEAVY: Bool](
     var kk = Int(k)
     var lo = Int(low)
     var nseg = Int(s1) - Int(s0)
-    var sr: Pointer[Scalar[dt], MutUntrackedOrigin, address_space=AddressSpace.SHARED]
-    var si: Pointer[Scalar[dt], MutUntrackedOrigin, address_space=AddressSpace.SHARED]
-    var smats: Pointer[Scalar[dt], MutUntrackedOrigin, address_space=AddressSpace.SHARED]
-    var sops: Pointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
-    var ssegs: Pointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
-    var offs: Pointer[UInt32, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
+    var sr: Pointer[Scalar[dt], MutUntrackedOrigin, address_space=AddressSpace.shared]
+    var si: Pointer[Scalar[dt], MutUntrackedOrigin, address_space=AddressSpace.shared]
+    var smats: Pointer[Scalar[dt], MutUntrackedOrigin, address_space=AddressSpace.shared]
+    var sops: Pointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.shared]
+    var ssegs: Pointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.shared]
+    var offs: Pointer[UInt32, MutUntrackedOrigin, address_space=AddressSpace.shared]
     comptime if TILE_SMEM_DYNAMIC:
         var ts = 1 << kk
-        var dyn = external_memory[Scalar[dt], address_space=AddressSpace.SHARED, alignment=16]()
+        var dyn = external_memory[Scalar[dt], address_space=AddressSpace.shared, alignment=16]()
         sr = dyn
         si = dyn.unsafe_offset(ts)
         smats = dyn.unsafe_offset(2 * ts)
@@ -904,12 +904,12 @@ def gk_tile[dt: DType, FULL: Bool, HEAVY: Bool](
     else:
         comptime TS = 1 << tile_bits[dt]()
         comptime NOFF = 1 << (tile_bits[dt]() - LOW_MIN)
-        sr = unsafe_stack_allocation[TS, Scalar[dt], address_space=AddressSpace.SHARED]()
-        si = unsafe_stack_allocation[TS, Scalar[dt], address_space=AddressSpace.SHARED]()
-        smats = unsafe_stack_allocation[RUN_MAX_MATS, Scalar[dt], alignment=16, address_space=AddressSpace.SHARED]()
-        sops = unsafe_stack_allocation[DOP * RUN_MAX_OPS, Int32, alignment=16, address_space=AddressSpace.SHARED]()
-        ssegs = unsafe_stack_allocation[SEG_W * RUN_MAX_OPS, Int32, address_space=AddressSpace.SHARED]()
-        offs = unsafe_stack_allocation[NOFF, UInt32, address_space=AddressSpace.SHARED]()
+        sr = unsafe_stack_allocation[TS, Scalar[dt], address_space=AddressSpace.shared]()
+        si = unsafe_stack_allocation[TS, Scalar[dt], address_space=AddressSpace.shared]()
+        smats = unsafe_stack_allocation[RUN_MAX_MATS, Scalar[dt], alignment=16, address_space=AddressSpace.shared]()
+        sops = unsafe_stack_allocation[DOP * RUN_MAX_OPS, Int32, alignment=16, address_space=AddressSpace.shared]()
+        ssegs = unsafe_stack_allocation[SEG_W * RUN_MAX_OPS, Int32, address_space=AddressSpace.shared]()
+        offs = unsafe_stack_allocation[NOFF, UInt32, address_space=AddressSpace.shared]()
     var tid = thread_idx.x
     var nrr = REG_BITS if FULL else Int(nr)
     var nreg = NREG if FULL else 1 << nrr
@@ -987,8 +987,8 @@ def gk_expect[dt: DType](re: GPtr[dt], im: GPtr[dt], x: Int64, zs: I64Ptr, zoff:
                          poff: Int64, nb: Int64):
     """Up to EXP_G Pauli terms with X mask x: per-block partials of term g go
     to part_*[poff + g * nb + block]."""
-    var accr = unsafe_stack_allocation[EXP_G * TPB, Scalar[dt], address_space=AddressSpace.SHARED]()
-    var acci = unsafe_stack_allocation[EXP_G * TPB, Scalar[dt], address_space=AddressSpace.SHARED]()
+    var accr = unsafe_stack_allocation[EXP_G * TPB, Scalar[dt], address_space=AddressSpace.shared]()
+    var acci = unsafe_stack_allocation[EXP_G * TPB, Scalar[dt], address_space=AddressSpace.shared]()
     var tid = thread_idx.x
     th_expect_load[dt](global_idx.x, tid, Int(nthreads), Int(n), re, im, Int(x), zs, Int(zoff), Int(nz), accr, acci)
     barrier()
@@ -1005,7 +1005,7 @@ def gk_expect[dt: DType](re: GPtr[dt], im: GPtr[dt], x: Int64, zs: I64Ptr, zoff:
 
 def gk_segsum[dt: DType](re: GPtr[dt], im: GPtr[dt], seg: Int64, dst: GPtr[dt]):
     """Block b sums |psi|^2 over segment b (one block per segment)."""
-    var sh = unsafe_stack_allocation[TPB, Scalar[dt], address_space=AddressSpace.SHARED]()
+    var sh = unsafe_stack_allocation[TPB, Scalar[dt], address_space=AddressSpace.shared]()
     var tid = thread_idx.x
     sh[unsafe_offset=tid] = th_seg_load[dt](tid, block_idx.x * Int(seg), Int(seg), re, im)
     barrier()
@@ -1021,8 +1021,8 @@ def gk_sample[dt: DType](re: GPtr[dt], im: GPtr[dt], seg: Int64, bseg: I64Ptr, b
     """Block b: CDF of segment bseg[b] in shared memory, then binary search for
     the shots blo[b] .. blo[b+1]-1."""
     comptime SEGMAX = sample_seg[dt]()
-    var cdf = unsafe_stack_allocation[SEGMAX, Scalar[dt], address_space=AddressSpace.SHARED]()
-    var tot = unsafe_stack_allocation[TPB, Scalar[dt], address_space=AddressSpace.SHARED]()
+    var cdf = unsafe_stack_allocation[SEGMAX, Scalar[dt], address_space=AddressSpace.shared]()
+    var tot = unsafe_stack_allocation[TPB, Scalar[dt], address_space=AddressSpace.shared]()
     var tid = thread_idx.x
     var b = block_idx.x
     var sg = Int(seg)

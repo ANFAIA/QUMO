@@ -16,7 +16,7 @@ is always refused. When the scheme, host or port change, only the headers of
 other caller header are dropped), and a request with a body (307/308) is refused
 instead of sending the body to the other origin.
 
-`request_guarded` (research GETs) also applies a `UrlGuard` (net/guard.mojo) to the first
+`request_guarded` (research GETs) also applies a `UrlGuard` (net/url_guard.mojo) to the first
 URL and to every redirect target before connecting, refuses a host that resolves to an
 address that is not globally routable, reports more than `max_redirects` hops as
 `refused URL: too many redirects`, and drops `Authorization` and `Cookie` on every redirect.
@@ -26,7 +26,7 @@ from std.memory import ArcPointer
 
 from qumo.net.errors import E_NETWORK
 from qumo.net.url import Url, parse_url, resolve_reference
-from qumo.net.guard import UrlGuard, no_guard, refusal
+from qumo.net.url_guard import UrlGuard, no_guard, refusal
 from qumo.net.socket import ByteStream, NetStream, connect_stream
 from qumo.net.tls import TlsContext
 
@@ -305,7 +305,7 @@ def _read_head[S: ByteStream](mut s: S, mut r: _Reader, timeout_ms: Int) raises 
                 # Obsolete line folding: continue the previous value.
                 values[len(values) - 1] = values[len(values) - 1] + " " + String(h.strip())
                 continue
-            var colon = h.find(":")
+            var colon = h.find(":").or_else(-1)
             if colon <= 0:
                 raise Error(E_NETWORK + ": invalid response header line")
             names.append(_lower(String(String(h[byte=0:colon]).strip())))
@@ -389,7 +389,7 @@ def _hex_value(c: Int) -> Int:
 
 def _parse_chunk_size(line: String) raises -> Int:
     var text = line.copy()
-    var semi = text.find(";")
+    var semi = text.find(";").or_else(-1)
     if semi >= 0:
         text = String(line[byte=0:semi])
     var t = String(text.strip())
@@ -666,9 +666,9 @@ struct HttpClient(Movable):
             self.tls = ArcPointer(TlsContext())
         return self.tls
 
-    def _exchange(mut self, req: HttpRequest, opts: HttpOptions, guard: UrlGuard) raises -> _Exchange:
+    def _exchange(mut self, req: HttpRequest, opts: HttpOptions, url_guard: UrlGuard) raises -> _Exchange:
         """Sends `req`, following redirects per `opts`, and returns the final response
-        head with its unread body on the open connection. `guard` is applied to every URL
+        head with its unread body on the open connection. `url_guard` is applied to every URL
         before its connection is opened."""
         var url = parse_url(req.url)
         var method = req.method.copy()
@@ -678,7 +678,7 @@ struct HttpClient(Movable):
         var visits = Dict[String, Int]()
         var hops = 0
         while True:
-            var public_only = guard.check(url)
+            var public_only = url_guard.check(url)
             if url.scheme == "http" and not opts.allow_plain_http:
                 raise Error(E_NETWORK + ": refusing plain http URL " + url.to_string())
             var hop_req = HttpRequest(method, url.to_string(), names.copy(), values.copy(), body)
@@ -697,7 +697,7 @@ struct HttpClient(Movable):
                 return _Exchange(head^, url^, method, stream^, reader^)
             stream.close()
             hops += 1
-            if guard.enabled and hops > opts.max_redirects:
+            if url_guard.enabled and hops > opts.max_redirects:
                 raise refusal("too many redirects")
             var key = target.to_string()
             var seen = visits.get(key, 0)
@@ -705,7 +705,7 @@ struct HttpClient(Movable):
                 raise Error(E_NETWORK + ": redirect loop")
             visits[key] = seen + 1
             var drop = List[String]()
-            if guard.enabled:
+            if url_guard.enabled:
                 # guarded (research) requests drop the credentials on every redirect
                 drop.append("authorization")
                 drop.append("cookie")
@@ -728,9 +728,9 @@ struct HttpClient(Movable):
         """One request with redirects; the whole body is read under `opts`' cap."""
         return self.request_guarded(req, opts, no_guard())
 
-    def request_guarded(mut self, req: HttpRequest, opts: HttpOptions, guard: UrlGuard) raises -> HttpResponse:
-        """`request` with `guard` applied to the URL and to every redirect target."""
-        var ex = self._exchange(req, opts, guard)
+    def request_guarded(mut self, req: HttpRequest, opts: HttpOptions, url_guard: UrlGuard) raises -> HttpResponse:
+        """`request` with `url_guard` applied to the URL and to every redirect target."""
+        var ex = self._exchange(req, opts, url_guard)
         var st = _framing(ex.head, ex.method, opts.accept_ragged_eof)
         var body = List[UInt8]()
         var truncated: Bool

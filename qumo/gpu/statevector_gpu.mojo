@@ -110,7 +110,7 @@ def tile_func_attribute(p: GpuProfile) -> OptionalReg[FuncAttribute]:
 
 @always_inline
 def enqueue_tile[dt: DType, FULL: Bool, HEAVY: Bool](
-    ctx: DeviceContext, re: DeviceBuffer[dt], im: DeviceBuffer[dt], ops: DeviceBuffer[DType.int32],
+    ctx: DeviceContext[], re: DeviceBuffer[dt], im: DeviceBuffer[dt], ops: DeviceBuffer[DType.int32],
     mats: DeviceBuffer[dt], hp: DeviceBuffer[DType.int32], segs: DeviceBuffer[DType.int32],
     s0: Int, s1: Int, hoff: Int, nh: Int, low: Int, k: Int, nr: Int, fin: Int, init: Int,
     o0: Int, nops: Int, m0: Int, nm: Int, nblocks: Int, nthr: Int, smem: Int, fa: OptionalReg[FuncAttribute],
@@ -129,7 +129,7 @@ def enqueue_tile[dt: DType, FULL: Bool, HEAVY: Bool](
             grid_dim=nblocks, block_dim=nthr, shared_mem_bytes=smem, func_attribute=fa)
 
 
-def tile_kernel_attr[dt: DType, FULL: Bool, HEAVY: Bool](ctx: DeviceContext, attr: Attribute,
+def tile_kernel_attr[dt: DType, FULL: Bool, HEAVY: Bool](ctx: DeviceContext[], attr: Attribute,
                                                          fa: OptionalReg[FuncAttribute]) raises -> Int:
     """A driver attribute (registers, spills, max threads per block) of the
     tile kernel as _launch loads it on this device (raises on Metal)."""
@@ -139,7 +139,7 @@ def tile_kernel_attr[dt: DType, FULL: Bool, HEAVY: Bool](ctx: DeviceContext, att
         return ctx.compile_function[gk_tile[dt, FULL, HEAVY]](func_attribute=fa).get_attribute(attr)
 
 
-def tile_kernel_occupancy[dt: DType, FULL: Bool, HEAVY: Bool](ctx: DeviceContext, threads: Int, smem: Int,
+def tile_kernel_occupancy[dt: DType, FULL: Bool, HEAVY: Bool](ctx: DeviceContext[], threads: Int, smem: Int,
                                                               fa: OptionalReg[FuncAttribute]) raises -> Int:
     """Resident blocks per multiprocessor of the tile kernel at a block size
     and dynamic shared memory (occupancy calculator; raises on Metal)."""
@@ -151,7 +151,7 @@ def tile_kernel_occupancy[dt: DType, FULL: Bool, HEAVY: Bool](ctx: DeviceContext
             func_attribute=fa).occupancy_max_active_blocks_per_multiprocessor(threads, smem)
 
 
-def _limits1[dt: DType, FULL: Bool, HEAVY: Bool](ctx: DeviceContext, fa: OptionalReg[FuncAttribute],
+def _limits1[dt: DType, FULL: Bool, HEAVY: Bool](ctx: DeviceContext[], fa: OptionalReg[FuncAttribute],
                                                  mut kl: TileKernelLimits) raises:
     var mt = tile_kernel_attr[dt, FULL, HEAVY](ctx, Attribute.MAX_THREADS_PER_BLOCK, fa)
     kl.max_threads = mt if kl.max_threads < 0 else min(kl.max_threads, mt)
@@ -162,7 +162,7 @@ def _limits1[dt: DType, FULL: Bool, HEAVY: Bool](ctx: DeviceContext, fa: Optiona
         pass
 
 
-def tile_kernel_limits[dt: DType](ctx: DeviceContext, p: GpuProfile) -> TileKernelLimits:
+def tile_kernel_limits[dt: DType](ctx: DeviceContext[], p: GpuProfile) -> TileKernelLimits:
     """Limits of the 4 compiled tile-kernel specialisations of precision dt on
     the device behind ctx (TileKernelLimits; never raises: unknown on Metal
     or on any driver error, so the profile keeps blocks of at most
@@ -210,7 +210,7 @@ def gk_init[dt: DType](re: GPtr[dt], im: GPtr[dt], index: Int64, work: Int64, nt
 struct GpuStateVector[dtype: DType = GPU_DEFAULT_DTYPE](Movable):
     var num_qubits: Int
     var emulated: Bool
-    var ctx: Optional[DeviceContext]
+    var ctx: Optional[DeviceContext[]]
     var dre: Optional[DeviceBuffer[Self.dtype]]
     var dim: Optional[DeviceBuffer[Self.dtype]]
     var hre: List[Scalar[Self.dtype]]  # emulated device memory (empty on a GPU)
@@ -233,7 +233,7 @@ struct GpuStateVector[dtype: DType = GPU_DEFAULT_DTYPE](Movable):
     var profile: GpuProfile  # per-device tuning (tile geometry), see qumo.gpu.device
 
     def __init__(out self, num_qubits: Int, emulate: Bool = False,
-                 ctx_in: Optional[DeviceContext] = None) raises:
+                 ctx_in: Optional[DeviceContext[]] = None) raises:
         """|0...0> on the GPU (emulate=False) or in the host emulator. A GPU
         state creates its own DeviceContext unless `ctx_in` gives one.
 
@@ -295,10 +295,10 @@ struct GpuStateVector[dtype: DType = GPU_DEFAULT_DTYPE](Movable):
                 raise Self._no_device()
 
     @staticmethod
-    def on_context(ctx: DeviceContext, num_qubits: Int) raises -> Self:
+    def on_context(ctx: DeviceContext[], num_qubits: Int) raises -> Self:
         """|0...0> on the device of an existing DeviceContext: only the two
         state buffers are allocated (no context creation, no kernel load)."""
-        return Self(num_qubits, False, Optional[DeviceContext](ctx))
+        return Self(num_qubits, False, Optional[DeviceContext[]](ctx))
 
     @staticmethod
     def emulator(num_qubits: Int) raises -> Self:

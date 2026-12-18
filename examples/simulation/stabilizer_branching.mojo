@@ -47,7 +47,7 @@ def main() raises:
         c.measure(q, q)
     var r = sample_branching(c, 200, 5)
     _ = log.close("the echo returns to one outcome", Float64(len(r.counts)), 1.0, 0.0)
-    _ = log.check("data qubits back to 0", r.most_frequent().find("1") < 0)
+    _ = log.check("data qubits back to 0", "1" not in r.most_frequent())
 
     var w = Circuit(200, 1)
     w.h(0)

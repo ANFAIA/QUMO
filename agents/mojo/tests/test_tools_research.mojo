@@ -175,7 +175,7 @@ def pad_doc(doc: String, n: Int) -> String:
 
 
 def query_of(url: String) -> String:
-    var i = url.find("/api/query")
+    var i = url.find("/api/query").or_else(-1)
     return String(url[byte=i + 10:url.byte_length()])
 
 
@@ -471,7 +471,7 @@ def test_network() raises:
     # fetch_page: redirect followed, tags stripped
     assert_equal(tools.fetch_page(fx.url("/page")), basic.get_string("expected", ""))
     var leak = tools.fetch_page(fx.url("/leak"))
-    assert_false(leak.find(TOKEN) >= 0, leak)
+    assert_false(TOKEN in leak, leak)
     assert_true(leak.startswith("{\n \"error\": \"fetch failed: HTTPError: HTTP Error 500: Oops "), leak)
     # the 400,000-byte cap of the generic GET
     var http = HttpClient(None)

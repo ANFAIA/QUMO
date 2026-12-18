@@ -10,7 +10,7 @@ Versions (2026-11-26): Qiskit 2.6.2, qiskit-ibm-runtime 0.52.1, Aer 0.18.4, pytk
 2.18.5, tket-py 0.15.16, tket (Rust) 0.23.1, guppylang 1.2.2, guppyft 0.7.0, CUDA-Q
 0.17.0, cudaq-qec 0.9.1, PennyLane 0.45.1, Catalyst 0.15.0, Cirq 1.7.0, Stim 1.16.0,
 PyMatching 2.4.0, QDK 1.34.0, Braket 1.128.2, Qibo 0.3.7; also reviewed: bloqade-tsim
-1.1.0, bloqade-analog 0.16.9. Toolchain: Mojo 1.2.0, MAX 26.7.0. The versions are those
+1.1.0, bloqade-analog 0.16.9. Toolchain: Mojo 1.3.0, MAX 26.8.0. The versions are those
 of the latest review; rows from earlier rounds name the version they came from, and
 "done" rows were not re-checked against the new releases. Candidates of the 2026-11-26
 review are in [their own section](#candidates-of-the-2026-11-26-review).
@@ -149,7 +149,7 @@ Proposals only: nothing in this table is implemented. Each row keeps the file's 
 | Import `T`, `T_DAG`, `S[T]`, `S_DAG[T]` in `from_stim`, with raw detector sampling and early post-selection on the branching simulator; other tagged forms get a coded error (today `I[R_Z(theta=...)]` raises an uncoded one) | tsim 1.1.0; 2026-11-26 | deferred (rank: adopt now): [plan](TSIM_BLOQADE_PLAN.md#16-recommended-first-slice) |
 | AHS JSON export with a capabilities-driven limits check, in the hardware plugins | bloqade-analog 0.16.9, Braket AHS schema; 2026-11-26 | deferred (rank: adopt now): [plan](TSIM_BLOQADE_PLAN.md#25-recommended-first-slice) |
 | Run the IBM plugin tests on qiskit-ibm-runtime 0.52.1, then document the result or bound the version (`>=0.50.1` has no upper bound; 0.52.0 is breaking) | qiskit-ibm-runtime 0.52.0 (2026-11-09), 0.52.1 (2026-11-12); 2026-11-26 | deferred (rank: adopt now): tests not run; the module paths the plugin imports for `is_isa_circuit`, `FoldRzzAngle` and the executor `Sampler` exist at tag 0.52.1 |
-| Before a Mojo 1.3 upgrade, audit `String.find()`/`rfind()` uses and `UnsafePointer` | Mojo 1.3 nightly, unreleased (2026-11-25); 2026-11-26 | deferred (rank: adopt now): not built against the nightly |
+| Before a Mojo 1.3 upgrade, audit `String.find()`/`rfind()` uses and `UnsafePointer` | Mojo 1.3 nightly, unreleased (2026-11-25); 2026-11-26 | done with the Mojo 1.3.0 migration (2026-12-18) |
 | Active-width planner (report only), then a compile-once active-state-vector sampler | tsim 1.0.0 (2026-11-04), Clifft; 2026-11-26 | deferred (rank: prototype): go/no-go on the measured width |
 | Local detuning in `qumo.ir.analog` and `qumo.sim.rydberg` | bloqade-analog 0.16.9 (2026-03-02); 2026-11-26 | deferred (rank: prototype): must stay device-neutral |
 | Parallel-window decoding | CUDA-Q QEC 0.9.0 (2026-11-16); 2026-11-26 | deferred (rank: prototype): QUMO has only the serial `SlidingWindowDecoder`; compare logical error rate and throughput |
@@ -173,7 +173,8 @@ Proposals only: nothing in this table is implemented. Each row keeps the file's 
 | Change | Status |
 |---|---|
 | MCP tool annotations per tool (`ToolHints`); a tool without hints is no longer announced as read-only | done, `qumo/ai/tools.mojo`, [AI_NATIVE](AI_NATIVE.md); research-watch 2026-11-17 |
-| Mojo 1.1 to 1.2, MAX 26.6 to 26.7 | done: [MOJO_GUIDE](MOJO_GUIDE.md) lists what moved; pins in the Makefile |
+| Mojo 1.1 to 1.2, MAX 26.6 to 26.7 | done; pins in the Makefile |
+| Mojo 1.2 to 1.3, MAX 26.7 to 26.8 (2026-12-17) | done: [MOJO_GUIDE](MOJO_GUIDE.md) lists what moved; pins in the Makefile |
 | Qiskit 2.6 baselines | deferred: README and benchmark reports still compare with 2.5.2 |
 | `qiskit-aer-gpu` wheels are back | docs updated earlier; the harness fallback is still there |
 | `QAOAAnsatz` deprecation | done, `qaoa_ansatz` in the reference script |

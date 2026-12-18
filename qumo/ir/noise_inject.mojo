@@ -117,7 +117,7 @@ def _operand_text(stmt: String) -> String:
                     break
             i += 1
     var end = n
-    var arrow = stmt.find("->")
+    var arrow = stmt.find("->").or_else(-1)
     if arrow >= 0:
         end = arrow
     elif n > 0 and bs[n - 1] == 59:  # ';'
@@ -158,8 +158,8 @@ def _emit_statement(raw: String, body: String, p1: Float64, p2: Float64, pm: Flo
                     mut d1: Int, mut d2: Int, mut xe: Int, mut qreg_size: Int) raises:
     """One complete statement (`body` ends with ';'); `raw` is the line written out."""
     if body.startswith("qreg"):
-        var lb = body.find("[")
-        var rb = body.find("]")
+        var lb = body.find("[").or_else(-1)
+        var rb = body.find("]").or_else(-1)
         var name = _strip(_slice(body, 4, lb if lb >= 0 else body.byte_length() - 1))
         if name != "q" or qreg_size >= 0:
             raise Error("QM-E913: inject_noise takes one quantum register named q, found '" + body + "'. Hint: export the circuit with to_qasm2() first.")
@@ -177,10 +177,10 @@ def _emit_statement(raw: String, body: String, p1: Float64, p2: Float64, pm: Flo
         return
     var stmt = body
     if stmt.startswith("if"):
-        var rp = stmt.find(")")
+        var rp = stmt.find(")").or_else(-1)
         if rp >= 0:
             stmt = _strip(_slice(stmt, rp + 1, stmt.byte_length()))
-    var arrow = stmt.find("->")
+    var arrow = stmt.find("->").or_else(-1)
     var head = _slice(stmt, 0, arrow) if arrow >= 0 else stmt
     var qs = _resolve_qubits(stmt, head, qreg_size, body)
     if stmt.startswith("measure"):
@@ -221,15 +221,15 @@ def inject_noise(text: String, p1: Float64, p2: Float64, pm: Float64) raises -> 
     for li in range(len(lines)):
         var raw = lines[li]
         var line = _strip(raw)
-        var cut = line.find("//")
+        var cut = line.find("//").or_else(-1)
         var body = _strip(_slice(line, 0, cut)) if cut >= 0 else line
         if pending.byte_length() == 0 and (depth > 0 or gate_open or body.startswith("gate ") or body.startswith("opaque ")):
             depth += _count(body, 123) - _count(body, 125)  # '{' '}'
-            if body.find("{") >= 0:
+            if "{" in body:
                 gate_open = False
             elif body.startswith("gate "):
                 gate_open = True  # the body opens on a later line
-            if depth == 0 and body.find("}") >= 0 and not body.endswith("}"):
+            if depth == 0 and "}" in body and not body.endswith("}"):
                 raise Error("QM-E913: inject_noise found a statement after a gate definition on one line: '" + body + "'. Hint: put it on its own line.")
             out += raw + "\n"
             continue

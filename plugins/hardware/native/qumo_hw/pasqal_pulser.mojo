@@ -18,7 +18,7 @@ from qumo.ir.analog import AnalogProgram, Waveform, WaveformKind, E_ANALOG, c6_f
 
 def _num(v: Float64) -> String:
     var s = String(v)
-    if s.find(".") < 0 and s.find("e") < 0 and s.find("n") < 0:
+    if "." not in s and "e" not in s and "n" not in s:
         s += ".0"
     return s^
 

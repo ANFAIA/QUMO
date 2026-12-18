@@ -114,11 +114,11 @@ def test_child_environment() raises:
     _ = unsetenv("MY_APP_TOKEN")
     assert_true(res[0].ok, res[0].error)
     var dump = res[0].content
-    assert_false(dump.find("FOO_SECRET") >= 0, dump)
-    assert_false(dump.find("AWS_") >= 0, dump)
-    assert_false(dump.find("MY_APP_TOKEN") >= 0, dump)
-    assert_true(dump.find("OPENROUTER_API_KEY=") >= 0, dump)       # the endpoint's key is passed (K4)
-    assert_true(dump.find("QUMO_AGENT_DETERMINISTIC=1") >= 0, dump)
+    assert_false("FOO_SECRET" in dump, dump)
+    assert_false("AWS_" in dump, dump)
+    assert_false("MY_APP_TOKEN" in dump, dump)
+    assert_true("OPENROUTER_API_KEY=" in dump, dump)       # the endpoint's key is passed (K4)
+    assert_true("QUMO_AGENT_DETERMINISTIC=1" in dump, dump)
     remove_tree(dir)
 
 
@@ -171,12 +171,12 @@ def test_child_failures() raises:
     var leaky = script(dir, "leaky.sh", "cat > /dev/null; echo '{\"ok\": false, \"error\": \"auth failed for sk-or-very-secret-key-99\"}'; exit 1\n")
     res = run_subagent_children(options(leaky), reqs.copy(), 2)
     _ = unsetenv("OPENROUTER_API_KEY")
-    assert_false(res[0].error.find("sk-or-very-secret-key-99") >= 0, res[0].error)
+    assert_false("sk-or-very-secret-key-99" in res[0].error, res[0].error)
 
     # A program that cannot start fails only its own request.
     res = run_subagent_children(options(dir + "/missing.sh"), reqs^, 2)
     assert_false(res[0].ok)
-    assert_true(res[0].error.find("No such file or directory") >= 0, res[0].error)
+    assert_true("No such file or directory" in res[0].error, res[0].error)
     remove_tree(dir)
 
 
@@ -236,9 +236,9 @@ def test_real_children() raises:
     var r = run_app(["run", "orchestrator", "split the work", "--replay", replay], env, "", 120000)
     assert_equal(r.exit_code, 0, r.stderr)
     assert_equal(r.stdout, "Both done: alpha done and beta done.\n")
-    assert_true(r.stderr.find("subagent_runs=2") >= 0, r.stderr)
-    assert_true(r.stderr.find("model_calls=7") >= 0, r.stderr)        # 3 root + 2 + 2
-    assert_true(r.stderr.find("mcp_calls=2") >= 0, r.stderr)          # one qumo_describe per child
+    assert_true("subagent_runs=2" in r.stderr, r.stderr)
+    assert_true("model_calls=7" in r.stderr, r.stderr)        # 3 root + 2 + 2
+    assert_true("mcp_calls=2" in r.stderr, r.stderr)          # one qumo_describe per child
 
     # The two children ran at the same time.
     var w1 = _window(log_dir + "/child-t1.window")
@@ -256,8 +256,8 @@ def test_real_children() raises:
     var after_reads = parse_json(String(rows[2]))
     var read_texts = _message_texts(after_reads)
     assert_equal(len(read_texts), 4)
-    assert_true(read_texts[2].find("alpha") >= 0, read_texts[2])
-    assert_true(read_texts[3].find("beta") >= 0, read_texts[3])
+    assert_true("alpha" in read_texts[2], read_texts[2])
+    assert_true("beta" in read_texts[3], read_texts[3])
     # The children's own request logs exist, each with its two model calls.
     assert_equal(len(read_text_lossy(log_dir + "/t1.jsonl").split("\n")), 3)
     assert_equal(len(read_text_lossy(log_dir + "/t2.jsonl").split("\n")), 3)
@@ -273,8 +273,8 @@ def test_real_children() raises:
     r = run_app(["run", "orchestrator", "split the work", "--replay", replay, "--parallel", "1", "--quiet"], env, "", 120000)
     assert_equal(r.exit_code, 0, r.stderr)
     assert_equal(r.stdout, "Both done: alpha done and beta done.\n")
-    assert_true(r.stderr.find("subagent_runs=2") >= 0, r.stderr)
-    assert_false(read_text_lossy(log_dir + "/root.jsonl").find("child") >= 0)
+    assert_true("subagent_runs=2" in r.stderr, r.stderr)
+    assert_false("child" in read_text_lossy(log_dir + "/root.jsonl"))
     var entries = 0
     for n in ["child-t1.window", "child-t2.window"]:
         if read_text_lossy_or_empty(log_dir + "/" + String(n)).byte_length() > 0:
@@ -314,7 +314,7 @@ def test_chatty_children_through_the_binary() raises:
     assert_true(r.stderr.byte_length() >= 409600, String(r.stderr.byte_length()))
     var rows = read_text_lossy(log_dir + "/root.jsonl").split("\n")
     var third = String(rows[2])
-    assert_true(third.find("/big.txt") >= 0)        # the merged file is visible to `ls`
+    assert_true("/big.txt" in third)        # the merged file is visible to `ls`
     remove_tree(dir)
 
 
@@ -330,7 +330,7 @@ def test_child_failure_fails_the_run() raises:
     write_replay(dir + "/fail.jsonl", lines)
     var r = run_app(["run", "orchestrator", "x", "--replay", dir + "/fail.jsonl", "--quiet"], app_env(List[String]()), "", 120000)
     assert_equal(r.exit_code, 1)
-    assert_true(r.stderr.find("QA-E120: subagent general-purpose failed: QA-E170: replay file exhausted at 't2'") >= 0, r.stderr)
+    assert_true("QA-E120: subagent general-purpose failed: QA-E170: replay file exhausted at 't2'" in r.stderr, r.stderr)
     remove_tree(dir)
 
 

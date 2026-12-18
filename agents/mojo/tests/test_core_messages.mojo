@@ -125,8 +125,8 @@ def test_parse_response() raises:
     assert_equal(m.content, "Let me look.")
     assert_equal(m.usage_total_tokens, 1290)
     # B4: reasoning is dropped from what we send back.
-    assert_true(m.wire_json().find("reasoning") < 0)
-    assert_true(m.wire_json().find("secret") < 0)
+    assert_true("reasoning" not in m.wire_json())
+    assert_true("secret" not in m.wire_json())
     assert_equal(len(m.tool_calls), 3)
     assert_equal(m.tool_calls[0].id, "toolu_01")
     assert_equal(m.tool_calls[0].args.get("path").as_string(), "/")
@@ -218,13 +218,13 @@ def test_refusal_and_content_filter() raises:
     try:
         _ = parse_chat_response('{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":null,"refusal":"policy refused"}}]}')
     except e:
-        raised = String(e).startswith("QA-E103:") and String(e).find("policy refused") >= 0
+        raised = String(e).startswith("QA-E103:") and "policy refused" in String(e)
     assert_true(raised, "refusal must raise QA-E103")
     raised = False
     try:
         _ = parse_chat_response('{"choices":[{"finish_reason":"content_filter","message":{"role":"assistant","content":""}}]}')
     except e:
-        raised = String(e).startswith("QA-E103:") and String(e).find("content_filter") >= 0
+        raised = String(e).startswith("QA-E103:") and "content_filter" in String(e)
     assert_true(raised, "empty content_filter must raise QA-E103")
 
 

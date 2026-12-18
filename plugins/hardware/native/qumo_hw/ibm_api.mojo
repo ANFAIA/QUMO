@@ -786,7 +786,8 @@ def _job_state(s: IbmSession, job_id: String) raises -> IbmJobState:
         reason = st.get_string("reason", "")
         var code = st.get("reasonCode") if st.has("reasonCode") else st.get("reason_code")
         if code.is_number() and reason.byte_length() > 0:
-            reason = "Error code " + code.number_text() + "; " + reason
+            var reason_next = "Error code " + code.number_text() + "; " + reason
+            reason = reason_next^
     elif j.get("status").is_string():
         raw = j.get_string("status", "")
     var up = raw.upper()
@@ -801,7 +802,7 @@ def _job_state(s: IbmSession, job_id: String) raises -> IbmJobState:
         mapped = "ERROR"
     elif up.startswith("CANCELLED"):
         mapped = "CANCELLED"
-        if up.find("TOO LONG") >= 0 and reason.byte_length() == 0:
+        if "TOO LONG" in up and reason.byte_length() == 0:
             reason = "ran longer than max_execution_time (the cap QUMO sent as `cost`)"
     return IbmJobState(mapped^, _printable(reason, 300))
 

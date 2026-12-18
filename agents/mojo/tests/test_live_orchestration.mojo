@@ -49,14 +49,14 @@ def test_toolsmith_flow() raises:
     var use = run_live(["run", "qumo-operator", "-q",
                         "Use gen_bitstring_entropy on the counts {\"00\": 500, \"11\": 500} and report the entropy"], "", RUN_MS)
     assert_true(use.exit_code == 0, "using the tool failed, " + fail_text(use))
-    assert_true(use.stdout.find("1") >= 0, use.stdout)
+    assert_true("1" in use.stdout, use.stdout)
 
 
 def test_call_child() raises:
     var r = run_live(["call", "qumo-operator",
                       "Build a Bell pair, simulate 200 shots with seed 3 and report the counts"], "", RUN_MS)
     assert_true(r.exit_code == 0, "call failed, " + fail_text(r))
-    assert_true(r.stderr.find("[qumo-agent call]") >= 0, r.stderr)
+    assert_true("[qumo-agent call]" in r.stderr, r.stderr)
 
 
 def main() raises:
