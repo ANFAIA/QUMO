@@ -19,7 +19,7 @@ train / validation split from `seed_for(seed, TAG_BC_SPLIT)`. `BC_VW` and `BC_CH
 configuration (recorded in the manifest as `training.vw` / `training.chunk_rows`).
 """
 
-from std.math import sqrt
+from std.math import isfinite, sqrt
 from std.time import perf_counter_ns
 from std.runtime import parallelism_level
 from max.algorithm import parallelize
@@ -438,8 +438,13 @@ def train_bc(cfg: BCConfig, data: TeacherData, init: Optional[ModelFile]) raises
             tot += ls
         _ = len(order)
         var epoch_loss = tot / Float64(ntr)
-        if not (epoch_loss == epoch_loss) or epoch_loss > 1e30:
-            raise Error("QM-E643: behaviour cloning diverged (non-finite loss in epoch " + String(epoch) + "). Hint: lower --lr or check the teacher data.")
+        var params_ok = True
+        for pi in range(len(net.params)):
+            if not isfinite(net.params[pi]):
+                params_ok = False
+                break
+        if not isfinite(epoch_loss) or epoch_loss > 1e30 or not params_ok:
+            raise Error("QM-E643: behaviour cloning diverged (non-finite loss or weights in epoch " + String(epoch) + "). Hint: lower --lr or check the teacher data.")
         var va = bc_evaluate(net, ws, p_va_sign, p_va_q, p_va_a, nval, threads)
         var el = Float64(perf_counter_ns() - t0) / 1e9
         res.log.append(BCEpochLog(epoch, epoch_loss, va[0], va[1], el))

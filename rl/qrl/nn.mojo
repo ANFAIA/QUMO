@@ -788,8 +788,12 @@ struct BasicNet(Movable):
         var g_b = gb.unsafe_offset(2 * cc.gw)  # head scratch
         # un-twist the logit gradient
         var draw = cc.draw.unsafe_ptr().as_unsafe_any_origin()
+        var P = len(self.spec.obs_perms)
         for r in range(R):
-            var p = Int(sb.perm[lo + r])
+            var row = lo + r
+            var p = Int(sb.perm[row])
+            if p >= P:
+                abort("qrl.nn.BasicNet.backward_chunk: row " + String(row) + " has twist " + String(p) + " but the net has " + String(P) + " symmetries")
             var dst = draw.unsafe_offset(r * A)
             var src = dz.unsafe_offset(r * A)
             if p >= 0:
@@ -857,12 +861,9 @@ struct BasicNet(Movable):
         if not cur_is_t:
             dpre0 = g_a
         var dwt = grad.unsafe_offset(self.lay.emb_w)
-        var P = len(self.spec.obs_perms)
         for r in range(R):
             var row = lo + r
             var p = Int(sb.perm[row])
-            if p >= P:
-                abort("qrl.nn.BasicNet.backward_chunk: row " + String(row) + " has twist " + String(p) + " but the net has " + String(P) + " symmetries")
             var src = dpre0.unsafe_offset(r * E)
             var q = Int(sb.off[row])
             var qe = Int(sb.off[row + 1])
