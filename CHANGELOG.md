@@ -2,12 +2,13 @@
 
 All notable changes to QUMO are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-QUMO is a research prototype. Its version string is `0.7.1` (`build/qumo version`), set on 2026-12-18 with the PyPI package; it was `0.7.0` from 2026-12-18 (after #170 to #192), `0.6.0` from 2026-12-15 (after #119 to #169), `0.5.0` from 2026-12-07 (after #88 to #118), `0.4.0` from 2026-11-26 (after #78 to #86), `0.3.0` from 2026-11-26 (after #73 to #77), `0.2.0` from 2026-11-25 (after #41 to #60) and `0.1.0` from the first commit until then. There is no tagged release yet. Until there is one, entries are grouped under "Unreleased" by pull request and date, newest first. Entries are taken from the titles and descriptions of the merged pull requests and from the commit history before pull requests were used; nothing here was added from memory.
+QUMO is a research prototype. Its version string is `0.7.2` (`build/qumo version`), set on 2026-12-18 with the Linux wheels; it was `0.7.1` from 2026-12-18 (the PyPI package), `0.7.0` from 2026-12-18 (after #170 to #192), `0.6.0` from 2026-12-15 (after #119 to #169), `0.5.0` from 2026-12-07 (after #88 to #118), `0.4.0` from 2026-11-26 (after #78 to #86), `0.3.0` from 2026-11-26 (after #73 to #77), `0.2.0` from 2026-11-25 (after #41 to #60) and `0.1.0` from the first commit until then. There is no tagged release yet. Until there is one, entries are grouped under "Unreleased" by pull request and date, newest first. Entries are taken from the titles and descriptions of the merged pull requests and from the commit history before pull requests were used; nothing here was added from memory.
 
 ## [Unreleased]
 
 ### Added
 
+- Linux wheels of [`pyqumo`](https://pypi.org/project/pyqumo/) for x86_64 (AVX2) and aarch64, glibc 2.34+ (`make wheel-linux`). x86_64 is cross-compiled, because the Mojo compile did not finish under emulation on Apple silicon. Every wheel now names a baseline CPU instead of the build machine's. Version string `0.7.2`.
 - The Python package is on PyPI as [`pyqumo`](https://pypi.org/project/pyqumo/) (`import qumo`; the name `qumo` there belongs to another project), for macOS 13 or later on Apple silicon. `make wheel` builds it: the wheel carries `qumo_py.so` and no Modular library, and depends on the pinned `max-core` and `mojo-compiler`. Version string `0.7.1`.
 
 ### Changed

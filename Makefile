@@ -14,7 +14,7 @@ SHARDS ?= 1
 SHARD ?= 1
 FILES ?= $(TESTS)
 
-.PHONY: provider-watch all help setup setup-py setup-py-locked test test-shard test-gpu-fallback cli py py-hw bench-sv bench-neutral bench-polypus bench-charts clean examples examples-all examples-gpu test-py test-python install-py docker-test
+.PHONY: provider-watch all help setup setup-py setup-py-locked test test-shard test-gpu-fallback cli py py-hw bench-sv bench-neutral bench-polypus bench-charts clean examples examples-all examples-gpu test-py test-python install-py docker-test wheel wheel-linux
 
 all: cli py
 
@@ -76,9 +76,14 @@ py:  ## CPython extension of the core (build/qumo_py.so): built from qumo/ alone
 	$(MOJO) build -I . --emit shared-lib -o build/qumo_py.so python/qumo_py.mojo
 
 WHEEL_NAME ?= pyqumo
+PYTHON ?= python3
+WHEEL_PLATFORM ?= linux/amd64
 
-wheel:  ## self-contained macOS arm64 wheel of the Python package (build/dist/); publishes nothing
-	python3 tools/build_wheel.py --name $(WHEEL_NAME) --mojo $(MOJO) --mojo-version $(MOJO_VERSION) --max-version $(MAX_VERSION)
+wheel:  ## wheel of the Python package for this machine (build/dist/); publishes nothing
+	$(PYTHON) tools/build_wheel.py --name $(WHEEL_NAME) --mojo $(MOJO) --mojo-version $(MOJO_VERSION) --max-version $(MAX_VERSION) $(WHEEL_ARGS)
+
+wheel-linux:  ## Linux wheel, built in a container (docker/wheel-linux.Dockerfile); WHEEL_PLATFORM=linux/amd64 or linux/arm64
+	docker build --platform $(WHEEL_PLATFORM) --build-arg MOJO_VERSION=$(MOJO_VERSION) --build-arg MAX_VERSION=$(MAX_VERSION) -f docker/wheel-linux.Dockerfile --output type=local,dest=build/dist .
 
 py-hw:  ## CPython extension of the native hardware clients (build/qumo_hw_py.so), used by plugins/hardware
 	@mkdir -p build

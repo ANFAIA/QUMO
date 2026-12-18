@@ -48,14 +48,17 @@ NumPy is the only dependency.
 ## Building a wheel
 
 ```bash
-make wheel            # build/dist/pyqumo-<version>-py3-none-macosx_13_0_arm64.whl
+make wheel                                    # for this machine
+make wheel-linux WHEEL_PLATFORM=linux/amd64   # Linux x86_64, in Docker
+make wheel-linux WHEEL_PLATFORM=linux/arm64   # Linux aarch64, in Docker
 ```
 
-The wheel is self-contained apart from the Modular runtime: it carries the
-package and `qumo_py.so`, and depends on the pinned `max-core` and
-`mojo-compiler`, so no Modular library is redistributed. It is built for macOS
-13 or later on Apple silicon only. It does not carry `models/`, so the AI
-router models need `QUMO_MODEL_DIR` pointing at a checkout's `models/`.
+The wheels go to `build/dist/`. Each carries the package and `qumo_py.so`, and
+depends on the pinned `max-core` and `mojo-compiler`, so no Modular library is
+redistributed. Minimum platforms: macOS 13 on Apple silicon (`apple-m1`), and
+Linux with glibc 2.34 on x86_64 with AVX2 (`x86-64-v3`) or on aarch64. The wheel
+does not carry `models/`, so the AI router models need `QUMO_MODEL_DIR` pointing
+at a checkout's `models/`.
 
 The distribution name is `pyqumo` (`WHEEL_NAME=...` changes it) because
 `qumo` on PyPI belongs to an unrelated project. The import name stays `qumo`.
