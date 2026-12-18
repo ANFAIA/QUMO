@@ -8,7 +8,7 @@ QUMO itself: [AGENTS.md](../AGENTS.md). The deepagents harness: [AGENTS.md](AGEN
 ```bash
 make cli                      # build/qumo: CLI + MCP server (CPU)
 make py && pip install -e .   # optional: Python package `qumo`
-build/qumo version            # qumo 0.7.2
+build/qumo version            # qumo 0.7.3
 ```
 
 MCP client config (stdio, MCP 2025-06-18):
