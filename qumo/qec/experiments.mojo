@@ -39,9 +39,9 @@ from qumo.core.json import JsonWriter
 from qumo.core.rng import Rng
 from qumo.sim.frame import FrameProgram, FrameBuffers, batch_rng, FW, BATCH
 from qumo.qec.codes import NoiseParams, CodeCircuit, generate_code
-from qumo.qec.dem import DetectorErrorModel, detector_error_model
+from qumo.qec.dem import DetectorErrorModel, detector_error_model, detector_error_model_from_program
 from qumo.qec.decoders import (
-    Decoder, MatchingGraph, UnionFindDecoder, MwpmDecoder, LookupTableDecoder, batch_fired,
+    Decoder, MatchingGraph, UnionFindDecoder, MwpmDecoder, LookupTableDecoder, batch_fired_into,
 )
 from qumo.qec.sparse_blossom import SparseBlossomDecoder
 from qumo.qec.correlated import CorrelatedMatchingDecoder
@@ -197,6 +197,7 @@ def sample_and_decode[D: Decoder](prog: FrameProgram, dec: D, shots: Int, seed: 
             var local = dec.copy()
             var buf = FrameBuffers(prog)
             var offsets = List[Int](length=BATCH + 1, fill=0)
+            var fillp = List[Int](length=BATCH + 1, fill=0)
             var flat = List[Int]()
             var fired = List[Int]()
             var b0 = lo_b + c * per
@@ -204,7 +205,7 @@ def sample_and_decode[D: Decoder](prog: FrameProgram, dec: D, shots: Int, seed: 
             for b in range(b0, b1):
                 var rng = batch_rng(seed, b)
                 buf.run(prog, rng)
-                batch_fired(buf.dets, 0, nd, offsets, flat)
+                batch_fired_into(buf.dets, 0, nd, offsets, flat, fillp)
                 var e = 0
                 for s in range(BATCH):
                     if b * BATCH + s >= shots:
@@ -278,8 +279,9 @@ def make_decoder_and_run(name: String, dem: DetectorErrorModel, prog: FrameProgr
         edges = g.num_edges()
         return sample_and_decode(prog, MwpmDecoder(g^), shots, seed, max_errors)
     if k == "mwpm_correlated":
-        edges = MatchingGraph(dem).num_edges()
-        return sample_and_decode(prog, CorrelatedMatchingDecoder(dem), shots, seed, max_errors)
+        var dec = CorrelatedMatchingDecoder(dem)
+        edges = dec.g[].num_edges()
+        return sample_and_decode(prog, dec, shots, seed, max_errors)
     if k == "uf":
         var g = MatchingGraph(dem)
         edges = g.num_edges()
@@ -294,8 +296,8 @@ def run_circuit_experiment(cc: CodeCircuit, shots: Int, decoder: String = "mwpm"
     """Decode an already-generated code circuit (custom noise models welcome)."""
     check_shots(shots)
     var t0 = perf_counter_ns()
-    var dem = detector_error_model(cc.circuit)
-    var prog = FrameProgram(cc.circuit)
+    var prog = FrameProgram(cc.circuit, with_reference=False)
+    var dem = detector_error_model_from_program(prog)
     var setup = Float64(perf_counter_ns() - t0) / 1e9
     var edges = 0
     var st = make_decoder_and_run(decoder, dem, prog, shots, seed, max_errors, edges)

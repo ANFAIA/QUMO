@@ -87,55 +87,97 @@ def plan_windows(dem: DetectorErrorModel, rounds_of: List[Int], window: Int, ste
     var free = 64 - K
     if free <= 0:
         raise Error("QM-E736: no observable bits left for the window state (" + String(K) + " observables). Hint: decode with at most 63 observables.")
+    # Bucket pieces by their minimum detector round once in O(|E|), so each window
+    # only visits pieces with min_round in [start, stop) (O(R * d^2) instead of O(R^2 * d^2)).
+    var by_round = List[List[Int]](capacity=rounds)
+    for _ in range(rounds):
+        by_round.append(List[Int]())
+    for pi in range(len(pieces)):
+        ref e = pieces[pi]
+        if len(e.dets) == 0:
+            continue
+        var mr = rounds_of[e.dets[0]]
+        for j in range(1, len(e.dets)):
+            var r = rounds_of[e.dets[j]]
+            if r < mr:
+                mr = r
+        if mr >= 0 and mr < rounds:
+            by_round[mr].append(pi)
+    var dets_by_round = List[List[Int]](capacity=rounds)
+    for _ in range(rounds):
+        dets_by_round.append(List[Int]())
+    for d in range(dem.num_detectors):
+        var r = rounds_of[d]
+        if r >= 0 and r < rounds:
+            dets_by_round[r].append(d)
+    var local = List[Int](length=dem.num_detectors, fill=-1)
+    var future_index = List[Int](length=dem.num_detectors, fill=-1)
+    var commit_pis = List[Int]()
+    var win_pis = List[Int]()
     var start = 0
     while True:
         var last = start + window >= rounds
         var commit_end = rounds if last else start + step
         var stop = rounds if last else start + window
-        # local detectors
-        var local = Dict[Int, Int]()
+        # local detectors (in ascending detector-id order within [start, stop))
         var w = _Window(len(plan.dems), 1, List[Int](), List[Int](), free)
-        for d in range(dem.num_detectors):
-            if rounds_of[d] >= start and rounds_of[d] < stop:
-                local[d] = len(w.detectors)
+        for r in range(start, stop):
+            for d in dets_by_round[r]:
                 w.detectors.append(d)
+        sort(w.detectors)
+        for idx in range(len(w.detectors)):
+            local[w.detectors[idx]] = idx
+        # Gather piece indices from round buckets and sort to preserve exact piece order
+        # (bit-exact w.future, sub.errors, and MatchingGraph tie-breaking).
+        commit_pis.clear()
+        for r in range(start, commit_end):
+            for pi in by_round[r]:
+                commit_pis.append(pi)
+        sort(commit_pis)
+        win_pis.clear()
+        for pi in commit_pis:
+            win_pis.append(pi)
+        for r in range(commit_end, stop):
+            for pi in by_round[r]:
+                win_pis.append(pi)
+        sort(win_pis)
         # virtual observables: detectors after the commit region touched by a committed error
-        var future_index = Dict[Int, Int]()
-        for e in pieces:
-            var commit = False
-            var settled = False
+        for pi in commit_pis:
+            ref e = pieces[pi]
             for d in e.dets:
-                commit = commit or (rounds_of[d] >= start and rounds_of[d] < commit_end)
-                settled = settled or rounds_of[d] < start
-            if not commit or settled:
-                continue
-            for d in e.dets:
-                if rounds_of[d] >= commit_end and d not in future_index:
+                if rounds_of[d] >= commit_end and future_index[d] < 0:
                     future_index[d] = len(w.future)
                     w.future.append(d)
         w.chunks = max(1, (len(w.future) + free - 1) // free)
+        # Use one uniform observable count across all chunks of this window so every
+        # chunk decoder (e.g. MwpmDecoder APSP vs Dijkstra) picks the same matching.
+        var sub_obs = min(64, K + len(w.future)) if len(w.future) > 0 else K
         for chunk in range(w.chunks):
-            var sub = DetectorErrorModel(len(w.detectors), 64 if w.chunks > 0 and len(w.future) > 0 else K)
-            for e in pieces:
+            var sub = DetectorErrorModel(len(w.detectors), sub_obs)
+            for pi in win_pis:
+                ref e = pieces[pi]
                 var dets = List[Int]()
                 var committed = False
-                var settled = False  # touches a round already decided: it cannot have happened
                 for d in e.dets:
-                    settled = settled or rounds_of[d] < start
-                    var at = local.get(d, -1)
+                    var at = local[d]
                     if at >= 0:
                         dets.append(at)
-                        committed = committed or rounds_of[d] < commit_end
-                if len(dets) == 0 or settled:
+                        if rounds_of[d] < commit_end:
+                            committed = True
+                if len(dets) == 0:
                     continue
                 var obs = e.obs if committed else UInt64(0)
                 if committed:
                     for d in e.dets:
-                        var f = future_index.get(d, -1)
+                        var f = future_index[d]
                         if f >= 0 and f // free == chunk:
                             obs |= UInt64(1) << UInt64(K + f % free)
                 sub.errors.append(DemError(e.p, dets^, obs))
             plan.dems.append(sub^)
+        for d in w.detectors:
+            local[d] = -1
+        for d in w.future:
+            future_index[d] = -1
         plan.windows.append(w^)
         if last:
             break

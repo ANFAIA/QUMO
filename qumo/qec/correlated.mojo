@@ -243,16 +243,17 @@ struct CorrelatedMatchingDecoder(Decoder):
             x = g.other(e, x)
 
     def decode(mut self, fired: List[Int]) -> UInt64:
-        var edges = self.matcher.decode_to_edges(fired)
+        self.matcher._decode_to_matched(fired)
         var plain: UInt64 = 0
         self.path.clear()
-        for m in edges:
+        for idx in range(len(self.matcher.matched)):
+            var m = self.matcher.matched[idx]
             plain ^= m.obs
             self._shortest_path(m.a, m.b)
         self.log_edge.clear()
         self.log_weight.clear()
+        var table = self.implied  # hoist ArcPointer copy outside the path loop
         for e in self.path:
-            var table = self.implied  # a second handle: _set_weight mutates self
             ref row = table[][e]
             var i = 0
             while i < len(row):

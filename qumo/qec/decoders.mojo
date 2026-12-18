@@ -471,6 +471,7 @@ struct UnionFindDecoder(Decoder):
         self.elen = List[Int](capacity=ne)
         for i in range(ne):
             self.elen.append(max(1, Int(graph.ew[i] * UF_SCALE + 0.5)))
+        graph._index.clear()  # unused after graph construction; avoid copying Dict per worker
         self.g = graph^
         self.vstamp = List[Int](length=nn, fill=0)
         self.parent = List[Int](length=nn, fill=-1)
@@ -1487,7 +1488,7 @@ struct MwpmDecoder(Decoder):
     ArcPointer, like PyMatching v0); larger graphs run Dijkstra per defect.
     """
 
-    var g: MatchingGraph
+    var g: ArcPointer[MatchingGraph]
     var apsp: ArcPointer[_Apsp]
     var use_apsp: Bool
     var dist: List[Float64]
@@ -1509,7 +1510,7 @@ struct MwpmDecoder(Decoder):
             var empty = MatchingGraph(DetectorErrorModel(0, 0))
             self.apsp = ArcPointer(_Apsp(empty))
         self.cur_t = 0
-        self.g = graph^
+        self.g = ArcPointer(graph^)
         self.dist = List[Float64](length=nn, fill=0.0)
         self.pobs = List[UInt64](length=nn, fill=0)
         self.stamp = List[Int](length=nn, fill=0)
@@ -1520,7 +1521,7 @@ struct MwpmDecoder(Decoder):
         self.failures = 0
 
     def __init__(out self, *, copy: Self):
-        self.g = copy.g.copy()
+        self.g = copy.g
         self.apsp = copy.apsp
         self.use_apsp = copy.use_apsp
         self.dist = copy.dist.copy()
@@ -1568,14 +1569,14 @@ struct MwpmDecoder(Decoder):
                     found += 1
                     if found >= need:
                         break
-            for a in range(self.g.adj_off[v], self.g.adj_off[v + 1]):
-                var e = self.g.adj_edge[a]
-                var w = self.g.other(e, v)
-                var nd = d + self.g.ew[e]
+            for a in range(self.g[].adj_off[v], self.g[].adj_off[v + 1]):
+                var e = self.g[].adj_edge[a]
+                var w = self.g[].other(e, v)
+                var nd = d + self.g[].ew[e]
                 if self.stamp[w] != c or nd < self.dist[w]:
                     self.stamp[w] = c
                     self.dist[w] = nd
-                    self.pobs[w] = self.pobs[v] ^ self.g.eobs[e]
+                    self.pobs[w] = self.pobs[v] ^ self.g[].eobs[e]
                     self.heap.push(nd, w)
 
     def decode(mut self, fired: List[Int]) -> UInt64:
@@ -1583,7 +1584,7 @@ struct MwpmDecoder(Decoder):
         if k == 0:
             return 0
         var INF = 1e300
-        var B = self.g.boundary
+        var B = self.g[].boundary
         var clean = List[Int](capacity=len(fired))
         for d in fired:
             if d >= 0 and d < B:
@@ -1755,16 +1756,17 @@ struct LookupTableDecoder(Decoder):
 # ---------------------------------------------------------------------------
 # Batch helpers
 # ---------------------------------------------------------------------------
-def batch_fired(dets: List[UInt64], base: Int, D: Int, mut offsets: List[Int], mut flat: List[Int]):
-    """Detector-major batch words -> per-shot sorted fired lists (CSR).
+def batch_fired_into(dets: List[UInt64], base: Int, D: Int, mut offsets: List[Int], mut flat: List[Int], mut fillp: List[Int]):
+    """Detector-major batch words -> per-shot sorted fired lists (CSR) reusing `fillp`.
 
     dets[base + d*FW + w] holds detector d for shots 64w..64w+63 of the batch.
     """
     for i in range(BATCH + 1):
         offsets[i] = 0
     for d in range(D):
+        var row = base + d * FW
         for w in range(FW):
-            var x = dets[base + d * FW + w]
+            var x = dets[row + w]
             while x != 0:
                 var b = Int(count_trailing_zeros(x))
                 x &= x - 1
@@ -1772,19 +1774,25 @@ def batch_fired(dets: List[UInt64], base: Int, D: Int, mut offsets: List[Int], m
     for i in range(BATCH):
         offsets[i + 1] += offsets[i]
     var total = offsets[BATCH]
-    flat.clear()
-    for _ in range(total):
-        flat.append(0)
-    var fillp = offsets.copy()
+    flat.resize(total, 0)
+    for i in range(BATCH + 1):
+        fillp[i] = offsets[i]
     for d in range(D):
+        var row = base + d * FW
         for w in range(FW):
-            var x = dets[base + d * FW + w]
+            var x = dets[row + w]
             while x != 0:
                 var b = Int(count_trailing_zeros(x))
                 x &= x - 1
                 var s = w * 64 + b
                 flat[fillp[s]] = d
                 fillp[s] += 1
+
+
+def batch_fired(dets: List[UInt64], base: Int, D: Int, mut offsets: List[Int], mut flat: List[Int]):
+    """Detector-major batch words -> per-shot sorted fired lists (CSR)."""
+    var fillp = List[Int](length=BATCH + 1, fill=0)
+    batch_fired_into(dets, base, D, offsets, flat, fillp)
 
 
 def decode_samples[D: Decoder](dec: D, samples: DetectorSamples) -> List[UInt64]:
@@ -1804,12 +1812,13 @@ def decode_samples[D: Decoder](dec: D, samples: DetectorSamples) -> List[UInt64]
     def task(c: Int) {imm dec, imm samples, imm optr, imm per, imm nb, imm ND, imm shots}:
         var local = dec.copy()
         var offsets = List[Int](length=BATCH + 1, fill=0)
+        var fillp = List[Int](length=BATCH + 1, fill=0)
         var flat = List[Int]()
         var fired = List[Int]()
         var lo = c * per
         var hi = min(nb, lo + per)
         for b in range(lo, hi):
-            batch_fired(samples.dets, b * ND * FW, ND, offsets, flat)
+            batch_fired_into(samples.dets, b * ND * FW, ND, offsets, flat, fillp)
             for s in range(BATCH):
                 var shot = b * BATCH + s
                 if shot >= shots:

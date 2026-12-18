@@ -335,7 +335,7 @@ struct FrameBuffers(Movable):
         var dp = self.dets.unsafe_ptr().as_unsafe_any_origin()
         var op_ = self.obs.unsafe_ptr().as_unsafe_any_origin()
         var rec_list = prog.records.unsafe_ptr()
-        var chain = List[UInt64](length=FW, fill=0)
+        var chain = Words(0)
         for q in range(prog.num_qubits):
             xp.unsafe_store(q * FW, Words(0))
             zp.unsafe_store(q * FW, _rand_words(rng))
@@ -409,8 +409,7 @@ struct FrameBuffers(Movable):
             elif k == FrameKind.CORR:
                 # chain[] marks the shots where this E / ELSE chain already fired
                 if fo.c == 0:
-                    for w in range(FW):
-                        chain[w] = 0
+                    chain = Words(0)
                 # p = 0 never fires: skip the geometric draw, since log1p(-0) = -0
                 # makes the quotient +-inf and Int() of that is platform-defined.
                 if fo.p > 0.0:
@@ -607,11 +606,21 @@ struct MeasurementSamples(Copyable, Writable):
             out.append(1 if self.get(shot, m) else 0)
         return out^
 
+    def _valid_mask(self, b: Int, w: Int) -> UInt64:
+        var base = b * BATCH + w * 64
+        var left = self.shots - base
+        if left >= 64:
+            return ~UInt64(0)
+        if left <= 0:
+            return 0
+        return (UInt64(1) << UInt64(left)) - 1
+
     def fraction_one(self, m: Int) -> Float64:
         var c = 0
-        for s in range(self.shots):
-            if self.get(s, m):
-                c += 1
+        for b in range(self.num_batches):
+            var row = (b * self.num_measurements + m) * FW
+            for w in range(FW):
+                c += Int(pop_count(self.bits[row + w] & self._valid_mask(b, w)))
         return Float64(c) / Float64(max(1, self.shots))
 
     def write_to(self, mut w: Some[Writer]):
@@ -619,7 +628,7 @@ struct MeasurementSamples(Copyable, Writable):
 
 
 def _num_chunks(nb: Int) -> Int:
-    return max(1, min(nb, 4 * max(1, parallelism_level())))
+    return max(1, min(nb, max(1, parallelism_level())))
 
 
 struct FrameSimulator(Copyable):
@@ -651,15 +660,21 @@ struct FrameSimulator(Copyable):
 
         def task(c: Int) {imm self, imm dptr, imm optr, imm per, imm nb, imm D, imm K, imm seed}:
             var buf = FrameBuffers(self.prog)
+            var bdp = buf.dets.unsafe_ptr().as_unsafe_any_origin()
+            var bop = buf.obs.unsafe_ptr().as_unsafe_any_origin()
             var lo = c * per
             var hi = min(nb, lo + per)
             for b in range(lo, hi):
                 var rng = batch_rng(seed, b)
                 buf.run(self.prog, rng)
-                for i in range(D * FW):
-                    dptr[unsafe_offset=b * D * FW + i] = buf.dets[i]
-                for i in range(K * FW):
-                    optr[unsafe_offset=b * K * FW + i] = buf.obs[i]
+                var dbase = b * D * FW
+                for d in range(D):
+                    var off = d * FW
+                    dptr.unsafe_store(dbase + off, bdp.unsafe_load[width=FW](off))
+                var obase = b * K * FW
+                for k in range(K):
+                    var off = k * FW
+                    optr.unsafe_store(obase + off, bop.unsafe_load[width=FW](off))
 
         parallelize(task, nchunks)
         out.seconds = Float64(perf_counter_ns() - t0) / 1e9
@@ -679,15 +694,17 @@ struct FrameSimulator(Copyable):
 
         def task(c: Int) {imm self, imm bptr, imm per, imm nb, imm M, imm seed}:
             var buf = FrameBuffers(self.prog)
+            var brp = buf.recs.unsafe_ptr().as_unsafe_any_origin()
             var lo = c * per
             var hi = min(nb, lo + per)
             for b in range(lo, hi):
                 var rng = batch_rng(seed, b)
                 buf.run(self.prog, rng)
+                var base = b * M * FW
                 for m in range(M):
-                    var refw: UInt64 = ~UInt64(0) if self.prog.reference[m] != 0 else 0
-                    for w in range(FW):
-                        bptr[unsafe_offset=(b * M + m) * FW + w] = buf.recs[m * FW + w] ^ refw
+                    var refv = Words(~UInt64(0) if self.prog.reference[m] != 0 else UInt64(0))
+                    var off = m * FW
+                    bptr.unsafe_store(base + off, brp.unsafe_load[width=FW](off) ^ refv)
 
         parallelize(task, nchunks)
         out.seconds = Float64(perf_counter_ns() - t0) / 1e9
