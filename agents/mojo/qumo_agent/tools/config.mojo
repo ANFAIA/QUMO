@@ -221,6 +221,46 @@ def check_web_exec(specs: List[AgentSpecData]) raises:
             raise Error(spec.name + ": declares untrusted_subagents but does not reach both web and exec")
 
 
+def _merge_json_text(base: JsonValue, over: JsonValue) -> String:
+    """Recursively merge JSON object `over` over `base` (Python config.py `_merge`)."""
+    if not base.is_object() or not over.is_object():
+        return over.to_json()
+    var w = JsonWriter()
+    w.begin_object()
+    for i in range(len(base)):
+        var k = base.key_at(i)
+        var ov = over.get(k)
+        if ov.is_defined():
+            w.kv_raw(k, _merge_json_text(base.at(i), ov))
+        else:
+            w.kv_raw(k, base.at(i).to_json())
+    for i in range(len(over)):
+        var k = over.key_at(i)
+        if not base.get(k).is_defined():
+            w.kv_raw(k, over.at(i).to_json())
+    w.end_object()
+    return w.finish()
+
+
+def _load_local_overlay(root: String, base: JsonValue) raises -> JsonValue:
+    """Apply `agents/agents.local.json` (or `$QUMO_AGENTS_LOCAL_CONFIG`), matching Python config.py."""
+    var env_val = getenv("QUMO_AGENTS_LOCAL_CONFIG", "__UNSET__")
+    var path = String()
+    if env_val == "__UNSET__":
+        var def_path = root + "/agents/agents.local.json"
+        if exists(def_path):
+            path = def_path
+    elif env_val.byte_length() > 0:
+        if exists(env_val):
+            path = env_val
+    if path.byte_length() == 0:
+        return base.copy()
+    var over = parse_json(_read_text(path))
+    if not over.is_object():
+        raise qa_error(E_CONFIG, path + ": expected a JSON object", "")
+    return parse_json(_merge_json_text(base, over))
+
+
 struct Registry(Copyable):
     """The agents: the nine of specs.json (Python is their source) followed by the Mojo-only
     agents of agents/mojo/specs/, plus the models and endpoint of agents.json."""
@@ -252,8 +292,13 @@ struct Registry(Copyable):
                 self.specs.append(_spec_from_json(name, agents.at(i), prompt, False))
             except:
                 raise _stale("agents/prompts/specs.json")
-        self.config_path = getenv("QUMO_AGENTS_CONFIG", root + "/agents/agents.json")
-        self.config = parse_json(_read_text(self.config_path))
+        var explicit_cfg = getenv("QUMO_AGENTS_CONFIG", "")
+        self.config_path = explicit_cfg if explicit_cfg.byte_length() > 0 else root + "/agents/agents.json"
+        var base_cfg = parse_json(_read_text(self.config_path))
+        if explicit_cfg.byte_length() > 0:
+            self.config = base_cfg^
+        else:
+            self.config = _load_local_overlay(root, base_cfg)
         if self.config.get_string("schema", "") != AGENTS_SCHEMA:
             raise qa_error(E_CONFIG, self.config_path + ": expected schema " + AGENTS_SCHEMA, "")
         self._load_mojo_only()
@@ -311,13 +356,24 @@ struct Registry(Copyable):
         return self.specs[i].copy()
 
     def model_for(self, name: String, override: String) -> String:
-        """--model, then $QUMO_AGENTS_MODEL, then agents.json models[name], then the spec's
-        model hint, then default_model."""
+        """--model, then $QUMO_AGENTS_MODEL, then mojo.models[name], then mojo.model,
+        then agents.json models[name], then the spec's model hint, then default_model."""
         if override.byte_length() > 0:
             return override
         var env = getenv("QUMO_AGENTS_MODEL", "")
         if env.byte_length() > 0:
             return env
+        try:
+            var mojo_sec = self.config.get("mojo")
+            if mojo_sec.is_object():
+                var mm = mojo_sec.get("models").get_string(name, "")
+                if mm.byte_length() > 0:
+                    return mm
+                var mdef = mojo_sec.get_string("model", "")
+                if mdef.byte_length() > 0:
+                    return mdef
+        except:
+            pass
         try:
             var m = self.config.get("models").get_string(name, "")
             if m.byte_length() > 0:

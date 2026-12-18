@@ -12,6 +12,7 @@ comptime GIT_FLAGS_TEXT = "-- --cached --name-only --name-status --staged --stat
 comptime QUMO_SUBCOMMANDS_TEXT = "convert describe draw emulate expect help info run statevector transpile validate version vqe"
 comptime UNTRUSTED_MARKER = "UNTRUSTED-DATA"
 comptime MAX_ANSWER_CHARS = 6000
+comptime MAX_REPORT_CHARS = 60000
 
 def skip_dirs() -> List[String]:
     """Directories no agent tool reads (compared without regard to ASCII case)."""

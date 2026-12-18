@@ -213,11 +213,27 @@ def test_network_codes_cross_the_boundary() raises:
     assert_equal(error_code(Error("QM-E952: credentials")), "")
 
 
+def test_refusal_and_content_filter() raises:
+    var raised = False
+    try:
+        _ = parse_chat_response('{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":null,"refusal":"policy refused"}}]}')
+    except e:
+        raised = String(e).startswith("QA-E103:") and String(e).find("policy refused") >= 0
+    assert_true(raised, "refusal must raise QA-E103")
+    raised = False
+    try:
+        _ = parse_chat_response('{"choices":[{"finish_reason":"content_filter","message":{"role":"assistant","content":""}}]}')
+    except e:
+        raised = String(e).startswith("QA-E103:") and String(e).find("content_filter") >= 0
+    assert_true(raised, "empty content_filter must raise QA-E103")
+
+
 def main() raises:
     test_wire_roles()
     test_toolspec()
     test_request_body()
     test_parse_response()
+    test_refusal_and_content_filter()
     test_overflow()
     test_errors()
     test_network_codes_cross_the_boundary()

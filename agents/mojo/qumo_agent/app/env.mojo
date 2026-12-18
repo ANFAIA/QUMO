@@ -427,13 +427,25 @@ struct AppEnv(AgentEnv):
         if kind == TOOL_TOOLSMITH:
             return self._toolsmith(inv)
         if kind == TOOL_MCP:
-            var m = ensure_qumo_mcp(self.shared)
-            return m[].call(inv.name, inv.args.to_json())
+            try:
+                var m = ensure_qumo_mcp(self.shared)
+                return m[].call(inv.name, inv.args.to_json())
+            except e:
+                var t = redact_all(String(e), self.shared[].secrets)
+                if t.startswith("error: ") or t.startswith("refused: "):
+                    return error_outcome(t)
+                return error_outcome("error: " + t)
         if kind == TOOL_ALPHAXIV:
             if not self.shared[].alphaxiv:
                 return error_outcome("error: alphaXiv is not available in this process")
-            var ax = self.shared[].alphaxiv.value().copy()
-            return ax[].call(inv.name, inv.args.to_json())
+            try:
+                var ax = self.shared[].alphaxiv.value().copy()
+                return ax[].call(inv.name, inv.args.to_json())
+            except e:
+                var t = redact_all(String(e), self.shared[].secrets)
+                if t.startswith("error: ") or t.startswith("refused: "):
+                    return error_outcome(t)
+                return error_outcome("error: " + t)
         if kind == TOOL_GENERATED:
             if not self.shared[].generated:
                 return error_outcome("error: generated tools are not loaded")

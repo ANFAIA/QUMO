@@ -337,9 +337,9 @@ def test_run_check(base: String) raises:
     # spawn failure: Python's OSError text
     assert_equal(tool_run_check(st, ["./nope"], 30), "error: [Errno 2] No such file or directory: './nope'")
 
-    # timeout: clamped to at least 10 s, reported with the requested value
+    # timeout: clamped to at least 10 s, reported with the clamped value
     var t0 = monotonic_ms()
-    assert_equal(tool_run_check(st, ["/bin/sleep", "60"], 1), "timeout after 1s")
+    assert_equal(tool_run_check(st, ["/bin/sleep", "60"], 1), "timeout after 10s")
     var took = monotonic_ms() - t0
     assert_true(took >= 9000 and took < 20000, "timeout took " + String(took) + " ms")
 
@@ -564,8 +564,20 @@ def test_open_sandbox(base: String) raises:
     make_dirs(g + "/.venv")
     make_dirs(g + "/build")
     make_dirs(g + "/bench/.venv")
+    make_dirs(g + "/agents/reports")
+    write_text(g + "/agents/reports/2026-12-17-note.md", "finding from web\n")
+    write_text(g + "/agents/reports/secret_outside.txt", "do not copy")
+    symlink(g + "/agents/reports/secret_outside.txt", g + "/agents/reports/2026-12-17-link.md")
     var real = realpath_strict(g)
     var st = state(real, [".git"], default_allowed())
+    # Reading a report from the main repo wraps it in UNTRUSTED-DATA (case-insensitively on macOS)
+    var raw_read = tool_read_file(st, "agents/reports/2026-12-17-note.md", 1, 400)
+    assert_true(raw_read.startswith("<<<UNTRUSTED-DATA "), raw_read)
+    assert_true(raw_read.find("source=report 2026-12-17-note.md>>>") >= 0, raw_read)
+    assert_true(raw_read.find("finding from web") >= 0, raw_read)
+    var upper_read = tool_read_file(st, "agents/REPORTS/2026-12-17-note.md", 1, 400)
+    if not upper_read.startswith("error:"):
+        assert_true(upper_read.startswith("<<<UNTRUSTED-DATA "), upper_read)
     var res = parse_json(tool_open_sandbox(st, "Speed up routing!"))
     var path = res.get_string("sandbox", "")
     var branch = res.get_string("branch", "")
@@ -578,6 +590,11 @@ def test_open_sandbox(base: String) raises:
     assert_true(exists(path + "/README.md"))
     assert_true(is_symlink(path + "/.venv") and is_symlink(path + "/build") and is_symlink(path + "/bench/.venv"))
     assert_equal(realpath_strict(path + "/build"), real + "/build")
+    # Regular .md reports are copied wrapped into the sandbox; symlinks are skipped
+    assert_true(exists(path + "/agents/reports/2026-12-17-note.md"))
+    assert_true(not exists(path + "/agents/reports/2026-12-17-link.md"))
+    var copied = read_text_lossy(path + "/agents/reports/2026-12-17-note.md")
+    assert_true(copied.startswith("<<<UNTRUSTED-DATA ") and copied.find("finding from web") >= 0, copied)
     assert_equal(tool_open_sandbox(st, "again"), "sandbox already open: " + path)
     var r = run_capture(SpawnSpec("git", ["git", "branch", "--list", branch], minimal_child_env(), real, STDIO_NULL, STDIO_PIPE, STDIO_PIPE, True), 60000, 1 << 20, "")
     assert_true(r.stdout.find(branch) >= 0, r.stdout)

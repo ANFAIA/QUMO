@@ -54,11 +54,17 @@ def server_config() -> dict:
 
 def claude_code_server() -> dict:
     """Entry for a Claude Code --mcp-config file. The key stays an environment reference."""
+    from qumo_agents.config import check_key_url
+
+    check_key_url(ALPHAXIV_URL, KEY_ENV, os.environ.get(KEY_ENV))
     return {"type": "http", "url": ALPHAXIV_URL, "headers": {"Authorization": "Bearer ${%s}" % KEY_ENV}}
 
 
 def codex_overrides() -> list[str]:
     """`codex exec -c` overrides for alphaXiv; Codex reads the token from the environment."""
+    from qumo_agents.config import check_key_url
+
+    check_key_url(ALPHAXIV_URL, KEY_ENV, os.environ.get(KEY_ENV))
     return ["-c", f'mcp_servers.alphaxiv.url="{ALPHAXIV_URL}"',
             "-c", f'mcp_servers.alphaxiv.bearer_token_env_var="{KEY_ENV}"']
 

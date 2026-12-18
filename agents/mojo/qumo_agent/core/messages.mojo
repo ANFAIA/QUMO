@@ -319,6 +319,9 @@ def parse_chat_response(body: String) raises -> ChatResponse:
         raise Error("QA-E103: response has no choices")
     var ch = choices.at(0)
     var m = ch.get("message")
+    var refusal = _str_or(m.get("refusal"), "")
+    if refusal.byte_length() > 0:
+        raise Error("QA-E103: model refused the request: " + refusal)
     var msg = Message(ROLE_ASSISTANT, _content_text(m.get("content")))
     var tcs = m.get("tool_calls")
     if tcs.is_array():
@@ -349,7 +352,10 @@ def parse_chat_response(body: String) raises -> ChatResponse:
         completion = _int_or(usage.get("completion_tokens"), 0)
         total = _int_or(usage.get("total_tokens"), -1)
     msg.usage_total_tokens = total
-    return ChatResponse(msg^, _str_or(ch.get("finish_reason"), ""), prompt, completion, total)
+    var finish = _str_or(ch.get("finish_reason"), "")
+    if finish == "content_filter" and msg.content.byte_length() == 0 and len(msg.tool_calls) == 0:
+        raise Error("QA-E103: model response filtered (finish_reason=content_filter)")
+    return ChatResponse(msg^, finish, prompt, completion, total)
 
 
 def is_context_overflow(status: Int, body: String) -> Bool:

@@ -51,6 +51,7 @@ def render(spec: dict) -> str:
     out.append(f"comptime QUMO_SUBCOMMANDS_TEXT = {_s(' '.join(sorted(repo['qumo_subcommands'])))}")
     out.append(f"comptime UNTRUSTED_MARKER = {_s(L['untrusted']['marker'])}")
     out.append(f"comptime MAX_ANSWER_CHARS = {int(L['untrusted']['max_answer_chars'])}")
+    out.append(f"comptime MAX_REPORT_CHARS = {int(L['untrusted']['max_report_chars'])}")
     out += ["", ""]
     body = [
         _list_fn("skip_dirs", repo["skip_dirs"], "Directories no agent tool reads (compared without regard to ASCII case)."),

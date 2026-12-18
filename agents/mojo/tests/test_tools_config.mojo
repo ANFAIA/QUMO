@@ -10,6 +10,7 @@ from std.os import getenv, setenv, unsetenv
 from std.testing import assert_equal, assert_true, assert_false
 
 from qumo.core.json import parse_json
+from qumo_agent.native.fs import make_temp_dir, remove_tree, write_text
 from qumo_agent.tools.config import Registry, Modules, LocalToolsCatalog, find_root
 from qumo_agent.tools.qumo_mcp import ToolGuide
 from qumo_agent.util.pyfmt import py_json_dumps
@@ -222,13 +223,28 @@ def test_find_root() raises:
     assert_equal(find_root("build/qumo-agent"), ".")
 
 
+def test_mojo_models_and_local_overlay() raises:
+    var tmp = make_temp_dir("qumo-cfg-overlay-")
+    var local_path = tmp + "/local.json"
+    write_text(local_path, '{"mojo": {"model": "mojo/default-m", "models": {"code-review": "mojo/review-m"}}}')
+    _ = setenv("QUMO_AGENTS_LOCAL_CONFIG", local_path)
+    var reg = Registry(".")
+    assert_equal(reg.model_for("code-review", ""), "mojo/review-m")
+    assert_equal(reg.model_for("execution", ""), "mojo/default-m")
+    assert_equal(reg.model_for("code-review", "cli/override"), "cli/override")
+    _ = unsetenv("QUMO_AGENTS_LOCAL_CONFIG")
+    remove_tree(tmp)
+
+
 def main() raises:
     _ = unsetenv("QUMO_AGENTS_MODEL")
     _ = unsetenv("QUMO_AGENTS_CONFIG")
+    _ = setenv("QUMO_AGENTS_LOCAL_CONFIG", "")
     _ = unsetenv("QUMO_ROOT")
     test_fixture_registry()
     test_stale_export()
     test_real_export()
     test_guided_descriptions()
     test_find_root()
+    test_mojo_models_and_local_overlay()
     print("test_tools_config OK")
