@@ -32,6 +32,9 @@ QUMO is a research prototype. Its version string is `0.6.0` (`build/qumo version
 
 ### Changed
 
+- Analog Rydberg simulator (`qumo/sim/rydberg.mojo`) hot paths:
+  - Replaced the `O(n^2 2^n)` `_interaction_diagonal` loop and per-step `O(2^n)` `cos`/`sin` diagonal passes with an `O(2^n)` DP table, `UInt8` popcounts, Strang half-step fusion (`exp(-i V_b dt)` precomputed once per `dt_us` and an `(n + 1)`-entry detuning phase table), L1-blocked SIMD low-qubit drive passes (`q < 11`, fused with the interior diagonal phase), contiguous SIMD high-qubit streaming (`q >= 11`), and multithreading for larger registers (`n >= 14` fused blocks, `n >= 17` high-qubit / direct passes).
+  - Interleaved 3-round A/B medians on Apple Silicon (matching `origin/main` to `<= 2.2e-16` on differential checks): 5q MIS (4,000 steps) `1.209 ms -> 0.283 ms` (4.27x), 10q (1,000 steps) `14.387 ms -> 3.280 ms` (4.39x), 14q (500 steps) `142.297 ms -> 31.386 ms` (4.53x), 16q (200 steps) `233.324 ms -> 57.742 ms` (4.04x), 18q (50 steps) `279.558 ms -> 47.091 ms` (5.94x). Added independent-oracle tests for `n = 11, 12, 14, 17` with non-zero `C6` and multi-pulse varying-`dt_us` cases in `tests/test_rydberg.mojo`, and updated `docs/SIMULATION.md`.
 - Stabilizer branching simulator hot paths (`qumo/sim/branching.mojo`):
   - Replaced per-operation `Dict[_Key, Int]` and temporary list allocations in `_apply_linear`, `_expect`, and `measure` with a reusable flat `Int32` open-addressing hash index (`slots`) using word-count-aware hashing (`_hash_key` / `_eq_key`) and in-place involution pairing (`key <-> key ^ p.x` and `key <-> key ^ (1 << pivot)`).
   - Added zero-hash diagonal fast paths (`p.x.is_zero()`) in `_apply_linear` and `_expect`, SIMD `pop_count` parity in `_Key.parity_with`, sparse `count_trailing_zeros` scanning in `preimage` and `measure` CX fan-out, and 4-wide SIMD normalization in `_normalize`.
