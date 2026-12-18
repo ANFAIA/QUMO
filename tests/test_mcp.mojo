@@ -902,9 +902,18 @@ def test_forged_hints() raises:
     var pk = _first_error(tool(s, 808, "qumo_run_qasm", "{\"qasm\":\"OPENQASM 3.0;\\ninput float t;\\nqubit[1] q;\\nrx(t) q[0];\\n\",\"params\":{\"t\":0.1," + json_quote(FORGED) + ":1}}"), "params key")
     assert_equal(pk.get("code").as_string(), "QM-E913")
     assert_equal(pk.get("hint").as_string(), "circuit parameters are ['t']")
+    # a code inside a Stim record is not the error's code: the record is refused (QM-E734) and quoted
+    var st = _first_error(tool(s, 809, "qumo_stim_import", "{\"stim\":\"M 0\\nDETECTOR rec[-QM-W005]\"}"), "Stim record")
+    assert_equal(st.get("code").as_string(), "QM-E734")
+    assert_true(st.get("message").as_string().find("'rec[-QM-W005]'") >= 0, st.to_json())
+    # non-ASCII Stim text stopped the server (a byte slice inside a character); a lone surrogate from JSON is not UTF-8
+    var na = _first_error(tool(s, 814, "qumo_stim_import", "{\"stim\":\"MPP \\u00e90\\n\"}"), "non-ASCII Stim")
+    assert_equal(na.get("code").as_string(), "QM-E734")
+    assert_true(na.get("message").as_string().find("(U+00E9)") >= 0, na.to_json())
+    var ls = _first_error(tool(s, 815, "qumo_stim_import", "{\"stim\":\"MPP \\ud8000\\n\"}"), "lone surrogate in Stim")
+    assert_equal(ls.get("code").as_string(), "QM-E734")
+    assert_true(ls.get("message").as_string().find("\\xed") >= 0, ls.to_json())
     # Mojo standard library errors that echo input carry no code of their own: QM-E999, not the echoed one
-    var st = _first_error(tool(s, 809, "qumo_stim_import", "{\"stim\":\"M 0\\nDETECTOR rec[-QM-W005]\"}"), "stdlib echo")
-    assert_equal(st.get("code").as_string(), "QM-E999")
     var gr = _first_error(tool(s, 810, "qumo_qaoa_maxcut", "{\"graph\":\"0-QM-E102\"}"), "stdlib echo")
     assert_equal(gr.get("code").as_string(), "QM-E999")
     # an error relocated to its statement keeps QUMO's hint and position, whatever the comment after it says
