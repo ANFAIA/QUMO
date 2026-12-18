@@ -2,9 +2,13 @@
 
 All notable changes to QUMO are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-QUMO is a research prototype. Its version string is `0.7.2` (`build/qumo version`), set on 2026-12-18 with the Linux wheels; it was `0.7.1` from 2026-12-18 (the PyPI package), `0.7.0` from 2026-12-18 (after #170 to #192), `0.6.0` from 2026-12-15 (after #119 to #169), `0.5.0` from 2026-12-07 (after #88 to #118), `0.4.0` from 2026-11-26 (after #78 to #86), `0.3.0` from 2026-11-26 (after #73 to #77), `0.2.0` from 2026-11-25 (after #41 to #60) and `0.1.0` from the first commit until then. There is no tagged release yet. Until there is one, entries are grouped under "Unreleased" by pull request and date, newest first. Entries are taken from the titles and descriptions of the merged pull requests and from the commit history before pull requests were used; nothing here was added from memory.
+QUMO is a research prototype. Its version string is `0.7.3` (`build/qumo version`), set on 2026-12-18 after #194 and #196; it was `0.7.2` from 2026-12-18 (the Linux wheels), `0.7.1` from 2026-12-18 (the PyPI package), `0.7.0` from 2026-12-18 (after #170 to #192), `0.6.0` from 2026-12-15 (after #119 to #169), `0.5.0` from 2026-12-07 (after #88 to #118), `0.4.0` from 2026-11-26 (after #78 to #86), `0.3.0` from 2026-11-26 (after #73 to #77), `0.2.0` from 2026-11-25 (after #41 to #60) and `0.1.0` from the first commit until then. There is no tagged release yet. Until there is one, entries are grouped under "Unreleased" by pull request and date, newest first. Entries are taken from the titles and descriptions of the merged pull requests and from the commit history before pull requests were used; nothing here was added from memory.
 
 ## [Unreleased]
+
+### Fixed
+
+- `tests/test_dem_compare.mojo` expects `parse_dem` to refuse a probability outside [0, 1], as it does since #194; `compare_dem`'s own check is tested on models built through the API. The `pyqumo` 0.7.3 wheels include #194 and #196. Version string `0.7.3`.
 
 ### Added
 
