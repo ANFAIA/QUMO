@@ -75,6 +75,11 @@ py:  ## CPython extension of the core (build/qumo_py.so): built from qumo/ alone
 	@mkdir -p build
 	$(MOJO) build -I . --emit shared-lib -o build/qumo_py.so python/qumo_py.mojo
 
+WHEEL_NAME ?= pyqumo
+
+wheel:  ## self-contained macOS arm64 wheel of the Python package (build/dist/); publishes nothing
+	python3 tools/build_wheel.py --name $(WHEEL_NAME) --mojo $(MOJO) --mojo-version $(MOJO_VERSION) --max-version $(MAX_VERSION)
+
 py-hw:  ## CPython extension of the native hardware clients (build/qumo_hw_py.so), used by plugins/hardware
 	@mkdir -p build
 	$(MOJO) build -I . -I $(HW_NATIVE) --emit shared-lib -o build/qumo_hw_py.so $(HW_NATIVE)/qumo_hw_py.mojo

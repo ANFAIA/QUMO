@@ -1,9 +1,6 @@
 # QUMO from Python
 
-`qumo` is a small pure-Python package over the compiled extension `qumo_py`
-(Mojo, `python/qumo_py.mojo`). You write circuits and call functions with
-keyword arguments; the simulators, the compiler, the optimisers and the QEC
-pipeline run natively.
+'pyQUMO' is the interface of QUMO, a hardware-agnostic quantum stack written in [Mojo 🔥](https://mojolang.org/): circuits, compiler, simulators, GPU kernels, error correction and an MCP server for AI agents
 
 ```python
 import qumo
@@ -47,6 +44,22 @@ still the recommended way: it works from every directory and in Jupyter.
 `$(PY)` (default `bench/.venv/bin/python`, created by `make setup-py`).
 
 NumPy is the only dependency.
+
+## Building a wheel
+
+```bash
+make wheel            # build/dist/pyqumo-<version>-py3-none-macosx_13_0_arm64.whl
+```
+
+The wheel is self-contained apart from the Modular runtime: it carries the
+package and `qumo_py.so`, and depends on the pinned `max-core` and
+`mojo-compiler`, so no Modular library is redistributed. It is built for macOS
+13 or later on Apple silicon only. It does not carry `models/`, so the AI
+router models need `QUMO_MODEL_DIR` pointing at a checkout's `models/`.
+
+The distribution name is `pyqumo` (`WHEEL_NAME=...` changes it) because
+`qumo` on PyPI belongs to an unrelated project. The import name stays `qumo`.
+`make wheel` publishes nothing.
 
 ## Quick start
 
