@@ -687,6 +687,36 @@ def test_thread_independence() raises:
     print("  gradient reduction identical for 1, 2, 4, 8, 16 cores (5,012 rows, 79 chunks) OK")
 
 
+def test_ppo_loss_large_actions() raises:
+    """Exercises the heap fallback (A > 64) of `ppo_chunk_loss` with sentinel guard regions."""
+    var rows = 4
+    var A = 70
+    var rng = Rng(1234)
+    var logits = List[Float32](length=rows * A, fill=0.0)
+    for i in range(rows * A):
+        logits[i] = Float32(rng.uniform()) * 2.0 - 1.0
+    var vals = List[Float32](length=rows, fill=0.25)
+    var acts = List[Int32](length=rows, fill=0)
+    var advs = List[Float32](length=rows, fill=0.5)
+    var rets = List[Float32](length=rows, fill=1.0)
+    var old_lp = List[Float32](length=rows, fill=-4.0)
+    for r in range(rows):
+        acts[r] = Int32((r * 17) % A)
+    var gdz = guard_alloc(rows * A)
+    var gdv = guard_alloc(rows)
+    var cfg = PPOLossCfg(0.2, 0.5, 0.01)
+    var parts = ppo_chunk_loss(
+        _cf(logits), _cf(vals), rows, A, _ci(acts), _cf(advs), _cf(rets), _cf(old_lp), cfg,
+        Float32(1.0) / Float32(rows), guard_ptr(gdz), guard_ptr(gdv),
+    )
+    guard_check(gdz, rows * A, "ppo_chunk_loss A=70 dz")
+    guard_check(gdv, rows, "ppo_chunk_loss A=70 dv")
+    if not (parts.entropy > 0.0 and parts.value > 0.0):
+        raise Error("ppo_chunk_loss A=70 produced unexpected parts")
+    _ = len(logits) + len(vals) + len(acts) + len(advs) + len(rets) + len(old_lp)
+    print("  ppo_chunk_loss heap fallback (A=70 > 64) OK")
+
+
 def main() raises:
     test_gae()
     test_log_softmax()
@@ -695,5 +725,6 @@ def main() raises:
     test_normalize_variant()
     test_clip_rule_and_entropy()
     test_chunk_guards()
+    test_ppo_loss_large_actions()
     test_thread_independence()
     print("test_rl_loss OK")

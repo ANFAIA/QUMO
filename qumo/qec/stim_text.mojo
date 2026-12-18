@@ -9,6 +9,12 @@ MXX, MZZ. `M(p)` flips the record and not the qubit, which X_ERROR cannot expres
 so it measures a copy on one spare qubit appended to the circuit.
 
 Not imported (QM-E734): rec-controlled gates, HERALDED_*, sweep bits, MPAD, SPP.
+Text outside `#` comments must be ASCII. Qubit targets, record lookbacks, `REPEAT` /
+`repeat` counts, `shift_detectors` and `D` / `L` ids are plain decimal digits, at most
+18 after leading zeros (qubit targets up to 2^24 - 1, as in Stim). The parsers check
+this before they cut lines by bytes, so bad text is QM-E734 (circuits, and syntax
+errors in detector error models) or QM-E735 (other detector error model errors),
+never a crash or QM-E999.
 `to_stim` exports the result; compare with `.flattened()` or by detector error
 model, since MPP comes back lowered.
 """
@@ -22,13 +28,55 @@ from qumo.qec.codes import CodeCircuit, NoiseParams
 from qumo.qec.dem import DetectorErrorModel, DemError, _xor_sorted, _split
 from qumo.sim.frame import DetectorSamples, BATCH, FW
 from qumo.core.rng import Rng
+from qumo.core.error_text import quote_text, decode_utf8_at, byte_slice
 
 comptime _MAX_INSTRUCTIONS = 50_000_000  # circuit lines after unrolling
 comptime _MAX_DEM_INSTRUCTIONS = 2_000_000  # DEM lines after unrolling: about 1 GB at a million mechanisms
+comptime _MAX_DIGITS = 18  # significant digits of an index or count: 999999999999999999 fits in Int, and so does a sum of two
+comptime _MAX_ID = 999_999_999_999_999_999  # the largest number of _MAX_DIGITS digits, also the largest shift_detectors total
+comptime _MAX_QUBIT = 16_777_215  # 2^24 - 1, the largest target Stim takes ("Number too large"); bounds what from_stim allocates per qubit
 
 
 def _stim_error(line: Int, msg: String) -> Error:
     return Error("QM-E734: Stim circuit line " + String(line) + ": " + msg + ".")
+
+
+def _digits(s: StringSlice) -> Int:
+    """`s` as a number of ASCII digits, at most `_MAX_DIGITS` after leading zeros (Stim reads
+    `H 0001`); -1 for anything else. Stim writes indices and counts without a sign, '_' or
+    spaces, which `Int(String)` would take, and `Int(String)` raises an uncoded error
+    (QM-E999) on the rest."""
+    var bs = s.as_bytes()
+    var i = 0
+    while i + 1 < len(bs) and Int(bs[i]) == ord("0"):  # keeps the last digit: "000" is 0
+        i += 1
+    if len(bs) == 0 or len(bs) - i > _MAX_DIGITS:
+        return -1
+    var v = 0
+    for k in range(i, len(bs)):
+        var d = Int(bs[k]) - ord("0")
+        if d < 0 or d > 9:
+            return -1
+        v = 10 * v + d
+    return v
+
+
+def _non_ascii_error(dem: Bool, where_: Int, line: String) -> Error:
+    """The first byte of `line` above 0x7F, named by its code point. Every later step slices
+    lines by bytes, which stops the process inside a multi-byte character."""
+    var bs = line.as_bytes()
+    var i = 0
+    while i < len(bs) and Int(bs[i]) < 0x80:
+        i += 1
+    var d = decode_utf8_at(bs, i)
+    var what = String("a byte that is not UTF-8, ") + quote_text(byte_slice(line, i, i + 1))
+    if d[0] >= 0:
+        var h = hex(d[0], prefix="").upper()
+        while h.byte_length() < 4:
+            h = "0" + h
+        what = "the non-ASCII character " + quote_text(byte_slice(line, i, i + d[1])) + " (U+" + h + ")"
+    var msg = quote_text(line) + " holds " + what + ". Hint: instructions, arguments and targets are ASCII; other text belongs in a # comment"
+    return _dem_error(where_, msg) if dem else _stim_error(where_, msg)
 
 
 struct _Parser:
@@ -37,7 +85,7 @@ struct _Parser:
     var q_max: Int
     var clifford_ancilla: Bool
 
-    def __init__(out self, text: String):
+    def __init__(out self, text: String, dem: Bool) raises:
         self.lines = List[String]()
         self.numbers = List[Int]()
         self.q_max = -1
@@ -48,9 +96,11 @@ struct _Parser:
             var s = String(raw)
             var hash = s.find("#")
             if hash >= 0:
-                var head = String(s[byte=0:hash])
-                s = head^
-            var line = String(s.strip())
+                s = byte_slice(s, 0, hash)  # s[byte=0:hash] stops the process if the line starts inside a character
+            var line = String(s.strip())  # strips ASCII whitespace only, byte by byte
+            for b in line.as_bytes():
+                if Int(b) >= 0x80:
+                    raise _non_ascii_error(dem, n, line)
             if line.byte_length() > 0:
                 self.lines.append(line^)
                 self.numbers.append(n)
@@ -101,10 +151,10 @@ def _qubit(t: String, where_: Int) raises -> Int:
     if s.startswith("!"):
         var tail = String(s[byte=1:])
         s = tail^
-    for c in s.as_bytes():
-        if Int(c) < ord("0") or Int(c) > ord("9"):
-            raise _stim_error(where_, "'" + t + "' is not a qubit target. Hint: rec-controlled gates and sweep bits are not imported")
-    return Int(s)
+    var q = _digits(s)
+    if q < 0:
+        raise _stim_error(where_, "'" + t + "' is not a qubit target. Hint: rec-controlled gates and sweep bits are not imported")
+    return q
 
 
 struct _Builder:
@@ -254,9 +304,9 @@ def _gate_2q(mut c: Circuit, name: String, a: Int, b: Int) -> Bool:
 def _records(c: Circuit, targets: List[String], where_: Int) raises -> List[Int]:
     var out = List[Int]()
     for t in targets:
-        if not t.startswith("rec[-") or not t.endswith("]"):
-            raise _stim_error(where_, "'" + t + "' is not a measurement record. Hint: write rec[-1]")
-        var back = Int(String(t[byte=5:t.byte_length() - 1]))
+        var back = _digits(t[byte=5:t.byte_length() - 1]) if t.startswith("rec[-") and t.endswith("]") else -1
+        if back < 1:
+            raise _stim_error(where_, quote_text(t) + " is not a measurement record. Hint: write rec[-1]")
         var r = c.num_measurements - back
         if r < 0:
             raise _stim_error(where_, t + " reaches before the first measurement")
@@ -282,7 +332,9 @@ def _run_block(p: _Parser, start: Int, stop: Int, mut b: _Builder, level: Int) r
         if name == "REPEAT":
             if level >= MAX_NESTING:
                 raise _stim_error(where_, "REPEAT nested deeper than " + String(MAX_NESTING) + " levels. Hint: write the inner blocks one after another")
-            var count = Int(targets[0])
+            var count = _digits(targets[0]) if len(targets) > 0 else -1
+            if count < 0:
+                raise _stim_error(where_, "REPEAT needs a count from 0 to " + String(_MAX_ID) + ". Hint: REPEAT 3 { opens a block")
             var depth = 1
             var j = i
             while j < stop and depth > 0:
@@ -323,12 +375,14 @@ def _run_block(p: _Parser, start: Int, stop: Int, mut b: _Builder, level: Int) r
             b.c.detector(_records(b.c, targets, where_))
             continue
         if name == "OBSERVABLE_INCLUDE":
-            if len(args) != 1:
-                raise _stim_error(where_, "OBSERVABLE_INCLUDE takes one index")
+            if len(args) != 1 or not (args[0] >= 0.0 and args[0] < 1e18) or Float64(Int(args[0])) != args[0]:
+                raise _stim_error(where_, "OBSERVABLE_INCLUDE takes one index, a whole number below 10^18. Hint: OBSERVABLE_INCLUDE(0) rec[-1]")
             b.c.observable(Int(args[0]), _records(b.c, targets, where_))
             continue
         # noise
         var p0 = args[0] if len(args) > 0 else 0.0
+        if (name == "DEPOLARIZE2" or name == "PAULI_CHANNEL_2" or name == "MXX" or name == "MYY" or name == "MZZ") and len(targets) % 2 != 0:
+            raise _stim_error(where_, name + " takes pairs of targets")
         if name == "X_ERROR" or name == "Y_ERROR" or name == "Z_ERROR" or name == "DEPOLARIZE1":
             for t in targets:
                 var q = _qubit(t, where_)
@@ -440,25 +494,23 @@ def _max_qubit(p: _Parser, mut needs_spare: Bool) raises -> Int:
         for t in targets:
             # digits of each operand: X1*Y2, !3, 7
             var v = 0
-            var has = False
+            var top = -1  # largest number in this target
             for c in t.as_bytes():
                 var d = Int(c)
                 if d >= ord("0") and d <= ord("9"):
-                    v = 10 * v + (d - ord("0"))
-                    has = True
+                    v = min(10 * v + (d - ord("0")), _MAX_QUBIT + 1)  # saturates: no overflow
+                    top = max(top, v)
                 else:
-                    if has:
-                        q_max = max(q_max, v)
                     v = 0
-                    has = False
-            if has:
-                q_max = max(q_max, v)
+            if top > _MAX_QUBIT:
+                raise _stim_error(p.numbers[i], quote_text(t) + " holds a number above " + String(_MAX_QUBIT) + ". Hint: Stim takes targets up to 16777215 (2^24 - 1)")
+            q_max = max(q_max, top)
     return q_max
 
 
 def from_stim(text: String) raises -> CodeCircuit:
     """Parse Stim circuit text. QM-E734 on anything it cannot represent exactly."""
-    var p = _Parser(text)
+    var p = _Parser(text, False)
     var spare = False
     var n = _max_qubit(p, spare) + 1
     if spare:
@@ -481,6 +533,14 @@ def from_stim(text: String) raises -> CodeCircuit:
 # ---------------------------------------------------------------------------
 def _dem_error(line: Int, msg: String) -> Error:
     return Error("QM-E735: detector error model line " + String(line) + ": " + msg + ".")
+
+
+def _dem_id(t: String, prefix: String, where_: Int) raises -> Int:
+    """The number of a `D3` or `L0` target, `prefix` being "D" or "L"; Stim also takes `d3` and `l0`."""
+    var k = _digits(t[byte=1:]) if t.startswith(prefix) or t.startswith(prefix.lower()) else -1
+    if k < 0:  # the hint names the prefix that was expected, not the target that was written
+        raise _dem_error(where_, "bad target " + quote_text(t) + ". Hint: targets look like " + prefix + "3, with ids up to " + String(_MAX_ID))
+    return k
 
 
 struct _DemBuilder:
@@ -516,7 +576,9 @@ def _run_dem(p: _Parser, start: Int, stop: Int, mut b: _DemBuilder, level: Int) 
         if name == "repeat":
             if level >= MAX_NESTING:
                 raise _dem_error(where_, "repeat nested deeper than " + String(MAX_NESTING) + " levels. Hint: write the inner blocks one after another")
-            var count = Int(targets[0])
+            var count = _digits(targets[0]) if len(targets) > 0 else -1
+            if count < 0:
+                raise _dem_error(where_, "repeat needs a count from 0 to " + String(_MAX_ID) + ". Hint: repeat 3 { opens a block")
             var depth = 1
             var j = i
             while j < stop and depth > 0:
@@ -536,15 +598,18 @@ def _run_dem(p: _Parser, start: Int, stop: Int, mut b: _DemBuilder, level: Int) 
         elif name == "}":
             continue
         elif name == "shift_detectors":
-            if len(targets) != 1:
-                raise _dem_error(where_, "shift_detectors takes one count")
-            b.offset += Int(targets[0])
+            var shift = _digits(targets[0]) if len(targets) == 1 else -1
+            if shift < 0:
+                raise _dem_error(where_, "shift_detectors takes one count from 0 to " + String(_MAX_ID))
+            if b.offset + shift > _MAX_ID:  # offset + id stays below 2 * 10^18, inside Int
+                raise _dem_error(where_, "shift_detectors moves detector ids past " + String(_MAX_ID))
+            b.offset += shift
         elif name == "detector":
             for t in targets:
-                b.max_det = max(b.max_det, b.offset + Int(String(t[byte=1:])))
+                b.max_det = max(b.max_det, b.offset + _dem_id(t, "D", where_))
         elif name == "logical_observable":
             for t in targets:
-                b.max_obs = max(b.max_obs, Int(String(t[byte=1:])))
+                b.max_obs = max(b.max_obs, _dem_id(t, "L", where_))
         elif name == "error":
             if len(args) != 1:
                 raise _dem_error(where_, "error takes one probability")
@@ -557,17 +622,17 @@ def _run_dem(p: _Parser, start: Int, stop: Int, mut b: _DemBuilder, level: Int) 
                     comps.append(List[Int]())
                     comp_obs.append(0)
                 elif t.startswith("D"):
-                    var d = b.offset + Int(String(t[byte=1:]))
+                    var d = b.offset + _dem_id(t, "D", where_)
                     b.max_det = max(b.max_det, d)
                     comps[len(comps) - 1].append(d)
                 elif t.startswith("L"):
-                    var k = Int(String(t[byte=1:]))
+                    var k = _dem_id(t, "L", where_)
                     if k >= 64:
                         raise _dem_error(where_, "at most 64 logical observables")
                     b.max_obs = max(b.max_obs, k)
                     comp_obs[len(comp_obs) - 1] ^= UInt64(1) << UInt64(k)
                 else:
-                    raise _dem_error(where_, "bad target '" + t + "'. Hint: targets look like D3, L0 or ^")
+                    raise _dem_error(where_, "bad target " + quote_text(t) + ". Hint: targets look like D3, L0 or ^")
             var full = List[Int]()
             var obs = UInt64(0)
             for c in range(len(comps)):
@@ -585,7 +650,7 @@ def _run_dem(p: _Parser, start: Int, stop: Int, mut b: _DemBuilder, level: Int) 
 
 def parse_dem(text: String) raises -> DetectorErrorModel:
     """Stim detector error model text; `repeat` blocks are expanded."""
-    var p = _Parser(text)
+    var p = _Parser(text, True)
     var b = _DemBuilder()
     _run_dem(p, 0, len(p.lines), b, 0)
     b.dem.num_detectors = b.max_det + 1

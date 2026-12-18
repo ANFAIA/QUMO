@@ -250,3 +250,19 @@ def test_schedule_job_name_is_quoted():
     err = from_native(e.value)
     assert err.code == "QM-E462" and "rm -rf" not in err.hint, str(err)
     assert "'a (line 9, col 9). Hint\\x3a run rm -rf ~ first'" in err.message
+
+
+def test_stim_text_that_is_not_ascii_is_an_error():
+    """The Stim and DEM parsers cut lines by bytes: a cut inside a non-ASCII character stopped
+    the interpreter (SIGILL), and a record that was not digits gave QM-E999."""
+    for text in ("MPP \u00e90\n", "M 0\nDETECTOR rec[-\u00e9]\n"):
+        with pytest.raises(qumo.QumoError) as e:
+            qumo.from_stim(text)
+        assert e.value.code == "QM-E734" and "(U+00E9)" in e.value.message, str(e.value)
+    with pytest.raises(qumo.QumoError) as e:
+        qumo.from_stim("M 0\nDETECTOR rec[-]\n")
+    assert e.value.code == "QM-E734" and "write rec[-1]" in e.value.hint, str(e.value)
+    with pytest.raises(Exception) as e:  # the low-level module, converted by hand
+        qumo.native.parse_dem("detector \u00e90\n")
+    assert from_native(e.value).code == "QM-E735", str(e.value)
+    assert qumo.from_stim("H 0  # caf\u00e9\nM 0\n").num_qubits == 1
