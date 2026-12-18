@@ -170,7 +170,7 @@ def post_layout(mut c: Circuit, target: Target, mut wire_map: List[Int], call_li
     if s.nv == 0:
         return 0.0
     # costs
-    s.edge_log = List[Float64](length=N * N, fill=0.0)
+    s.edge_log = List[Float64](length=N * N, fill=1e30)
     s.coupled = List[Bool](length=N * N, fill=False)
     var best_edge = 1e300
     if target.full:

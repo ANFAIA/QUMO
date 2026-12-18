@@ -22,6 +22,8 @@ from qumo.compiler.optimize import (
 from qumo.compiler.phase_fold import phase_fold
 from qumo.compiler.basis import translate_to_basis, unroll_3q
 from qumo.compiler.routing import RouteOptions, route_circuit, star_preroute, slide_swaps
+from qumo.compiler.common import same_qubit_set
+from qumo.compiler.layout_fidelity import post_layout
 from qumo.compiler.kak import consolidate_2q, kak_synthesize, gate_m4, min_cx_lower_bound
 from qumo.ir.gates import M4
 from qumo.compiler.pauli_simp import pauli_resynthesize
@@ -1131,6 +1133,96 @@ def test_routing_scratch() raises:
     print("  routing scratch ok (lookahead growth, failed trials)")
 
 
+def test_safety_and_correctness_regressions() raises:
+    # 1. Invalid initial_layout (OOB negative, OOB >= N, duplicate, over-length) -> QM-E602
+    var t = Target.line(4)
+    var c = Circuit(3, name="lay_check")
+    c.cx(0, 1)
+    c.cx(1, 2)
+    var bad_layouts = List[List[Int]]()
+    bad_layouts.append([-1, 0, 1])
+    bad_layouts.append([0, 1, 4])
+    bad_layouts.append([1, 1, 2])
+    bad_layouts.append([0, 1, 2, 3, 4])
+    for idx in range(len(bad_layouts)):
+        var o = RouteOptions()
+        o.initial_layout = bad_layouts[idx].copy()
+        var cc = c.copy()
+        var il = List[Int]()
+        var fl = List[Int]()
+        var note = String()
+        var raised = False
+        try:
+            _ = route_circuit(cc, t, o, il, fl, note)
+        except e:
+            raised = True
+            expect_error("QM-E602", String(e))
+        assert_true(raised, "invalid initial_layout #" + String(idx) + " must raise QM-E602")
+
+    # 2. Non-finite pass arguments (NaN / Inf) rejected in pipeline parser & RouteOptions
+    for spec in ["route(weight=nan)", "route(decay=inf)", "route(weight=-inf)", "route(decay=NaN)"]:
+        var raised = False
+        try:
+            _ = parse_pipeline(spec)
+        except e:
+            raised = True
+            expect_error("QM-E602", String(e))
+        assert_true(raised, "non-finite pipeline arg '" + spec + "' must raise QM-E602")
+    var nan_val = Float64(0.0) / Float64(0.0)
+    var inf_val = Float64(1.0) / Float64(0.0)
+    for k in range(2):
+        var o = RouteOptions()
+        if k == 0:
+            o.weight = nan_val
+        else:
+            o.decay = inf_val
+        var cc = c.copy()
+        var il = List[Int]()
+        var fl = List[Int]()
+        var note = String()
+        var raised = False
+        try:
+            _ = route_circuit(cc, t, o, il, fl, note)
+        except e:
+            raised = True
+            expect_error("QM-E602", String(e))
+        assert_true(raised, "non-finite RouteOptions must raise QM-E602")
+
+    # 3. same_qubit_set on Op.CCZ with qubits >= 62 (no shift-overflow UB or silent False)
+    var ccz_a = Instruction.make(Op.CCZ, 62, 65, 70)
+    var ccz_b = Instruction.make(Op.CCZ, 70, 62, 65)
+    var ccz_c = Instruction.make(Op.CCZ, 62, 65, 71)
+    assert_true(same_qubit_set(ccz_a, ccz_b), "CCZ(62,65,70) == CCZ(70,62,65)")
+    assert_false(same_qubit_set(ccz_a, ccz_c), "CCZ(62,65,70) != CCZ(62,65,71)")
+    var c72 = Circuit(72, name="ccz_hi")
+    c72.ccz(65, 62, 70)
+    c72.ccz(70, 65, 62)
+    var cancelled = cancel_inverses(c72, GateSet(), 16)
+    assert_equal(cancelled, 1, "high-qubit CCZ pair cancels")
+    assert_equal(len(c72.ops), 0, "high-qubit CCZ circuit empty after cancel")
+
+    # 4. post_layout initializes uncoupled edge_log to inf-like (not 0.0)
+    var tline = Target.line(4)
+    var cun = Circuit(4, name="uncoupled_post")
+    cun.cx(0, 2)  # uncoupled on line(4)
+    var wm = List[Int]()
+    var gain = post_layout(cun, tline, wm, 1000)
+    assert_true(gain > 0.0, "post_layout must move uncoupled edge onto a coupled edge")
+    assert_equal(conformance_error(cun, tline), "", "post_layout output must conform to coupling map")
+
+    # 5. PassId.WRAP_ANGLES propagates symbolic_phase_dropped from basis translation
+    var cw = Circuit(3, name="wrap_sym_drop")
+    var ph = cw.parameters("phi", 1)
+    cw.u(0.3, ph[0], 0.0, 2)
+    cw.rzz(4.0, 0, 1)
+    var tw = Target.all_to_all(3)
+    tw.basis = parse_basis("rz,sx,x,rzz")
+    var pm_w = PassManager("wrap_angles(rzz[0:pi/2])")
+    var rw = pm_w.run(cw, tw)
+    assert_true(rw.symbolic_phase_dropped, "PassId.WRAP_ANGLES must propagate symbolic_phase_dropped")
+    print("  safety & correctness regressions ok")
+
+
 def main() raises:
     test_targets()
     test_basis_rules()
@@ -1149,4 +1241,5 @@ def main() raises:
     test_symbolic()
     test_pipeline_parsing()
     test_small_rotations_accumulate()
+    test_safety_and_correctness_regressions()
     print("test_compiler OK")

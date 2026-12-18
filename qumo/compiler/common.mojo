@@ -261,9 +261,25 @@ def same_qubit_set(a: Instruction, b: Instruction) -> Bool:
     if a.kind != b.kind:
         return False
     if a.kind == Op.CCZ:
-        var sa = (1 << a.q0) | (1 << a.q1) | (1 << a.q2)
-        var sb = (1 << b.q0) | (1 << b.q1) | (1 << b.q2)
-        return sa == sb and a.q0 < 62 and a.q1 < 62 and a.q2 < 62 and b.q0 < 62 and b.q1 < 62 and b.q2 < 62
+        var a0 = a.q0
+        var a1 = a.q1
+        var a2 = a.q2
+        if a0 > a1:
+            swap(a0, a1)
+        if a1 > a2:
+            swap(a1, a2)
+        if a0 > a1:
+            swap(a0, a1)
+        var b0 = b.q0
+        var b1 = b.q1
+        var b2 = b.q2
+        if b0 > b1:
+            swap(b0, b1)
+        if b1 > b2:
+            swap(b1, b2)
+        if b0 > b1:
+            swap(b0, b1)
+        return a0 == b0 and a1 == b1 and a2 == b2
     if a.kind == Op.CCX:
         return a.q2 == b.q2 and a.q0 == b.q1 and a.q1 == b.q0
     if a.kind == Op.CSWAP:
