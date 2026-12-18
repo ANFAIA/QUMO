@@ -12,7 +12,7 @@ from numbers import Complex, Real
 
 from ._native import native as _q
 from .circuit import Circuit, _call, _native_of, param_values
-from .errors import QumoError, QumoTypeError, from_native
+from .errors import _show, _type_name, from_native, QumoError, QumoTypeError, quote_text
 
 __all__ = [
     "Counts", "Emulation", "sample", "run", "statevector", "probabilities", "expectation", "emulate",
@@ -153,7 +153,7 @@ def sample(circuit, shots: int = 1024, seed: int = 1234, *, params=None, device:
 
 def _sample_method(nat, circuit, shots, seed, params, method, out):
     if method not in _METHODS:
-        raise QumoError(f"unknown sampling method '{method}'", "QM-E913",
+        raise QumoError(f"unknown sampling method {quote_text(str(method))}", "QM-E913",
                         "use 'auto', 'statevector', 'ptsbe' or 'branching'.")
     if params is not None:
         nat = nat.bind(param_values(circuit, params))
@@ -208,11 +208,11 @@ def sample_split(circuit, shots, parts: int | None = None, seed: int = 1234, *, 
     """
     if isinstance(shots, (str, bytes)) or not hasattr(shots, "__iter__"):
         if parts is None or isinstance(parts, bool) or not isinstance(parts, int) or parts < 1:
-            raise QumoError(f"sample_split needs parts >= 1 when shots is a total, got parts={parts!r}", "QM-E913",
+            raise QumoError(f"sample_split needs parts >= 1 when shots is a total, got parts={_show(parts)}", "QM-E913",
                             "pass parts=4, or the shots of each batch as a list: sample_split(c, [250, 250]).")
         if isinstance(shots, bool) or not isinstance(shots, int):
             raise QumoTypeError(f"sample_split() argument 'shots' must be an int or a sequence of ints, got "
-                                f"{type(shots).__name__}", "QM-E911", "pass a whole number, e.g. shots=1000.")
+                                f"{_type_name(shots)}", "QM-E911", "pass a whole number, e.g. shots=1000.")
         if shots < 0:
             raise QumoError(f"argument 'shots' = {shots} is out of range", "QM-E913", "ask for at least one shot.")
         sizes = [shots // parts + (1 if i < shots % parts else 0) for i in range(parts)]
@@ -318,7 +318,7 @@ def _observable(observable):
         terms = list(observable)
     except TypeError:
         raise QumoTypeError(
-            f"an observable is a Pauli-sum str or a list of (label, coeff) pairs, got {type(observable).__name__}",
+            f"an observable is a Pauli-sum str or a list of (label, coeff) pairs, got {_type_name(observable)}",
             "QM-E911", "e.g. 'Z0 Z1 + 0.5 * X0' or [('ZZ', 1.0), ('XI', 0.5)].") from None
     return [_real_term(term) for term in terms]
 
@@ -333,7 +333,7 @@ def _real_term(term):
         value = complex(coeff)
         if value.imag != 0:
             raise QumoError(
-                f"the observable has the complex coefficient {value} on '{label}': a Pauli sum must have real "
+                f"the observable has the complex coefficient {value} on {quote_text(label)}: a Pauli sum must have real "
                 "coefficients (its imaginary part must be zero)", "QM-E913",
                 "check the operator is Hermitian (for a SparsePauliOp: simplify() and drop the imaginary parts), "
                 "or pass the real part.")
@@ -372,7 +372,7 @@ def expectation(circuit, observable, params=None, *, noise: str = "auto", device
     nat = _native_of(circuit)
     obs = _observable(observable)
     if noise not in ("auto", "ignore", "error"):
-        raise QumoError(f"unknown noise option '{noise}'", "QM-E913", "use 'auto', 'ignore' or 'error'.")
+        raise QumoError(f"unknown noise option {quote_text(str(noise))}", "QM-E913", "use 'auto', 'ignore' or 'error'.")
     if noise == "ignore" and nat.has_noise():
         nat = nat.without_noise()  # explicit: the native expectation refuses noisy circuits (QM-E416)
     if noise != "ignore" and nat.has_noise():
@@ -425,7 +425,7 @@ def _count_arg(name: str, value) -> int:
     try:
         return value.__index__()
     except AttributeError:
-        raise QumoTypeError(f"emulate(): {name} is an int, got {type(value).__name__}", "QM-E911",
+        raise QumoTypeError(f"emulate(): {name} is an int, got {_type_name(value)}", "QM-E911",
                             f"e.g. {name}=1000.") from None
 
 
@@ -457,7 +457,7 @@ def emulate(circuit, target: str, shots: int = 1024, seed: int = 1234, *, compil
             ``compile=False``; QM-E101 when it has unbound parameters.
     """
     if not isinstance(target, str):
-        raise QumoTypeError(f"emulate(): target is a spec string, got {type(target).__name__}", "QM-E911",
+        raise QumoTypeError(f"emulate(): target is a spec string, got {_type_name(target)}", "QM-E911",
                             "e.g. target='grid:2x2/sc_cz'.")
     shots = _count_arg("shots", shots)
     seed = _count_arg("seed", seed)
@@ -465,7 +465,7 @@ def emulate(circuit, target: str, shots: int = 1024, seed: int = 1234, *, compil
     if shots < 1:
         raise QumoError(f"emulate(): shots must be at least 1, got {shots}", "QM-E913", "e.g. shots=1000.")
     if compile not in (None, True, False):
-        raise QumoError(f"emulate(): compile is None, True or False, got {compile!r}", "QM-E913",
+        raise QumoError(f"emulate(): compile is None, True or False, got {_show(compile)}", "QM-E913",
                         "the default None compiles only when the circuit does not fit the target.")
     nat = _native_of(circuit)
     if nat.num_parameters():

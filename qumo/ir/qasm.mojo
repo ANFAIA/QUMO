@@ -34,9 +34,11 @@ Implementation
   reads back and other tools ignore.
 
 Every error is `QM-E5xx: <message> (line L, col C). Hint: <fix>` followed by
-the offending source line and a caret, so both humans and agents can repair
-the input (`qumo.ai.diagnostics.diagnostic_from_error` parses it back into a
-structured `Diagnostic`).
+the offending source line (control and invisible characters written as
+escapes) and a caret, so both humans and agents can repair the input
+(`qumo.ai.diagnostics.diagnostic_from_error` parses it back into a structured
+`Diagnostic`). Identifiers from the source are written into hints with
+`escape_text`, and a NUL byte anywhere in the source is QM-E501.
 
 The implementation is split by stage (this file re-exports every name, so callers do not change):
 

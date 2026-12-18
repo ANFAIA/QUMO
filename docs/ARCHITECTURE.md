@@ -23,7 +23,7 @@ flowchart TD
   D --> SIM
   SIM["<b>qumo.sim</b>: state vector (SIMD + threads), tableau, Pauli frames, runner"]
   SIM --> IR["<b>qumo.ir</b>: gates (opcodes, metadata, matrices), Param, Circuit, Pauli, QASM 2/3,<br/>circuit and program JSON, QIR export (Base Profile)"]
-  IR --> CORE["<b>qumo.core</b>: JSON writer and parser, Rng (imports nothing from QUMO)"]
+  IR --> CORE["<b>qumo.core</b>: JSON writer and parser, Rng, error text helpers (imports nothing from QUMO)"]
 ```
 
 ## Package layering
@@ -34,7 +34,7 @@ today (`qumo/*/*.mojo`, `from qumo.X` and `import qumo.X` lines).
 
 | Row | Package | Role | Imports |
 |---|---|---|---|
-| 0 | `core` | JSON writer and parser, `Rng`, complex SVD (`svd`) | nothing from QUMO |
+| 0 | `core` | JSON writer and parser, `Rng`, complex SVD (`svd`), error text helpers (`error_text`: `quote_text`, the field readers) | nothing from QUMO |
 | 1 | `ir` | gates, `Circuit`, `Program`, Pauli, QASM, circuit/program JSON (`ir/json.mojo`), QIR export (`ir/qir.mojo`) | `core` |
 | 2 | `device` | `Target`: coupling graph, basis, errors, durations, presets, `parse_target`; `conformance_error` | `ir` |
 | 2 | `sim` | state vector, tableau, Pauli frames, matrix product states (`mps`), runners, density, branching, Pauli propagation (`pauli_prop`), CPU simulator selection (`dispatch`) | `core`, `ir` |
@@ -129,7 +129,7 @@ The IR is self-contained: `qumo/ir` imports nothing from the simulators, the com
 * **JSON**: `qumo/ir/json.mojo` writes and reads `qumo.circuit.v1` and `qumo.program.v1`
   (`circuit_to_json`, `circuit_from_json`, `program_to_json`, `program_from_json`);
   `qumo.ai.describe` keeps only the agent-facing descriptions.
-* **Shared utilities**: `qumo/core` (JSON writer and parser, the seeded `Rng`, and the complex one-sided Jacobi SVD `qumo.core.svd`) imports nothing from QUMO and is
+* **Shared utilities**: `qumo/core` (JSON writer and parser, the seeded `Rng`, and the complex thin SVD / Householder QR `qumo.core.svd`, and `qumo.core.error_text`, which writes input into error texts and reads their fields back) imports nothing from QUMO and is
   used by every layer above the IR. `GateSet` and the multi-qubit rewrite rules (`expand_rule`)
   live in `qumo/ir/gateset.mojo`, so the simulator does not depend on the compiler.
 

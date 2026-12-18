@@ -53,9 +53,10 @@ Contract.
   which are all in the next block.
 * Angles: `qir_double(v)`: `String(v)` with `.0` inserted before `e`, or appended when it
   has no `.` (`3.0`, `1.0e-07`, `5.0e-324`, `-0.0`; LLVM rejects `3`, `1e-07`, `inf`, `nan`).
-  When that text does not parse back to the same bits (Mojo 1.2's `String(Float64)` drops a
-  digit for some values between 1e16 and 1e21, such as 4.9973449272394984e16), the literal
-  is LLVM's exact hex form, `0x43663152CB82A09D`. Every literal denotes the double bit for bit.
+  When that text does not parse back to the same bits (Mojo 1.2's `String(Float64)` is one
+  ulp off for some whole numbers from 2^54 to below 2^129, such as 4.9973449272394984e16,
+  see `qumo.core.json.float_text`), the literal is LLVM's exact hex form,
+  `0x43663152CB82A09D`. Every literal denotes the double bit for bit.
 * Determinism: the text depends only on `ops`, `num_qubits`, `num_clbits` and
   `global_phase`, never on the circuit name, parameter names or Kraus channel names; comments
   hold only opcode names and numbers, so the module is printable ASCII and newlines. A

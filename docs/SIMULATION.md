@@ -588,7 +588,7 @@ print(zz, len(counts), st.error_bound, st.discarded_weight, st.bond_dims()[30])
 |---|---|
 | Gates | 1- and 2-qubit unitaries on any pair. A gate on non-neighbours swaps the farther qubit next to the nearer one, applies the gate and swaps it back, so qubit k stays on site k. CCX, CCZ and CSWAP run through the exact rewrite of `qumo.ir.gateset.expand_rule`. |
 | Not supported (QM-E432) | a gate on a qubit after it was measured, reset, noise channels, classically conditioned gates. Terminal measurements, barriers and annotations are ignored, as in `evolve`. |
-| Splitting | every 2-qubit gate moves the orthogonality centre to its left site, contracts the two sites and splits them with the one-sided Jacobi SVD of `qumo.core.svd`. |
+| Splitting | every 2-qubit gate moves the orthogonality centre to its left site (`thin_qr`), contracts the two sites and splits them with the complex thin SVD of `qumo.core.svd` (one-sided Jacobi for `min(2 D_l, 2 D_r) < 25`, Golub–Kahan bidiagonal QR otherwise). |
 | Truncation | singular values are kept while the index is below `max_bond` (1 to 512), the value is non-zero and larger than `cutoff` (in [0, 1)) times the largest one. |
 | Queries | `amplitude(bits)` (bits[q] = value of qubit q), `amplitude_index(i)` (little-endian, n <= 62), `expectation_label`, `expectation_ops`, `expectation(PauliSum)` (normalized state), `sample(shots, seed)` (all qubits, Qiskit-style keys, normalized state), `bond_dims()`, `norm_sq()`. |
 | Limits (QM-E433) | 1 to 4096 qubits; tensors that could exceed 4 GiB for the given `max_bond` are refused before anything runs; 1 to 10^7 shots, and at most 2^27 sampled bits (shots x qubits) per `sample` call, since every distinct outcome keeps an n-character key. |

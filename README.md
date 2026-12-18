@@ -102,7 +102,7 @@ Full install, update, GPU and hardware steps: [docs/GETTING_STARTED.md](docs/GET
 | `qumo.algorithms` | QFT, Grover, QPE, Trotter (with error bounds), UCCSD (real and complex excitations), gradients, VQE, QAOA, QML |
 | `qumo.qec`, `qumo.ft` | Surface codes, decoders (with complementary-gap soft output), detector error models, exact circuit distance; fault-tolerant programming |
 | `qumo.ai`, `cli/` | JSON everywhere, stable `QM-Exxx` error codes with hints, MCP server, CLI |
-| `qumo.core`, `qumo.net`, `qumo.bench`, `qumo.testing` | Support code: JSON, the seeded `Rng`, complex SVD, native HTTP/TLS client used by the vendor clients of `plugins/hardware/native`, benchmark circuit generators, `CheckLog` for machine-checked examples |
+| `qumo.core`, `qumo.net`, `qumo.bench`, `qumo.testing` | Support code: JSON, the seeded `Rng`, complex SVD, native HTTP/TLS client used by the vendor clients of `plugins/hardware/native`, benchmark circuit generators, `CheckLog` for machine-checked examples and an exact decimal-to-double check for tests |
 | `plugins/hardware` | Run compiled circuits on IBM Quantum, Quantinuum, IonQ (simulator), qBraid and SpeQtrum (no remote submission without `--yes`); native Mojo vendor clients in `native/qumo_hw` |
 | `agents/` | AI agents that keep QUMO current: a Python package (`agents/qumo_agents`, on deepagents) and a native Mojo harness (`agents/mojo/`) |
 
