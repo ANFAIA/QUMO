@@ -83,12 +83,13 @@ other QUMO modules plug their features into it.
   undeclared `rzx`. `tests/test_qasm2_export.mojo` checks the same contract in
   Mojo.
 * **QIR for qir-runner and the QDK simulator.** `qumo.ir.qir.to_qir` (MCP
-  `qumo_convert` with `to: "qir"`, CLI `qumo convert --to qir -o c.ll`) writes
-  the QIR 1.0 Base Profile as LLVM text: typed pointers, static qubit and
-  result ids, four blocks (initialize, gates, `mz` measurements, output
-  records). Gates are written with `x y z h s sdg t tdg rx ry rz cx cz swap
-  ccx`; every other gate is rewritten into them exactly (multi-qubit gates by
-  `expand_rule`), and the global phase and noise channels become comments.
+  `qumo_convert` with `to: "qir"`, CLI `qumo convert --to qir -o c.ll`, Python
+  `qumo.Circuit.to_qir()`) writes the QIR 1.0 Base Profile as LLVM text: typed
+  pointers, static qubit and result ids, four blocks (initialize, gates, `mz`
+  measurements, output records). Gates are written with `x y z h s sdg t tdg
+  rx ry rz cx cz swap ccx`; every other gate is rewritten into them exactly
+  (multi-qubit gates by `expand_rule`), and the global phase and noise
+  channels become comments.
   Clbit b is recorded as label `c<b>` with the last measurement into it, so a
   QUMO bitstring is the output array read right to left. The Base Profile has
   no mid-circuit measurement, reset after use or condition (QM-E590); every

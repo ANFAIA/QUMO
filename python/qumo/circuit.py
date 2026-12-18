@@ -718,6 +718,36 @@ class Circuit:
         """Stim circuit text (Clifford gates and Pauli noise)."""
         return str(_call(_q.to_stim, self._flush()))
 
+    def to_qir(self) -> str:
+        """QIR 1.0 Base Profile module as LLVM text (``.ll``): what ``qumo convert --to qir`` writes.
+
+        For QIR runtimes such as qir-runner and the QDK simulator. Gates other than
+        ``x y z h s sdg t tdg rx ry rz cx cz swap ccx`` are rewritten into these
+        exactly; noise channels and the global phase become comments. The module's
+        ``required_num_qubits`` is `num_qubits` and its ``required_num_results`` the
+        number of measurements. The contract is in the docstring of qumo/ir/qir.mojo.
+
+        Example:
+            >>> import qumo
+            >>> bell = qumo.Circuit(2).h(0).cx(0, 1).measure_all()
+            >>> for line in bell.to_qir().splitlines():
+            ...     if line.startswith("  call void @__quantum__qis__"):
+            ...         print(line.strip())
+            call void @__quantum__qis__h__body(%Qubit* null)
+            call void @__quantum__qis__cx__body(%Qubit* null, %Qubit* inttoptr (i64 1 to %Qubit*))
+            call void @__quantum__qis__mz__body(%Qubit* null, %Result* writeonly null)
+            call void @__quantum__qis__mz__body(%Qubit* inttoptr (i64 1 to %Qubit*), %Result* writeonly inttoptr (i64 1 to %Result*))
+
+        Raises:
+            QumoError: QM-E102, an unbound parameter (``bind`` first). QM-E590, what the
+                Base Profile cannot hold: an operation on a qubit after its measurement (a
+                second measurement too), a reset after the qubit's first use, a condition
+                (``to_qasm()`` keeps all three). QM-E591, a classical bit that no
+                measurement writes, or a NaN or infinite angle. QM-E592, more than 2^20
+                qubits or 2^20 lines of calls and comments.
+        """
+        return str(_call(self._flush().to_qir))
+
     def text(self) -> str:
         """QUMO's own listing, one instruction per line."""
         return str(self._flush().text())
