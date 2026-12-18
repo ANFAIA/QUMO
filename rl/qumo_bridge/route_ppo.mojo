@@ -33,7 +33,7 @@ Errors: QM-E640 (bad options), QM-E643 (non-finite policy in a rollout or non-fi
 the run stops at the last good weights), QM-E647 (the init model is not a router container).
 """
 
-from std.math import exp, log, sqrt
+from std.math import exp, isfinite, log, sqrt
 from std.time import perf_counter_ns
 from std.runtime import parallelism_level
 from max.algorithm import parallelize
@@ -401,7 +401,7 @@ def _run_route_episode(
             var sm = 0.0
             for k in range(A):
                 sm += pr[k]
-            if not (sm == sm) or sm <= 0.0 or not (v == v) or v > 1e300 or v < -1e300:
+            if not isfinite(sm) or sm <= 0.0 or not isfinite(v):
                 tr.status = 643
                 break
             var a = sample_cdf(pr, A, arng.uniform())
@@ -858,8 +858,7 @@ struct RoutePPOResult(Copyable):
 
 def _all_finite(xs: List[Float32]) -> Bool:
     for i in range(len(xs)):
-        var x = xs[i]
-        if not (x == x) or x > 3.0e38 or x < -3.0e38:
+        if not isfinite(xs[i]):
             return False
     return True
 
@@ -890,6 +889,9 @@ def train_route_ppo(cfg: RoutePPOConfig, init: ModelFile) raises -> Tuple[Router
     validate_config(cfg)
     var t0 = perf_counter_ns()
     var net = RouterNet.from_model(init)
+    if not _all_finite(net.params):
+        raise _e643("init model contains non-finite weights. Hint: check the init model.")
+    var prev_good = net.params.copy()
     var opt = Adam(net.param_count(), cfg.lr)
     var ws = RoutePPOWorkspace(net.hidden, net.param_count(), cfg.minibatch)
     var res = RoutePPOResult()
@@ -905,12 +907,28 @@ def train_route_ppo(cfg: RoutePPOConfig, init: ModelFile) raises -> Tuple[Router
         var scale = curriculum_scale(git)
         var js = build_jobs(job_build_seed(cfg, git), cfg.episodes, List[RTopo](), List[String](), cfg.max_n, scale, 0.4)
         var jobs = route_jobs_of(js)
-        var ro = collect_route(net, jobs, cfg, git)
+        var ro: RouteRollout
+        try:
+            ro = collect_route(net, jobs, cfg, git)
+        except e:
+            var msg = String(e)
+            if msg.startswith("QM-E643") and it > 0:
+                net.params = prev_good.copy()
+                res.error = msg^
+                break
+            raise e^
         var good = net.params.copy()
         var st = RouteStepStats(0.0, 0.0, 0.0, 0.0, 0.0)
         if ro.n > 0:
             st = route_ppo_update(net, opt, ws, ro, cfg, git)
-            var finite = st.policy == st.policy and st.value == st.value and st.entropy == st.entropy and _all_finite(net.params)
+            var finite = (
+                isfinite(st.policy)
+                and isfinite(st.value)
+                and isfinite(st.entropy)
+                and isfinite(st.grad_norm)
+                and isfinite(st.clip_frac)
+                and _all_finite(net.params)
+            )
             if not finite:
                 net.params = good^
                 res.error = (
@@ -918,6 +936,7 @@ def train_route_ppo(cfg: RoutePPOConfig, init: ModelFile) raises -> Tuple[Router
                     + "); stopped at the weights of the previous iteration. Hint: lower --lr or check the init model."
                 )
                 break
+        prev_good = good^
         var entry = RoutePPOLog(
             git,
             scale,

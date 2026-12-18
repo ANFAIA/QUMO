@@ -27,6 +27,7 @@ Everything is single-threaded and in a fixed summation order: bit-identical runs
 """
 
 from std.collections import List, Dict
+from std.os import abort
 from std.os.path import exists, islink, realpath, dirname
 from std.memory import bitcast
 from qrl.json import parse_json, JsonValue, JsonKind
@@ -700,6 +701,18 @@ struct MLPPolicy(Movable):
         for i in range(len(m.obs_perms)):
             if len(m.obs_perms[i]) != p.obs_size or len(m.act_perms[i]) != p.num_actions:
                 raise _e617(m.dir, "symmetry " + String(i) + " has the wrong size")
+            var seen_obs = List[Bool](length=p.obs_size, fill=False)
+            for k in range(p.obs_size):
+                var v = m.obs_perms[i][k]
+                if v < 0 or v >= p.obs_size or seen_obs[v]:
+                    raise _e617(m.dir, "symmetry " + String(i) + " has invalid obs index " + String(v))
+                seen_obs[v] = True
+            var seen_act = List[Bool](length=p.num_actions, fill=False)
+            for k in range(p.num_actions):
+                var v = m.act_perms[i][k]
+                if v < 0 or v >= p.num_actions or seen_act[v]:
+                    raise _e617(m.dir, "symmetry " + String(i) + " has invalid act index " + String(v))
+                seen_act[v] = True
         p.obs_perms = m.obs_perms.copy()
         p.act_perms = m.act_perms.copy()
         return p^
@@ -716,12 +729,14 @@ struct MLPPolicy(Movable):
         var ph = h.unsafe_ptr().as_unsafe_any_origin()
         var pw = self.we_t.unsafe_ptr().as_unsafe_any_origin()
         var mainE = (E // W) * W
+        if perm >= len(self.obs_perms):
+            abort("MLPPolicy._raw: perm " + String(perm) + " out of range for " + String(len(self.obs_perms)) + " symmetries")
         for j in range(len(obs_idx)):
             var idx = obs_idx[j]
-            if perm >= 0:
-                idx = self.obs_perms[perm][idx]
             if idx < 0 or idx >= self.obs_size:
                 continue
+            if perm >= 0:
+                idx = self.obs_perms[perm][idx]
             var base = idx * E
             var k = 0
             while k < mainE:
@@ -766,12 +781,14 @@ struct MLPPolicy(Movable):
             for e in range(E):
                 ph[unsafe_offset=hb + e] = pb[unsafe_offset=e]
             var p = perms[b]
+            if p >= len(self.obs_perms):
+                abort("MLPPolicy.raw_batch: perm " + String(p) + " out of range for " + String(len(self.obs_perms)) + " symmetries")
             for j in range(len(obs[b])):
                 var idx = obs[b][j]
-                if p >= 0:
-                    idx = self.obs_perms[p][idx]
                 if idx < 0 or idx >= self.obs_size:
                     continue
+                if p >= 0:
+                    idx = self.obs_perms[p][idx]
                 var base = idx * E
                 var k = 0
                 while k < mainE:

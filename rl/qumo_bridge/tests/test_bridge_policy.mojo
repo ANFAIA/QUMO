@@ -230,9 +230,88 @@ def test_shipped_models() raises:
     print("  shipped models: " + String(len(rows)) + " models, " + String(n) + " logit vectors identical")
 
 
+def test_oob_obs_and_bad_symmetries() raises:
+    # Out-of-range observation indices with perm >= 0 must be ignored (not OOB-indexed),
+    # and malformed obs_perms / act_perms in a manifest must raise QM-E617 in both QUMO and qrl.
+    var rows = read_model_index(model_root(), "synth")
+    var chosen = String()
+    for r in rows:
+        var m = qrl_load(r.path)
+        if len(m.obs_perms) > 0:
+            chosen = r.path
+            break
+    check(chosen.byte_length() > 0, "no shipped model with symmetries")
+    var mq = qrl_load(chosen)
+    var mu = qumo_load(chosen)
+    var pq = QrlPolicy.from_model(mq)
+    var pu = QumoPolicy.from_model(mu)
+    var clean: List[Int] = [0, 1]
+    var dirty: List[Int] = [-1, 0, pq.obs_size + 5, 1, pq.obs_size]
+    var lq_clean = List[Float32]()
+    var lq_dirty = List[Float32]()
+    var lu_clean = List[Float32]()
+    var lu_dirty = List[Float32]()
+    var vq_clean = pq._raw(clean, 0, lq_clean)
+    var vq_dirty = pq._raw(dirty, 0, lq_dirty)
+    var vu_clean = pu._raw(clean, 0, lu_clean)
+    var vu_dirty = pu._raw(dirty, 0, lu_dirty)
+    check(vq_clean == vq_dirty and _same_f32(lq_clean, lq_dirty), "qrl._raw OOB obs with perm>=0")
+    check(vu_clean == vu_dirty and _same_f32(lu_clean, lu_dirty), "qumo._raw OOB obs with perm>=0")
+    check(vq_dirty == vu_dirty and _same_f32(lq_dirty, lu_dirty), "qrl vs qumo OOB obs with perm>=0")
+    # Also test raw_batch with perm >= 0 and OOB indices
+    var batch: List[List[Int]] = [clean.copy(), dirty.copy()]
+    var perms: List[Int] = [0, 0]
+    var bq = List[Float32]()
+    var bvq = List[Float32]()
+    var bu = List[Float32]()
+    var bvu = List[Float32]()
+    pq.raw_batch(batch, perms, bq, bvq)
+    pu.raw_batch(batch, perms, bu, bvu)
+    check(_same_f32(bq, bu) and _same_f32(bvq, bvu), "raw_batch OOB obs with perm>=0")
+    check(bvq[0] == bvq[1], "raw_batch clean vs dirty value mismatch")
+    # Out-of-range obs_perms / act_perms must be rejected with QM-E617
+    var bad_obs_q = qrl_load(chosen)
+    bad_obs_q.obs_perms[0][0] = pq.obs_size
+    var raised = False
+    try:
+        _ = QrlPolicy.from_model(bad_obs_q)
+    except e:
+        raised = String(e).startswith("QM-E617")
+    check(raised, "qrl from_model must reject OOB obs_perms with QM-E617")
+    var bad_act_u = qumo_load(chosen)
+    bad_act_u.act_perms[0][0] = -1
+    raised = False
+    try:
+        _ = QumoPolicy.from_model(bad_act_u)
+    except e:
+        raised = String(e).startswith("QM-E617")
+    check(raised, "qumo from_model must reject OOB act_perms with QM-E617")
+    # Duplicate (non-bijective) symmetry permutations must also be rejected with QM-E617
+    var dup_act_q = qrl_load(chosen)
+    if pq.num_actions >= 2:
+        dup_act_q.act_perms[0][1] = dup_act_q.act_perms[0][0]
+        raised = False
+        try:
+            _ = QrlPolicy.from_model(dup_act_q)
+        except e:
+            raised = String(e).startswith("QM-E617")
+        check(raised, "qrl from_model must reject duplicate act_perms with QM-E617")
+    var dup_obs_u = qumo_load(chosen)
+    if pu.obs_size >= 2:
+        dup_obs_u.obs_perms[0][1] = dup_obs_u.obs_perms[0][0]
+        raised = False
+        try:
+            _ = QumoPolicy.from_model(dup_obs_u)
+        except e:
+            raised = String(e).startswith("QM-E617")
+        check(raised, "qumo from_model must reject duplicate obs_perms with QM-E617")
+    print("  OOB obs with perm>=0 and symmetry bounds validation OK")
+
+
 def main() raises:
     makedirs(String(WORK), exist_ok=True)
     test_generated_fixtures()
     test_exported_runs()
     test_shipped_models()
+    test_oob_obs_and_bad_symmetries()
     print("test_bridge_policy OK")
