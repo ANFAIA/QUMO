@@ -703,6 +703,8 @@ struct Episode(Copyable):
     var sg: List[Int]  # scratch: sign(obs)
     var exe_buf: List[Int]
     var keep_buf: List[Int]
+    var cur_buf: List[Int]
+    var nxt_buf: List[Int]
     var decay: List[Float64]
     var since_reset: Int
     var f_now: Int  # front-layer distance sum
@@ -784,6 +786,8 @@ struct Episode(Copyable):
         self.sg = List[Int](length=OBS_SIZE, fill=0)
         self.exe_buf = List[Int]()
         self.keep_buf = List[Int]()
+        self.cur_buf = List[Int]()
+        self.nxt_buf = List[Int]()
 
     def overhead(self) -> Int:
         """Routing overhead in CX units so far: 3 per live SWAP, 1 per SWAP fused
@@ -990,6 +994,13 @@ struct Episode(Copyable):
             var k = self.last[w0]
             if k >= 0 and k == self.last[w1] and self.it_kind[k] == IT_SWAP:
                 # SWAP then CX(c,t) == CX(c,t) CX(t,c)
+                if self.it_credit[k] > 0:
+                    self.absorb_credit -= self.it_credit[k]
+                    self.n_absorbed -= 1
+                    if self.it_partner[k] >= 0:
+                        self.it_partner[self.it_partner[k]] = -1
+                    self.it_partner[k] = -1
+                    self.it_credit[k] = 0
                 self.it_kind[k] = IT_FUSED
                 self.it_node[k] = u
                 self.it_order[k] = 0
@@ -1059,8 +1070,9 @@ struct Episode(Copyable):
             var tmpl = self.front^
             self.front = self.keep_buf^
             self.keep_buf = tmpl^
-            var exe = self.exe_buf.copy()
-            for u in exe:
+            var n_exe = len(self.exe_buf)
+            for idx in range(n_exe):
+                var u = self.exe_buf[idx]
                 self.push_node(prob, u)
                 self.done[u] = True
                 self.executed += 1
@@ -1080,11 +1092,13 @@ struct Episode(Copyable):
             if self.since_reset > 0:
                 self._reset_decay()
             if len(self.front2) > 0:
-                var k2 = List[Int]()
-                for u in self.front2:
+                var w = 0
+                for idx in range(len(self.front2)):
+                    var u = self.front2[idx]
                     if not self.done[u]:
-                        k2.append(u)
-                self.front2 = k2^
+                        self.front2[w] = u
+                        w += 1
+                self.front2.resize(w, 0)
         return count
 
     def fsum(self, prob: RProblem, target: Target) -> Int:
@@ -1100,15 +1114,18 @@ struct Episode(Copyable):
         self.layer_nodes.clear()
         self.layer_start.clear()
         self.stamp_id += 1
-        var cur = self.front2.copy()
-        sort(cur)
+        self.cur_buf.clear()
+        for idx in range(len(self.front2)):
+            self.cur_buf.append(self.front2[idx])
+        sort(self.cur_buf)
         var d = 0
-        while d < HORIZON and len(cur) > 0:
+        while d < HORIZON and len(self.cur_buf) > 0:
             self.layer_start.append(len(self.layer_nodes))
-            for u in cur:
-                self.layer_nodes.append(u)
-            var nxt = List[Int]()
-            for u in cur:
+            for idx in range(len(self.cur_buf)):
+                self.layer_nodes.append(self.cur_buf[idx])
+            self.nxt_buf.clear()
+            for idx in range(len(self.cur_buf)):
+                var u = self.cur_buf[idx]
                 for e in range(prob.succ2_start[u], prob.succ2_start[u + 1]):
                     var s = prob.succ2[e]
                     if self.stamp[s] != self.stamp_id:
@@ -1116,9 +1133,11 @@ struct Episode(Copyable):
                         self.tmp[s] = self.rem2[s]
                     self.tmp[s] -= 1
                     if self.tmp[s] == 0:
-                        nxt.append(s)
-            sort(nxt)
-            cur = nxt^
+                        self.nxt_buf.append(s)
+            sort(self.nxt_buf)
+            var sw = self.cur_buf^
+            self.cur_buf = self.nxt_buf^
+            self.nxt_buf = sw^
             d += 1
         self.layer_start.append(len(self.layer_nodes))
         for l in range(len(self.layer_start) - 1):
@@ -1812,11 +1831,12 @@ def ai_route_with_model(c: Circuit, target: Target, ropts: RouteOptions, aopts: 
     var keep = aopts.layout_mode == "keep"
     var ro = ropts.copy()
     if keep:
-        ro.initial_layout = aopts.seed_layout.copy()
-        if len(ro.initial_layout) == 0:
+        if len(aopts.seed_layout) > 0:
+            ro.initial_layout = _complete(aopts.seed_layout, n, N)
+        else:
             ro.layout = "trivial"
     elif aopts.layout_mode == "improve" and len(aopts.seed_layout) > 0:
-        ro.initial_layout = aopts.seed_layout.copy()
+        ro.initial_layout = _complete(aopts.seed_layout, n, N)
     if not use_ai and not aopts.portfolio:
         note = "ai_route: no proposal (" + ("policy=off" if aopts.policy == "off" else "no router model found for policy=" + aopts.policy) + ")"
         return False
@@ -1872,7 +1892,7 @@ def ai_route_with_model(c: Circuit, target: Target, ropts: RouteOptions, aopts: 
             var rng = Rng(UInt64(aopts.seed) + 101)
             seeds.append(_random_layout(N, rng))
     var fwd = RProblem(cc.ops, n)
-    var rev = RProblem(reversed_ops(cc.ops), n)
+    var rev = RProblem(reversed_ops(cc.ops), n) if bidir else RProblem(List[Instruction](), 0)
     var shell = shell_like(cc, N)
     var best = layout_search(fwd, rev, target, seeds, model, mode, 1.0, runs, its, reps, budget, aopts.seed,
                              bidir, not keep, shell, eff[4])

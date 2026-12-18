@@ -42,6 +42,11 @@ struct _Search(Movable):
     var limit: Int
     var cur: List[Int]
     var used: List[Bool]
+    var adj_start: List[Int]
+    var adj: List[Int]
+    var full: Bool
+    var cand_buf: List[List[Int]]
+    var cost_buf: List[List[Float64]]
 
     def __init__(out self, N: Int, limit: Int):
         self.nv = 0
@@ -59,6 +64,37 @@ struct _Search(Movable):
         self.limit = limit
         self.cur = List[Int]()
         self.used = List[Bool](length=N, fill=False)
+        self.adj_start = List[Int]()
+        self.adj = List[Int]()
+        self.full = False
+        self.cand_buf = List[List[Int]]()
+        self.cost_buf = List[List[Float64]]()
+
+    def _consider_cand(mut self, i: Int, p: Int, n: Int, partial: Float64):
+        if self.used[p]:
+            return
+        var c = self.node_cost[i][p]
+        for j in range(n):
+            var r = self.cur[self.nbr[i][2 * j]]
+            if not self.coupled[p * self.N + r]:
+                return
+            c += Float64(self.nbr[i][2 * j + 1]) * self.edge_log[p * self.N + r]
+        if partial + c + self.best_rest[i + 1] < self.best_cost - 1e-12:
+            var k = len(self.cand_buf[i])
+            self.cand_buf[i].append(p)
+            self.cost_buf[i].append(c)
+            # insertion sort: cheapest first, tie-break by ascending physical id
+            while k > 0 and (
+                self.cost_buf[i][k - 1] > self.cost_buf[i][k]
+                or (self.cost_buf[i][k - 1] == self.cost_buf[i][k] and self.cand_buf[i][k - 1] > self.cand_buf[i][k])
+            ):
+                var a = self.cost_buf[i][k - 1]
+                self.cost_buf[i][k - 1] = self.cost_buf[i][k]
+                self.cost_buf[i][k] = a
+                var b = self.cand_buf[i][k - 1]
+                self.cand_buf[i][k - 1] = self.cand_buf[i][k]
+                self.cand_buf[i][k] = b
+                k -= 1
 
     def dfs(mut self, i: Int, partial: Float64):
         if self.calls >= self.limit:
@@ -70,40 +106,34 @@ struct _Search(Movable):
                 self.best = self.cur.copy()
             return
         # candidates: free, coupled to every placed neighbour
-        var cand = List[Int]()
-        var cost = List[Float64]()
+        self.cand_buf[i].clear()
+        self.cost_buf[i].clear()
         var n = len(self.nbr[i]) // 2
-        for p in range(self.N):
-            if self.used[p]:
-                continue
-            var c = self.node_cost[i][p]
-            var ok = True
-            for j in range(n):
+        if n > 0 and not self.full:
+            # candidate must be adjacent to every placed neighbour; scan the
+            # smallest-degree placed neighbour's adjacency list
+            var anchor = self.cur[self.nbr[i][0]]
+            var min_deg = self.adj_start[anchor + 1] - self.adj_start[anchor]
+            for j in range(1, n):
                 var r = self.cur[self.nbr[i][2 * j]]
-                if not self.coupled[p * self.N + r]:
-                    ok = False
-                    break
-                c += Float64(self.nbr[i][2 * j + 1]) * self.edge_log[p * self.N + r]
-            if ok and partial + c + self.best_rest[i + 1] < self.best_cost - 1e-12:
-                var k = len(cand)
-                cand.append(p)
-                cost.append(c)
-                # insertion sort: cheapest first
-                while k > 0 and cost[k - 1] > cost[k]:
-                    var a = cost[k - 1]
-                    cost[k - 1] = cost[k]
-                    cost[k] = a
-                    var b = cand[k - 1]
-                    cand[k - 1] = cand[k]
-                    cand[k] = b
-                    k -= 1
-        for k in range(len(cand)):
-            var p = cand[k]
-            if partial + cost[k] + self.best_rest[i + 1] >= self.best_cost - 1e-12:
+                var d = self.adj_start[r + 1] - self.adj_start[r]
+                if d < min_deg:
+                    min_deg = d
+                    anchor = r
+            for e in range(self.adj_start[anchor], self.adj_start[anchor + 1]):
+                self._consider_cand(i, self.adj[e], n, partial)
+        else:
+            for p in range(self.N):
+                self._consider_cand(i, p, n, partial)
+        var nc = len(self.cand_buf[i])
+        for k in range(nc):
+            var p = self.cand_buf[i][k]
+            var ck = self.cost_buf[i][k]
+            if partial + ck + self.best_rest[i + 1] >= self.best_cost - 1e-12:
                 break
             self.used[p] = True
             self.cur[i] = p
-            self.dfs(i + 1, partial + cost[k])
+            self.dfs(i + 1, partial + ck)
             self.used[p] = False
 
 
@@ -170,7 +200,7 @@ def post_layout(mut c: Circuit, target: Target, mut wire_map: List[Int], call_li
     if s.nv == 0:
         return 0.0
     # costs
-    s.edge_log = List[Float64](length=N * N, fill=0.0)
+    s.edge_log = List[Float64](length=N * N, fill=1e30)
     s.coupled = List[Bool](length=N * N, fill=False)
     var best_edge = 1e300
     if target.full:
@@ -223,6 +253,13 @@ def post_layout(mut c: Circuit, target: Target, mut wire_map: List[Int], call_li
         i -= 1
     s.best_cost = identity
     s.cur = List[Int](length=s.nv, fill=-1)
+    s.full = target.full
+    if not target.full:
+        s.adj_start = target.adj_start.copy()
+        s.adj = target.adj.copy()
+    for _ in range(s.nv):
+        s.cand_buf.append(List[Int](capacity=8))
+        s.cost_buf.append(List[Float64](capacity=8))
     s.dfs(0, 0.0)
     if len(s.best) == 0:
         return 0.0
