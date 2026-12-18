@@ -143,6 +143,41 @@ def test_a_cpu_series_is_not_watched(fake_smi):
     assert res["status"] == "ok" and res["gpu_use"] == [] and "gpu_use" not in res["rows"][0]
 
 
+def _probe_suite(monkeypatch, log):
+    """`suite_sv_gpu_probe` with the build and the probe binary replaced: the stand-in run prints two
+    PROBE lines and lasts long enough for the watch to read the driver twice."""
+    def run_cmd(args, timeout=None, env=None):
+        time.sleep(0.6)
+        return {"rc": 0, "timed_out": False, "cmd": " ".join(args), "stderr": "",
+                "stdout": "PROBE,-,0,device,fake,\nPROBE,fp32,24,sweep_floor,1.5,ms\n"}
+    monkeypatch.setattr(rb, "gpu_gate", lambda ctx, s: None)
+    monkeypatch.setattr(rb, "bench_gpu_features", lambda: {"probe": True, "probe_file": False, "probe_precisions": True})
+    monkeypatch.setattr(rb, "suite_gpu_precisions", lambda ctx, s, key: (["fp32"], "test"))
+    monkeypatch.setattr(rb, "_probe_build_precision", lambda ctx, s: "fp32")
+    monkeypatch.setattr(rb, "_bench_gpu_binary", lambda *a: (True, "bench_gpu", [], {"binary": "bench_gpu"}))
+    monkeypatch.setattr(rb, "run_cmd", run_cmd)
+    ctx = _ctx(log)
+    ctx.gpu_budget = lambda: 16 << 30
+    return rb.suite_sv_gpu_probe(ctx, {"qubits": [20, 20], "reps": 1})
+
+
+def test_the_probe_suite_records_gpu_use(fake_smi, monkeypatch):
+    """The probe suite appended to a list it never created (NameError as soon as the watch gave a
+    verdict), so on an NVIDIA GPU the suite failed after its run."""
+    fake_smi("grow")
+    res = _probe_suite(monkeypatch, [])
+    assert res["status"] == "ok", res
+    assert [u["verdict"] for u in res["gpu_use"]] == ["confirmed"] and res["gpu_use"][0]["engine"] == "qumo probe"
+    assert {r["kind"] for r in res["rows"]} == {"gpu_probe"}
+
+
+def test_a_probe_that_runs_on_the_cpu_is_reported(fake_smi, monkeypatch):
+    fake_smi("flat")
+    res = _probe_suite(monkeypatch, [])
+    assert res["rows"] and res["status"] == "partial" and "QM-E967" in res["reason"], res
+    assert res["gpu_use"][0]["verdict"] == "not observed"
+
+
 def test_qumo_and_qiskit_run_first():
     order = list(rb.SUITES)
     assert order.index("sv_gpu") < order.index("baseline_aer") < order.index("sv_gpu_probe")
