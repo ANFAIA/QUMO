@@ -6,6 +6,15 @@ QUMO is a research prototype. Its version string is `0.6.0` (`build/qumo version
 
 ## [Unreleased]
 
+### Changed
+
+- **Compiler & routing hot-path optimizations** (`qumo/compiler/routing.mojo`, `qumo/compiler/layout_fidelity.mojo`, `qumo/compiler/ai_route.mojo`, `qumo/compiler/resynth.mojo`):
+  - Hoisted interaction-graph CSR construction, all-pairs BFS distances, and VF2++ ordering out of `relaxed_vf2_seed` into a precomputed `_VF2Plan`, reused candidate/key buffers inside `_vf2_search`, and parallelized multi-start searches across physical roots with deterministic best-selection order (`6.53×` faster on 48q/10×10 grid, bit-exact layout).
+  - Pruned `post_layout` DFS candidates via the smallest-degree placed neighbor's adjacency list and reused per-depth scratch buffers with exact `(cost, physical_id)` tie-breaking (`6.91×` faster on 24q/calibrated 8×8 grid, bit-exact gain).
+  - Avoided redundant `RUnits(..., False)` construction in `plan_route`, reused per-worker `_SabreScratch` across parallel swap trials in `finish_route`, replaced the `O(E²)` insertion sort in `spanning_path_ops` with heapsort for `E > 32`, and removed unused scratch allocations in `greedy_layout` (`1.51×` faster on 32q/6×6 grid, bit-exact swap count).
+  - Eliminated per-step heap allocations in `Episode.build_layers` and `Episode.execute` and skipped building the reverse `RProblem` when `bidir == False` (`1.25×` faster on 12q/4×4 grid `ai_route`, bit-exact op count).
+  - Added fast row-swap/sign-flip 2Q kernels (`CX`, `CZ`, `SWAP`) in `resynth._unitary` and strided worker assignment in `resynthesize_blocks`.
+
 ### Fixed
 
 - **Agentic harness security, parity & reliability** (`agents/qumo_agents/`, `agents/mojo/`, `agents/spec/gen_mojo_rules.py`, `docs/AGENTS.md`):
