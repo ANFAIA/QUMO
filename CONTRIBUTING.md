@@ -66,7 +66,7 @@ make test-py                                    # every Python test: the package
 Examples live in `examples/<category>/` and are checked by machine: each prints `CHECK <label>: PASS|FAIL ...` lines and ends with `ALL CHECKS PASSED (n)`. `examples/run_examples.py` runs them and fails on any `FAIL`.
 
 1. Pick the category folder by what the example shows, not by the SDK it comes from.
-2. Start the file with a docstring header. The first line is the title. If it reproduces something, name it and link the exact original. `example-meta` tells the runner how to run it:
+2. Start the file with a docstring header. The first line is the title. `Reproduces:` says what the example reproduces, and one or more `Source:` lines link the exact original, each as a full URL. The runner's header check (`--check-index`) fails if either line is missing. `example-meta` tells the runner how to run it:
 
    ```mojo
    """Short title of what the example shows.
@@ -80,7 +80,9 @@ Examples live in `examples/<category>/` and are checked by machine: each prints 
    """
    ```
 
-   An example of your own says `Framework: QUMO - https://github.com/ANFAIA/QUMO` and `"framework": "qumo"`, and has no `Reproduces:` or `Source:` lines. The runner checks the `Framework:` link against its table; copy the line from an existing example of the same origin.
+   An example of your own says `Framework: QUMO - https://github.com/ANFAIA/QUMO` and `"framework": "qumo"`. The runner checks the `Framework:` link against its table; copy the line from an existing example of the same origin.
+
+   An example of your own also has `Reproduces:` and `Source:` lines. They name and link the paper, article, specification or project it follows, as in [examples/simulation/mps_wide_states.mojo](examples/simulation/mps_wide_states.mojo). If it follows nothing outside QUMO, write `Reproduces: QUMO - <what it shows>` and link the QUMO page or module it shows (not the example itself), as `https://github.com/ANFAIA/QUMO/blob/main/<path>`; see [examples/foundations/hello_bell.mojo](examples/foundations/hello_bell.mojo).
 3. Check results with `CheckLog` from `qumo.testing.checks`:
 
    ```mojo
