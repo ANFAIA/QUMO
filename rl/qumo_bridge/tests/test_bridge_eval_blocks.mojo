@@ -447,6 +447,17 @@ def test_eval_synth_run() raises:
     print("  eval_synth_run: files, rule, force-keep export, embedded evaluation, errors OK")
 
 
+def test_identity_block_eval() raises:
+    # An identity block (empty src -> empty res) must verify as valid (cost 0, depth 0), not unsolved.
+    var edges: List[Int] = [0, 1, 1, 2]
+    var g = SubGraph(3, edges)
+    var empty = List[Instruction]()
+    expect(verify_block(BlockKind.PERM, 3, empty, empty, g), "identity PERM block verifies")
+    expect(verify_block(BlockKind.LINEAR, 3, empty, empty, g), "identity LINEAR block verifies")
+    expect(cost2(empty) == 0, "identity cost is 0")
+    print("  identity block verification OK")
+
+
 def main() raises:
     test_shipped_regression()
     test_deterministic_and_trailing_slash()
@@ -454,6 +465,7 @@ def main() raises:
     test_keep_rule()
     test_final_json_and_summary()
     test_verifier()
+    test_identity_block_eval()
     test_instances()
     test_eval_synth_run()
     test_eval_synth_run_shipped_weights()

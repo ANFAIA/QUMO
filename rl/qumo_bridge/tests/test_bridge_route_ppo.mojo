@@ -748,6 +748,21 @@ def test_divergence_guard() raises:
         raise Error("the divergence guard must return the last good (initial) weights")
     if out[1].iterations != 0:
         raise Error("a diverged iteration must not be counted")
+    # A corrupt init model with non-finite weights must raise QM-E643 upfront rather than
+    # returning non-finite weights that the driver would write to disk.
+    var bad_mf = load_model_file(SHIPPED)
+    var inf32 = Float32(1.0) / Float32(0.0)
+    bad_mf.tensors[0][0] = inf32
+    var cfg2 = RoutePPOConfig()
+    cfg2.iters = 1
+    cfg2.episodes = 4
+    var raised = False
+    try:
+        _ = train_route_ppo(cfg2, bad_mf)
+    except e:
+        raised = String(e).startswith("QM-E643")
+    if not raised:
+        raise Error("expected QM-E643 exception for non-finite init weights")
 
 
 def main() raises:

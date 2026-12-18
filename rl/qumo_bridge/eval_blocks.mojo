@@ -237,6 +237,10 @@ def run_one(
             res = synth_pauli_network(PauliNet.from_ops(src, n), g, method, 0, seed, src)
     acc.ns += Int(perf_counter_ns() - t0)
     if len(res) == 0:
+        if verify_block(kind, n, src, res, g):
+            acc.cost.append(0)
+            acc.depth.append(0)
+            return
         acc.cost.append(-1)
         acc.depth.append(-1)
         return
