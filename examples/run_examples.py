@@ -126,6 +126,7 @@ FRAMEWORK_NAMES = {
     "pennylane": "PennyLane (Xanadu)",
     "classiq": "Classiq",
     "guppyft": "Guppy FT (Quantinuum)",
+    "qilisdk": "QiliSDK (Qilimanjaro)",
     "qumo": "QUMO",
     "pulser": "Pulser (Pasqal)",
     "qbraid": "qBraid",
@@ -148,6 +149,7 @@ FRAMEWORK_URLS = {
     "pennylane": "https://github.com/PennyLaneAI/pennylane",
     "classiq": "https://github.com/Classiq/classiq-library",
     "guppyft": "https://github.com/Quantinuum/guppyft",
+    "qilisdk": "https://github.com/qilimanjaro-tech/qilisdk",
     "qumo": "https://github.com/ANFAIA/QUMO",
 }
 
