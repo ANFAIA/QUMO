@@ -109,6 +109,8 @@ struct TableauSimulator(Copyable):
     var chain_fired: Bool  # the current E / ELSE_CORRELATED_ERROR chain fired
 
     def __init__(out self, num_qubits: Int, seed: UInt64 = 0) raises:
+        if num_qubits < 0:
+            raise Error("QM-E913: TableauSimulator requires non-negative num_qubits (got " + String(num_qubits) + "). Hint: Pass num_qubits >= 0.")
         if num_qubits > MAX_TABLEAU_QUBITS:
             raise Error("QM-E713: a tableau on " + String(num_qubits) + " qubits needs about n^2 / 2 bytes; limit is " + String(MAX_TABLEAU_QUBITS) + " qubits (32 GiB). Hint: split the circuit, or drop the wires no operation uses.")
         self.n = num_qubits
@@ -137,6 +139,7 @@ struct TableauSimulator(Copyable):
             self.zs[(self.n + q) * self.nw + w] = m
         self.records.clear()
         self.creg.clear()
+        self.chain_fired = False
 
     @always_inline
     def _xp(mut self) -> WPtr:

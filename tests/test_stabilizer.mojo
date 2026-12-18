@@ -208,4 +208,24 @@ def main() raises:
     for q in range(n):
         assert_equal(Int(sim.records[q]), Int(sim.records[0]))
     print("GHZ-" + String(n) + " tableau run:", dt, "s")
+
+    # 8. Negative num_qubits raises QM-E913, and reset_state() clears chain_fired across shots.
+    var neg_raised = False
+    try:
+        _ = TableauSimulator(-1)
+    except e:
+        neg_raised = True
+        assert_true(String(e).startswith("QM-E913"), "negative num_qubits: " + String(e))
+    assert_true(neg_raised, "TableauSimulator(-1) must raise QM-E913")
+
+    var cc = Circuit(1, 1)
+    var qs: List[Int] = [0]
+    var ls: List[Int] = [1]  # X
+    cc.correlated_error(1.0, qs, ls, True)   # ELSE_CORRELATED_ERROR: fires iff chain_fired == False
+    cc.correlated_error(1.0, qs, ls, False)  # E(1): sets chain_fired = True at end of shot
+    cc.measure(0, 0)
+    var sr = sample_stabilizer(cc, 4, 99)
+    # Every shot: ELSE fires (X -> |1>) and then E fires (X -> |0>), so every shot must measure 0.
+    # If reset_state() leaked chain_fired=True from shot 0 into shot 1+, shot 1+ would skip ELSE and measure 1.
+    assert_equal(sr.counts.get("0", 0), 4, "chain_fired must reset between shots")
     print("test_stabilizer OK")

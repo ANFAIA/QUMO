@@ -348,11 +348,13 @@ struct MatchingGraph(Copyable, Writable):
 
 
 def _weight(p: Float64) -> Float64:
-    if p <= 0.0:
+    if not (p > 0.0):
         return 50.0
     if p >= 0.5:
         return 1e-3
-    return max(1e-3, log((1.0 - p) / p))
+    if p <= 1e-22:
+        return 50.0
+    return min(50.0, max(1e-3, log((1.0 - p) / p)))
 
 
 # ---------------------------------------------------------------------------
@@ -562,15 +564,18 @@ struct UnionFindDecoder(Decoder):
     def decode(mut self, fired: List[Int]) -> UInt64:
         if len(fired) == 0:
             return 0
-        var nn = len(self.vstamp)
-        for d in fired:
-            debug_assert[assert_mode="safe"](0 <= d and d < nn, "UnionFindDecoder.decode: detector id out of range")
-            self._make(d)
-            self.defect.unsafe_get(d) = 1
-            self.odd.unsafe_get(d) = 1
+        var nd = self.g.num_detectors
         self.cand.clear()
         for d in fired:
-            self.cand.append(d)
+            if d < 0 or d >= nd:
+                continue
+            self._make(d)
+            if self.defect.unsafe_get(d) == 0:
+                self.defect.unsafe_get(d) = 1
+                self.odd.unsafe_get(d) = 1
+                self.cand.append(d)
+        if len(self.cand) == 0:
+            return 0
         while True:
             # active clusters: odd parity and not touching the boundary
             self.stamp += 1
@@ -1289,7 +1294,7 @@ def _mwbm_dp(k: Int, dist: List[Float64], bdist: List[Float64], mut partner: Lis
     var nbr = List[Int](length=k, fill=0)
     for i in range(k):
         for j in range(k):
-            if i != j and dist[i * k + j] < bdist[i] + bdist[j]:
+            if i != j and dist[i * k + j] < INF and dist[i * k + j] < bdist[i] + bdist[j]:
                 nbr[i] |= 1 << j
     dp[0] = 0.0
     for mask in range(1, nm):
@@ -1379,9 +1384,10 @@ def min_weight_boundary_matching(k: Int, dist: List[Float64], bdist: List[Float6
     var par = List[Int](capacity=k)
     for i in range(k):
         par.append(i)
+    var INF = 1e300
     for i in range(k):
         for j in range(i + 1, k):
-            if dist[i * k + j] < bdist[i] + bdist[j]:
+            if dist[i * k + j] < INF and dist[i * k + j] < bdist[i] + bdist[j]:
                 var a = i
                 while par[a] != a:
                     a = par[a]
@@ -1578,6 +1584,13 @@ struct MwpmDecoder(Decoder):
             return 0
         var INF = 1e300
         var B = self.g.boundary
+        var clean = List[Int](capacity=len(fired))
+        for d in fired:
+            if d >= 0 and d < B:
+                clean.append(d)
+        k = len(clean)
+        if k == 0:
+            return 0
         var dist = List[Float64](length=k * k, fill=INF)
         var bdist = List[Float64](length=k, fill=INF)
         var dobs = List[UInt64](length=k * k, fill=0)
@@ -1586,24 +1599,24 @@ struct MwpmDecoder(Decoder):
             var ap = self.apsp.ptr()
             var n = ap[].n
             for i in range(k):
-                var row = fired[i] * n
+                var row = clean[i] * n
                 var bd = ap[].dist[row + B]
                 if bd < Float32(1.0e38):
                     bdist[i] = Float64(bd)
                 bobs[i] = UInt64(ap[].obs[row + B])
                 for j in range(k):
                     if j != i:
-                        var dd = ap[].dist[row + fired[j]]
+                        var dd = ap[].dist[row + clean[j]]
                         if dd < Float32(1.0e38):
                             dist[i * k + j] = Float64(dd)
-                        dobs[i * k + j] = UInt64(ap[].obs[row + fired[j]])
+                        dobs[i * k + j] = UInt64(ap[].obs[row + clean[j]])
         else:
             var dtab = List[Float64](length=k * (k + 1), fill=INF)
             var otab = List[UInt64](length=k * (k + 1), fill=0)
             self.cur_t += 1
             for i in range(k):
-                self.tgt[fired[i]] = i
-                self.tstamp[fired[i]] = self.cur_t
+                self.tgt[clean[i]] = i
+                self.tstamp[clean[i]] = self.cur_t
             self.tgt[B] = k
             self.tstamp[B] = self.cur_t
             var bd = List[Float64](length=(k + 1), fill=INF)
@@ -1617,7 +1630,7 @@ struct MwpmDecoder(Decoder):
                     bmax = max(bmax, bd[i])
             for i in range(k):
                 var bound = bd[i] + bmax if bd[i] < INF else INF
-                self._dijkstra(fired[i], k, bound, dtab, otab, i)
+                self._dijkstra(clean[i], k, bound, dtab, otab, i)
             for i in range(k):
                 for j in range(k):
                     if i != j:
@@ -1628,7 +1641,7 @@ struct MwpmDecoder(Decoder):
                             dist[i * k + j] = dtab[j * (k + 1) + i]
                             dobs[i * k + j] = otab[j * (k + 1) + i]
             for i in range(k):
-                self.tgt[fired[i]] = -1
+                self.tgt[clean[i]] = -1
             self.tgt[B] = -1
         var partner = min_weight_boundary_matching(k, dist, bdist)
         var obs: UInt64 = 0
@@ -1683,12 +1696,18 @@ struct LookupTableDecoder(Decoder):
         var obs = List[UInt64]()
         var odds = List[Float64]()
         for e in dem.errors:
+            if not (e.p >= 0.0 and e.p <= 1.0):
+                raise Error("QM-E711: DEM error probability " + String(e.p) + " is outside [0, 1]. Hint: Probabilities must lie in [0, 1].")
+            if e.p == 0.0:
+                continue
             var s: UInt64 = 0
             for d in e.dets:
-                s ^= UInt64(1) << UInt64(d)
+                if d >= 0 and d < 64:
+                    s ^= UInt64(1) << UInt64(d)
             syn.append(s)
             obs.append(e.obs)
-            odds.append(e.p / (1.0 - e.p))
+            var p_clamped = min(e.p, 1.0 - 1e-16)
+            odds.append(p_clamped / (1.0 - p_clamped))
         # accumulate P(syndrome, obs) over all <= max_weight subsets (relative odds)
         var acc = Dict[UInt64, Int]()  # syndrome -> slot
         var slot_syn = List[UInt64]()
@@ -1696,14 +1715,15 @@ struct LookupTableDecoder(Decoder):
         var slot_p = List[List[Float64]]()
         var n = len(syn)
         push_combo(0, 0, 1.0, acc, slot_syn, slot_obs, slot_p)
-        for a in range(n):
-            push_combo(syn[a], obs[a], odds[a], acc, slot_syn, slot_obs, slot_p)
-            if max_weight >= 2:
-                for b in range(a + 1, n):
-                    push_combo(syn[a] ^ syn[b], obs[a] ^ obs[b], odds[a] * odds[b], acc, slot_syn, slot_obs, slot_p)
-                    if max_weight >= 3:
-                        for c in range(b + 1, n):
-                            push_combo(syn[a] ^ syn[b] ^ syn[c], obs[a] ^ obs[b] ^ obs[c], odds[a] * odds[b] * odds[c], acc, slot_syn, slot_obs, slot_p)
+        if max_weight >= 1:
+            for a in range(n):
+                push_combo(syn[a], obs[a], odds[a], acc, slot_syn, slot_obs, slot_p)
+                if max_weight >= 2:
+                    for b in range(a + 1, n):
+                        push_combo(syn[a] ^ syn[b], obs[a] ^ obs[b], odds[a] * odds[b], acc, slot_syn, slot_obs, slot_p)
+                        if max_weight >= 3:
+                            for c in range(b + 1, n):
+                                push_combo(syn[a] ^ syn[b] ^ syn[c], obs[a] ^ obs[b] ^ obs[c], odds[a] * odds[b] * odds[c], acc, slot_syn, slot_obs, slot_p)
         for idx in range(len(slot_syn)):
             var bo: UInt64 = 0
             var bp = -1.0
@@ -1724,7 +1744,8 @@ struct LookupTableDecoder(Decoder):
     def decode(mut self, fired: List[Int]) -> UInt64:
         var s: UInt64 = 0
         for d in fired:
-            s ^= UInt64(1) << UInt64(d)
+            if d >= 0 and d < 64:
+                s ^= UInt64(1) << UInt64(d)
         var idx = self.table.get(s, -1)
         if idx < 0:
             return 0
@@ -1768,7 +1789,9 @@ def batch_fired(dets: List[UInt64], base: Int, D: Int, mut offsets: List[Int], m
 
 def decode_samples[D: Decoder](dec: D, samples: DetectorSamples) -> List[UInt64]:
     """Predicted observable masks for every shot (parallel over batches)."""
-    var out = List[UInt64](length=max(1, samples.shots), fill=0)
+    if samples.shots <= 0:
+        return List[UInt64]()
+    var out = List[UInt64](length=samples.shots, fill=0)
     var nb = samples.num_batches
     if nb == 0:
         return out^

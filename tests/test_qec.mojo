@@ -245,6 +245,7 @@ def main() raises:
     test_custom_decoder_sees_empty_syndromes()
     test_noise_model_arity3()
     test_graphlike_distance()
+    test_qec_safety_regressions()
     print("test_qec OK")
 
 
@@ -782,3 +783,164 @@ def test_graphlike_distance() raises:
         var rc = repetition_code_memory(d, d, NoiseParams.uniform(0.001))
         assert_equal(MatchingGraph(detector_error_model(rc.circuit)).graphlike_distance(), d)
     print("graphlike_distance ok")
+
+
+def test_qec_safety_regressions() raises:
+    from qumo.qec.correlated import CorrelatedMatchingDecoder
+    from qumo.qec.window import plan_windows, SlidingWindowDecoder
+    from qumo.qec.decoders import decode_samples
+    from qumo.qec.experiments import ExperimentResult
+    from qumo.sim.frame import DetectorSamples
+
+    # 1. Tiny p = 1e-300 in FrameSimulator must not overflow Int in _skip.
+    var c_tiny = Circuit(1, 1)
+    c_tiny.x_error(1e-300, 0)
+    c_tiny.measure(0, 0)
+    c_tiny.detector([0])
+    var ds_tiny = FrameSimulator(c_tiny).sample_detectors(1024, 7)
+    assert_equal(ds_tiny.num_detection_events(), 0)
+
+    # 2. NaN in NoiseParams.check() and FrameProgram raises QM-E711.
+    var nan = Float64(0.0) / Float64(0.0)
+    var np_nan = NoiseParams.uniform(nan)
+    var raised = False
+    try:
+        np_nan.check()
+    except e:
+        raised = True
+        assert_true(String(e).startswith("QM-E711"), "NoiseParams NaN: " + String(e))
+    assert_true(raised, "NoiseParams(NaN).check() must raise QM-E711")
+
+    var c_nan = Circuit(1, 1)
+    c_nan.x_error(nan, 0)
+    c_nan.measure(0, 0)
+    raised = False
+    try:
+        _ = FrameSimulator(c_nan)
+    except e:
+        raised = True
+        assert_true(String(e).startswith("QM-E711"), "FrameProgram NaN: " + String(e))
+    assert_true(raised, "FrameSimulator with NaN noise must raise QM-E711")
+
+    # 3. Circuit.validate() catches out-of-range, negative, and bad-slice DETECTOR records with QM-E003.
+    var c_bad = Circuit(1, 1)
+    c_bad.measure(0, 0)
+    c_bad.detector([5])
+    raised = False
+    try:
+        c_bad.validate()
+    except e:
+        raised = True
+        assert_true(String(e).startswith("QM-E003"), "bad detector rec: " + String(e))
+    assert_true(raised, "out-of-range DETECTOR record must raise QM-E003")
+
+    var c_neg = Circuit(1, 1)
+    c_neg.measure(0, 0)
+    c_neg.detector([-1])
+    raised = False
+    try:
+        c_neg.validate()
+    except e:
+        raised = True
+        assert_true(String(e).startswith("QM-E003"), "neg detector rec: " + String(e))
+    assert_true(raised, "negative DETECTOR record must raise QM-E003")
+
+    var c_slice = Circuit(1, 1)
+    c_slice.measure(0, 0)
+    c_slice.detector([0])
+    c_slice.ops[len(c_slice.ops) - 1].q1 = 5
+    raised = False
+    try:
+        c_slice.validate()
+    except e:
+        raised = True
+        assert_true(String(e).startswith("QM-E003"), "bad detector slice: " + String(e))
+    assert_true(raised, "out-of-range DETECTOR record slice must raise QM-E003")
+
+    # 3b. PAULI_CHANNEL_2 sum > 1 rejected in FrameProgram with QM-E711.
+    var c_pc2 = Circuit(2, 0)
+    var pc2_probs = List[Float64](length=15, fill=0.1)
+    c_pc2.pauli_channel_2(pc2_probs, 0, 1)
+    raised = False
+    try:
+        _ = FrameSimulator(c_pc2)
+    except e:
+        raised = True
+        assert_true(String(e).startswith("QM-E711"), "PC2 sum > 1: " + String(e))
+    assert_true(raised, "PAULI_CHANNEL_2 sum > 1 must raise QM-E711")
+
+    # 4. MwpmDecoder on two disconnected defects with no boundary must report 2 failures, not pair them.
+    var dem_disc = DetectorErrorModel(2, 1)
+    var mwpm_disc = MwpmDecoder(MatchingGraph(dem_disc))
+    _ = mwpm_disc.decode([0, 1])
+    assert_equal(mwpm_disc.failures, 2, "disconnected defects without boundary must fail")
+
+    # 5. Subnormal p and extreme num_distinct_weights in MatchingGraph / SparseBlossomDecoder.
+    var dem_sub = DetectorErrorModel(2, 1)
+    dem_sub.errors.append(DemError(1e-320, [0], UInt64(1)))
+    dem_sub.errors.append(DemError(1e-320, [0, 1], UInt64(0)))
+    var g_sub = MatchingGraph(dem_sub)
+    assert_true(g_sub.ew[0] <= 50.0 and g_sub.ew[0] > 0.0, "subnormal weight clamped")
+    var sb_big = SparseBlossomDecoder(g_sub, (1 << 31))
+    assert_equal(sb_big.decode([0]), UInt64(1))
+    var sb_small = SparseBlossomDecoder(g_sub, 1)
+    assert_equal(sb_small.decode([0]), UInt64(1))
+
+    # 6. CorrelatedMatchingDecoder rejects NaN and negative error probabilities with QM-E731.
+    for bad_p in [nan, -0.05]:
+        var dem_bad = DetectorErrorModel(2, 1)
+        dem_bad.errors.append(DemError(bad_p, [0, 1], UInt64(0)))
+        raised = False
+        try:
+            _ = CorrelatedMatchingDecoder(dem_bad)
+        except e:
+            raised = True
+            assert_true(String(e).startswith("QM-E731"), "correlated bad p: " + String(e))
+        assert_true(raised, "CorrelatedMatchingDecoder must reject bad p")
+
+    # 7. LookupTableDecoder handles p=1.0, p=0.0, max_weight=0, and out-of-range fired ids.
+    var dem_lut = DetectorErrorModel(2, 1)
+    dem_lut.errors.append(DemError(1.0, [0], UInt64(1)))
+    dem_lut.errors.append(DemError(0.0, [1], UInt64(1)))
+    var lut1 = LookupTableDecoder(dem_lut, 2)
+    assert_equal(lut1.decode([0]), UInt64(1))
+    assert_equal(lut1.decode([99, -1]), UInt64(0))
+    var lut0 = LookupTableDecoder(dem_lut, 0)
+    assert_equal(lut0.table_size(), 1, "max_weight=0 only includes empty syndrome")
+
+    # 8. Out-of-range detector ids in UF and MWPM do not corrupt state.
+    var uf_sub = UnionFindDecoder(g_sub.copy())
+    assert_equal(uf_sub.decode([-1, 2, 99]), UInt64(0))
+    assert_equal(uf_sub.decode([0]), UInt64(1))
+    var mw_sub = MwpmDecoder(g_sub.copy())
+    assert_equal(mw_sub.decode([-1, 2, 99]), UInt64(0))
+    assert_equal(mw_sub.decode([0]), UInt64(1))
+
+    # 9. plan_windows rejects negative rounds_of with QM-E736; SlidingWindowDecoder ignores/resets OOB ids cleanly.
+    raised = False
+    try:
+        _ = plan_windows(dem_sub, [-1, 0], 1, 1)
+    except e:
+        raised = True
+        assert_true(String(e).startswith("QM-E736"), "negative rounds_of: " + String(e))
+    assert_true(raised, "negative rounds_of must raise QM-E736")
+    var wplan = plan_windows(dem_sub, [0, 1], 1, 1)
+    var wdecs = List[SparseBlossomDecoder]()
+    for sub_d in wplan.dems:
+        wdecs.append(SparseBlossomDecoder(MatchingGraph(sub_d)))
+    var swd = SlidingWindowDecoder[SparseBlossomDecoder](wplan^, wdecs^)
+    assert_equal(swd.decode([-1, 99, 0]), UInt64(1))
+    assert_equal(swd.decode(List[Int]()), UInt64(0), "SlidingWindowDecoder syndrome cleared after decode")
+
+    # 10. decode_samples with 0 shots returns length 0.
+    var ds0 = DetectorSamples(0, 2, 1)
+    assert_equal(len(decode_samples(sb_big, ds0)), 0, "0 shots -> empty prediction list")
+
+    # 11. ExperimentResult.to_json escapes quotes and includes num_edges.
+    var er = ExperimentResult()
+    er.code = "a\"b"
+    er.num_edges = 42
+    var js = er.to_json()
+    assert_true(js.find("a\\\"b") >= 0, "to_json escapes quotes: " + js)
+    assert_true(js.find("\"num_edges\":42") >= 0 or js.find("\"num_edges\": 42") >= 0, "to_json has num_edges: " + js)
+    print("qec safety regressions ok")

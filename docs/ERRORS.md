@@ -117,8 +117,8 @@ Fix: Each operand of a gate must be a distinct qubit.
 
 ### QM-E003
 
-**A condition refers to a classical bit beyond the classical register.**  
-Fix: Declare enough classical bits or fix the condition bit.
+**A condition refers to a classical bit beyond the classical register, or a DETECTOR/OBSERVABLE refers to an out-of-range index or measurement record.**  
+Fix: Declare enough classical bits or fix the condition/detector/observable index.
 
 ### QM-E005
 

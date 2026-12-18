@@ -688,6 +688,7 @@ struct Circuit(Copyable, Writable, Sized):
 
     def validate(self) raises:
         """Structural validation with machine-readable error codes."""
+        var seen_meas = 0
         for i in range(len(self.ops)):
             var g = self.ops[i]
             var a = op_arity(g.kind)
@@ -699,11 +700,23 @@ struct Circuit(Copyable, Writable, Sized):
                 raise Error("QM-E002: instruction #" + String(i) + " '" + op_name(g.kind) + "' repeats qubit " + String(g.q0) + ". Hint: Each operand of a gate must be a distinct qubit.")
             if a >= 3 and (g.q2 == g.q0 or g.q2 == g.q1):
                 raise Error("QM-E002: instruction #" + String(i) + " '" + op_name(g.kind) + "' repeats a qubit. Hint: Each operand of a gate must be a distinct qubit.")
+            if g.kind == Op.MEASURE:
+                seen_meas += 1
             if g.kind == Op.CORRELATED_ERROR:
                 for j in range(g.q1):
                     var q = self.pauli_table[g.q0 + 2 * j]
                     if q < 0 or q >= self.num_qubits:
                         raise Error("QM-E001: instruction #" + String(i) + " '" + op_name(g.kind) + "' uses qubit " + String(q) + " but circuit has " + String(self.num_qubits) + " qubits (valid 0.." + String(self.num_qubits - 1) + "). Hint: Valid qubits are 0..num_qubits-1; enlarge the register or fix the index.")
+            if g.kind == Op.DETECTOR or g.kind == Op.OBSERVABLE:
+                var limit = self.num_detectors if g.kind == Op.DETECTOR else self.num_observables
+                if g.q2 < 0 or g.q2 >= limit:
+                    raise Error("QM-E003: instruction #" + String(i) + " '" + op_name(g.kind) + "' has invalid index " + String(g.q2) + " (valid 0.." + String(limit - 1) + "). Hint: Declare detectors/observables with non-negative indices within bounds.")
+                if g.q0 < 0 or g.q1 < 0 or g.q0 + g.q1 > len(self.records):
+                    raise Error("QM-E003: instruction #" + String(i) + " '" + op_name(g.kind) + "' references records outside the circuit record table. Hint: Use valid measurement record indices.")
+                for j in range(g.q1):
+                    var rec = self.records[g.q0 + j]
+                    if rec < 0 or rec >= seen_meas:
+                        raise Error("QM-E003: instruction #" + String(i) + " '" + op_name(g.kind) + "' references measurement record " + String(rec) + " outside 0.." + String(seen_meas - 1) + ". Hint: Reference only prior measurement records.")
             if g.cond >= self.num_clbits:
                 raise Error("QM-E003: instruction #" + String(i) + " conditions on clbit " + String(g.cond) + " beyond creg size " + String(self.num_clbits) + ". Hint: Declare enough classical bits or fix the condition bit.")
 

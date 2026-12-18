@@ -768,7 +768,20 @@ def detector_error_model(circuit: Circuit, decompose: Bool = True) raises -> Det
             return len(ea.dets) < len(eb.dets)
         if ea.obs != eb.obs:
             return ea.obs < eb.obs
-        return len(ea.comp_dets) < len(eb.comp_dets)
+        if len(ea.comp_dets) != len(eb.comp_dets):
+            return len(ea.comp_dets) < len(eb.comp_dets)
+        for ci in range(len(ea.comp_dets)):
+            ref ca = ea.comp_dets[ci]
+            ref cb = eb.comp_dets[ci]
+            var cm = min(len(ca), len(cb))
+            for t in range(cm):
+                if ca[t] != cb[t]:
+                    return ca[t] < cb[t]
+            if len(ca) != len(cb):
+                return len(ca) < len(cb)
+            if ea.comp_obs[ci] != eb.comp_obs[ci]:
+                return ea.comp_obs[ci] < eb.comp_obs[ci]
+        return False
 
     sort(Span(order), less)
     for j in order:

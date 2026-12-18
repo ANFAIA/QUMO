@@ -22,7 +22,7 @@ model, since MPP comes back lowered.
 from std.collections import Dict
 from std.math import log
 from qumo.ir.gates import Op
-from qumo.ir.circuit import Circuit
+from qumo.ir.circuit import Circuit, check_shots
 from qumo.ir.program import MAX_NESTING
 from qumo.qec.codes import CodeCircuit, NoiseParams
 from qumo.qec.dem import DetectorErrorModel, DemError, _xor_sorted, _split
@@ -179,6 +179,8 @@ struct _Builder:
             # M(p) flips the record, not the qubit: copy to the spare qubit, measure there
             self.c.reset(self.spare)
             self.c.cx(q, self.spare)
+            if invert:
+                self.c.x(self.spare)
             self.c.x_error(p, self.spare)
             self.c.measure(self.spare, self.c.num_measurements)
             self.c.cx(q, self.spare)  # uncompute: the spare stays free for the next copy
@@ -354,7 +356,7 @@ def _run_block(p: _Parser, start: Int, stop: Int, mut b: _Builder, level: Int) r
             i = j
             continue
         if name == "}":
-            continue
+            raise _stim_error(where_, "unexpected '}' without a matching REPEAT block")
         if name == "TICK":
             b.c.tick()
             continue
@@ -375,8 +377,8 @@ def _run_block(p: _Parser, start: Int, stop: Int, mut b: _Builder, level: Int) r
             b.c.detector(_records(b.c, targets, where_))
             continue
         if name == "OBSERVABLE_INCLUDE":
-            if len(args) != 1 or not (args[0] >= 0.0 and args[0] < 1e18) or Float64(Int(args[0])) != args[0]:
-                raise _stim_error(where_, "OBSERVABLE_INCLUDE takes one index, a whole number below 10^18. Hint: OBSERVABLE_INCLUDE(0) rec[-1]")
+            if len(args) != 1 or not (args[0] >= 0.0 and args[0] < 65536.0) or Float64(Int(args[0])) != args[0]:
+                raise _stim_error(where_, "OBSERVABLE_INCLUDE takes one index, a whole number below 65536. Hint: OBSERVABLE_INCLUDE(0) rec[-1]")
             b.c.observable(Int(args[0]), _records(b.c, targets, where_))
             continue
         # noise
@@ -384,6 +386,8 @@ def _run_block(p: _Parser, start: Int, stop: Int, mut b: _Builder, level: Int) r
         if (name == "DEPOLARIZE2" or name == "PAULI_CHANNEL_2" or name == "MXX" or name == "MYY" or name == "MZZ") and len(targets) % 2 != 0:
             raise _stim_error(where_, name + " takes pairs of targets")
         if name == "X_ERROR" or name == "Y_ERROR" or name == "Z_ERROR" or name == "DEPOLARIZE1":
+            if not (p0 >= 0.0 and p0 <= 1.0):
+                raise _stim_error(where_, name + " probability " + String(p0) + " is outside [0, 1]")
             for t in targets:
                 var q = _qubit(t, where_)
                 if name == "X_ERROR": b.c.x_error(p0, q)
@@ -392,20 +396,33 @@ def _run_block(p: _Parser, start: Int, stop: Int, mut b: _Builder, level: Int) r
                 else: b.c.depolarize1(p0, q)
             continue
         if name == "DEPOLARIZE2":
+            if not (p0 >= 0.0 and p0 <= 1.0):
+                raise _stim_error(where_, name + " probability " + String(p0) + " is outside [0, 1]")
             for k in range(0, len(targets), 2):
                 b.c.depolarize2(p0, _qubit(targets[k], where_), _qubit(targets[k + 1], where_))
             continue
         if name == "PAULI_CHANNEL_1":
             if len(args) != 3:
                 raise _stim_error(where_, "PAULI_CHANNEL_1 takes 3 probabilities")
+            if not (args[0] >= 0.0 and args[1] >= 0.0 and args[2] >= 0.0 and args[0] + args[1] + args[2] <= 1.0 + 1e-9):
+                raise _stim_error(where_, "PAULI_CHANNEL_1 probabilities must be non-negative and sum to at most 1")
             for t in targets:
                 b.c.pauli_channel_1(args[0], args[1], args[2], _qubit(t, where_))
             continue
         if name == "PAULI_CHANNEL_2":
+            var pc2_tot = 0.0
+            for a in args:
+                if not (a >= 0.0 and a <= 1.0):
+                    raise _stim_error(where_, "PAULI_CHANNEL_2 probability " + String(a) + " is outside [0, 1]")
+                pc2_tot += a
+            if not (pc2_tot <= 1.0 + 1e-9):
+                raise _stim_error(where_, "PAULI_CHANNEL_2 probabilities sum to " + String(pc2_tot) + " > 1")
             for k in range(0, len(targets), 2):
                 b.c.pauli_channel_2(args, _qubit(targets[k], where_), _qubit(targets[k + 1], where_))
             continue
         if name == "E" or name == "CORRELATED_ERROR" or name == "ELSE_CORRELATED_ERROR":
+            if not (p0 >= 0.0 and p0 <= 1.0):
+                raise _stim_error(where_, name + " probability " + String(p0) + " is outside [0, 1]")
             var qs = List[Int]()
             var ls = List[Int]()
             for t in targets:
@@ -418,6 +435,8 @@ def _run_block(p: _Parser, start: Int, stop: Int, mut b: _Builder, level: Int) r
             continue
         # measurements and resets
         if name == "M" or name == "MZ" or name == "MR" or name == "MRZ" or name == "MX" or name == "MY" or name == "MRX" or name == "MRY":
+            if not (p0 >= 0.0 and p0 <= 1.0):
+                raise _stim_error(where_, name + " flip probability " + String(p0) + " is outside [0, 1]")
             for t in targets:
                 var q = _qubit(t, where_)
                 var inv = t.startswith("!")
@@ -442,6 +461,8 @@ def _run_block(p: _Parser, start: Int, stop: Int, mut b: _Builder, level: Int) r
                     b.c.rx(-1.5707963267948966, q)
             continue
         if name == "MPP":
+            if not (p0 >= 0.0 and p0 <= 1.0):
+                raise _stim_error(where_, "MPP flip probability " + String(p0) + " is outside [0, 1]")
             for t in targets:
                 var inv = t.startswith("!")
                 var body = String(t[byte=1:]) if inv else t
@@ -456,6 +477,8 @@ def _run_block(p: _Parser, start: Int, stop: Int, mut b: _Builder, level: Int) r
                 b.product_measure(qs, ls, inv, p0)
             continue
         if name == "MXX" or name == "MYY" or name == "MZZ":
+            if not (p0 >= 0.0 and p0 <= 1.0):
+                raise _stim_error(where_, name + " flip probability " + String(p0) + " is outside [0, 1]")
             var l = 1 if name == "MXX" else (2 if name == "MYY" else 3)
             for k in range(0, len(targets), 2):
                 var qs: List[Int] = [_qubit(targets[k], where_), _qubit(targets[k + 1], where_)]
@@ -596,7 +619,7 @@ def _run_dem(p: _Parser, start: Int, stop: Int, mut b: _DemBuilder, level: Int) 
                 _run_dem(p, i, j - 1, b, level + 1)
             i = j
         elif name == "}":
-            continue
+            raise _dem_error(where_, "unexpected '}' without a matching repeat block")
         elif name == "shift_detectors":
             var shift = _digits(targets[0]) if len(targets) == 1 else -1
             if shift < 0:
@@ -609,10 +632,15 @@ def _run_dem(p: _Parser, start: Int, stop: Int, mut b: _DemBuilder, level: Int) 
                 b.max_det = max(b.max_det, b.offset + _dem_id(t, "D", where_))
         elif name == "logical_observable":
             for t in targets:
-                b.max_obs = max(b.max_obs, _dem_id(t, "L", where_))
+                var k = _dem_id(t, "L", where_)
+                if k >= 64:
+                    raise _dem_error(where_, "at most 64 logical observables")
+                b.max_obs = max(b.max_obs, k)
         elif name == "error":
             if len(args) != 1:
                 raise _dem_error(where_, "error takes one probability")
+            if not (args[0] >= 0.0 and args[0] <= 1.0):
+                raise _dem_error(where_, "error probability " + String(args[0]) + " is outside [0, 1]")
             var comps = List[List[Int]]()
             var comp_obs = List[UInt64]()
             comps.append(List[Int]())
@@ -621,11 +649,11 @@ def _run_dem(p: _Parser, start: Int, stop: Int, mut b: _DemBuilder, level: Int) 
                 if t == "^":
                     comps.append(List[Int]())
                     comp_obs.append(0)
-                elif t.startswith("D"):
+                elif t.startswith("D") or t.startswith("d"):
                     var d = b.offset + _dem_id(t, "D", where_)
                     b.max_det = max(b.max_det, d)
                     comps[len(comps) - 1].append(d)
-                elif t.startswith("L"):
+                elif t.startswith("L") or t.startswith("l"):
                     var k = _dem_id(t, "L", where_)
                     if k >= 64:
                         raise _dem_error(where_, "at most 64 logical observables")
@@ -637,6 +665,15 @@ def _run_dem(p: _Parser, start: Int, stop: Int, mut b: _DemBuilder, level: Int) 
             var obs = UInt64(0)
             for c in range(len(comps)):
                 sort(comps[c])
+                var dedup = List[Int](capacity=len(comps[c]))
+                var ci = 0
+                while ci < len(comps[c]):
+                    if ci + 1 < len(comps[c]) and comps[c][ci] == comps[c][ci + 1]:
+                        ci += 2
+                    else:
+                        dedup.append(comps[c][ci])
+                        ci += 1
+                comps[c] = dedup^
                 full = _xor_sorted(full, comps[c])
                 obs ^= comp_obs[c]
             var e = DemError(args[0], full^, obs)
@@ -661,29 +698,39 @@ def parse_dem(text: String) raises -> DetectorErrorModel:
 def sample_dem(dem: DetectorErrorModel, shots: Int, seed: UInt64 = 1234) raises -> DetectorSamples:
     """Detection events drawn from the model directly, no circuit: each error fires
     in each shot with its probability, geometric skips over the shots."""
+    check_shots(shots)
     var out = DetectorSamples(shots, dem.num_detectors, dem.num_observables)
     var rng = Rng(seed)
     var D = dem.num_detectors
-    var K = dem.num_observables
+    var K = min(64, dem.num_observables)
     for e in dem.errors:
-        if e.p <= 0.0:
+        if not (e.p >= 0.0 and e.p <= 1.0):
+            raise Error("QM-E735: error probability " + String(e.p) + " is outside [0, 1]. Hint: probabilities are in [0, 1].")
+        if e.p == 0.0 or shots == 0:
             continue
-        if e.p > 1.0:
-            raise Error("QM-E735: error probability " + String(e.p) + " is above 1. Hint: probabilities are in [0, 1].")
-        var lp = log(1.0 - min(e.p, 1.0 - 1e-16))
-        var shot = Int(log(1.0 - rng.uniform()) / lp)
+        var lp = log(1.0 - e.p) if e.p < 1.0 else -1e300
+        var s0 = log(1.0 - rng.uniform()) / lp
+        if not (s0 >= 0.0 and s0 < Float64(shots)):
+            continue
+        var shot = Int(s0)
         while shot < shots:
             var b = shot // BATCH
             var s = shot % BATCH
             var word = s >> 6
             var bit = UInt64(1) << UInt64(s & 63)
             for d in e.dets:
-                var at = (b * D + d) * FW + word
-                out.dets[at] = out.dets[at] ^ bit
+                if d >= 0 and d < D:
+                    var at = (b * D + d) * FW + word
+                    out.dets[at] = out.dets[at] ^ bit
             if e.obs != 0:
                 for k in range(K):
                     if (e.obs >> UInt64(k)) & 1 != 0:
-                        var at = (b * K + k) * FW + word
+                        var at = (b * dem.num_observables + k) * FW + word
                         out.obs[at] = out.obs[at] ^ bit
-            shot += 1 + Int(log(1.0 - rng.uniform()) / lp)
+            # Draw before checking rem so the seeded RNG stream matches 0.7.0 even when firing on the last shot.
+            var step = log(1.0 - rng.uniform()) / lp
+            var rem = shots - shot - 1
+            if rem <= 0 or not (step >= 0.0 and step < Float64(rem)):
+                break
+            shot += 1 + Int(step)
     return out^

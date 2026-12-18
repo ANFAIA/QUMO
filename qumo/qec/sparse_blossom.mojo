@@ -151,20 +151,29 @@ struct CompressedEdge(ImplicitlyCopyable, Writable):
 
 def weight_normalising_constant(g: MatchingGraph, num_distinct_weights: Int = SB_NUM_DISTINCT_WEIGHTS) -> Float64:
     """Integer units per nat: the largest |weight| maps to num_distinct_weights - 1."""
-    var wmax = g.wmax_extra
+    var ndw = max(2, min(num_distinct_weights, (1 << 30) - 1))
+    var wmax = g.wmax_extra if g.wmax_extra >= 0.0 and g.wmax_extra < 1e300 else 0.0
     for w in g.ew:
-        wmax = max(wmax, abs(w))
+        var aw = abs(w)
+        if aw >= 0.0 and aw < 1e300:
+            wmax = max(wmax, aw)
     if wmax <= 0.0:
         return 1.0
-    return Float64(num_distinct_weights - 1) / wmax
+    return Float64(ndw - 1) / wmax
 
 
 def discretize_weights(g: MatchingGraph, num_distinct_weights: Int = SB_NUM_DISTINCT_WEIGHTS) -> List[Int]:
     """PyMatching's discretisation: w_int = 2 * round(w * c) (always even)."""
-    var c = weight_normalising_constant(g, num_distinct_weights)
+    var ndw = max(2, min(num_distinct_weights, (1 << 30) - 1))
+    var c = weight_normalising_constant(g, ndw)
+    var max_w = 2 * (ndw - 1)
     var out = List[Int](capacity=len(g.ew))
     for w in g.ew:
-        out.append(2 * Int(abs(w) * c + 0.5))
+        var aw = abs(w)
+        if not (aw >= 0.0 and aw < 1e300):
+            out.append(max_w)
+        else:
+            out.append(min(max_w, 2 * Int(aw * c + 0.5)))
     return out^
 
 

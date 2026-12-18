@@ -298,7 +298,7 @@ def error_catalog() -> List[ErrorInfo]:
     # circuit structure
     _e(c, "QM-E001", "circuit", "An instruction uses a qubit index outside the circuit.", "Valid qubits are 0..num_qubits-1; enlarge the register or fix the index.")
     _e(c, "QM-E002", "circuit", "A multi-qubit gate repeats the same qubit.", "Each operand of a gate must be a distinct qubit.")
-    _e(c, "QM-E003", "circuit", "A condition refers to a classical bit beyond the classical register.", "Declare enough classical bits or fix the condition bit.")
+    _e(c, "QM-E003", "circuit", "A condition refers to a classical bit beyond the classical register, or a DETECTOR/OBSERVABLE refers to an out-of-range index or measurement record.", "Declare enough classical bits or fix the condition/detector/observable index.")
     _e(c, "QM-E005", "circuit", "Unknown circuit drawing style.", "Use 'ascii' or 'unicode'.")
     _e(c, "QM-E004", "circuit", "A register condition (Circuit.c_if_register, OpenQASM 2 'if(c==N)') needs matching non-empty bit and value lists.", "Pass one value (0 or 1) per condition bit.")
     # parameters

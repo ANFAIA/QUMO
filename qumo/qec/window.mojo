@@ -71,6 +71,8 @@ def plan_windows(dem: DetectorErrorModel, rounds_of: List[Int], window: Int, ste
         raise Error("QM-E736: rounds_of has " + String(len(rounds_of)) + " entries for " + String(dem.num_detectors) + " detectors. Hint: one round per detector.")
     var rounds = 0
     for r in rounds_of:
+        if r < 0:
+            raise Error("QM-E736: negative detector round " + String(r) + ". Hint: detector rounds must be non-negative.")
         rounds = max(rounds, r + 1)
     if step <= 0 or window < step or (window < rounds and (rounds - window) % step != 0):
         raise Error("QM-E736: window " + String(window) + ", step " + String(step) + " for " + String(rounds) + " rounds. Hint: 0 < step <= window, and (rounds - window) % step == 0 when window < rounds.")
@@ -163,8 +165,10 @@ struct SlidingWindowDecoder[D: Decoder](Decoder):
     def decode(mut self, fired: List[Int]) -> UInt64:
         if len(self.plan.windows) == 1 and len(self.plan.windows[0].detectors) == 0:
             return self.decoders[0].decode(fired)
+        var nd = len(self.syndrome)
         for d in fired:
-            self.syndrome[d] = True
+            if d >= 0 and d < nd:
+                self.syndrome[d] = True
         var K = self.plan.num_observables
         var logical_mask = (UInt64(1) << UInt64(K)) - 1 if K < 64 else ~UInt64(0)
         var out = UInt64(0)
@@ -186,6 +190,9 @@ struct SlidingWindowDecoder[D: Decoder](Decoder):
                         self.syndrome[d] = not self.syndrome[d]
                     bits >>= 1
                     i += 1
+        for d in fired:
+            if d >= 0 and d < nd:
+                self.syndrome[d] = False
         for w in self.plan.windows:
             for d in w.detectors:
                 self.syndrome[d] = False
