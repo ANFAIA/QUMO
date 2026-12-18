@@ -38,7 +38,7 @@ build/qumo run examples/foundations/bell.qasm --shots 1000 --seed 7
 
 `make setup` installs about 850 MB into `.venv`; `make cli` takes about a minute. `make help` lists the build targets. On Windows, use WSL2: a user has run QUMO that way. The Mojo toolchain has no native Windows wheel ([platforms](docs/GETTING_STARTED.md#platforms)).
 
-From Python only, on macOS with Apple silicon, no clone is needed: `pip install pyqumo`, then `import qumo` ([docs/PYTHON.md](docs/PYTHON.md)).
+From Python only, on macOS 13+ on Apple silicon and Linux on x86_64 (AVX2) or aarch64 with glibc 2.34+, no clone is needed: `pip install pyqumo`, then `import qumo` ([docs/PYTHON.md](docs/PYTHON.md)).
 
 The same binary compiles a circuit for a device, runs it on a noisy model of that device, and runs a small VQE:
 
@@ -197,7 +197,7 @@ The full map is [docs/README.md](docs/README.md). Common entry points:
 
 ## Status
 
-Research prototype (version string 0.7.1, no tagged release yet). APIs are small and documented but may change, and Mojo itself moves quickly. In progress: measuring the GPU engine on NVIDIA/AMD, parity with Qiskit on the densest 100+ qubit circuits, and real-hardware submission (the plugins are tested offline only).
+Research prototype (version string 0.7.2, no tagged release yet). APIs are small and documented but may change, and Mojo itself moves quickly. In progress: measuring the GPU engine on NVIDIA/AMD, parity with Qiskit on the densest 100+ qubit circuits, and real-hardware submission (the plugins are tested offline only).
 
 ## Citing and contributing
 
