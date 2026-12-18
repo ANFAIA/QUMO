@@ -321,6 +321,10 @@ struct TrainEnv(Copyable):
         """0 = ok; set (never raised) inside tasks, MOJO_PORT.md section 3 rule 7."""
         return self.err
 
+    def set_error_code(mut self, code: Int):
+        """Sets the per-episode error code (used when reusing an environment across episodes)."""
+        self.err = code
+
     def horizon(self) -> Int:
         """Remaining steps (`depth`): `min(depth_slope * difficulty, max_depth)` after reset(), `max_depth` after
         set_state, decremented (saturating) by every step."""

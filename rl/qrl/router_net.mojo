@@ -20,15 +20,18 @@ from qrl.model import ModelFile
 from qrl.rng import Rng
 from qrl.tensor import (
     FPtr,
+    GEMM_NT_PACK_MIN,
     gemm_nt,
     gemm_nn,
     gemm_tn,
+    transpose_into,
     add_bias_rows,
     relu_inplace,
     relu_backward,
     col_sum_acc,
     saxpy,
     add_inplace,
+    sub_inplace,
 )
 from qrl.rlrng import seed_for, TAG_INIT, normal_f32, uniform_sym_f32
 from qrl.container import TensorOut
@@ -42,13 +45,26 @@ def _e647(msg: String) -> Error:
     return Error("QM-E647: cannot warm-start the router from this model: " + msg + ". Hint: --init needs a qumo.rlroute.v0 directory (hidden size H, 128 observations, 16 slots).")
 
 
+@always_inline
+def _copy_row(dst: FPtr, src: FPtr, n: Int):
+    """dst[0:n] = src[0:n] (SIMD, exact)."""
+    comptime W = 8
+    var main = (n // W) * W
+    var i = 0
+    while i < main:
+        dst.unsafe_store(i, src.unsafe_load[width=W](i))
+        i += W
+    while i < n:
+        dst[unsafe_offset=i] = src[unsafe_offset=i]
+        i += 1
+
+
 struct RouterCache(Movable):
     """Scratch of one virtual worker for up to `cap` rows: activations and gradients of the last chunk."""
 
     var cap: Int
     var hidden: Int
-    var pre: List[Float32]  # [cap, H]
-    var h: List[Float32]  # [cap, H]
+    var h: List[Float32]  # [cap, H] post-ReLU (ReLU mask `pre > 0` equals `h > 0`)
     var z: List[Float32]  # [cap, 16] raw logits
     var v: List[Float32]  # [cap]
     var dz: List[Float32]  # [cap, 16]
@@ -58,7 +74,6 @@ struct RouterCache(Movable):
     def __init__(out self, cap: Int, hidden: Int):
         self.cap = cap
         self.hidden = hidden
-        self.pre = List[Float32](length=cap * hidden, fill=0.0)
         self.h = List[Float32](length=cap * hidden, fill=0.0)
         self.z = List[Float32](length=cap * ROUTER_SLOTS, fill=0.0)
         self.v = List[Float32](length=cap, fill=0.0)
@@ -200,9 +215,26 @@ struct RouterNet(Movable):
 
     # ---- chunk kernels
 
-    def forward_chunk(self, sign: SPtr, rows: Int, mut cc: RouterCache, with_value: Bool = False):
-        """Forward of `rows` rows (at most `cc.cap`). `sign` is [rows, 128] with entries in {-1, 0, +1}. Fills
-        `cc.pre`, `cc.h`, `cc.z` (raw logits, all 16 slots) and, with `with_value`, `cc.v`."""
+    def prepare_w1_t(self, mut w1_t: List[Float32]):
+        """Pre-transposes `W1 [16, H]` into `w1_t [H, 16]` for repeated `forward_chunk_t` calls."""
+        var need = self.hidden * ROUTER_SLOTS
+        if len(w1_t) != need:
+            w1_t = List[Float32](length=need, fill=0.0)
+        var pp = self._pp()
+        transpose_into(
+            ROUTER_SLOTS,
+            self.hidden,
+            pp.unsafe_offset(self.off_w1()),
+            self.hidden,
+            w1_t.unsafe_ptr().as_unsafe_any_origin(),
+            ROUTER_SLOTS,
+        )
+        _ = len(self.params)
+        _ = len(w1_t)
+
+    def _forward_chunk_impl(
+        self, sign: SPtr, rows: Int, mut cc: RouterCache, with_value: Bool, use_w1_t: Bool, w1_t: FPtr
+    ):
         if rows > cc.cap or rows < 0 or cc.hidden != self.hidden:
             abort("qrl.router_net.forward_chunk: " + String(rows) + " rows exceed the cache capacity " + String(cc.cap))
         var h = self.hidden
@@ -211,24 +243,23 @@ struct RouterNet(Movable):
         var b0 = pp.unsafe_offset(self.off_b0())
         var w1 = pp.unsafe_offset(self.off_w1())
         var b1 = pp.unsafe_offset(self.off_b1())
-        var pre = cc.pre.unsafe_ptr().as_unsafe_any_origin()
         var hid = cc.h.unsafe_ptr().as_unsafe_any_origin()
         var z = cc.z.unsafe_ptr().as_unsafe_any_origin()
         for r in range(rows):
-            var row = pre.unsafe_offset(r * h)
-            for j in range(h):
-                row[unsafe_offset=j] = b0[unsafe_offset=j]
+            var row = hid.unsafe_offset(r * h)
+            _copy_row(row, b0, h)
             var sg = sign.unsafe_offset(r * ROUTER_OBS)
             for i in range(ROUTER_OBS):
                 var s = sg[unsafe_offset=i]
                 if s > 0:
                     add_inplace(row, emb.unsafe_offset(i * h), h)
                 elif s < 0:
-                    saxpy(row, emb.unsafe_offset(i * h), -1.0, h)
-        for i in range(rows * h):
-            hid[unsafe_offset=i] = pre[unsafe_offset=i]
+                    sub_inplace(row, emb.unsafe_offset(i * h), h)
         relu_inplace(hid, rows * h)
-        gemm_nt(rows, ROUTER_SLOTS, h, hid, h, w1, h, z, ROUTER_SLOTS, False)
+        if use_w1_t and rows >= GEMM_NT_PACK_MIN:
+            gemm_nn(rows, ROUTER_SLOTS, h, hid, h, w1_t, ROUTER_SLOTS, z, ROUTER_SLOTS, False)
+        else:
+            gemm_nt(rows, ROUTER_SLOTS, h, hid, h, w1, h, z, ROUTER_SLOTS, False)
         add_bias_rows(z, rows, ROUTER_SLOTS, b1)
         if with_value:
             var wv = pp.unsafe_offset(self.off_wv())
@@ -238,14 +269,22 @@ struct RouterNet(Movable):
             for r in range(rows):
                 v[unsafe_offset=r] = v[unsafe_offset=r] + bv
         _ = len(self.params)
-        _ = len(cc.pre)
         _ = len(cc.h)
         _ = len(cc.z)
+
+    def forward_chunk(self, sign: SPtr, rows: Int, mut cc: RouterCache, with_value: Bool = False):
+        """Forward of `rows` rows (at most `cc.cap`). `sign` is [rows, 128] with entries in {-1, 0, +1}. Fills
+        `cc.h`, `cc.z` (raw logits, all 16 slots) and, with `with_value`, `cc.v`."""
+        self._forward_chunk_impl(sign, rows, cc, with_value, False, self._pp())
+
+    def forward_chunk_t(self, sign: SPtr, rows: Int, mut cc: RouterCache, w1_t: FPtr, with_value: Bool = False):
+        """Forward of `rows` rows using pre-transposed `w1_t [H, 16]` (from `prepare_w1_t`)."""
+        self._forward_chunk_impl(sign, rows, cc, with_value, True, w1_t)
 
     def backward_chunk(self, sign: SPtr, rows: Int, mut cc: RouterCache, grad: FPtr, with_value: Bool = False):
         """Backward of the rows of the last `forward_chunk`. `cc.dz` ([rows,16], zero at masked slots) and, with
         `with_value`, `cc.dv` ([rows]) hold the loss gradients w.r.t. the logits and values. Accumulates into `grad`
-        (same layout as `params`): `dW1 += dz^T h`, `db1 += sum dz`, `dh = dz W1 (+ dv wv)`, ReLU mask `pre > 0`,
+        (same layout as `params`): `dW1 += dz^T h`, `db1 += sum dz`, `dh = dz W1 (+ dv wv)`, ReLU mask `h > 0`,
         `db0 += sum dpre`, `dE[i, :] += sign_i * dpre` (sparse scatter). The value head gradients are written only
         with `with_value`."""
         if rows > cc.cap or rows < 0 or cc.hidden != self.hidden:
@@ -253,7 +292,6 @@ struct RouterNet(Movable):
         var h = self.hidden
         var pp = self._pp()
         var w1 = pp.unsafe_offset(self.off_w1())
-        var pre = cc.pre.unsafe_ptr().as_unsafe_any_origin()
         var hid = cc.h.unsafe_ptr().as_unsafe_any_origin()
         var dz = cc.dz.unsafe_ptr().as_unsafe_any_origin()
         var dh = cc.dh.unsafe_ptr().as_unsafe_any_origin()
@@ -267,7 +305,7 @@ struct RouterNet(Movable):
             col_sum_acc(dv, rows, 1, grad.unsafe_offset(self.off_bv()))
             for r in range(rows):
                 saxpy(dh.unsafe_offset(r * h), wv, dv[unsafe_offset=r], h)
-        relu_backward(dh, pre, rows * h)
+        relu_backward(dh, hid, rows * h)
         col_sum_acc(dh, rows, h, grad.unsafe_offset(self.off_b0()))
         var gemb = grad.unsafe_offset(self.off_emb())
         for r in range(rows):
@@ -278,9 +316,8 @@ struct RouterNet(Movable):
                 if s > 0:
                     add_inplace(gemb.unsafe_offset(i * h), drow, h)
                 elif s < 0:
-                    saxpy(gemb.unsafe_offset(i * h), drow, -1.0, h)
+                    sub_inplace(gemb.unsafe_offset(i * h), drow, h)
         _ = len(self.params)
-        _ = len(cc.pre)
         _ = len(cc.h)
         _ = len(cc.dz)
         _ = len(cc.dh)

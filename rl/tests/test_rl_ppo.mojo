@@ -37,9 +37,11 @@ from qrl.ppo import (
     LossStats,
     StepReport,
     Trainer,
+    PPOWorkspace,
     collect,
     evaluate,
     ppo_update,
+    ppo_update_with_ws,
     effective_cores,
     collect_env_seed,
     collect_actor_seed,
@@ -853,6 +855,79 @@ def test_evaluated_snapshot() raises:
     print("  Trainer.evaluated holds the pre-update weights OK")
 
 
+def test_workspace_reuse_and_transposed_fwd() raises:
+    """`forward_chunk_t` matches `forward_chunk` bit-for-bit, and `ppo_update_with_ws` matches fresh `ppo_update`
+    across repeated calls with changing chunk_rows."""
+    var env = make_env("linear_function", "ring:4", 3)
+    var net_a = make_net(env, 16, 11)
+    var net_b = make_net(env, 16, 11)
+    var cfg = small_cfg(2, 32)
+    cfg.num_epochs = 2
+    var ro = collect(env, net_a, cfg, 0)
+    # 1. forward_chunk_t vs forward_chunk bit-exactness
+    var wt_t = List[Float32]()
+    net_a.prepare_transposed_weights(wt_t)
+    var cc1 = ChunkCache(net_a.spec, ro.n)
+    var cc2 = ChunkCache(net_a.spec, ro.n)
+    net_a.forward_chunk(ro.sb, 0, ro.n, cc1)
+    net_a.forward_chunk_t(ro.sb, 0, ro.n, cc2, wt_t.unsafe_ptr().as_unsafe_any_origin())
+    _ = len(wt_t)
+    if not bits_equal(cc1.logits, cc2.logits) or not bits_equal(cc1.values, cc2.values):
+        raise Error("forward_chunk_t differs from forward_chunk")
+    # 2. PPOWorkspace reuse across two calls with different chunk_rows
+    var opt_a = Adam(net_a.param_count(), cfg.lr)
+    var opt_b = Adam(net_b.param_count(), cfg.lr)
+    var ws = PPOWorkspace()
+    var l1a = ppo_update(net_a, opt_a, ro, cfg)
+    var l1b = ppo_update_with_ws(net_b, opt_b, ro, cfg, ws)
+    if not bits_equal(net_a.ps.data, net_b.ps.data) or l1a.total != l1b.total:
+        raise Error("first ppo_update_with_ws differs from ppo_update")
+    cfg.chunk_rows = 32
+    var l2a = ppo_update(net_a, opt_a, ro, cfg)
+    var l2b = ppo_update_with_ws(net_b, opt_b, ro, cfg, ws)
+    if not bits_equal(net_a.ps.data, net_b.ps.data) or l2a.total != l2b.total:
+        raise Error("reused ppo_update_with_ws (resized chunk_rows) differs from ppo_update")
+    print("  forward_chunk_t & PPOWorkspace reuse bit-exact OK")
+
+
+def test_env_reuse_matches_fresh_copy() raises:
+    """Reusing a TrainEnv via `set_error_code(0) + reseed + reset` (including right after a QM-E642 episode) produces
+    the exact same observations, rewards and error codes as a fresh `env.copy()`."""
+    var env = make_env("pauli_network", "line:3", 4)
+    var reused = env.copy()
+    # Episode 0: intentionally trigger QM-E642 with an out-of-range action
+    reused.reseed(100)
+    reused.reset()
+    reused.step(9999)
+    if reused.error_code() != 642:
+        raise Error("expected QM-E642 on out-of-range action, got " + String(reused.error_code()))
+    # Episode 1: reuse `reused` vs fresh `env.copy()` on identical seed and actions
+    reused.set_error_code(env.error_code())
+    reused.reseed(202)
+    reused.reset()
+    var fresh = env.copy()
+    fresh.reseed(202)
+    fresh.reset()
+    var o1 = List[Int]()
+    var o2 = List[Int]()
+    for step in range(10):
+        reused.observe(o1)
+        fresh.observe(o2)
+        if len(o1) != len(o2) or reused.reward() != fresh.reward() or reused.error_code() != fresh.error_code():
+            raise Error("reused TrainEnv diverged from fresh copy at step " + String(step))
+        for i in range(len(o1)):
+            if o1[i] != o2[i]:
+                raise Error("reused TrainEnv obs mismatch at step " + String(step))
+        if reused.is_final() != fresh.is_final():
+            raise Error("reused TrainEnv is_final mismatch")
+        if reused.is_final():
+            break
+        var act = step % reused.num_actions()
+        reused.step(act)
+        fresh.step(act)
+    print("  TrainEnv reuse (after QM-E642) matches fresh copy bit-for-bit OK")
+
+
 def main() raises:
     test_update_golden()
     test_normalize_variant()
@@ -866,5 +941,7 @@ def main() raises:
     test_status_slots()
     test_nan_guard()
     test_evaluated_snapshot()
+    test_workspace_reuse_and_transposed_fwd()
+    test_env_reuse_matches_fresh_copy()
     test_t_det()
     print("test_rl_ppo OK")

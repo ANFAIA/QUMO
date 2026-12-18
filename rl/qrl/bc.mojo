@@ -104,6 +104,7 @@ struct BCWorkspace(Movable):
     var chunk_loss: List[Float64]
     var chunk_a: List[Float64]
     var chunk_b: List[Float64]
+    var w1_t: List[Float32]  # [hidden, ROUTER_SLOTS] pre-transposed W1 for gemm_nn
 
     def __init__(out self, hidden: Int, params: Int, max_rows: Int):
         self.hidden = hidden
@@ -120,6 +121,7 @@ struct BCWorkspace(Movable):
         self.chunk_loss = List[Float64](length=nch, fill=0.0)
         self.chunk_a = List[Float64](length=nch, fill=0.0)
         self.chunk_b = List[Float64](length=nch, fill=0.0)
+        self.w1_t = List[Float32](length=hidden * ROUTER_SLOTS, fill=0.0)
 
     def ensure_chunks(mut self, rows: Int):
         var nch = (rows + BC_CHUNK_ROWS - 1) // BC_CHUNK_ROWS + 1
@@ -179,6 +181,7 @@ def _run_batch(
     arrays `t_*` are gathered and slot-permuted by `perm` ([rows, 16], new slot j takes old slot perm[j]) inside the
     worker tasks."""
     ws.ensure_chunks(rows)
+    net.prepare_w1_t(ws.w1_t)
     var nchunks = (rows + BC_CHUNK_ROWS - 1) // BC_CHUNK_ROWS
     var P = ws.params
     var pg = ws.vw_grad.unsafe_ptr().as_unsafe_any_origin()
@@ -186,8 +189,9 @@ def _run_batch(
     var wq = ws.p_q.unsafe_ptr().as_unsafe_any_origin()
     var wvalid = ws.p_valid.unsafe_ptr().as_unsafe_any_origin()
     var pl = ws.chunk_loss.unsafe_ptr().as_unsafe_any_origin()
+    var pw1t = ws.w1_t.unsafe_ptr().as_unsafe_any_origin()
 
-    def task(w: Int) {imm net, mut ws, imm nchunks, imm P, imm pg, imm wsign, imm wq, imm wvalid, imm pl, imm rows, imm tau, imm inv_b, imm gather, imm p_sign, imm p_q, imm p_valid, imm t_sign, imm t_q, imm t_a, imm order, imm bstart, imm perm}:
+    def task(w: Int) {imm net, mut ws, imm nchunks, imm P, imm pg, imm wsign, imm wq, imm wvalid, imm pl, imm pw1t, imm rows, imm tau, imm inv_b, imm gather, imm p_sign, imm p_q, imm p_valid, imm t_sign, imm t_q, imm t_a, imm order, imm bstart, imm perm}:
         var gw = pg.unsafe_offset(w * P)
         fill_f32(gw, P, 0.0)
         var c = w
@@ -212,7 +216,7 @@ def _run_batch(
                         qq.unsafe_offset(r * ROUTER_SLOTS),
                         vv.unsafe_offset(r * ROUTER_SLOTS),
                     )
-            net.forward_chunk(sgn, n, ws.caches[w])
+            net.forward_chunk_t(sgn, n, ws.caches[w], pw1t)
             var zp = ws.caches[w].z.unsafe_ptr().as_unsafe_any_origin()
             var dzp = ws.caches[w].dz.unsafe_ptr().as_unsafe_any_origin()
             pl[unsafe_offset=c] = bc_soft_ce_chunk(zp, qq, vv, n, ROUTER_SLOTS, tau, inv_b, dzp)
@@ -225,6 +229,7 @@ def _run_batch(
     _ = len(ws.p_q)
     _ = len(ws.p_valid)
     _ = len(ws.chunk_loss)
+    _ = len(ws.w1_t)
     # reduction in fixed order: worker 0, 1, 2, 3
     var g = ws.grad.unsafe_ptr().as_unsafe_any_origin()
     fill_f32(g, P, 0.0)
@@ -282,16 +287,18 @@ def bc_evaluate(
     `agree = mean(Q[pick] <= qmin + 1e-6f)` (the add in f32), `regret = mean(Q[pick] - qmin)`. `sign` [n,128] signs,
     `q` [n,16] clipped costs, `a` [n] valid-slot counts. Returns `(agree, regret)`."""
     ws.ensure_chunks(n)
+    net.prepare_w1_t(ws.w1_t)
     var nchunks = (n + BC_CHUNK_ROWS - 1) // BC_CHUNK_ROWS
     var pa = ws.chunk_a.unsafe_ptr().as_unsafe_any_origin()
     var pb = ws.chunk_b.unsafe_ptr().as_unsafe_any_origin()
+    var pw1t = ws.w1_t.unsafe_ptr().as_unsafe_any_origin()
 
-    def task(w: Int) {imm net, mut ws, imm nchunks, imm pa, imm pb, imm n, imm sign, imm q, imm a}:
+    def task(w: Int) {imm net, mut ws, imm nchunks, imm pa, imm pb, imm pw1t, imm n, imm sign, imm q, imm a}:
         var c = w
         while c < nchunks:
             var lo = c * BC_CHUNK_ROWS
             var m = min(BC_CHUNK_ROWS, n - lo)
-            net.forward_chunk(sign.unsafe_offset(lo * ROUTER_OBS), m, ws.caches[w])
+            net.forward_chunk_t(sign.unsafe_offset(lo * ROUTER_OBS), m, ws.caches[w], pw1t)
             var agree = 0.0
             var regret = 0.0
             for r in range(m):
@@ -321,6 +328,7 @@ def bc_evaluate(
     parallelize(task, BC_VW, threads)
     _ = len(ws.chunk_a)
     _ = len(ws.chunk_b)
+    _ = len(ws.w1_t)
     var sa = 0.0
     var sb = 0.0
     for c in range(nchunks):
