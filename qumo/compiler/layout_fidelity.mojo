@@ -224,6 +224,7 @@ def post_layout(mut c: Circuit, target: Target, mut wire_map: List[Int], call_li
         visit[s.order[i]] = i
     s.best_rest = List[Float64](length=s.nv + 2, fill=0.0)
     var identity = 0.0
+    var identity_coupled = True
     for i in range(s.nv):
         var old = s.order[i]
         var row = List[Float64](capacity=N)
@@ -243,6 +244,8 @@ def post_layout(mut c: Circuit, target: Target, mut wire_map: List[Int], call_li
                 nb.append(j)
                 nb.append(count)
                 cnt += count
+                if not s.coupled[old * N + other]:
+                    identity_coupled = False
                 identity += Float64(count) * s.edge_log[old * N + other]
         s.nbr.append(nb^)
         s.edge_count.append(cnt)
@@ -283,4 +286,4 @@ def post_layout(mut c: Circuit, target: Target, mut wire_map: List[Int], call_li
         if a >= 2:
             g.q1 = assigned[g.q1]
     wire_map = assigned^
-    return identity - s.best_cost
+    return (identity - s.best_cost) if identity_coupled else max(s.best_cost, 1e-9)
