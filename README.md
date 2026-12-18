@@ -114,6 +114,20 @@ Full install, update, GPU and hardware steps: [docs/GETTING_STARTED.md](docs/GET
 | Optional | `examples/` (runnable, checked examples), `plugins/` (hardware providers), `agents/` (AI agents), `bench/` (benchmark harnesses and results) | learning by example, real devices, reproducing the numbers below |
 | Research | `rl/` (native Mojo reinforcement-learning stack that trains the AI-transpiler models), `models/` (the trained models, loaded only by the AI transpiler) | the AI transpiler ([docs/AI_TRANSPILER.md](docs/AI_TRANSPILER.md)); nothing else depends on them |
 
+### New in 0.7.0
+
+| Feature | Module | Doc | Example |
+|---|---|---|---|
+| `Circuit.to_qir()`: the QIR 1.0 Base Profile export from Python | `python/qumo` | [PYTHON](docs/PYTHON.md) | |
+| Numbers in OpenQASM and JSON output read back as the same double | `qumo.core.json` | [MOJO_GUIDE](docs/MOJO_GUIDE.md) | |
+| Error fields (code, hint, position, snippet) that input cannot set | `qumo.core.error_text` | [ERRORS](docs/ERRORS.md) | |
+| Stim and detector error model import refuse malformed text instead of stopping the process | `qumo.qec.stim_text` | [QEC](docs/QEC.md) | |
+| Faster simulators with the same results: density matrix, stabilizer measurement, Pauli propagation, stabilizer branching, matrix product states and SVD, Rydberg | `qumo.sim`, `qumo.core.svd` | [SIMULATION](docs/SIMULATION.md) | |
+| Faster layout and routing with the same output; routing options are validated | `qumo.compiler` | [COMPILER](docs/COMPILER.md) | |
+| CPU benchmark notebook for Google Colab | `examples/colab` | [BENCHMARKING_ON_CLOUD_GPUS](docs/BENCHMARKING_ON_CLOUD_GPUS.md) | [QUMO_CPU_Benchmark_Colab](examples/colab/QUMO_CPU_Benchmark_Colab.ipynb) |
+
+The full list is in the [changelog](CHANGELOG.md).
+
 ### New in 0.6.0
 
 | Feature | Module | Doc | Example |
@@ -214,7 +228,7 @@ The full map is [docs/README.md](docs/README.md). Common entry points:
 
 ## Status
 
-Research prototype (version string 0.6.0, no tagged release yet). APIs are small and documented but may change, and Mojo itself moves quickly. In progress: measuring the GPU engine on NVIDIA/AMD, parity with Qiskit on the densest 100+ qubit circuits, and real-hardware submission (the plugins are tested offline only).
+Research prototype (version string 0.7.0, no tagged release yet). APIs are small and documented but may change, and Mojo itself moves quickly. In progress: measuring the GPU engine on NVIDIA/AMD, parity with Qiskit on the densest 100+ qubit circuits, and real-hardware submission (the plugins are tested offline only).
 
 ## Citing and contributing
 

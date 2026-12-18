@@ -2,12 +2,14 @@
 
 All notable changes to QUMO are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-QUMO is a research prototype. Its version string is `0.6.0` (`build/qumo version`), set on 2026-12-15 after #119 to #169; it was `0.5.0` from 2026-12-07 (after #88 to #118), `0.4.0` from 2026-11-26 (after #78 to #86), `0.3.0` from 2026-11-26 (after #73 to #77), `0.2.0` from 2026-11-25 (after #41 to #60) and `0.1.0` from the first commit until then. There is no tagged release yet. Until there is one, entries are grouped under "Unreleased" by pull request and date, newest first. Entries are taken from the titles and descriptions of the merged pull requests and from the commit history before pull requests were used; nothing here was added from memory.
+QUMO is a research prototype. Its version string is `0.7.0` (`build/qumo version`), set on 2026-12-18 after #170 to #192; it was `0.6.0` from 2026-12-15 (after #119 to #169), `0.5.0` from 2026-12-07 (after #88 to #118), `0.4.0` from 2026-11-26 (after #78 to #86), `0.3.0` from 2026-11-26 (after #73 to #77), `0.2.0` from 2026-11-25 (after #41 to #60) and `0.1.0` from the first commit until then. There is no tagged release yet. Until there is one, entries are grouped under "Unreleased" by pull request and date, newest first. Entries are taken from the titles and descriptions of the merged pull requests and from the commit history before pull requests were used; nothing here was added from memory.
 
 ## [Unreleased]
 
 ### Changed
 
+- Version string `0.7.0` (was `0.6.0`), after #170 to #192: `build/qumo version`, the MCP server info, `qumo.__version__`, `pyproject.toml` and `CITATION.cff`. From now on every change that lands on `main` changes the version, in `X.Y.Z` form: the patch number for fixes, documentation and performance work with unchanged output, the minor number for a new capability.
+- New project skill `skills/qumo-pr-review/SKILL.md` (listed in `AGENTS.md`): how a pull request is reviewed, validated against an independent reference or the base branch, reported and merged.
 - **Compiler & routing hot-path optimizations** (`qumo/compiler/routing.mojo`, `qumo/compiler/layout_fidelity.mojo`, `qumo/compiler/ai_route.mojo`, `qumo/compiler/resynth.mojo`):
   - Hoisted interaction-graph CSR construction, all-pairs BFS distances, and VF2++ ordering out of `relaxed_vf2_seed` into a precomputed `_VF2Plan`, reused candidate/key buffers inside `_vf2_search`, and parallelized multi-start searches across physical roots with deterministic best-selection order (`6.53×` faster on 48q/10×10 grid, bit-exact layout).
   - Pruned `post_layout` DFS candidates via the smallest-degree placed neighbor's adjacency list and reused per-depth scratch buffers with exact `(cost, physical_id)` tie-breaking (`6.91×` faster on 24q/calibrated 8×8 grid, bit-exact gain).
