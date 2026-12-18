@@ -25,14 +25,15 @@ after the other and writes ONE result JSON (environment metadata, per-suite
 status, commands, timing rows) plus a CSV with the rows. The JSON is rewritten
 after every suite, so an interrupted cloud session keeps what finished.
 
-Suites (each optional; failures and timeouts are recorded, never fatal):
+Suites, in execution order: QUMO and Qiskit Aer first, so an interrupted session
+keeps that comparison (each optional; failures and timeouts are recorded, never fatal):
 
     gpu_check          make gpu-check for the host GPU arch (+ any listed targets)
     sv_cpu             QUMO CPU state vector, build/bench_sv (layered / qft / random)
     sv_gpu             QUMO GPU state vector + QEC Pauli frames, build/gpu/bench_gpu_{fp32,fp64}
                        (fp32: -D QUMO_GPU; fp64: -D QUMO_GPU -D QUMO_GPU_FP64; older checkouts: their flags)
-    sv_gpu_probe       QUMO GPU engine cost probe (bench_gpu <n> <reps> probe), when the checkout has it
     baseline_aer       Qiskit Aer statevector, CPU (fp64 + fp32) and (qiskit-aer-gpu) GPU
+    sv_gpu_probe       QUMO GPU engine cost probe (bench_gpu <n> <reps> probe), when the checkout has it
     baseline_cudaq     NVIDIA CUDA-Q, target nvidia (option fp32 / fp64), optional qpp-cpu
     baseline_lightning PennyLane Lightning: lightning.qubit / .gpu (NVIDIA) / .amdgpu (AMD) / .kokkos
     baseline_polypus   Polypus native Rust state vector (CPU fp64; QUMO_POLYPUS_PYTHON)
@@ -50,6 +51,12 @@ Qubit ranges are clamped to 60 % (configurable) of the GPU memory and of the
 free host RAM; every clamp is recorded. Vendors are treated alike: there is no
 default vendor, presets are named by hardware, and each vendor gets the
 strongest baseline that runs on it.
+
+GPU-use check (NVIDIA): `nvidia-smi` samples the GPU memory next to every GPU
+run (QUMO GPU, the probe, Aer GPU, CUDA-Q, Lightning GPU). The result records
+it per run (`gpu_use`) and per row, the log prints one line per run, and a run
+that is labelled GPU, returns rows and allocates no GPU memory is reported as
+QM-E967 (the suite becomes `partial`). `--no-gpu-use-check` turns it off.
 
 The runner itself is stdlib-only (psutil used when present). Baselines run in
 worker subprocesses (`--worker <name>`) with the interpreter named in the config
@@ -73,6 +80,7 @@ import signal
 import statistics
 import subprocess
 import sys
+import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -612,6 +620,190 @@ def gpu_state(vendor):
     return None
 
 
+GPU_USE_INTERVAL_MS = 500  # loop period of `nvidia-smi` in the GPU-use check
+GPU_USE_MIN_MIB = 16       # GPU memory growth that counts as "this run allocated on the GPU"
+
+
+def _smi_num(text):
+    """A number from an nvidia-smi CSV field; None for `[N/A]` / `[Not Supported]`."""
+    try:
+        return float(str(text).strip())
+    except ValueError:
+        return None
+
+
+class GpuWatch:
+    """Independent evidence that a run used the NVIDIA GPU: what `nvidia-smi` saw while it ran.
+
+    Every GPU engine reports its own device (QUMO's `method`, Aer's result metadata, CUDA-Q's
+    `is_on_gpu`), but that is the engine describing itself. This asks the driver instead:
+    `nvidia-smi --query-gpu=index,memory.used,utilization.gpu -lms 500` runs next to the
+    command, and summary() compares the peak GPU memory with the level before the run. A process
+    that opens a CUDA context allocates far more than GPU_USE_MIN_MIB, so the verdict is
+
+      confirmed      GPU memory grew by at least GPU_USE_MIN_MIB during the run
+      not observed   the watch covered the run (two or more samples, at least two loop periods)
+                     and the memory did not grow: nothing was allocated on the GPU
+      unknown        too few usable samples (a very short run, nvidia-smi failed, or the driver
+                     does not report memory)
+
+    Utilisation is reported next to it and is not part of the verdict: nvidia-smi averages it
+    over up to one second, so its first sample can still show the previous run.
+    Inactive (summary() is None) without an NVIDIA GPU or `nvidia-smi`, and when disabled.
+    The cost is one sleeping process that reads the driver twice a second. It never raises.
+
+    nvidia-smi writes to a pseudo-terminal where the platform has one: a program may buffer what
+    it writes to a pipe, and samples still in that buffer would be lost when the watch stops it."""
+
+    QUERY = "index,memory.used,utilization.gpu"
+
+    def __init__(self, vendor, enabled=True):
+        self.active = bool(enabled) and vendor == "nvidia" and bool(which("nvidia-smi"))
+        self.before, self.samples, self.error = {}, [], None
+        self.proc = self.thread = self.fd = self.pipe = None
+        self.t0 = self.seconds = None
+
+    @staticmethod
+    def _parse(line):
+        f = [x.strip() for x in line.split(",")]
+        idx = _smi_num(f[0]) if len(f) >= 3 else None
+        return None if idx is None else (int(idx), _smi_num(f[1]), _smi_num(f[2]))
+
+    def __enter__(self):
+        if not self.active:
+            return self
+        base = ["nvidia-smi", f"--query-gpu={self.QUERY}", "--format=csv,noheader,nounits"]
+        try:
+            r = subprocess.run(base, capture_output=True, text=True, timeout=30)
+            for line in r.stdout.splitlines():
+                x = self._parse(line)
+                if x and x[1] is not None:
+                    self.before[x[0]] = x[1]
+            self._spawn(base + ["-lms", str(GPU_USE_INTERVAL_MS)])
+        except (OSError, subprocess.SubprocessError) as e:
+            self.error = f"{type(e).__name__}: {e}"[:200]
+            return self
+        self.t0 = time.perf_counter()
+
+        def pump(fd, sink):
+            buf = b""
+            while True:
+                try:
+                    chunk = os.read(fd, 4096)
+                except OSError:  # Linux reports the closed pseudo-terminal as an I/O error
+                    break
+                if not chunk:
+                    break
+                *lines, buf = (buf + chunk).split(b"\n")
+                for line in lines:
+                    x = GpuWatch._parse(line.decode("ascii", "replace"))
+                    if x:
+                        sink.append(x)
+        self.thread = threading.Thread(target=pump, args=(self.fd, self.samples), daemon=True)
+        self.thread.start()
+        return self
+
+    def _spawn(self, cmd):
+        """Start nvidia-smi in loop mode; self.fd is where its output is read."""
+        kw = dict(stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            import pty
+            self.fd, slave = pty.openpty()
+        except (ImportError, OSError):  # no pseudo-terminal here: a pipe
+            self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, **kw)
+            self.pipe, self.fd = self.proc.stdout, self.proc.stdout.fileno()
+            return
+        try:
+            self.proc = subprocess.Popen(cmd, stdout=slave, **kw)
+        except BaseException:
+            os.close(self.fd)
+            self.fd = None
+            raise
+        finally:
+            os.close(slave)
+
+    def __exit__(self, *exc):
+        if self.proc is not None:
+            self.seconds = time.perf_counter() - self.t0
+            try:
+                self.proc.terminate()
+                self.proc.wait(timeout=5)
+            except (OSError, subprocess.SubprocessError):
+                try:
+                    self.proc.kill()
+                except OSError:
+                    pass
+            self.thread.join(timeout=5)  # the reader ends when nvidia-smi's end of the terminal closes
+            try:
+                if self.pipe is not None:
+                    self.pipe.close()
+                else:
+                    os.close(self.fd)
+            except OSError:
+                pass
+        return False
+
+    def summary(self):
+        """None when inactive, else {verdict, memory_*_mib, utilization_peak_pct, samples, ...}."""
+        if not self.active:
+            return None
+        out = {"tool": "nvidia-smi", "interval_ms": GPU_USE_INTERVAL_MS,
+               "seconds": round(self.seconds, 2) if self.seconds is not None else None}
+        per = {}
+        for idx, mem, util in list(self.samples):
+            per.setdefault(idx, []).append((mem, util))
+        best = None
+        for idx, vals in per.items():
+            mems = [m for m, _ in vals if m is not None]
+            utils = [u for _, u in vals if u is not None]
+            if not mems:
+                continue
+            base = self.before.get(idx, mems[0])  # the loop's first sample is taken as the command starts
+            g = {"gpu_index": idx, "samples": len(mems), "memory_before_mib": base, "memory_peak_mib": max(mems),
+                 "memory_growth_mib": max(mems) - base, "utilization_peak_pct": max(utils) if utils else None}
+            if best is None or g["memory_growth_mib"] > best["memory_growth_mib"]:
+                best = g
+        if best is None:
+            return dict(out, samples=0, verdict="unknown",
+                        why=self.error or "nvidia-smi returned no usable memory sample")
+        out.update(best)
+        if best["memory_growth_mib"] >= GPU_USE_MIN_MIB:
+            out["verdict"] = "confirmed"
+        elif best["samples"] >= 2 and (self.seconds or 0) >= 2 * GPU_USE_INTERVAL_MS / 1000:
+            out["verdict"] = "not observed"
+        else:
+            out.update(verdict="unknown", why="the run was shorter than two sampling periods")
+        return out
+
+
+def gpu_use_text(use):
+    """One line for a GpuWatch summary."""
+    if use.get("verdict") == "unknown" and not use.get("samples"):
+        return f"unknown ({use.get('why')})"
+    util = use.get("utilization_peak_pct")
+    return (f"{use['verdict']}: GPU memory {use['memory_growth_mib']:+.0f} MiB (peak {use['memory_peak_mib']:.0f} MiB), "
+            + (f"utilisation up to {util:.0f} %, " if util is not None else "") + f"{use['samples']} samples"
+            + (f" ({use['why']})" if use.get("why") else ""))
+
+
+def gpu_use_entry(ctx, watch, **what):
+    """Log a finished GpuWatch and return its summary tagged with what ran (None when inactive)."""
+    use = watch.summary()
+    if use is None:
+        return None
+    name = " ".join(str(v) for v in what.values() if v)
+    ctx.log(f"    GPU use, {name} (nvidia-smi): {gpu_use_text(use)}")
+    return dict(what, **use)
+
+
+def gpu_use_problem(use, what):
+    """The reason recorded when a run labelled GPU produced rows and nvidia-smi saw no GPU memory."""
+    return err(E_GPU, f"{what}: labelled GPU, but nvidia-smi saw no GPU memory allocated during the run "
+                      f"({use.get('samples')} samples in {use.get('seconds')} s, growth "
+                      f"{use.get('memory_growth_mib')} MiB)",
+               "the engine probably ran on the CPU: check its output and that the runtime has a GPU")
+
+
 def collect_env(root, mojo):
     total, avail = host_memory()
     gpus = detect_gpus()
@@ -811,6 +1003,11 @@ class Ctx:
         self.gpu = self.gpus[0] if self.gpus else None
         self.vendor = self.gpu["vendor"] if self.gpu else "none"
         self.precision_policy = gpu_precision_policy(args, cfg)
+        self.gpu_use_check = not getattr(args, "no_gpu_use_check", False)
+
+    def gpu_watch(self, on=True):
+        """A GpuWatch for one command (inactive when `on` is false: a CPU run)."""
+        return GpuWatch(self.vendor, self.gpu_use_check and on)
 
     def log(self, msg):
         print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
@@ -1300,7 +1497,7 @@ def suite_sv_gpu(ctx, s):
     feats = bench_gpu_features()
     knobs = qumo_gpu_knobs()
     rows, frames, cmds, builds, notes, skipped, failures, n_a, var_problems = [], [], [], [], [], [], [], [], []
-    settings = {}
+    settings, uses = {}, []
     precs, psource = suite_gpu_precisions(ctx, s, "precisions")
     if not precs:
         return result("skipped", reason=f"no GPU precision selected ({psource})")
@@ -1347,7 +1544,11 @@ def suite_sv_gpu(ctx, s):
             args = [exe, str(grid[-1]), str(reps)] + (["default", str(cpu_max)] if feats["cpu_max"] else [])
             ctx.log(f"sv_gpu: {prec}{' [' + label + ']' if label else ''} 16..{grid[-1]} q, reps={reps}, "
                     f"CPU reference up to {cpu_max} q")
-            r = run_cmd(args, timeout=s.get("timeout_s", 3600), env=dict(os.environ, **env) if env else None)
+            with ctx.gpu_watch() as watch:
+                r = run_cmd(args, timeout=s.get("timeout_s", 3600), env=dict(os.environ, **env) if env else None)
+            use = gpu_use_entry(ctx, watch, engine="qumo", device="gpu", precision=prec, variant=label)
+            if use:
+                uses.append(use)
             cmds.append(" ".join(f"{k}={v}" for k, v in env.items()) + (" " if env else "")
                         + r["cmd"].replace(ROOT + os.sep, ""))
             parsed = parse_bench_csv(r["stdout"])
@@ -1366,9 +1567,12 @@ def suite_sv_gpu(ctx, s):
                     (skipped if why else failures).append(entry)
                 if sv is None or not sv["rows"]:
                     continue
+            n_before = len(rows)
             for row in sv["rows"]:
                 x = _qumo_gpu_row(row, prec, grid, reps, label, env, defines)
                 if x:
+                    if use:
+                        x["gpu_use"] = use["verdict"]
                     rows.append(x)
                     if x["precision"] != prec:  # e.g. a binary built with other flags than the policy says
                         notes.append({"precision": prec, "variant": label, "qubits": x["qubits"],
@@ -1376,6 +1580,10 @@ def suite_sv_gpu(ctx, s):
                                                             f"(method {x.get('method')})",
                                                      "delete build/gpu/bench_gpu_* and rerun (the build flags of "
                                                      "this checkout are recorded under builds)")})
+            if use and use["verdict"] == "not observed" and len(rows) > n_before:
+                (var_problems if label else failures).append(
+                    {"precision": prec, "variant": label,
+                     "reason": gpu_use_problem(use, f"QUMO GPU {prec}" + (f" [{label}]" if label else ""))})
             if not label:  # the frames table is the same in every variant: keep the default build's
                 for row in (fr or {"rows": []})["rows"]:
                     frames.append({"kind": "qec_frames", "engine": "qumo", "device": "gpu", "precision": prec, **row,
@@ -1400,7 +1608,7 @@ def suite_sv_gpu(ctx, s):
     if reason is None and not rows and n_a:
         reason = "not applicable: " + "; ".join(x["reason"] for x in n_a)
     return result(status, rows + frames, reason, commands=cmds, builds=builds, notes=notes, skipped=skipped,
-                  failures=failures, not_applicable=n_a, variant_problems=var_problems,
+                  failures=failures, not_applicable=n_a, variant_problems=var_problems, gpu_use=uses,
                   gpu_precisions={"requested": precs, "source": psource},
                   engine_settings={"bench_gpu_features": feats, "compile_time_knobs": knobs, "builds": settings,
                                    "fusion": FUSION["qumo_gpu"],
@@ -1509,7 +1717,9 @@ def suite_sv_gpu_probe(ctx, s):
             continue
         args = [exe, str(grid[-1]), str(reps), *mode, *pargs, *map(str, s.get("args", []))]
         ctx.log(f"sv_gpu_probe{' [' + label + ']' if label else ''}: up to {grid[-1]} q, reps={reps}")
-        r = run_cmd(args, timeout=s.get("timeout_s", 1800), env=dict(os.environ, **env) if env else None)
+        with ctx.gpu_watch() as watch:
+            r = run_cmd(args, timeout=s.get("timeout_s", 1800), env=dict(os.environ, **env) if env else None)
+        use = gpu_use_entry(ctx, watch, engine="qumo probe", device="gpu", precision=prec, variant=label)
         cmds.append(" ".join(f"{k}={v}" for k, v in env.items()) + (" " if env else "")
                     + r["cmd"].replace(ROOT + os.sep, ""))
         found = parse_probe_lines(r["stdout"])
@@ -1528,10 +1738,15 @@ def suite_sv_gpu_probe(ctx, s):
             msg = err(code, (f"{label}: " if label else "") + (exc or f"probe rc={r['rc']}, {len(found)} PROBE lines"))
             (var_problems if label else problems).append(msg)
             notes.append({"variant": label, "output_tail": tail(r["stdout"] + r["stderr"], 20)})
+        if use:
+            uses.append(use)
+            if use["verdict"] == "not observed" and (found or parsed["tables"]):
+                (var_problems if label else problems).append(
+                    gpu_use_problem(use, "QUMO GPU probe" + (f" [{label}]" if label else "")))
     primary = [x for x in rows if not x.get("variant")]
     status = "ok" if primary and not problems else ("partial" if primary else "failed")
     return result(status, rows, "; ".join(dict.fromkeys(problems)) or None, commands=cmds, builds=builds,
-                  notes=notes, clamp=clamp, variant_problems=var_problems, not_applicable=n_a,
+                  notes=notes, clamp=clamp, variant_problems=var_problems, not_applicable=n_a, gpu_use=uses,
                   gpu_precisions={"requested": precs, "source": psource,
                                   "passed_to_probe": pargs[0] if pargs else "none (older bench_gpu: fp32 + fp64 "
                                                                             "where the device has it)"},
@@ -1590,13 +1805,21 @@ def _baseline_suite(ctx, s, worker, combos):
     A combo with params["variant"] is a labelled diagnostic series (tuned or disabled
     fusion, ...): its failures are recorded under `variant_problems` and never turn the
     primary (default-settings) series' status into partial / skipped."""
-    rows, skipped, metas, cmds, problems, clamps, var_problems = [], [], [], [], [], [], []
+    rows, skipped, metas, cmds, problems, clamps, var_problems, uses = [], [], [], [], [], [], [], []
     for device, prec, python, params in combos:
-        msgs, info = run_worker(ctx, worker, python, params, s.get("timeout_s", 3600))
+        variant = params.get("variant")
+        with ctx.gpu_watch(device == "gpu") as watch:
+            msgs, info = run_worker(ctx, worker, python, params, s.get("timeout_s", 3600))
+        use = gpu_use_entry(ctx, watch, engine=worker, device=device, precision=prec, variant=variant)
         cmds.append(info.get("command"))
         r, sk, meta, fails = collect_worker(worker, msgs, info)
+        if use:
+            uses.append(use)
+            for x in r:
+                x["gpu_use"] = use["verdict"]
+            if use["verdict"] == "not observed" and r:
+                fails = fails + [gpu_use_problem(use, f"{worker} GPU {prec}" + (f" [{variant}]" if variant else ""))]
         rows += r
-        variant = params.get("variant")
         if meta:
             metas.append(dict(meta, device=device, precision=prec, variant=variant))
         if variant:
@@ -1615,7 +1838,7 @@ def _baseline_suite(ctx, s, worker, combos):
     status = "ok" if primary and not skipped and not problems else ("partial" if primary else "skipped")
     reason = "; ".join(dict.fromkeys([x["reason"] for x in skipped if x.get("reason")] + problems)) or None
     return result(status, rows, reason, commands=cmds, versions=metas, skipped=skipped, clamps=clamps,
-                  variant_problems=var_problems)
+                  variant_problems=var_problems, gpu_use=uses)
 
 
 def _variant_grid(p, v):
@@ -1859,9 +2082,10 @@ SUITES = {  # execution order
     "gpu_check": (suite_gpu_check, "make gpu-check: cross-compile every GPU kernel for the host arch (+ targets)"),
     "sv_cpu": (suite_sv_cpu, "QUMO CPU state vector (build/bench_sv): layered / qft / random families"),
     "sv_gpu": (suite_sv_gpu, "QUMO GPU state vector fp32/fp64 + QEC Pauli frames (build/gpu/bench_gpu_*)"),
+    # QUMO, then Qiskit Aer: the first comparison a run completes (the probe is a QUMO diagnostic)
+    "baseline_aer": (suite_baseline_aer, "Qiskit Aer statevector, CPU and GPU (qiskit-aer-gpu, NVIDIA only)"),
     "sv_gpu_probe": (suite_sv_gpu_probe, "QUMO GPU engine cost probe: sweep floor, per-op costs, transposes, "
                                          "stream bandwidth, device facts (bench_gpu ... probe)"),
-    "baseline_aer": (suite_baseline_aer, "Qiskit Aer statevector, CPU and GPU (qiskit-aer-gpu, NVIDIA only)"),
     "baseline_cudaq": (suite_baseline_cudaq, "NVIDIA CUDA-Q target nvidia fp32/fp64 (+ optional qpp-cpu)"),
     "baseline_lightning": (suite_baseline_lightning, "PennyLane Lightning: qubit (CPU), gpu (NVIDIA), amdgpu (AMD)"),
     "baseline_polypus": (suite_baseline_polypus, "Polypus native Rust state vector, CPU fp64 (polypus-quantum; it has no GPU back end)"),
@@ -2470,6 +2694,12 @@ def print_summary(doc):
         for r in sorted(sweeps, key=lambda x: (x["series"], x["qubits"])):
             print(f"  {r['series'][:34]:34s} {r['qubits']:3d} q  {r['launches']:4d} launches  "
                   f"{r.get('gates_per_launch') or 0:6.1f} gates/launch  {r.get('effective_gbs') or 0:8.1f} GB/s")
+    uses = [(name, u) for name, s in doc["suites"].items() for u in s.get("gpu_use", []) or []]
+    if uses:
+        print("\nGPU use, as nvidia-smi saw it next to each GPU run:")
+        for name, u in uses:
+            what = " ".join(str(u[k]) for k in ("engine", "precision", "variant") if u.get(k))
+            print(f"  {name:20s} {what[:30]:30s} {gpu_use_text(u)}")
     for c in doc.get("checks", []):
         print("  CHECK: " + c)
 
@@ -2551,6 +2781,8 @@ def main(argv=None):
     ap.add_argument("--gpu-precisions", default=None, metavar="LIST",
                     help="GPU precisions for every GPU engine, e.g. fp32 | fp64 | fp32,fp64 (overrides the preset's "
                          "gpu_precisions; default fp32)")
+    ap.add_argument("--no-gpu-use-check", action="store_true",
+                    help="do not sample nvidia-smi next to the GPU runs (the check that they allocate GPU memory)")
     ap.add_argument("--list", action="store_true", help="list suites, configs, detected GPUs and exit")
     ap.add_argument("--select-config", metavar="GPU_NAME",
                     help="print the preset `--config auto` would pick for this GPU name and exit "
@@ -2625,12 +2857,18 @@ def main(argv=None):
                                     note="GPU engines run in the listed precisions (fp32 by default, CUDA-Q's and "
                                          "QUMO's default); CPU references keep their own (QUMO CPU fp64, Aer CPU "
                                          "fp64 + fp32). Compare fp32 with fp32 and fp64 with fp64 only."),
+           "gpu_use_check": {"enabled": ctx.gpu_watch().active, "tool": "nvidia-smi",
+                             "interval_ms": GPU_USE_INTERVAL_MS, "min_growth_mib": GPU_USE_MIN_MIB,
+                             "note": "GPU memory next to every GPU run; see each suite's gpu_use"},
            "environment": env, "suites": {}, "started_utc": now_iso()}
     ctx.log(f"config {cfg_name} ({os.path.relpath(cfg_path, ROOT)}); suites: {', '.join(enabled) or 'none'}")
     ctx.log(f"GPU precisions: {', '.join(ctx.precision_policy['gpu_precisions'])} "
             f"({ctx.precision_policy['source']}; --fp64 adds fp64)")
     ctx.log(f"GPU: {', '.join((g.get('name') or '?') + ' [' + g['vendor'] + ']' for g in env['gpus']) or 'none'}; "
             f"load avg {env['loadavg_start']}; output {out}")
+    if doc["gpu_use_check"]["enabled"]:
+        ctx.log(f"GPU-use check: nvidia-smi every {GPU_USE_INTERVAL_MS} ms next to each GPU run "
+                "(--no-gpu-use-check turns it off)")
     for name in enabled:
         scfg = cfg["suites"].get(name, {})
         if a.quick:

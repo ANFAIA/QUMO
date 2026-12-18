@@ -325,9 +325,10 @@ test-python: py  ## tests of the Python package `qumo` (python/tests; needs nump
 provider-watch:  ## compare the hardware providers' published APIs and SDKs with plugins/hardware/watch/snapshot.json
 	python3 plugins/hardware/watch/provider_watch.py
 
-test-py:  ## every Python test: the `qumo` package, examples runner, heterogeneous example, hardware plugins (needs make py and make py-hw)
+test-py:  ## every Python test: the `qumo` package, examples runner, heterogeneous example, hardware plugins, the benchmark runner's GPU-use check (needs make py and make py-hw)
 	PYTHONPATH=python $(PY) -m pytest -q python/tests
 	PYTHONPATH=build:plugins/hardware $(PY) -m pytest -q examples/heterogeneous examples/test_run_examples.py plugins/hardware/tests
+	$(PY) -m pytest -q bench/test_gpu_use_check.py
 
 clean:
 	rm -rf build
