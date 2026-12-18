@@ -22,6 +22,7 @@ from std.os.path import exists
 
 from qumo.core.rng import Rng
 from qumo.core.json import parse_json, JsonValue
+from qumo.core.error_text import escape_text, quote_text
 
 
 # ---------------------------------------------------------------------------
@@ -192,12 +193,12 @@ def _permutation(n: Int, mut rng: Rng) -> List[Int]:
 # ---------------------------------------------------------------------------
 def _read_text(path: String) raises -> String:
     if not exists(path):
-        raise Error("QM-E834: dataset file '" + path + "' does not exist. Hint: run from the repository root or pass an absolute path; QUMO never downloads data.")
+        raise Error("QM-E834: dataset file " + quote_text(path) + " does not exist. Hint: run from the repository root or pass an absolute path; QUMO never downloads data.")
     try:
         with open(path, "r") as f:
             return f.read()
     except e:
-        raise Error("QM-E834: cannot read dataset file '" + path + "': " + String(e) + ".")
+        raise Error("QM-E834: cannot read dataset file " + quote_text(path) + ": " + escape_text(String(e)) + ". Hint: check that the file exists and is readable.")
 
 
 def load_csv(path: String, label_column: Int = -1, skip_header: Bool = True) raises -> Tuple[List[List[Float64]], List[Float64]]:
@@ -228,12 +229,12 @@ def load_csv(path: String, label_column: Int = -1, skip_header: Bool = True) rai
         if width < 0:
             width = nf
             if width < 1:
-                raise Error("QM-E834: '" + path + "' line " + String(line_no) + " has no fields.")
+                raise Error("QM-E834: " + quote_text(path) + " line " + String(line_no) + " has no fields. Hint: every CSV row needs at least one number.")
         elif nf != width:
-            raise Error("QM-E834: '" + path + "' line " + String(line_no) + " has " + String(nf) + " fields, expected " + String(width) + ". Hint: every CSV row needs the same number of columns.")
+            raise Error("QM-E834: " + quote_text(path) + " line " + String(line_no) + " has " + String(nf) + " fields, expected " + String(width) + ". Hint: every CSV row needs the same number of columns.")
         var lc = label_column if label_column >= 0 else width + label_column
         if lc < 0 or lc >= width:
-            raise Error("QM-E834: label_column " + String(label_column) + " is outside the " + String(width) + " columns of '" + path + "'.")
+            raise Error("QM-E834: label_column " + String(label_column) + " is outside the " + String(width) + " columns of " + quote_text(path) + ". Hint: pass a column index inside the file, or -1 for the last column.")
         var row = List[Float64](capacity=width - 1)
         for k in range(nf):
             var s = String(String(fields[k]).strip())
@@ -241,14 +242,14 @@ def load_csv(path: String, label_column: Int = -1, skip_header: Bool = True) rai
             try:
                 v = Float64(s)
             except:
-                raise Error("QM-E834: '" + path + "' line " + String(line_no) + " column " + String(k) + " is not a number: '" + s + "'. Hint: encode class names as numbers before loading.")
+                raise Error("QM-E834: " + quote_text(path) + " line " + String(line_no) + " column " + String(k) + " is not a number: " + quote_text(s) + ". Hint: encode class names as numbers before loading.")
             if k == lc:
                 y.append(v)
             else:
                 row.append(v)
         X.append(row^)
     if len(X) == 0:
-        raise Error("QM-E834: '" + path + "' contains no data rows.")
+        raise Error("QM-E834: " + quote_text(path) + " contains no data rows. Hint: the first row is skipped as a header unless skip_header=False.")
     return (X^, y^)
 
 
@@ -256,7 +257,7 @@ def _parse_or_e834(text: String, path: String) raises -> JsonValue:
     try:
         return parse_json(text)
     except e:
-        raise Error("QM-E834: '" + path + "' is not valid JSON: " + String(e))
+        raise Error("QM-E834: " + quote_text(path) + " is not valid JSON: " + escape_text(String(e)) + ". Hint: check the file with a JSON validator.")
 
 
 def load_json_matrix(path: String, key: String) raises -> List[List[Float64]]:
@@ -272,10 +273,10 @@ def load_json_matrix(path: String, key: String) raises -> List[List[Float64]]:
         for part in key.split("/"):
             var k = String(part)
             if not node.is_object() or not node.has(k):
-                raise Error("QM-E834: key '" + key + "' not found in '" + path + "'.")
+                raise Error("QM-E834: key " + quote_text(key) + " not found in " + quote_text(path) + ". Hint: a key is a '/'-separated path into nested objects, or empty for the root.")
             node = node.get(k)
     if not node.is_array():
-        raise Error("QM-E834: '" + key + "' in '" + path + "' is a " + node.kind_name() + ", expected an array of numbers or of numeric arrays.")
+        raise Error("QM-E834: " + quote_text(key) + " in " + quote_text(path) + " is a " + node.kind_name() + ", expected an array of numbers or of numeric arrays. Hint: point the key at the matrix itself.")
     var out = List[List[Float64]]()
     var flat = List[Float64]()
     for i in range(len(node)):
@@ -287,14 +288,14 @@ def load_json_matrix(path: String, key: String) raises -> List[List[Float64]]:
             for j in range(len(item)):
                 var v = item.at(j)
                 if not v.is_number():
-                    raise Error("QM-E834: '" + key + "'[" + String(i) + "][" + String(j) + "] in '" + path + "' is not a number.")
+                    raise Error("QM-E834: " + quote_text(key) + "[" + String(i) + "][" + String(j) + "] in " + quote_text(path) + " is not a number. Hint: encode non-numeric values as numbers before loading.")
                 row.append(v.as_float())
             out.append(row^)
         else:
-            raise Error("QM-E834: '" + key + "'[" + String(i) + "] in '" + path + "' is neither a number nor an array.")
+            raise Error("QM-E834: " + quote_text(key) + "[" + String(i) + "] in " + quote_text(path) + " is neither a number nor an array. Hint: store a matrix as an array of numeric arrays.")
     if len(flat) > 0:
         if len(out) > 0:
-            raise Error("QM-E834: '" + key + "' in '" + path + "' mixes numbers and arrays.")
+            raise Error("QM-E834: " + quote_text(key) + " in " + quote_text(path) + " mixes numbers and arrays. Hint: store either one flat row or an array of rows.")
         out.append(flat^)
     return out^
 

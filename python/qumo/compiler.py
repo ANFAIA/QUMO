@@ -11,7 +11,7 @@ import json
 
 from ._native import native as _q
 from .circuit import Circuit, _call, _native_of
-from .errors import QumoError, QumoTypeError
+from .errors import _show, _type_name, QumoError, QumoTypeError
 
 __all__ = ["transpile", "TranspileResult", "target_info", "BASIS_SETS", "TOPOLOGIES"]
 
@@ -91,7 +91,7 @@ def _edges_arg(coupling_map):
             a, b = e
             edges.append((a.__index__(), b.__index__()))
         except (TypeError, ValueError, AttributeError):
-            raise QumoTypeError(f"coupling_map entries are pairs of qubit numbers, got {e!r}", "QM-E911",
+            raise QumoTypeError(f"coupling_map entries are pairs of qubit numbers, got {_show(e)}", "QM-E911",
                                 "e.g. coupling_map=[(0, 1), (1, 2)].") from None
     return edges
 
@@ -141,7 +141,7 @@ def transpile(circuit, target: str | None = None, *, coupling_map=None, basis=No
                             "put the basis in the spec: 'grid:2x2/sc_cz'.")
         out, initial, final, report = _call(_q.transpile_target, nat, target, level, seed)
     elif target is not None:
-        raise QumoTypeError(f"target is a spec string such as 'grid:2x2/sc_cz', got {type(target).__name__}",
+        raise QumoTypeError(f"target is a spec string such as 'grid:2x2/sc_cz', got {_type_name(target)}",
                             "QM-E911", "pass explicit data as coupling_map=[(0, 1), ...] and basis=[...].")
     else:
         edges = _edges_arg(coupling_map) if coupling_map is not None else []

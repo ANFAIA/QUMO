@@ -24,6 +24,7 @@ from qumo.ir.kraus import KrausChannel
 from qumo.ir.qir import to_qir, qir_gate_set, qir_lower_gate, qir_double
 from qumo.ir.qir import export_qir
 from qumo.core.rng import Rng
+from qumo.testing.exact_decimal import decimal_denotes
 from qumo.sim.runner import evolve, evolve_into
 from qumo.sim.statevector import StateVector
 
@@ -114,180 +115,6 @@ def spec_calls(k: Int) -> Int:
     if k == Op.CCZ:
         return 13
     return -1
-
-
-# ---------------------------------------------------------------------------
-# Exact decimal -> double check (big integers, base 2^32 limbs)
-# ---------------------------------------------------------------------------
-def _big_trim(mut a: List[UInt64]):
-    while len(a) > 1 and a[len(a) - 1] == 0:
-        _ = a.pop()
-
-
-def _big_mul_small(mut a: List[UInt64], m: UInt64):
-    var carry: UInt64 = 0
-    for i in range(len(a)):
-        var t = a[i] * m + carry
-        a[i] = t & 0xFFFFFFFF
-        carry = t >> 32
-    while carry > 0:
-        a.append(carry & 0xFFFFFFFF)
-        carry >>= 32
-
-
-def _big_mul_pow10(mut a: List[UInt64], e: Int):
-    var k = e
-    while k >= 9:
-        _big_mul_small(a, 1000000000)
-        k -= 9
-    var r: UInt64 = 1
-    for _ in range(k):
-        r *= 10
-    _big_mul_small(a, r)
-
-
-def _big_shl(mut a: List[UInt64], bits: Int):
-    var words = bits // 32
-    var rem = bits % 32
-    if rem > 0:
-        _big_mul_small(a, UInt64(1) << UInt64(rem))
-    if words > 0:
-        var out = List[UInt64](length=words, fill=0)
-        for x in a:
-            out.append(x)
-        a = out^
-
-
-def _big_cmp(a: List[UInt64], b: List[UInt64]) -> Int:
-    if len(a) != len(b):
-        return 1 if len(a) > len(b) else -1
-    var i = len(a) - 1
-    while i >= 0:
-        if a[i] != b[i]:
-            return 1 if a[i] > b[i] else -1
-        i -= 1
-    return 0
-
-
-def _big_from(v: UInt64) -> List[UInt64]:
-    var a: List[UInt64] = [v & 0xFFFFFFFF, v >> 32]
-    _big_trim(a)
-    return a^
-
-
-def _cmp_dec_bin(m10: List[UInt64], e10: Int, n2: UInt64, e2: Int) -> Int:
-    """Sign of (m10 * 10^e10) - (n2 * 2^e2), exactly."""
-    var l = m10.copy()
-    var r = _big_from(n2)
-    if e10 >= 0:
-        _big_mul_pow10(l, e10)
-    else:
-        _big_mul_pow10(r, -e10)
-    if e2 >= 0:
-        _big_shl(r, e2)
-    else:
-        _big_shl(l, -e2)
-    _big_trim(l)
-    _big_trim(r)
-    return _big_cmp(l, r)
-
-
-def is_llvm_decimal(s: String) -> Bool:
-    """-?[0-9]+.[0-9]+(e[+-][0-9]+)? : a decimal LLVM reads as a double."""
-    var bs = s.as_bytes()
-    var i = 0
-    var n = len(bs)
-    if i < n and Int(bs[i]) == ord("-"):
-        i += 1
-    var d0 = i
-    while i < n and Int(bs[i]) >= ord("0") and Int(bs[i]) <= ord("9"):
-        i += 1
-    if i == d0 or i >= n or Int(bs[i]) != ord("."):
-        return False
-    i += 1
-    var f0 = i
-    while i < n and Int(bs[i]) >= ord("0") and Int(bs[i]) <= ord("9"):
-        i += 1
-    if i == f0:
-        return False
-    if i == n:
-        return True
-    if Int(bs[i]) != ord("e"):
-        return False
-    i += 1
-    if i >= n or (Int(bs[i]) != ord("+") and Int(bs[i]) != ord("-")):
-        return False
-    i += 1
-    var x0 = i
-    while i < n and Int(bs[i]) >= ord("0") and Int(bs[i]) <= ord("9"):
-        i += 1
-    return i == n and i > x0
-
-
-def decimal_denotes(s: String, bits: UInt64) raises -> Bool:
-    """True when round-to-nearest-even of the decimal `s` is the double with
-    these bits. Exact rational arithmetic; no float parsing."""
-    if not is_llvm_decimal(s):
-        return False
-    var bs = s.as_bytes()
-    var i = 0
-    var neg = Int(bs[0]) == ord("-")
-    if neg:
-        i = 1
-    var m10 = _big_from(0)
-    var frac_digits = 0
-    var seen_dot = False
-    var all_zero = True
-    while i < len(bs) and Int(bs[i]) != ord("e"):
-        var ch = Int(bs[i])
-        if ch == ord("."):
-            seen_dot = True
-        else:
-            _big_mul_small(m10, 10)
-            m10[0] += UInt64(ch - ord("0"))
-            _big_mul_small(m10, 1)  # normalise the carry
-            if ch != ord("0"):
-                all_zero = False
-            if seen_dot:
-                frac_digits += 1
-        i += 1
-    var e10 = 0
-    if i < len(bs):
-        var xneg = Int(bs[i + 1]) == ord("-")
-        e10 = Int(String(s[byte=i + 2:]))
-        if xneg:
-            e10 = -e10
-    e10 -= frac_digits
-    var sign_bit = (bits >> 63) == 1
-    if neg != sign_bit:
-        return False
-    var mag = bits & 0x7FFFFFFFFFFFFFFF
-    if all_zero:
-        return mag == 0
-    if mag == 0:
-        return False
-    var be = Int((mag >> 52) & 0x7FF)
-    var fr = mag & 0xFFFFFFFFFFFFF
-    if be == 0x7FF:
-        return False
-    var m: UInt64
-    var e: Int
-    if be == 0:
-        m = fr
-        e = -1074
-    else:
-        m = fr | (UInt64(1) << 52)
-        e = be - 1075
-    var even = (m & 1) == 0
-    var c_hi = _cmp_dec_bin(m10, e10, 2 * m + 1, e - 1)
-    var c_lo: Int
-    if be > 1 and fr == 0:
-        c_lo = _cmp_dec_bin(m10, e10, 4 * m - 1, e - 2)
-    else:
-        c_lo = _cmp_dec_bin(m10, e10, 2 * m - 1, e - 1)
-    var above_lo = c_lo > 0 or (even and c_lo == 0)
-    var below_hi = c_hi < 0 or (even and c_hi == 0)
-    return above_lo and below_hi
 
 
 def hex_bits(s: String) raises -> UInt64:
@@ -980,13 +807,6 @@ def test_angle_literals() raises:
     assert_equal(qir_double(lossy), "0x43663152CB82A09D")
     assert_false(decimal_denotes(string_fix(lossy), UInt64(0x43663152CB82A09D)))  # why the hex form exists
     assert_true(decimal_denotes("4.9973449272394984e+16", UInt64(0x43663152CB82A09D)))
-    # the exact checker itself
-    assert_true(decimal_denotes("0.1", UInt64(0x3FB999999999999A)))
-    assert_false(decimal_denotes("0.1", UInt64(0x3FB9999999999999)))
-    assert_true(decimal_denotes("5.0e-324", UInt64(1)))
-    assert_true(decimal_denotes("2.4703282292062328e-324", UInt64(1)))  # just above half of the smallest subnormal
-    assert_true(decimal_denotes("1.7976931348623157e+308", UInt64(0x7FEFFFFFFFFFFFFF)))
-    assert_true(decimal_denotes("-0.0", UInt64(0x8000000000000000)))
     assert_false(decimal_denotes("1e-07", bitcast[DType.uint64](1e-7)))  # LLVM needs the '.'
     # non-finite values have no literal
     var inf = bitcast[DType.float64](UInt64(0x7FF0000000000000))
@@ -1026,7 +846,8 @@ def test_angle_literals() raises:
         checked += 1
     print("  angle literals:", checked, "bit patterns exact,", hexes, "written in hex")
     # 10,000 bit patterns between 2^53 and 2^70 (9.0e15 to 1.2e21), uniform in the exponent:
-    # the decade where String(Float64) drops a digit, so the hex form is needed often there
+    # String(Float64) is one ulp off for some whole numbers from 2^54 up (most often near 2^54,
+    # see qumo.core.json.float_text), so the hex form is needed often there
     var drng = Rng(16)
     var dhex = 0
     for _ in range(10000):
@@ -1043,7 +864,7 @@ def test_angle_literals() raises:
         else:
             assert_equal(s, string_fix(v))
             assert_true(decimal_denotes(s, bits), "decimal literal " + s + " does not denote bits " + String(bits))
-    assert_true(dhex > 100, "the 1e16..1e21 decade needs the hex form: " + String(dhex))
+    assert_true(dhex > 100, "2^54..2^70 needs the hex form: " + String(dhex))
     print("  angle literals in 2^53..2^70: 10000 bit patterns exact,", dhex, "written in hex")
 
 

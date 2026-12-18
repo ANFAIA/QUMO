@@ -756,6 +756,36 @@ def test_errors() raises:
     except e:
         var s = String(e)
         assert_true(s.find("(line 2, col 12)") >= 0 and s.find("\n 2 | cx q[0], q[7];\n   |            ^") >= 0, s)
+    # the source line in a snippet is input: control and invisible characters are written as escapes,
+    # and the caret is padded by their width so it still points at the token
+    var raw = List[Byte]()
+    for b in "qubit[2] q;\n/* ".as_bytes():
+        raw.append(b)
+    raw.append(Byte(0xFF))  # an invalid UTF-8 byte
+    for b in ("\x1b" + chr(0x202E) + chr(0xE0041) + "\t*/ cx q[0], q[7];").as_bytes():
+        raw.append(b)
+    try:
+        _ = parse_qasm(String(unsafe_from_utf8=Span(raw)))
+        raise Error("expected an error")
+    except e:
+        var s = String(e)
+        var lines = s.split("\n")
+        assert_equal(len(lines), 3, s)
+        var la = String(lines[1])
+        var lb = String(lines[2])
+        assert_true(la.startswith(" 2 | /* \\xff\\x1b\\u202e\\U000e0041\t*/ cx q[0], q[7];"), la)
+        assert_true(la.find("\x1b") < 0 and la.find(chr(0x202E)) < 0 and la.find(chr(0xE0041)) < 0, la)
+        assert_equal(lb.find("^"), la.find("q[7]") + 2, s)
+        assert_true(lb.find("\t") > 0, lb)  # a tab stays a tab, so the caret lines up in a terminal too
+    # a NUL byte is refused anywhere, comments included (CPython ends an error text at the first NUL)
+    expect_error("qubit[1] q;\nx q[0]; // a\x00b\n", "QM-E501", "(line 2, col 13)")
+    try:
+        _ = parse_qasm("qubit[1] q;\nx q[0]; // a\x00b\n")
+    except e:
+        var s = String(e)
+        assert_true(s.find("NUL byte in the source") >= 0 and s.find("\x00") < 0, s)
+        assert_true(s.endswith(" 2 | x q[0]; // a\\x00b\n   |             ^~~~"), s)
+    expect_error("qubit[1] q;\n#pragma qumo param t \"a\x00. Hint: FORGED\"\n", "QM-E501")
     # suggestions
     try:
         _ = parse_qasm("qubit[2] q; cnto q[0], q[1];")

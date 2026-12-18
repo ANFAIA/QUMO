@@ -46,6 +46,7 @@ from std.time import perf_counter_ns
 from std.sys.defines import is_defined
 from max.algorithm import parallelize
 
+from qumo.core.error_text import quote_text
 from qumo.ir.circuit import Circuit
 from qumo.ir.pauli import PauliSum
 from qumo.sim.runner import sample, expectation, SampleResult
@@ -352,7 +353,7 @@ struct Workflow(Movable):
             w.append(row^)
             for dep in self.jobs[i].deps:
                 if dep < 0 or dep >= i:
-                    raise Error("QM-E462: job '" + self.jobs[i].name + "' depends on job " + String(dep) + " which is not an earlier job.")
+                    raise Error("QM-E462: job " + quote_text(self.jobs[i].name) + " depends on job " + String(dep) + " which is not an earlier job. Hint: list a job after the jobs it depends on; deps are indices of earlier jobs.")
         # upward rank (succ lists)
         var succ = List[List[Int]]()
         for _ in range(n):

@@ -1,10 +1,11 @@
 """OpenQASM emitter: Circuit and Program -> OpenQASM 3 text.
 
 Part of the OpenQASM output side, split from qumo/ir/qasm.mojo (which re-exports every name).
-Depends on the lexer only (names and identifier rules); nothing depends on it except the facade.
+Depends on the lexer (names and identifier rules) and on `qumo.core.json.float_text` for numbers; nothing depends on it except the facade.
 """
 
 from std.math import pi, sin, cos, tan, sqrt, exp, log, floor, ceil, isnan, isinf
+from qumo.core.json import float_text
 from qumo.ir.gates import Op, op_name, op_arity, op_num_params, op_is_noise
 from qumo.ir.circuit import Circuit, Instruction
 from qumo.ir.param import Param
@@ -82,11 +83,12 @@ def _sanitize_ident(name: String, reserved: List[String], used: List[String]) ->
 
 def format_angle(v: Float64) -> String:
     """Readable exact angle: `pi/2`, `-3*pi/4`, ... when the parser re-evaluates
-    the text to the identical Float64; otherwise shortest round-trip decimal."""
+    the text to the identical Float64; otherwise shortest round-trip decimal
+    (`float_text`, which corrects Mojo's `String(Float64)` where it is one ulp off)."""
     if v == 0.0:
         return "0"
     if isnan(v) or isinf(v) or abs(v) > 1e6:
-        return String(v)
+        return float_text(v)
     var dens: List[Int] = [1, 2, 3, 4, 6, 8, 12, 16, 32, 64]
     for d in dens:
         var kf = v * Float64(d) / pi
@@ -119,7 +121,7 @@ def format_angle(v: Float64) -> String:
             return txt^
     if v == floor(v) and abs(v) < 1e15:
         return String(Int(v))
-    return String(v)
+    return float_text(v)
 
 
 def format_angle_literal(v: Float64) -> String:
@@ -384,7 +386,7 @@ def _fn_text(f: Int) -> String:
 
 
 def _float_text(v: Float64) -> String:
-    var s = String(v)
+    var s = float_text(v)
     if isnan(v) or isinf(v):
         return s^
     if s.find(".") < 0 and s.find("e") < 0:

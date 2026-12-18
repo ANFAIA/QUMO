@@ -29,6 +29,7 @@ Error codes: QM-E706 (bad code parameters), QM-E711 (bad probabilities).
 """
 
 from std.math import pi
+from qumo.core.error_text import quote_text
 from qumo.ir.gates import Op, op_name, op_arity, op_is_unitary, op_is_noise
 from qumo.ir.circuit import Circuit, Instruction
 from qumo.sim.stabilizer import quarter_turns
@@ -236,7 +237,7 @@ def surface_code_memory(distance: Int, rounds: Int, noise: NoiseParams, basis: S
     noise.check()
     var bu = basis.upper()
     if bu != "Z" and bu != "X":
-        raise Error("QM-E706: basis must be 'Z' or 'X' (got '" + basis + "').")
+        raise Error("QM-E706: basis must be 'Z' or 'X' (got " + quote_text(basis) + "). Hint: use 'Z' for a Z-basis memory or 'X' for an X-basis memory.")
     var is_xmem = bu == "X"
     var d = distance
     var nd = d * d

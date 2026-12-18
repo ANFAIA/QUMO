@@ -721,22 +721,33 @@ def _emulate_call(a: CliArgs, source: String, compile: Bool) raises -> ToolResul
     return call_tool("qumo_emulate", w^)
 
 
+def _error_code(r: ToolResult) -> String:
+    """The `code` of a failed tool result, "" when it has none."""
+    try:
+        var e = parse_json(r.structured).get("error")
+        if e.is_object():
+            return e.get("code").as_string()
+    except:
+        pass
+    return String()
+
+
 def cmd_emulate(a: CliArgs) raises -> CliOut:
     var file = a.pos(0, "file.qasm")
     if not a.has("target"):
-        raise Error("QM-E921: 'qumo emulate' needs --target (the device model whose noise is applied). Hint: e.g. qumo emulate " + file + " --target grid:2x2/sc_cz; other specs: line:5/u,cx, heavy_hex:3/rz,sx,x,ecr, trapped_ion:5, neutral_atom:3x3.")
+        raise Error("QM-E921: 'qumo emulate' needs --target (the device model whose noise is applied). Hint: e.g. qumo emulate <file> --target grid:2x2/sc_cz; other specs: line:5/u,cx, heavy_hex:3/rz,sx,x,ecr, trapped_ion:5, neutral_atom:3x3.")
     if a.has("compile") and a.has("no-compile"):
         raise Error("QM-E921: --compile and --no-compile are mutually exclusive. Hint: drop one of them; without either, the circuit is compiled only when it does not fit the target.")
     var source = read_source(file)
-    var target = a.get("target", "")
     # The circuit runs as written when it already fits the target; otherwise it
     # is compiled first (the tool's own compile=true), and the output says so.
     var r = _emulate_call(a, source, a.has("compile"))
     var auto_compiled = False
-    if r.is_error and r.structured.find("QM-E615") >= 0 and not a.has("compile"):
+    # the code of the result, not a substring of it: the message and snippet repeat input
+    if r.is_error and _error_code(r) == "QM-E615" and not a.has("compile"):
         if a.has("no-compile"):
             var msg = parse_json(r.structured).get("error").get("message").as_string()
-            return fail(a.json, a.pretty, "QM-E615: " + msg + ". Hint: compile it first: qumo transpile " + file + " --target " + target + " -o compiled.qasm && qumo emulate compiled.qasm --target " + target + " --no-compile; or drop --no-compile and 'qumo emulate' compiles it for you.")
+            return fail(a.json, a.pretty, "QM-E615: " + msg + ". Hint: compile it first: qumo transpile <file> --target <target> -o compiled.qasm && qumo emulate compiled.qasm --target <target> --no-compile; or drop --no-compile and 'qumo emulate' compiles it for you.")
         r = _emulate_call(a, source, True)
         auto_compiled = True
     var human = String()
