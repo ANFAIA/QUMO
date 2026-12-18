@@ -36,6 +36,7 @@ qubits; `final_layout[l]` says where logical l ends up after the SWAPs.
 """
 
 from std.collections import Dict
+from std.math import isfinite
 from qumo.ir.gates import Op, op_arity, op_is_unitary, op_is_noise
 from qumo.ir.circuit import Circuit, Instruction
 from qumo.device.target import Target
@@ -2268,6 +2269,31 @@ def _check_routable(c: Circuit, target: Target) raises:
             raise Error("QM-E607: routing needs gates on at most 2 qubits; found '" + String(g) + "'. Hint: run 'unroll3q' (or 'basis') before 'route'.")
 
 
+def _validate_route_options(opts: RouteOptions, n: Int, N: Int, target_name: String) raises:
+    if not isfinite(opts.weight):
+        raise Error("QM-E602: route option 'weight' must be finite. Hint: pass a finite number such as weight=0.5.")
+    if not isfinite(opts.decay):
+        raise Error("QM-E602: route option 'decay' must be finite. Hint: pass a finite number such as decay=0.001.")
+    if not isfinite(opts.absorb):
+        raise Error("QM-E602: route option 'absorb' must be finite. Hint: pass a finite number such as absorb=1.0.")
+    if not isfinite(opts.absorb_alt):
+        raise Error("QM-E602: route option 'absorb_alt' must be finite. Hint: pass a finite number such as absorb_alt=0.9.")
+    if not isfinite(opts.mirror_gain):
+        raise Error("QM-E602: route option 'mirror_gain' must be finite. Hint: pass a finite number such as mirror_gain=1.0.")
+    var m = len(opts.initial_layout)
+    if m > 0:
+        if m > N:
+            raise Error("QM-E602: initial_layout has " + String(m) + " entries, exceeding target '" + target_name + "' width " + String(N) + ". Hint: pass at most " + String(N) + " distinct physical qubits in 0.." + String(N - 1) + ".")
+        var used = List[Bool](length=N, fill=False)
+        for l in range(min(n, m)):
+            var p = opts.initial_layout[l]
+            if p < 0 or p >= N:
+                raise Error("QM-E602: initial_layout[" + String(l) + "]=" + String(p) + " is out of range for target '" + target_name + "' (0.." + String(N - 1) + "). Hint: pass distinct physical qubits in 0.." + String(N - 1) + ".")
+            if used[p]:
+                raise Error("QM-E602: initial_layout repeats physical qubit " + String(p) + ". Hint: each logical qubit must map to a distinct physical qubit in 0.." + String(N - 1) + ".")
+            used[p] = True
+
+
 def plan_route(c: Circuit, target: Target, opts: RouteOptions) raises -> RoutePlan:
     """Layout stage: VF2 exact embedding, else parallel SABRE layout trials.
 
@@ -2276,6 +2302,7 @@ def plan_route(c: Circuit, target: Target, opts: RouteOptions) raises -> RoutePl
     decision), so this is cheap even for 1q-heavy circuits.
     """
     _check_routable(c, target)
+    _validate_route_options(opts, c.num_qubits, target.num_qubits, target.name)
     var plan = RoutePlan()
     var n = c.num_qubits
     var N = target.num_qubits
@@ -2472,6 +2499,7 @@ def finish_route(mut c: Circuit, target: Target, opts: RouteOptions, plan: Route
     """Routing stage: swap trials on the skeleton, then emit the cheapest seed."""
     var n = c.num_qubits
     var N = target.num_qubits
+    _validate_route_options(opts, n, N, target.name)
     note = plan.note
     if plan.trivial:
         init_layout = plan.layout.copy()

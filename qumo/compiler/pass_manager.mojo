@@ -23,6 +23,7 @@ self-correct. `CompileResult.to_json()` is the machine-readable summary.
 """
 
 from std.time import perf_counter_ns
+from std.math import isfinite
 from qumo.ir.gates import Op, op_name, op_arity, op_is_unitary
 from qumo.ir.circuit import Circuit, Instruction
 from qumo.compiler.common import reduce_large_angles, wrap_angle, TWO_PI, BlockKind
@@ -727,8 +728,7 @@ def _is_int(s: String) -> Bool:
 
 def _is_float(s: String) -> Bool:
     try:
-        _ = Float64(s)
-        return True
+        return isfinite(Float64(s))
     except:
         return False
 
@@ -1304,6 +1304,8 @@ def _apply(p: PassSpec, mut c: Circuit, target: Target, mut st: _State) raises -
         if not gs.any and saved > 0:
             var dropped = False
             _ = translate_to_basis(c, gs, dropped)
+            if dropped:
+                st.dropped = True
         return "resynthesised " + String(blocks) + " blocks, 2q cost -" + String(saved)
     if a.decl.block_kind >= 0:
         var opts = synth_options_from_args(id, p.args, st.seed)
@@ -1344,6 +1346,8 @@ def _apply(p: PassSpec, mut c: Circuit, target: Target, mut st: _State) raises -
             # Pauli corrections may be outside the basis
             var dropped = False
             _ = translate_to_basis(c, g2, dropped)
+            if dropped:
+                st.dropped = True
         return "wrapped " + String(changed) + " angles"
     if id == PassId.POST_LAYOUT:
         var wm = List[Int]()

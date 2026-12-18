@@ -432,6 +432,54 @@ def test_committed_model() raises:
     routed_equiv(c, out, il, fl, "committed model on heavy_hex3")
 
 
+def test_safety_regressions(model: RouteModel) raises:
+    # 1. Invalid seed_layout passed to ai_route_with_model must not crash SABRE fallback
+    var t = Target.grid(3, 3)
+    var c = rand_circ(5, 25, 99)
+    var bads = List[List[Int]]()
+    bads.append([-5, 99, 0, 1, 2])
+    bads.append([1, 1, 2, 3, 4])
+    for bi in range(len(bads)):
+        for port in [True, False]:
+            var ao = AIRouteOptions()
+            ao.level = 1
+            ao.policy = "x"
+            ao.layout_mode = "keep"
+            ao.portfolio = port
+            ao.seed_layout = bads[bi].copy()
+            var out = Circuit(1)
+            var il = List[Int]()
+            var fl = List[Int]()
+            var note = String()
+            assert_true(ai_route_with_model(c, t, RouteOptions(), ao, model, out, il, fl, note), "invalid seed_layout sanitized")
+            assert_true(conforms(out, t), "sanitized seed_layout conforms")
+            routed_equiv(c, out, il, fl, "sanitized seed_layout equiv")
+
+    # 2. Absorbed IT_SWAP fused into IT_FUSED clears absorb_credit / n_absorbed
+    var cf = Circuit(3, name="fuse_credit")
+    cf.cx(0, 1)
+    cf.ry(0.5, 0)
+    cf.cx(0, 1)  # 2-CX unit on {0, 1}
+    cf.cx(1, 2)  # single-CX unit on {1, 2}
+    var prob = RProblem(cf.ops, 3)
+    var tl = Target.line(3)
+    var ep = Episode(prob, tl, [0, 1, 2], 7, False)
+    # Execute unit 0 (2-CX on phys 0,1) -> push_swap(0,1) absorbs credit -> push_node(unit 1) fuses SWAP+CX
+    ep.push_node(prob, 0)
+    ep.push_swap(prob, 0, 1)
+    assert_equal(ep.n_absorbed, 1, "swap absorbed by preceding 2-CX unit")
+    assert_true(ep.absorb_credit > 0, "positive absorb_credit before fusion")
+    # Update l2p/p2l so logical (1,2) maps to physical (0,1) for the fusion check
+    ep.l2p = [2, 0, 1]
+    ep.push_node(prob, 1)
+    assert_equal(ep.n_fused, 1, "SWAP + CX fused into IT_FUSED")
+    assert_equal(ep.n_absorbed, 0, "n_absorbed cleared on IT_FUSED")
+    assert_equal(ep.absorb_credit, 0, "absorb_credit cleared on IT_FUSED")
+    assert_equal(ep.swaps_live, 0, "swaps_live decremented on IT_FUSED")
+    assert_equal(ep.overhead(), 1, "overhead equals 1 (fused cost, no double credit)")
+    print("  ai_route safety regressions ok (invalid seed_layout, IT_FUSED credit)")
+
+
 def main() raises:
     var model = RouteModel.random(32, 5)
     test_equivalence(model)
@@ -440,4 +488,5 @@ def main() raises:
     test_fallback_and_fences()
     test_no_model_and_errors()
     test_committed_model()
+    test_safety_regressions(model)
     print("test_ai_route OK")

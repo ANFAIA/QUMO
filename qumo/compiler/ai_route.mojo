@@ -994,6 +994,13 @@ struct Episode(Copyable):
             var k = self.last[w0]
             if k >= 0 and k == self.last[w1] and self.it_kind[k] == IT_SWAP:
                 # SWAP then CX(c,t) == CX(c,t) CX(t,c)
+                if self.it_credit[k] > 0:
+                    self.absorb_credit -= self.it_credit[k]
+                    self.n_absorbed -= 1
+                    if self.it_partner[k] >= 0:
+                        self.it_partner[self.it_partner[k]] = -1
+                    self.it_partner[k] = -1
+                    self.it_credit[k] = 0
                 self.it_kind[k] = IT_FUSED
                 self.it_node[k] = u
                 self.it_order[k] = 0
@@ -1824,11 +1831,12 @@ def ai_route_with_model(c: Circuit, target: Target, ropts: RouteOptions, aopts: 
     var keep = aopts.layout_mode == "keep"
     var ro = ropts.copy()
     if keep:
-        ro.initial_layout = aopts.seed_layout.copy()
-        if len(ro.initial_layout) == 0:
+        if len(aopts.seed_layout) > 0:
+            ro.initial_layout = _complete(aopts.seed_layout, n, N)
+        else:
             ro.layout = "trivial"
     elif aopts.layout_mode == "improve" and len(aopts.seed_layout) > 0:
-        ro.initial_layout = aopts.seed_layout.copy()
+        ro.initial_layout = _complete(aopts.seed_layout, n, N)
     if not use_ai and not aopts.portfolio:
         note = "ai_route: no proposal (" + ("policy=off" if aopts.policy == "off" else "no router model found for policy=" + aopts.policy) + ")"
         return False

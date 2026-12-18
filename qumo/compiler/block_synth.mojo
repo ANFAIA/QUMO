@@ -1135,9 +1135,12 @@ def _clifford_bfs(t: SympTab, g: SubGraph, budget: Int, mut out: List[Instructio
                             continue
                         keys0.append(k); par0.append(node); map0.put(k, len(keys0) - 1)
                         var o = map1.get(k)
-                        if o >= 0 and meet0 < 0:
+                        if o >= 0:
                             meet0 = len(keys0) - 1
                             meet1 = o
+                            break
+                    if meet0 >= 0:
+                        break
                 lo0 = hi0
                 hi0 = len(keys0)
             else:
@@ -1155,9 +1158,12 @@ def _clifford_bfs(t: SympTab, g: SubGraph, budget: Int, mut out: List[Instructio
                             continue
                         keys1.append(k); par1.append(node); map1.put(k, len(keys1) - 1)
                         var o = map0.get(k)
-                        if o >= 0 and meet0 < 0:
+                        if o >= 0:
                             meet0 = o
                             meet1 = len(keys1) - 1
+                            break
+                    if meet0 >= 0:
+                        break
                 lo1 = hi1
                 hi1 = len(keys1)
         # Both frontiers are BFS layers, so the first meeting found while
@@ -1334,9 +1340,12 @@ def _lf_bibfs(m: GF2Mat, g: SubGraph, budget: Int, mut out: List[Instruction]) -
                         continue
                     keys0.append(k); par0.append(node); mv0.append(mv); map0.put(k, len(keys0) - 1)
                     var o = map1.get(k)
-                    if o >= 0 and meet0 < 0:
+                    if o >= 0:
                         meet0 = len(keys0) - 1
                         meet1 = o
+                        break
+                if meet0 >= 0:
+                    break
             lo0 = hi0
             hi0 = len(keys0)
         else:
@@ -1351,9 +1360,12 @@ def _lf_bibfs(m: GF2Mat, g: SubGraph, budget: Int, mut out: List[Instruction]) -
                         continue
                     keys1.append(k); par1.append(node); mv1.append(mv); map1.put(k, len(keys1) - 1)
                     var o = map0.get(k)
-                    if o >= 0 and meet0 < 0:
+                    if o >= 0:
                         meet0 = o
                         meet1 = len(keys1) - 1
+                        break
+                if meet0 >= 0:
+                    break
             lo1 = hi1
             hi1 = len(keys1)
     # forward moves f1..fk (M -> S), backward b1..bl (I -> S): circuit = b1..bl, fk..f1

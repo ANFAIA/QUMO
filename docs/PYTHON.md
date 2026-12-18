@@ -63,6 +63,7 @@ c.measure_all()
 c.num_qubits, c.depth(), c.count_ops()       # 3, 3, {'h': 1, 'cx': 1, 'rz': 1, 'ccx': 1, 'measure': 3}
 print(c.draw())                              # text drawing; c.draw(style="ascii")
 c.to_qasm()                                  # OpenQASM 3 (to_qasm(2) for OpenQASM 2)
+c.to_qir()                                   # QIR 1.0 Base Profile, LLVM text (qumo convert --to qir)
 
 # Load: a path or OpenQASM 2/3 text.
 c = qumo.load("examples/foundations/bell.qasm")
@@ -120,7 +121,7 @@ Every public function has a docstring with a runnable example:
 | Parameters | `parameter(name)`, `parameters(prefix, count)`, `bind(values)` |
 | Inspection | `num_qubits`, `num_clbits`, `parameter_names`, `num_parameters` (properties); `len(c)`, `size()`, `depth()`, `depth_of(name)`, `count_ops()`, `count_gate(name)`, `num_2q_gates()`, `t_count()`, `two_qubit_edges()`, `has_noise()`, `has_measurements()`, `is_clifford()`, `is_dynamic()` |
 | Transformations | `copy()`, `compose(other)`, `inverse()`, `bind(values)` (each returns a new circuit) |
-| Text | `draw(width=80, style="unicode")`, `to_qasm(version=3)`, `to_qasm2()`, `to_qasm3()`, `to_stim()`, `text()` |
+| Text | `draw(width=80, style="unicode")`, `to_qasm(version=3)`, `to_qasm2()`, `to_qasm3()`, `to_stim()`, `to_qir()`, `text()` |
 
 The names and argument order are those of the Mojo `Circuit`
 (`qumo/ir/circuit.mojo`), so a circuit reads the same in both languages. A
@@ -149,6 +150,28 @@ processes (`multiprocessing`, `joblib`, Dask).
 `pathlib.Path`, a path string, or OpenQASM 2 / 3 text. A string with a newline
 or a `;` is text, anything else is a path; a missing file raises
 `FileNotFoundError` that says so. `qumo.from_stim(text)` reads Stim circuits.
+
+**QIR.** `c.to_qir()` returns the circuit as a QIR 1.0 Base Profile module in
+LLVM text (`.ll`), the text `qumo convert --to qir` writes for the same
+circuit, for QIR runtimes such as qir-runner and the QDK simulator:
+`pathlib.Path("bell.ll").write_text(bell.to_qir())`. Gates other than
+`x y z h s sdg t tdg rx ry rz cx cz swap ccx` are rewritten into these exactly;
+noise channels and the global phase become comments. The module's
+`required_num_qubits` is `c.num_qubits` and its `required_num_results` the
+number of measurements. The Base Profile has no mid-circuit measurement, no
+reset after a qubit's first use and no condition: each qubit is measured at
+most once, after its last gate, or the call raises QM-E590 (`to_qasm()` keeps
+all three). Parameters are bound first, `c.bind({...}).to_qir()` (QM-E102).
+Every classical bit must be written by a measurement, so
+`measure(0, 0).measure(1, 2)`, which leaves bit 1 unwritten, raises QM-E591, as
+does a NaN or infinite angle; a module has at most 2^20 qubits and 2^20 lines
+of calls and comments (QM-E592). A program with run-time control flow has no
+QIR form:
+`qumo.native.load_program(text).to_circuit()` raises QM-E585 for it, and a
+straight-line program exports as
+`qumo.Circuit.from_native(prog.to_circuit()).to_qir()`. The contract is in the
+docstring of `qumo/ir/qir.mojo`; [AI_NATIVE](AI_NATIVE.md) says which QIR tools
+checked it.
 
 **Low level.** `c.native` is the `qumo_py.Circuit` behind a circuit and
 `qumo.Circuit.from_native(obj)` wraps one; `qumo.native` is the `qumo_py`
