@@ -377,7 +377,8 @@ bash examples/colab/run_on_any_gpu.sh                    # or --quick, --fp64, -
 # step by step in a checkout
 make setup                                               # Mojo + MAX in .venv
 uv venv bench/.venv --python 3.12
-uv pip install --python bench/.venv/bin/python qiskit qiskit-aer pytket pytket-qiskit stim pymatching numpy matplotlib psutil
+uv pip install --python bench/.venv/bin/python --only-binary ibm-platform-services \
+  qiskit qiskit-aer pytket pytket-qiskit stim pymatching numpy matplotlib psutil
 bench/.venv/bin/python bench/run_benchmarks.py --list    # suites, presets, detected GPU, auto preset
 bench/.venv/bin/python bench/run_benchmarks.py --config auto --build-only
 bench/.venv/bin/python bench/run_benchmarks.py --config auto --label "my machine"     # GPU engines in fp32
