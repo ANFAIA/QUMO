@@ -5,6 +5,7 @@
 ## API
 
 - `qumo.Circuit(n).h(0).cx(0, 1).measure_all()`; `qumo.load(path_or_qasm)`
+- Text out: `c.to_qasm()` (OpenQASM 3; `to_qasm(2)`), `c.to_stim()`, `c.to_qir()` (QIR 1.0 Base Profile as LLVM text, as `qumo convert --to qir`; parameters bound first, else QM-E102; each qubit measured at most once, after its last gate, no reset after first use and no condition, else QM-E590)
 - `qumo.sample(c, shots=1024, seed=1234)`: a dict of counts with `.method`
 - `qumo.statevector(c)`, `qumo.probabilities(c)` (NumPy); `qumo.expectation(c, "Z0 Z1")`
 - `qumo.transpile(c, "grid:2x2/sc_cz", level=2)`: `.circuit`, `.initial_layout`, `.final_layout`, `.metrics`

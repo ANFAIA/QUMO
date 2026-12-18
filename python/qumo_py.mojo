@@ -50,6 +50,7 @@ from qumo.sim.runner import sample, sample_split, evolve
 from qumo.ir.program import Program
 from qumo.ir.qasm import draw_program, parse_qasm, load_any_with_warnings, load_qasm, to_qasm
 from qumo.ir.qasm2 import to_qasm2
+from qumo.ir.qir import to_qir
 from qumo.sim.program_runner import DEFAULT_MAX_ITERATIONS, sample_program
 from qumo.compiler.program_compile import compile_program
 from qumo.ir.json import program_from_json, program_to_json
@@ -293,6 +294,10 @@ struct PyCircuit(Movable, Writable):
     @staticmethod
     def to_qasm3(py_self: PythonObject) raises -> PythonObject:
         return to_qasm(Self._get(py_self)[].c)
+
+    @staticmethod
+    def to_qir(py_self: PythonObject) raises -> PythonObject:
+        return to_qir(Self._get(py_self)[].c)
 
     @staticmethod
     def text(py_self: PythonObject) raises -> PythonObject:
@@ -1948,6 +1953,7 @@ def PyInit_qumo_py() abi("C") -> PythonObject:
             .def_method[PyCircuit.text]("text", docstring="text() -> str\n\nOne instruction per line (QUMO's own listing).")
             .def_method[PyCircuit.to_qasm2]("to_qasm2", docstring="to_qasm2() -> str\n\nOpenQASM 2 text.")
             .def_method[PyCircuit.to_qasm3]("to_qasm3", docstring="to_qasm3() -> str\n\nCanonical OpenQASM 3 text; load_qasm reads it back to the same circuit.")
+            .def_method[PyCircuit.to_qir]("to_qir", docstring="to_qir() -> str\n\nQIR 1.0 Base Profile module as LLVM text, as qumo.ir.qir.to_qir and `qumo convert --to qir` write it. Errors: QM-E102 an unbound parameter; QM-E590 an operation after the qubit's measurement, a reset after first use or a condition; QM-E591 a clbit no measurement writes, or a NaN or infinite angle; QM-E592 more than 2^20 qubits or 2^20 lines of calls and comments.")
             .def_method[PyCircuit.name]("name", docstring="name() -> str\n\nThe circuit's name.")
             .def_method[PyCircuit.num_ops]("num_ops", docstring="num_ops() -> int\n\nNumber of instructions of every kind.")
             .def_method[PyCircuit.num_measurements]("num_measurements", docstring="num_measurements() -> int\n\nNumber of measurement instructions.")
