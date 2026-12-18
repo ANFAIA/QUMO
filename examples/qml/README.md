@@ -18,6 +18,11 @@ CPU, and most of that time is Mojo compilation. `hybrid_torch_layer.py` needs
 torch and the phase-2 `qumo_py` bindings (`value_and_gradient`, `vjp`), so the
 runner reports SKIP until they exist.
 
+`quantum_reservoir.mojo` is not a PennyLane demo: it reproduces Qilimanjaro's
+[quantum reservoir article](https://qilimanjaro.tech/simulating-a-quantum-reservoir-with-qilisdk/)
+(QiliSDK) and checks its washout of 205 steps and its NARMA-2 to NARMA-10 errors.
+Its random inputs are committed in `data/`.
+
 | Demo | URL | QUMO file | What is checked | Reference numbers (provenance) |
 |---|---|---|---|---|
 | Basic tutorial: qubit rotation | https://pennylane.ai/qml/demos/tutorial_qubit_rotation | `qubit_rotation.mojo` | initial cost and gradient (1e-12); 100-step GD(0.4) trajectory of costs and parameters (1e-12); cost < -0.999999 first at step 37; final [0, pi] | fixture (trajectory, step 37 from a rerun) |
