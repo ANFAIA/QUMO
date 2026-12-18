@@ -52,6 +52,7 @@ def main() raises:
     )
     assert_equal(json_quote("π"), "\"π\"")
     assert_equal(json_number(0.1), "0.1")
+    assert_equal(json_number(4.9973449272394984e16), "4.9973449272394984e+16")  # String(v) is one ulp off here
 
     # ---------------------------------------------------------------- parser
     var v = parse_json(text)

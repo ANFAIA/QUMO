@@ -43,6 +43,7 @@ from qumo.sim.program_runner import DEFAULT_MAX_ITERATIONS, ProgramResult, is_cl
 from qumo.gpu.dispatch import sample_auto, choose_method
 from qumo.compiler.program_compile import program_metrics
 from qumo.core.json import JsonWriter, JsonValue, JsonKind, parse_json, json_quote
+from qumo.core.error_text import quote_text, quote_list
 from qumo.ai.diagnostics import (
     Diagnostic, diagnostic_from_error, lint, lint_program, parse_error_code,
 )
@@ -305,7 +306,7 @@ def arg_circuit(args: JsonValue, mut warnings: List[String]) raises -> Circuit:
 
 
 def _names_text(names: List[String]) -> String:
-    return "[" + String(", ").join(names) + "]"
+    return quote_list(names)
 
 
 def _values_of(args: JsonValue, names: List[String], owner: String) raises -> List[Float64]:
@@ -333,7 +334,7 @@ def _named_values(args: JsonValue, names: List[String], owner: String) raises ->
         for i in range(n):
             var v = p.get(names[i])
             if not v.is_defined():
-                raise Error("QM-E101: missing value for parameter '" + names[i] + "'. Hint: 'params' must name every parameter of " + _names_text(names) + ".")
+                raise Error("QM-E101: missing value for parameter " + quote_text(names[i]) + ". Hint: 'params' must name every parameter of " + _names_text(names) + ".")
             out.append(v.as_float())
         for k in p.keys():
             var found = False
@@ -341,7 +342,7 @@ def _named_values(args: JsonValue, names: List[String], owner: String) raises ->
                 if nm == k:
                     found = True
             if not found:
-                raise Error("QM-E913: unknown parameter '" + k + "' in 'params'. Hint: " + owner + " parameters are " + _names_text(names) + ".")
+                raise Error("QM-E913: unknown parameter " + quote_text(k) + " in 'params'. Hint: " + owner + " parameters are " + _names_text(names) + ".")
         return out^
     raise Error("QM-E911: field 'params': expected an array or object, got " + p.kind_name() + ". Hint: e.g. \"params\": [0.1, 0.2] or {\"theta\": 0.1}.")
 

@@ -102,7 +102,7 @@ other QUMO modules plug their features into it.
   such request, and up to about 1.2 GiB over repeated requests in one session
   (freed memory is reused, so it does not grow with their number). Angle
   literals denote the double bit for bit (LLVM's hex form where Mojo's
-  `String(Float64)` drops a digit). The MCP result adds `profile`,
+  `String(Float64)` is one ulp off). The MCP result adds `profile`,
   `qir_version`, `num_qubits` and `num_results` (the module's required
   counts). `tests/test_qir_export.mojo` checks the contract (a scanner of the
   Base Profile rules, read-back by simulation, exact angles);

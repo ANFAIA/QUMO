@@ -5,6 +5,7 @@ Nothing here depends on the parser or the emitter.
 """
 
 from std.collections import Dict
+from qumo.core.error_text import decode_utf8_at, escape_text, escaped_width
 from qumo.ir.gates import Op, op_name
 
 
@@ -157,22 +158,30 @@ def format_qasm_error(src: String, code: String, msg: String, offset: Int,
         le += 1
     if le > ls or off < n:
         var ln = String(line)
-        s += "\n " + ln + " | " + String(unsafe_from_utf8=bs[ls:le])
+        # the source line is input: control and invisible characters are written as escapes (a raw
+        # ESC could rewrite the terminal, a NUL would end the text in CPython), and the caret is
+        # padded by the width of each escape so it still points at the token
+        s += "\n " + ln + " | " + escape_text(String(unsafe_from_utf8=bs[ls:le]), keep_tab=True)
         var pad = String()
         for _ in range(ln.byte_length()):
             pad += " "
         s += "\n " + pad + " | "
-        for j in range(ls, off):
-            var c = Int(bs[j])
-            if (c & 0xC0) == 0x80:
-                continue
-            s += "\t" if c == 0x09 else " "
+        var j = ls
+        while j < off:
+            var d = decode_utf8_at(bs, j)
+            if d[0] == 0x09:
+                s += "\t"
+            else:
+                for _ in range(escaped_width(d[0], keep_tab=True)):
+                    s += " "
+            j += d[1]
         var width = 0
-        var j = off
-        while j < min(off + max(length, 1), le):
-            if (Int(bs[j]) & 0xC0) != 0x80:
-                width += 1
-            j += 1
+        j = off
+        var stop = min(off + max(length, 1), le)
+        while j < stop:
+            var d = decode_utf8_at(bs, j)
+            width += escaped_width(d[0], keep_tab=True)
+            j += d[1]
         s += "^"
         for _ in range(1, max(width, 1)):
             s += "~"
@@ -227,7 +236,7 @@ def _quote_list(names: List[String]) -> String:
     for i in range(len(names)):
         if i > 0:
             s += " or " if i == len(names) - 1 else ", "
-        s += "'" + names[i] + "'"
+        s += "'" + escape_text(names[i]) + "'"
     return s^
 
 # ===========================================================================
@@ -290,6 +299,15 @@ def tokenize_qasm(src: String) raises -> List[Token]:
     line's tokens and a synthetic `;`."""
     var bs = src.as_bytes()
     var n = len(bs)
+    # A NUL byte is refused anywhere, comments and strings included: CPython ends an error text at
+    # the first NUL, which would drop QUMO's hint from any later error that quotes the source.
+    var nul = src.find("\x00")
+    if nul >= 0:
+        var nl = 1
+        for j in range(nul):
+            if Int(bs[j]) == 0x0A:
+                nl += 1
+        raise _lex_error(src, "QM-E501", "NUL byte in the source", nul, nl, "remove it: OpenQASM source is text")
     # One slot per source byte: a token takes at least one byte, so the list never grows (a growth
     # step holds the old and the new buffer at once: 800 MB for the 6.5 M tokens of an 8 MB file,
     # against the 310 MB the tokens need). Slots that stay unused are never touched, so they cost
@@ -556,7 +574,7 @@ def tokenize_qasm(src: String) raises -> List[Token]:
             else:
                 sub = Punct.CARET
         else:
-            raise _lex_error(src, "QM-E501", "unexpected character '" + String(unsafe_from_utf8=bs[i:i + 1]) + "'", i, line, "remove it or check for a missing quote/comment marker")
+            raise _lex_error(src, "QM-E501", "unexpected character '" + escape_text(String(unsafe_from_utf8=bs[i:i + 1])) + "'", i, line, "remove it or check for a missing quote/comment marker")
         _push(toks, TokenKind.PUNCT, sub, i, i + w, line)
         i += w
     if in_pragma:

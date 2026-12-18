@@ -6,6 +6,7 @@ The design notes are in qumo/ir/qasm.mojo.
 
 from std.collections import Dict
 from std.math import pi, sin, cos, tan, sqrt, exp, log, asin, acos, atan, floor, ceil, isnan, isinf
+from qumo.core.error_text import byte_slice, error_code_prefix, escape_text, snippet_start, find_hint, position_start
 from qumo.ir.gates import Op, op_arity, op_num_params, op_period
 from qumo.ir.circuit import UNUSED_WIRES, Circuit, Instruction
 from qumo.ir.mc import controlled_by
@@ -257,7 +258,9 @@ struct QasmParser(Movable):
         return Error(format_qasm_error(self.src, code, m, t.start, t.end - t.start, t.line, h))
 
     def warn(mut self, code: String, msg: String, t: Token, hint: String = ""):
-        self.warnings.append(format_qasm_error(self.src, code, msg, t.start, t.end - t.start, t.line, hint))
+        # every OpenQASM text ends with a hint of QUMO's, so text quoted in the message cannot pass for one
+        var h = hint if hint.byte_length() > 0 else "run 'qumo describe error " + code + "' for what it means"
+        self.warnings.append(format_qasm_error(self.src, code, msg, t.start, t.end - t.start, t.line, h))
 
     def over_budget(self, t: Token) -> Error:
         return self.err("QM-E506", "the source expands past " + String(self.room) + " wires, statements and repeats", t, "QUMO expands gate calls, unrolled loops, broadcasts and pow at parse time, up to " + String(MAX_SOURCE_ITEMS) + " items plus the length of the source; write the operations out, or build the circuit through the API")
@@ -275,25 +278,29 @@ struct QasmParser(Movable):
             raise self.err("QM-E507", String(c.num_qubits) + " qubits and " + String(c.num_clbits) + " bits for " + String(len(c.ops)) + " operations", self.wide, "a source may declare " + String(UNUSED_WIRES) + " wires beyond 3 per operation; shrink the registers")
 
     def relocate(self, e: String, t: Token) -> Error:
-        """Attach a source location to an error raised by core IR code."""
-        if e.find(" (line ") >= 0:
+        """Attach a source location to an error raised by core IR code. A text the parser already
+        formatted (a trailing snippet, or a position ending its message) is returned unchanged;
+        the fields are found as `diagnostic_from_error` finds them (qumo/core/error_text.mojo),
+        so text quoted in the message cannot pass for them."""
+        var code = error_code_prefix(e)
+        if code.byte_length() == 0:
+            return self.err("QM-E500", escape_text(e), t)
+        var body = byte_slice(e, 9 if e.byte_length() > 8 and Int(e.as_bytes()[8]) == 0x20 else 8, e.byte_length())
+        if snippet_start(body) >= 0:
             return Error(e)
-        var code = String("QM-E500")
-        var body = e
-        if e.startswith("QM-") and e.byte_length() >= 8 and e.find(":") == 7:
-            code = String(e[byte=0:7])
-            body = String(e[byte=9:])
         var hint = String()
-        var h = body.find(" Hint: ")
+        var h = find_hint(body)
         if h >= 0:
-            hint = String(body[byte=h + 7:])
-            var head = String(body[byte=0:h])
+            hint = byte_slice(body, h + 7, body.byte_length())
+            var head = byte_slice(body, 0, h)
             body = head^
+        if position_start(body)[0] >= 0:
+            return Error(e)
         var bb = body.as_bytes()
         var bl = len(bb)
         while bl > 0 and (Int(bb[bl - 1]) == 0x2E or Int(bb[bl - 1]) == 0x20):
             bl -= 1
-        return self.err(code, String(body[byte=0:bl]), t, hint)
+        return self.err(code, byte_slice(body, 0, bl), t, hint)
 
     def expect_punct(mut self, sub: Int, what: String, hint: String = "") raises -> Token:
         var t = self.peek()
@@ -459,7 +466,7 @@ struct QasmParser(Movable):
         if nm in self.int_vars:
             raise self.err("QM-E504", "reading '" + nm + "' in an expression needs a value at run time", t, "parse with parse_qasm_program or load_any")
         var sug = suggest_names(nm, self.known_value_names())
-        var hint = String("declare it, e.g. 'input float " + nm + ";' for a symbolic parameter or 'const float " + nm + " = 0.5;'")
+        var hint = String("declare it, e.g. 'input float " + escape_text(nm) + ";' for a symbolic parameter or 'const float " + escape_text(nm) + " = 0.5;'")
         if len(sug) > 0:
             hint = "did you mean " + _quote_list(sug) + "? Otherwise " + hint
         raise self.err("QM-E520", "undeclared identifier '" + nm + "'", t, hint)
@@ -786,7 +793,7 @@ struct QasmParser(Movable):
             for i in range(len(self.scopes[s].qnames)):
                 if self.scopes[s].qnames[i] == nm:
                     if self.is_punct(self.peek(), Punct.LBRACK):
-                        raise self.err("QM-E500", "gate argument '" + nm + "' is a single qubit and cannot be indexed", self.peek(), "use '" + nm + "' directly")
+                        raise self.err("QM-E500", "gate argument '" + nm + "' is a single qubit and cannot be indexed", self.peek(), "use '" + escape_text(nm) + "' directly")
                     out.append(self.scopes[s].qubits[i])
                     return 1
             if self.scopes[s].closed:
@@ -802,7 +809,7 @@ struct QasmParser(Movable):
                 if r.is_qubit:
                     cands.append(r.name)
             var sug = suggest_names(nm, cands)
-            var hint = String("declare it first, e.g. 'qubit[2] " + nm + ";'")
+            var hint = String("declare it first, e.g. 'qubit[2] " + escape_text(nm) + ";'")
             if len(sug) > 0:
                 hint = "did you mean " + _quote_list(sug) + "?"
             raise self.err("QM-E520", "undeclared qubit register '" + nm + "'", t, hint)
@@ -848,7 +855,7 @@ struct QasmParser(Movable):
                 if not r.is_qubit:
                     cands.append(r.name)
             var sug = suggest_names(nm, cands)
-            var hint = String("declare it first, e.g. 'bit[2] " + nm + ";'")
+            var hint = String("declare it first, e.g. 'bit[2] " + escape_text(nm) + ";'")
             if len(sug) > 0:
                 hint = "did you mean " + _quote_list(sug) + "?"
             raise self.err("QM-E520", "undeclared bit register '" + nm + "'", t, hint)
@@ -1050,7 +1057,7 @@ struct QasmParser(Movable):
                 self.forbid_in_gate(t)
                 self.parse_measure_assign()
             elif ri:
-                raise self.err("QM-E500", "statement starts with qubit register '" + nm + "'", t, "a gate name is missing, e.g. 'h " + nm + "[0];'")
+                raise self.err("QM-E500", "statement starts with qubit register '" + nm + "'", t, "a gate name is missing, e.g. 'h " + escape_text(nm) + "[0];'")
             elif k >= 0 and self.names[k].kind == NameKind.VAR:
                 self.forbid_in_gate(t)
                 self.parse_var_assign()
@@ -1104,7 +1111,7 @@ struct QasmParser(Movable):
             if size <= 0:
                 raise self.err("QM-E523", "register size must be positive, got " + String(size), st, "write qreg q[2];")
         elif not old_style and self.is_punct(self.peek(), Punct.LBRACK):
-            raise self.err("QM-E500", "OpenQASM 3 puts the size on the type", self.peek(), "write '" + self.text(kw) + "[n] " + self.text(nt) + ";' (or qreg/creg for OpenQASM 2)")
+            raise self.err("QM-E500", "OpenQASM 3 puts the size on the type", self.peek(), "write '" + self.text(kw) + "[n] " + escape_text(self.text(nt)) + ";' (or qreg/creg for OpenQASM 2)")
         _ = have_size
         var init_measure = False
         var init_value = False
@@ -1505,7 +1512,7 @@ struct QasmParser(Movable):
             if self.is_punct(ct, Punct.NEQ):
                 val = 1 - val
         elif len(bits) > 1:
-            raise self.err("QM-E541", "condition on a " + String(len(bits)) + "-bit register is ambiguous", bt, "index one bit: if (" + self.text(bt) + "[0]) ... or compare the register: if (" + self.text(bt) + " == 3)")
+            raise self.err("QM-E541", "condition on a " + String(len(bits)) + "-bit register is ambiguous", bt, "index one bit: if (" + escape_text(self.text(bt)) + "[0]) ... or compare the register: if (" + escape_text(self.text(bt)) + " == 3)")
         if negate:
             val = 1 - val
         if self.is_punct(self.peek(), Punct.ANDAND):
@@ -1583,7 +1590,7 @@ struct QasmParser(Movable):
         var nm = self.text(rt)
         var ri = self.reg_index.get(nm)
         if rt.kind != TokenKind.IDENT or not ri or self.regs[ri.value()].is_qubit:
-            raise self.err("QM-E504", "an integer variable can only mirror a bit register", rt, "write '" + self.text(t) + " = c;' and use it as the target of a switch")
+            raise self.err("QM-E504", "an integer variable can only mirror a bit register", rt, "write '" + escape_text(self.text(t)) + " = c;' and use it as the target of a switch")
         self.int_vars[self.text(t)] = self.parse_bit_operand()
         self.int_var_at[self.text(t)] = len(self.circs[0].ops)
         _ = self.expect_punct(Punct.SEMI, "';'")
@@ -1654,7 +1661,7 @@ struct QasmParser(Movable):
             _ = self.next()
             bits = self.int_vars[nm].copy()
             if len(bits) == 0:
-                raise self.err("QM-E541", "switch on '" + nm + "' before it is assigned", t, "assign it first: '" + nm + " = c;'")
+                raise self.err("QM-E541", "switch on '" + nm + "' before it is assigned", t, "assign it first: '" + escape_text(nm) + " = c;'")
             # `x = c` records no value, x reads c's bits at the switch: refuse
             # the switch if they may differ from the copy the program asked for
             ref ops = self.circs[0].ops
@@ -2002,7 +2009,7 @@ struct QasmParser(Movable):
             _ = self.expect_punct(Punct.SEMI, "end of pragma line")
             var ip = self.inputs.get(self.text(it))
             if not ip:
-                raise self.err("QM-E560", "'" + self.text(it) + "' is not a declared input parameter", it, "declare 'input float " + self.text(it) + ";' before the pragma")
+                raise self.err("QM-E560", "'" + self.text(it) + "' is not a declared input parameter", it, "declare 'input float " + escape_text(self.text(it)) + ";' before the pragma")
             var nm = self.text(st)
             for ref c in self.circs:
                 if ip.value() < len(c.param_names):
@@ -2158,11 +2165,11 @@ struct QasmParser(Movable):
                 user = ug.value()
             else:
                 var sug = suggest_names(nm, self.known_gate_names())
-                var hint = String("run 'qumo describe gates' for the gate set, or define it: gate " + nm + "(params) a, b { ... }")
+                var hint = String("run 'qumo describe gates' for the gate set, or define it: gate " + escape_text(nm) + "(params) a, b { ... }")
                 if len(sug) > 0:
                     hint = "did you mean " + _quote_list(sug) + "?"
                 if nm == "measure" or nm == "reset":
-                    hint = "'" + nm + "' cannot take modifiers"
+                    hint = "'" + escape_text(nm) + "' cannot take modifiers"
                 raise self.err("QM-E510", "unknown gate '" + nm + "'", nt, hint)
         var ps = List[Param]()
         if self.is_punct(self.peek(), Punct.LPAREN):
@@ -2245,7 +2252,7 @@ struct QasmParser(Movable):
         else:
             np = op_num_params(code)
             na = op_arity(code)
-        var s = "usage: " + nm
+        var s = "usage: " + escape_text(nm)
         if np > 0:
             s += "("
             for i in range(np):

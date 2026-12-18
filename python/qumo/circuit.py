@@ -18,7 +18,7 @@ from html import escape as _escape
 from numbers import Real
 
 from ._native import native as _q
-from .errors import QumoError, QumoTypeError, from_native
+from .errors import _quote_list, _show, _type_name, from_native, QumoError, QumoTypeError, quote_text
 
 __all__ = ["Circuit", "Parameter", "load", "load_qasm", "from_stim"]
 
@@ -70,7 +70,7 @@ class Parameter:
             return Parameter(self.name, self.coeff + other.coeff, self.offset + other.offset)
         if isinstance(other, Parameter):
             raise QumoError(
-                f"cannot add parameters '{self.name}' and '{other.name}': a gate angle is an affine function of "
+                f"cannot add parameters {quote_text(self.name)} and {quote_text(other.name)}: a gate angle is an affine function of "
                 "one parameter", "QM-E913",
                 "declare a third parameter for the sum, or split the rotation into two gates.")
         return NotImplemented
@@ -261,7 +261,7 @@ class Circuit:
                 num_qubits = num_qubits.__index__()
             except AttributeError:
                 raise QumoTypeError(
-                    f"Circuit(num_qubits) takes an int, got {type(num_qubits).__name__}", "QM-E911",
+                    f"Circuit(num_qubits) takes an int, got {_type_name(num_qubits)}", "QM-E911",
                     "e.g. qumo.Circuit(2); to read a file or OpenQASM text use qumo.load(...).") from None
         if num_qubits < 1:
             raise QumoError(f"a circuit needs at least one qubit, got {num_qubits}", "QM-E913",
@@ -279,7 +279,7 @@ class Circuit:
     def from_native(cls, nat) -> "Circuit":
         """Wrap a `qumo_py.Circuit` (shared, not copied)."""
         if not isinstance(nat, _NativeCircuit):
-            raise QumoTypeError(f"expected a qumo_py.Circuit, got {type(nat).__name__}", "QM-E911",
+            raise QumoTypeError(f"expected a qumo_py.Circuit, got {_type_name(nat)}", "QM-E911",
                                 "build one with qumo.Circuit(n) or qumo.load(...).")
         self = object.__new__(cls)
         self._n = nat.num_qubits()
@@ -329,7 +329,7 @@ class Circuit:
 
     def _probability(self, gate: str, p) -> float:
         if isinstance(p, bool) or not isinstance(p, Real):
-            raise QumoTypeError(f"{gate}(): the probability is a number, got {type(p).__name__}", "QM-E911",
+            raise QumoTypeError(f"{gate}(): the probability is a number, got {_type_name(p)}", "QM-E911",
                                 f"e.g. c.{gate}(0.01, 0): probability first, qubits after.")
         p = float(p)
         if not 0.0 <= p <= 1.0:
@@ -340,7 +340,7 @@ class Circuit:
         """A qubit number as an int (NumPy integers pass; bool, float and str do not)."""
         if isinstance(q, bool) or not hasattr(q, "__index__"):
             raise QumoTypeError(
-                f"{gate}(): a qubit is an int, got {type(q).__name__} ({q!r})", "QM-E911",
+                f"{gate}(): a qubit is an int, got {_type_name(q)} ({_show(q)})", "QM-E911",
                 f"qubits are numbered 0..{self._n - 1}; angles come before qubits, e.g. c.rx(0.5, 0).")
         return q.__index__()
 
@@ -355,7 +355,7 @@ class Circuit:
         else:
             raise QumoTypeError(
                 f"{gate}(): an angle is a number, a qumo.Parameter or a parameter name, got "
-                f"{type(theta).__name__}", "QM-E911", f"e.g. c.{gate}(0.5, ...) or c.{gate}('theta', ...).")
+                f"{_type_name(theta)}", "QM-E911", f"e.g. c.{gate}(0.5, ...) or c.{gate}('theta', ...).")
 
     def _declare(self, name: str) -> int:
         index = self._pindex.get(name)
@@ -375,7 +375,7 @@ class Circuit:
         directly in a gate (``c.rx("theta", 0)``) declares it too.
         """
         if not isinstance(name, str):
-            raise QumoTypeError(f"parameter(name) takes a str, got {type(name).__name__}", "QM-E911",
+            raise QumoTypeError(f"parameter(name) takes a str, got {_type_name(name)}", "QM-E911",
                                 "e.g. theta = c.parameter('theta').")
         self._declare(name)
         return Parameter(name)
@@ -481,7 +481,7 @@ class Circuit:
 
     def _kraus(self, gate: str, name, matrices, arity: int, qubits):
         if not isinstance(name, str):
-            raise QumoTypeError(f"{gate}(): the channel name is a str, got {type(name).__name__}", "QM-E911",
+            raise QumoTypeError(f"{gate}(): the channel name is a str, got {_type_name(name)}", "QM-E911",
                                 f"e.g. c.{gate}('damp', [K0, K1], 0).")
         if not name or '"' in name:
             raise QumoError(f"{gate}(): the channel name must be non-empty and contain no double quote", "QM-E913",
@@ -496,7 +496,7 @@ class Circuit:
         try:
             ops = list(matrices)
         except TypeError:
-            raise QumoTypeError(f"{gate}(): matrices is a list of Kraus operators, got {type(matrices).__name__}",
+            raise QumoTypeError(f"{gate}(): matrices is a list of Kraus operators, got {_type_name(matrices)}",
                                 "QM-E911", f"e.g. [[[1, 0], [0, 0.8]], [[0, 0.6], [0, 0]]] for {gate}.") from None
         if not ops:
             raise QumoError(f"{gate}(): the channel has no Kraus operators", "QM-E414",
@@ -516,7 +516,7 @@ class Circuit:
                     try:
                         z = complex(x)
                     except (TypeError, ValueError):
-                        raise QumoTypeError(f"{gate}(): matrix entries are numbers, got {x!r}", "QM-E911",
+                        raise QumoTypeError(f"{gate}(): matrix entries are numbers, got {_show(x)}", "QM-E911",
                                             "e.g. 1, 0.5j or 0.5+0.5j.") from None
                     data.append(z.real)
                     data.append(z.imag)
@@ -575,10 +575,10 @@ class Circuit:
             clbit = self._index("c_if", clbit)
         if not 0 <= clbit < self._nclbits:
             raise QumoError(
-                f"c_if() conditions on classical bit {clbit!r} but the circuit has {self._nclbits}", "QM-E003",
+                f"c_if() conditions on classical bit {_show(clbit)} but the circuit has {self._nclbits}", "QM-E003",
                 "measure into that bit first: c.measure(q, clbit).")
         if value not in (0, 1):
-            raise QumoError(f"c_if() value must be 0 or 1, got {value!r}", "QM-E913", "one classical bit is 0 or 1.")
+            raise QumoError(f"c_if() value must be 0 or 1, got {_show(value)}", "QM-E913", "one classical bit is 0 or 1.")
         self._ops.extend((_C_IF, clbit, int(value), -1, -1))
         return self
 
@@ -628,7 +628,7 @@ class Circuit:
 
     def count_gate(self, name: str) -> int:
         if name not in _OPS:
-            raise QumoError(f"unknown gate name '{name}'", "QM-E913", "names are lower case: 'cx', 'cz', 'rz', ...")
+            raise QumoError(f"unknown gate name {quote_text(str(name))}", "QM-E913", "names are lower case: 'cx', 'cz', 'rz', ...")
         return self._flush().count_gate(name)
 
     def num_2q_gates(self) -> int:
@@ -706,7 +706,7 @@ class Circuit:
             return str(_call(self._flush().to_qasm3))
         if version == 2:
             return str(_call(self._flush().to_qasm2))
-        raise QumoError(f"to_qasm(version={version!r}): unknown OpenQASM version", "QM-E913", "use 2 or 3.")
+        raise QumoError(f"to_qasm(version={_show(version)}): unknown OpenQASM version", "QM-E913", "use 2 or 3.")
 
     def to_qasm2(self) -> str:
         return self.to_qasm(2)
@@ -796,9 +796,9 @@ def _native_of(circuit):
         return circuit
     if isinstance(circuit, (str, os.PathLike)):
         raise QumoTypeError(
-            f"expected a qumo.Circuit, got {type(circuit).__name__}", "QM-E911",
+            f"expected a qumo.Circuit, got {_type_name(circuit)}", "QM-E911",
             "read OpenQASM text or a file first: circuit = qumo.load(...).")
-    raise QumoTypeError(f"expected a qumo.Circuit, got {type(circuit).__name__}", "QM-E911",
+    raise QumoTypeError(f"expected a qumo.Circuit, got {_type_name(circuit)}", "QM-E911",
                         "build one with qumo.Circuit(n) or qumo.load(...).")
 
 
@@ -814,21 +814,21 @@ def param_values(circuit, values) -> list[float]:
         if missing or extra:
             problem = []
             if missing:
-                problem.append("no value for " + ", ".join(repr(n) for n in missing))
+                problem.append("no value for " + ", ".join(quote_text(str(n)) for n in missing))
             if extra:
-                problem.append("unknown parameter " + ", ".join(repr(k) for k in extra))
+                problem.append("unknown parameter " + ", ".join(quote_text(str(k)) for k in extra))
             raise QumoError("; ".join(problem), "QM-E101",
-                            f"the circuit's parameters are {names}." if names else "the circuit has no parameters.")
+                            f"the circuit's parameters are {_quote_list(names)}." if names else "the circuit has no parameters.")
         out = [values[n] for n in names]
     else:
         if isinstance(values, (str, bytes)) or isinstance(values, Real):
             raise QumoTypeError(
-                f"parameter values are a dict {{name: value}} or a sequence, got {type(values).__name__}",
-                "QM-E911", f"the circuit's parameters are {names}.")
+                f"parameter values are a dict {{name: value}} or a sequence, got {_type_name(values)}",
+                "QM-E911", f"the circuit's parameters are {_quote_list(names)}.")
         out = list(values)
         if len(out) != len(names):
             raise QumoError(
-                f"the circuit has {len(names)} parameter(s) {names} but {len(out)} value(s) were given", "QM-E101",
+                f"the circuit has {len(names)} parameter(s) {_quote_list(names)} but {len(out)} value(s) were given", "QM-E101",
                 "pass one value per parameter, or a dict {name: value}.")
     try:
         return [float(v) for v in out]
@@ -867,11 +867,11 @@ def load(source) -> Circuit:
             return Circuit.from_native(_call(_q.load_qasm, source))
         path = source
     else:
-        raise QumoTypeError(f"load() takes a path or OpenQASM text, got {type(source).__name__}", "QM-E911",
+        raise QumoTypeError(f"load() takes a path or OpenQASM text, got {_type_name(source)}", "QM-E911",
                             "e.g. qumo.load('bell.qasm').")
     if not os.path.isfile(path):
         raise FileNotFoundError(
-            f"no such file: {path!r}. qumo.load() takes a file path or OpenQASM text; text has a newline or ';' "
+            f"no such file: {_show(path)}. qumo.load() takes a file path or OpenQASM text; text has a newline or ';' "
             "(e.g. 'OPENQASM 3.0; qubit[1] q; h q[0];').")
     return Circuit.from_native(_call(_q.load_qasm_file, path))
 

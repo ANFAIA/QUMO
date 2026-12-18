@@ -8,7 +8,12 @@ Philosophy (rustc/clang diagnostics + LSP, applied to quantum programs):
   message, and apply the hint.
 * `diagnostic_from_error()` turns that text back into a `Diagnostic`
   {code, severity, message, hint, line, col, snippet}, so tools/CLI/MCP all
-  return the same JSON shape (`Diagnostic.to_json()`).
+  return the same JSON shape (`Diagnostic.to_json()`). It reads each field
+  only where QUMO writes it (the code at the start, the snippet as the last two
+  lines, the hint after the last " Hint: ", the position at the end of the
+  message), so input repeated in a message cannot set them; names from the
+  input are written with `quote_text` (`qumo.core.error_text`) where they could
+  otherwise end the text or sit in a hint.
 * `lint()` adds `QM-Wxxx` findings that are legal but probably unintended
   (unused qubits, gates after measurement, overwritten bits, cancelling
   pairs, ...), each pointing at an instruction index.
@@ -38,6 +43,7 @@ from qumo.ir.gates import (
     op_is_annotation, op_is_self_inverse, op_inverse_kind, op_is_symmetric,
 )
 from qumo.core.json import JsonWriter
+from qumo.core.error_text import byte_slice, error_code_prefix, escape_text, snippet_start, find_hint, position_start
 
 
 # ---------------------------------------------------------------------------
@@ -109,17 +115,11 @@ def _is_d(c: Int) -> Bool:
 
 
 def parse_error_code(err: String) -> String:
-    """First `QM-[EWI]ddd` occurring in `err`; `QM-E999` when there is none."""
-    var bs = err.as_bytes()
-    var n = len(bs)
-    var i = 0
-    while i + 7 <= n:
-        if Int(bs[i]) == ord("Q") and Int(bs[i + 1]) == ord("M") and Int(bs[i + 2]) == ord("-"):
-            var k = Int(bs[i + 3])
-            if (k == ord("E") or k == ord("W") or k == ord("I")) and _is_d(Int(bs[i + 4])) and _is_d(Int(bs[i + 5])) and _is_d(Int(bs[i + 6])):
-                return String(unsafe_from_utf8=bs[i:i + 7])
-        i += 1
-    return "QM-E999"
+    """The `QM-[EWI]ddd` that starts `err` (followed by ':'); `QM-E999` when it does not start
+    with one. A code further on is input echoed in a message, or the text of another error,
+    never the code of this one."""
+    var code = error_code_prefix(err)
+    return code if code.byte_length() > 0 else String("QM-E999")
 
 
 def _severity_of(code: String) -> String:
@@ -147,45 +147,46 @@ def _rstrip_dot(s: String) -> String:
     var e = len(bs)
     while e > 0 and (Int(bs[e - 1]) == ord(".") or Int(bs[e - 1]) == ord(" ")):
         e -= 1
-    return String(s[byte=0:e])
+    return byte_slice(s, 0, e)
 
 
 def diagnostic_from_error(err: String) -> Diagnostic:
-    """Parse `QM-Exxx: message (line L, col C). Hint: fix\\n<snippet>` (every
-    part optional) into a `Diagnostic`. Non-QUMO errors map to QM-E999."""
-    var code = parse_error_code(err)
-    var nl = err.find("\n")
-    var first = String(err) if nl < 0 else String(err[byte=0:nl])
-    var snippet = String() if nl < 0 else String(err[byte=nl + 1:])
-    var body = first
-    var prefix = code + ": "
-    if first.startswith(prefix):
-        body = String(first[byte=prefix.byte_length():])
-    elif code == "QM-E999":
-        body = "internal error: " + first
+    """Parse `QM-Exxx: message (line L, col C). Hint: fix\\n<snippet>` (every part but the code
+    optional) into a `Diagnostic`, reading each field where only QUMO writes it
+    (qumo/core/error_text.mojo): the code at the start, the snippet as the last two lines, the
+    hint after the last " Hint: ", the position only where it ends the message. Message and hint
+    are returned with control and invisible characters escaped. A text that does not start with
+    a code (Mojo standard library errors) is QM-E999 with the whole text as its message."""
+    var code = error_code_prefix(err)
+    if code.byte_length() == 0:
+        return Diagnostic("QM-E999", "error", "internal error: " + escape_text(err), default_hint("QM-E999"), 0, 0, String(), -1)
+    # byte_slice, not [byte=...]: the text may hold invalid UTF-8 right after a marker
+    var rest = byte_slice(err, 9 if err.byte_length() > 8 and Int(err.as_bytes()[8]) == 0x20 else 8, err.byte_length())
+    var snippet = String()
+    var s = snippet_start(rest)
+    if s >= 0:
+        snippet = byte_slice(rest, s + 1, rest.byte_length())
+        var head = byte_slice(rest, 0, s)
+        rest = head^
     var hint = String()
-    var h = body.find(" Hint: ")
-    var hl = 7
-    if h < 0:
-        h = body.find("Hint: ")
-        hl = 6
+    var h = find_hint(rest)
     if h >= 0:
-        hint = _rstrip_dot(String(body[byte=h + hl:]))
-        var head = String(body[byte=0:h])
-        body = head^
+        hint = _rstrip_dot(byte_slice(rest, h + 7, rest.byte_length()))
+        var head = byte_slice(rest, 0, h)
+        rest = head^
     var line = 0
     var col = 0
-    var l = body.find(" (line ")
-    if l >= 0:
-        line = _parse_int_at(body, l + 7)
-        var c = body.find(", col ", l)
-        if c >= 0:
-            col = _parse_int_at(body, c + 6)
-        var head = String(body[byte=0:l])
-        body = head^
-    var msg = _rstrip_dot(body)
+    var p = position_start(rest)
+    if p[0] >= 0:
+        line = p[1]
+        col = p[2]
+        var head = byte_slice(rest, 0, p[0])
+        rest = head^
+    var msg = escape_text(_rstrip_dot(rest))
     if hint.byte_length() == 0:
         hint = default_hint(code)
+    else:
+        hint = escape_text(hint)
     return Diagnostic(code, _severity_of(code), msg, hint, line, col, snippet, -1)
 
 
@@ -332,7 +333,7 @@ def error_catalog() -> List[ErrorInfo]:
     _e(c, "QM-E415", "simulation", "An angle perturbation cannot apply: the standard deviation or the offset is not finite, or the standard deviation is negative.", "Pass a finite offset and a standard deviation >= 0, e.g. gaussian_angle_perturbation(circuit, 0.01, seed).")
     _e(c, "QM-E416", "simulation", "evolve()/expectation() (CPU and GPU) cannot take a circuit with a reset, a noise channel or a mid-circuit measurement: a pure state would silently drop it.", "Use sample() (trajectories) or the density-matrix simulator; terminal measurements are fine.")
     _e(c, "QM-E430", "simulation", "The complex SVD (qumo.core.svd) refused its input: a negative dimension, a matrix over its cap (min(m, n) <= 1024 and m * n <= 2^22; a CMatrix holds at most 2^28 entries), or a NaN or infinite entry.", "Pass a finite matrix within the cap; for an MPS, lower max_bond.")
-    _e(c, "QM-E431", "simulation", "The one-sided Jacobi SVD did not converge within its sweep limit (60).", "Report the matrix; check it for entries spanning more than about 300 orders of magnitude.")
+    _e(c, "QM-E431", "simulation", "The complex SVD did not converge within its iteration limit (60 Jacobi sweeps for min(m, n) < 25, or 60 * min(m, n) bidiagonal QR iterations otherwise).", "Report the matrix; check it for entries spanning more than about 300 orders of magnitude.")
     _e(c, "QM-E432", "simulation", "The matrix product state simulator (qumo.sim.mps) cannot run this circuit: a measurement followed by more gates on the measured qubit, a reset, a noise channel or a classically conditioned gate. Terminal measurements are ignored.", "Use sample() (trajectories) or the density-matrix simulator for these circuits.")
     _e(c, "QM-E433", "simulation", "Invalid MPS options or size: num_qubits outside [1, 4096], max_bond outside [1, 512], cutoff outside [0, 1), tensors that could exceed 4 GiB, shots outside [1, 10^7], or more than 2^27 sampled bits (shots x num_qubits) in one sample call.", "Lower max_bond or the number of qubits; cutoff is relative to the largest singular value of a split.")
     _e(c, "QM-E434", "simulation", "An MPS query or gate got an invalid argument: a qubit outside the state, the same qubit twice, a bit list or Pauli label of the wrong length or with a bad character, a basis index out of range, or a state truncated to zero norm.", "Pass one bit (0/1) or one Pauli (I/X/Y/Z, label leftmost = qubit n-1) per qubit, and distinct qubits 0 .. n-1.")

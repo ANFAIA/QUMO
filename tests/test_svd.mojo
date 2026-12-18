@@ -1,4 +1,4 @@
-"""Tests for qumo.core.svd (complex one-sided Jacobi SVD).
+"""Tests for qumo.core.svd (complex thin SVD and thin Householder QR).
 
 References are built here, independently of the code under test: matrices with a known
 spectrum are U0 diag(s0) V0^H, with U0 and V0 orthonormal columns from Gram-Schmidt on
@@ -405,5 +405,55 @@ def main() raises:
         raise Error("thin_qr NaN accepted")
     except e:
         assert_true(String(e).startswith("QM-E430"), String(e))
+
+    # Bidiagonal SVD path (min(m, n) >= 25) edge cases: rank-deficient with known spectrum,
+    # zero rows/columns, upper-bidiagonal with zero last diagonal, subnormal/huge scaling,
+    # and wide rectangular.
+    var s_rd = List[Float64](length=32, fill=0.0)
+    for t in range(24):
+        s_rd[t] = Float64(24 - t) * 0.25 + 0.1
+    var a_rd = known_spectrum(32, 32, s_rd, rng)
+    var r_rd = svd(a_rd)
+    check_valid(a_rd, r_rd, 1e-12, "bidiag rank-deficient 32x32")
+    check_known(s_rd, r_rd, 1e-12, "bidiag rank-deficient 32x32")
+
+    var a_zr = random_matrix(32, 28, rng)
+    for c in range(28):
+        a_zr.set(0, c, 0.0, 0.0)
+        a_zr.set(17, c, 0.0, 0.0)
+    for r in range(32):
+        a_zr.set(r, 5, 0.0, 0.0)
+        a_zr.set(r, 27, 0.0, 0.0)
+    var r_zr = svd(a_zr)
+    check_valid(a_zr, r_zr, 1e-12, "bidiag zero rows/cols 32x28")
+    assert_true(r_zr.s[26] <= 1e-13 and r_zr.s[27] <= 1e-13, "bidiag zero cols singular values")
+
+    # Upper-bidiagonal with d[hi] == 0 (exercises zero last diagonal entry).
+    var a_zd = CMatrix(28, 28)
+    for i in range(27):
+        a_zd.set(i, i, Float64(28 - i) * 0.1, 0.05)
+        a_zd.set(i, i + 1, 0.3, -0.2)
+    a_zd.set(27, 27, 0.0, 0.0)
+    var r_zd = svd(a_zd)
+    check_valid(a_zd, r_zd, 1e-12, "bidiag zero last diagonal 28x28")
+
+    # Subnormal and huge scaling on the bidiagonal path.
+    var s_sc = List[Float64](length=28, fill=0.0)
+    for t in range(28):
+        s_sc[t] = 1.0 + 0.1 * Float64(27 - t)
+    for sc in [1e-310, 1e300]:
+        var a_sc = known_spectrum(28, 28, s_sc, rng)
+        for i in range(len(a_sc.re)):
+            a_sc.re[i] *= sc
+            a_sc.im[i] *= sc
+        var r_sc = svd(a_sc)
+        assert_true(orthonormality_error(r_sc.u) <= 1e-12, "bidiag scaled U orthonormal " + String(sc))
+        assert_true(orthonormality_error(r_sc.v) <= 1e-12, "bidiag scaled V orthonormal " + String(sc))
+        for t in range(28):
+            assert_true(abs(r_sc.s[t] / sc - s_sc[t]) <= 1e-11, "bidiag scaled s[" + String(t) + "] " + String(sc))
+
+    var a_wide = random_matrix(28, 60, rng)
+    var r_wide = svd(a_wide)
+    check_valid(a_wide, r_wide, 1e-12, "bidiag wide 28x60")
 
     print("test_svd OK")
