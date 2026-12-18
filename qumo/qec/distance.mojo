@@ -584,8 +584,10 @@ def _graph_solve(c: _Cols, nd: Int, node_limit: Int) -> _GraphSolve:
     for l in range(64):
         if ((any_obs >> UInt64(l)) & 1) == 0:
             continue
+        var done = List[Bool](length=V, fill=False)
         for v in range(V):
             if deg[v] == 0:
+                done[v] = True
                 continue
             for s in touched:
                 dist[s] = -1
@@ -611,14 +613,18 @@ def _graph_solve(c: _Cols, nd: Int, node_limit: Int) -> _GraphSolve:
                 var u = cur >> 1
                 var par = cur & 1
                 for t in range(off[u], off[u + 1]):
+                    var nb = nbr[t]
+                    if done[nb]:
+                        continue
                     var j = ecol[t]
-                    var nxt = 2 * nbr[t] + (par ^ Int((c.obs[j] >> UInt64(l)) & 1))
+                    var nxt = 2 * nb + (par ^ Int((c.obs[j] >> UInt64(l)) & 1))
                     if dist[nxt] < 0:
                         dist[nxt] = dist[cur] + 1
                         pstate[nxt] = cur
                         pcol[nxt] = j
                         touched.append(nxt)
                         queue.append(nxt)
+            done[v] = True
             if dist[dst] < 0:
                 continue
             var length = dist[dst]
@@ -637,9 +643,12 @@ def _graph_solve(c: _Cols, nd: Int, node_limit: Int) -> _GraphSolve:
                 if inset[j]:
                     w.append(j)
                     inset[j] = False
+            var wlen = len(w)
+            if best >= 0 and wlen > best:
+                continue
             sort(w)
-            if best < 0 or length < best:
-                best = length
+            if best < 0 or wlen < best:
+                best = wlen
                 r.witnesses.clear()
             var dup = False
             for x in r.witnesses:

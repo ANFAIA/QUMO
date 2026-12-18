@@ -57,6 +57,20 @@ def _phase_word(x1: UInt64, z1: UInt64, x2: UInt64, z2: UInt64) -> Int:
     return Int(pop_count(plus)) - Int(pop_count(minus))
 
 
+@always_inline
+def _phase_word_vec(x1: _SWVec, z1: _SWVec, x2: _SWVec, z2: _SWVec) -> Int:
+    """SIMD-vectorized log_i phase sum over _SW * 64 qubits."""
+    var ax = x1 & ~z1
+    var ay = x1 & z1
+    var az = ~x1 & z1
+    var bx = x2 & ~z2
+    var by = x2 & z2
+    var bz = ~x2 & z2
+    var plus = (ax & by) | (ay & bz) | (az & bx)
+    var minus = (ay & bx) | (az & by) | (ax & bz)
+    return Int(pop_count(plus).reduce_add()) - Int(pop_count(minus).reduce_add())
+
+
 def bound_instruction(g: Instruction, params: List[Float64]) -> Instruction:
     """`g` with its symbolic angles replaced by their values."""
     var h = g
@@ -107,6 +121,7 @@ struct TableauSimulator(Copyable):
     var records: List[UInt8]  # measurement record (Stim `rec`), one entry per MEASURE site (0 if skipped)
     var creg: List[UInt8]  # classical register
     var chain_fired: Bool  # the current E / ELSE_CORRELATED_ERROR chain fired
+    var _snap: List[UInt64]  # reusable scratch for _col_cx_fanin in measure()
 
     def __init__(out self, num_qubits: Int, seed: UInt64 = 0) raises:
         if num_qubits < 0:
@@ -123,6 +138,7 @@ struct TableauSimulator(Copyable):
         self.records = List[UInt8]()
         self.creg = List[UInt8]()
         self.chain_fired = False
+        self._snap = List[UInt64](capacity=self.nw)
         self.reset_state()
 
     def reset_state(mut self):
@@ -158,7 +174,17 @@ struct TableauSimulator(Copyable):
         var d0 = dst * nw
         var s0 = src * nw
         var acc = 0
-        for w in range(nw):
+        var w = 0
+        while w + _SW <= nw:
+            var x1 = xp.unsafe_load[width=_SW](d0 + w)
+            var z1 = zp.unsafe_load[width=_SW](d0 + w)
+            var x2 = xp.unsafe_load[width=_SW](s0 + w)
+            var z2 = zp.unsafe_load[width=_SW](s0 + w)
+            acc += _phase_word_vec(x1, z1, x2, z2)
+            xp.unsafe_store(d0 + w, x1 ^ x2)
+            zp.unsafe_store(d0 + w, z1 ^ z2)
+            w += _SW
+        while w < nw:
             var x1 = xp[unsafe_offset=d0 + w]
             var z1 = zp[unsafe_offset=d0 + w]
             var x2 = xp[unsafe_offset=s0 + w]
@@ -166,6 +192,7 @@ struct TableauSimulator(Copyable):
             acc += _phase_word(x1, z1, x2, z2)
             xp[unsafe_offset=d0 + w] = x1 ^ x2
             zp[unsafe_offset=d0 + w] = z1 ^ z2
+            w += 1
         var e = (2 * Int(self.signs[dst]) + 2 * Int(self.signs[src]) + acc + extra) & 3
         self.signs[dst] = UInt8(e >> 1)
 
@@ -173,13 +200,25 @@ struct TableauSimulator(Copyable):
         var xp = self._xp()
         var zp = self._zp()
         var nw = self.nw
-        for w in range(nw):
-            var tx = xp[unsafe_offset=a * nw + w]
-            xp[unsafe_offset=a * nw + w] = xp[unsafe_offset=b * nw + w]
-            xp[unsafe_offset=b * nw + w] = tx
-            var tz = zp[unsafe_offset=a * nw + w]
-            zp[unsafe_offset=a * nw + w] = zp[unsafe_offset=b * nw + w]
-            zp[unsafe_offset=b * nw + w] = tz
+        var a0 = a * nw
+        var b0 = b * nw
+        var w = 0
+        while w + _SW <= nw:
+            var tx = xp.unsafe_load[width=_SW](a0 + w)
+            xp.unsafe_store(a0 + w, xp.unsafe_load[width=_SW](b0 + w))
+            xp.unsafe_store(b0 + w, tx)
+            var tz = zp.unsafe_load[width=_SW](a0 + w)
+            zp.unsafe_store(a0 + w, zp.unsafe_load[width=_SW](b0 + w))
+            zp.unsafe_store(b0 + w, tz)
+            w += _SW
+        while w < nw:
+            var tx = xp[unsafe_offset=a0 + w]
+            xp[unsafe_offset=a0 + w] = xp[unsafe_offset=b0 + w]
+            xp[unsafe_offset=b0 + w] = tx
+            var tz = zp[unsafe_offset=a0 + w]
+            zp[unsafe_offset=a0 + w] = zp[unsafe_offset=b0 + w]
+            zp[unsafe_offset=b0 + w] = tz
+            w += 1
         var ts = self.signs[a]
         self.signs[a] = self.signs[b]
         self.signs[b] = ts
@@ -494,11 +533,14 @@ struct TableauSimulator(Copyable):
         for w in range(pw + 1, nw):
             any_other |= self.xs[base + w]
         if any_other != 0:
-            var snap = List[UInt64](capacity=nw - pw)
-            snap.append(first)
+            self._snap.clear()
+            self._snap.append(first)
             for w in range(pw + 1, nw):
-                snap.append(self.xs[base + w])
+                self._snap.append(self.xs[base + w])
+            var snap = List[UInt64]()
+            swap(snap, self._snap)
             self._col_cx_fanin(pivot, pw, snap)
+            swap(self._snap, snap)
         var zb = (self.zs[base + pw] >> UInt64(pivot & 63)) & 1
         if zb != 0:
             self._col_hyz(pivot)
@@ -528,7 +570,17 @@ struct TableauSimulator(Copyable):
         var d0 = 2 * self.n * nw
         var s0 = src * nw
         var acc = 0
-        for w in range(nw):
+        var w = 0
+        while w + _SW <= nw:
+            var x1 = xp.unsafe_load[width=_SW](d0 + w)
+            var z1 = zp.unsafe_load[width=_SW](d0 + w)
+            var x2 = xp.unsafe_load[width=_SW](s0 + w)
+            var z2 = zp.unsafe_load[width=_SW](s0 + w)
+            acc += _phase_word_vec(x1, z1, x2, z2)
+            xp.unsafe_store(d0 + w, x1 ^ x2)
+            zp.unsafe_store(d0 + w, z1 ^ z2)
+            w += _SW
+        while w < nw:
             var x1 = xp[unsafe_offset=d0 + w]
             var z1 = zp[unsafe_offset=d0 + w]
             var x2 = xp[unsafe_offset=s0 + w]
@@ -536,6 +588,7 @@ struct TableauSimulator(Copyable):
             acc += _phase_word(x1, z1, x2, z2)
             xp[unsafe_offset=d0 + w] = x1 ^ x2
             zp[unsafe_offset=d0 + w] = z1 ^ z2
+            w += 1
         return acc + 2 * Int(self.signs[src])
 
     def expectation_sparse(mut self, qubits: List[Int], paulis: List[Int]) -> Int:

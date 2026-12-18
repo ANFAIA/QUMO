@@ -433,20 +433,24 @@ struct SparseBlossomDecoder(Decoder):
         self._reset()
         return obs
 
-    def decode_to_edges(mut self, fired: List[Int]) -> List[CompressedEdge]:
-        """The matching itself: one `CompressedEdge(a, b, obs)` per matched pair
-        of detection events (b = -1: matched to the boundary), `obs` being the
-        observables flipped by the matched path. XOR of all `obs` == decode().
-        Unmatchable defects (see `failures`) are omitted."""
+    def _decode_to_matched(mut self, fired: List[Int]):
+        """Populate `self.matched` in place without allocating a copy."""
         self.matched.clear()
         if len(fired) == 0:
             self.weight = 0
-            return List[CompressedEdge]()
+            return
         self.record = True
         self._run(fired)
         _ = self._extract()
         self._reset()
         self.record = False
+
+    def decode_to_edges(mut self, fired: List[Int]) -> List[CompressedEdge]:
+        """The matching itself: one `CompressedEdge(a, b, obs)` per matched pair
+        of detection events (b = -1: matched to the boundary), `obs` being the
+        observables flipped by the matched path. XOR of all `obs` == decode().
+        Unmatchable defects (see `failures`) are omitted."""
+        self._decode_to_matched(fired)
         return self.matched.copy()
 
     def decode_to_matches(mut self, fired: List[Int]) -> List[Int]:

@@ -206,12 +206,14 @@ def pauli_channel_independent(px: Float64, py: Float64, pz: Float64) -> Tuple[Fl
     var qy = py
     var qz = pz
     for _ in range(100):
-        var nx = (px - (1 - qx) * qy * qz) / max(1e-300, (1 - qy) * (1 - qz))
-        var ny = (py - (1 - qy) * qx * qz) / max(1e-300, (1 - qx) * (1 - qz))
-        var nz = (pz - (1 - qz) * qx * qy) / max(1e-300, (1 - qx) * (1 - qy))
-        qx = min(0.5, max(0.0, nx))
-        qy = min(0.5, max(0.0, ny))
-        qz = min(0.5, max(0.0, nz))
+        var nx = min(0.5, max(0.0, (px - (1 - qx) * qy * qz) / max(1e-300, (1 - qy) * (1 - qz))))
+        var ny = min(0.5, max(0.0, (py - (1 - qy) * qx * qz) / max(1e-300, (1 - qx) * (1 - qz))))
+        var nz = min(0.5, max(0.0, (pz - (1 - qz) * qx * qy) / max(1e-300, (1 - qx) * (1 - qy))))
+        if nx == qx and ny == qy and nz == qz:
+            break
+        qx = nx
+        qy = ny
+        qz = nz
     return (qx, qy, qz)
 
 
@@ -620,6 +622,11 @@ def detector_error_model(circuit: Circuit, decompose: Bool = True) raises -> Det
     (`A B ^ C`), which `MatchingGraph` uses to build the matching graph.
     """
     var prog = FrameProgram(circuit, with_reference=False)
+    return detector_error_model_from_program(prog, decompose)
+
+
+def detector_error_model_from_program(prog: FrameProgram, decompose: Bool = True) raises -> DetectorErrorModel:
+    """Extract the DEM from a prebuilt `FrameProgram` (avoids lowering twice)."""
     var D = prog.num_detectors
     var K = prog.num_observables
     if K > 64:
@@ -755,7 +762,8 @@ def detector_error_model(circuit: Circuit, decompose: Bool = True) raises -> Det
     var order = List[Int](capacity=len(acc.errors))
     for j in range(len(acc.errors)):
         order.append(j)
-    var errs = acc.errors.copy()
+    var errs = List[DemError]()
+    swap(errs, acc.errors)
 
     def less(a: Int, b: Int) {imm errs} -> Bool:
         ref ea = errs[a]
@@ -784,6 +792,7 @@ def detector_error_model(circuit: Circuit, decompose: Bool = True) raises -> Det
         return False
 
     sort(Span(order), less)
+    dem.errors = List[DemError](capacity=len(order))
     for j in order:
         dem.errors.append(errs[j].copy())
     return dem^

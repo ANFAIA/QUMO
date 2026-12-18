@@ -217,9 +217,11 @@ def postselection_curve(scores: List[Float64], fail: List[Float64], alphas: List
         return scores[a] > scores[b]
 
     sort(Span(order), higher)
-    # tie groups in decreasing score: start offsets and failure sums
+    # tie groups in decreasing score: start offsets and cumulative failure sums
     var start = List[Int]()
     var fsum = List[Float64]()
+    var pref_f = List[Float64]()
+    pref_f.append(0.0)
     var i = 0
     while i < n:
         var s = scores[order[i]]
@@ -230,20 +232,26 @@ def postselection_curve(scores: List[Float64], fail: List[Float64], alphas: List
             j += 1
         start.append(i)
         fsum.append(acc)
+        pref_f.append(pref_f[len(pref_f) - 1] + acc)
         i = j
     start.append(n)
+    var ng = len(fsum)
     var out = List[Float64](capacity=len(alphas))
     for a in alphas:
         var m = a * Float64(n)
-        var taken = 0.0
-        var tot = 0.0
-        for g in range(len(fsum)):
-            var size = Float64(start[g + 1] - start[g])
-            if taken + size <= m:
-                tot += fsum[g]
-                taken += size
+        # Binary search for the first group g with start[g + 1] > m (equivalently largest g with start[g] <= m).
+        var lo = 0
+        var hi = ng
+        while lo < hi:
+            var mid = (lo + hi) >> 1
+            if Float64(start[mid + 1]) <= m:
+                lo = mid + 1
             else:
-                tot += (m - taken) / size * fsum[g]
-                break
+                hi = mid
+        var tot = pref_f[lo]
+        if lo < ng:
+            var taken = Float64(start[lo])
+            var size = Float64(start[lo + 1] - start[lo])
+            tot += (m - taken) / size * fsum[lo]
         out.append(tot / m)
     return out^
