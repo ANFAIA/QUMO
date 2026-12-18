@@ -8,7 +8,7 @@ QUMO is a research prototype. Its version string is `0.7.0` (`build/qumo version
 
 ### Changed
 
-- Version string `0.7.0` (was `0.6.0`), after #170 to #192: `build/qumo version`, the MCP server info, `qumo.__version__`, `pyproject.toml` and `CITATION.cff`. From now on every change that lands on `main` changes the version, in `X.Y.Z` form: the patch number for fixes, documentation and performance work with unchanged output, the minor number for a new capability.
+- Version string `0.7.0` (was `0.6.0`), after #170 to #192: `build/qumo version`, the MCP server info, `qumo.__version__`, `pyproject.toml` and `CITATION.cff`. The README has a "New in 0.7.0" table and no longer carries the tables of 0.5.0 and 0.6.0 (they are in this changelog). From now on every change that lands on `main` changes the version, in `X.Y.Z` form: the patch number for fixes, documentation and performance work with unchanged output, the minor number for a new capability.
 - New project skill `skills/qumo-pr-review/SKILL.md` (listed in `AGENTS.md`): how a pull request is reviewed, validated against an independent reference or the base branch, reported and merged.
 - **Compiler & routing hot-path optimizations** (`qumo/compiler/routing.mojo`, `qumo/compiler/layout_fidelity.mojo`, `qumo/compiler/ai_route.mojo`, `qumo/compiler/resynth.mojo`):
   - Hoisted interaction-graph CSR construction, all-pairs BFS distances, and VF2++ ordering out of `relaxed_vf2_seed` into a precomputed `_VF2Plan`, reused candidate/key buffers inside `_vf2_search`, and parallelized multi-start searches across physical roots with deterministic best-selection order (`6.53×` faster on 48q/10×10 grid, bit-exact layout).
