@@ -22,6 +22,7 @@ Conventions
 """
 
 from std.math import fma
+from std.memory import unsafe_stack_allocation
 
 # The one pointer alias of the contract; every other qrl module imports it from here.
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]
@@ -30,6 +31,9 @@ comptime CHUNK_ROWS = 512
 comptime VW = 16
 
 comptime _F32 = DType.float32
+comptime _KC = 128
+comptime _NC = 64  # 4 strips of 16 columns; _KC * _NC * 4 bytes = 32 KB (4x a_pack reuse, 2 passes for k<=256)
+comptime GEMM_NT_PACK_MIN = 8  # minimum m and n for packed gemm_nt / pre-transposed gemm_nn path
 
 
 struct Mat(Movable, Copyable):
@@ -52,24 +56,22 @@ struct Mat(Movable, Copyable):
 
 
 @always_inline
-def _tile[
-    MR: Int, W: Int, TA: Bool
+def _tile_packed_nn[
+    MR: Int
 ](
-    k: Int,
+    kc: Int,
     a: FPtr,
     lda: Int,
     i0: Int,
-    b: FPtr,
-    ldb: Int,
-    j0: Int,
+    k0: Int,
+    bp: FPtr,
     c: FPtr,
     ldc: Int,
+    j0: Int,
     acc: Bool,
 ):
-    """One MR x W output tile: `C[i0:i0+MR, j0:j0+W] (+)= sum_p A(i, p) * B[p, j0:j0+W]`.
-
-    `A(i, p)` is `a[i*lda + p]` (TA False) or `a[p*lda + i]` (TA True). The MR accumulator vectors stay in registers
-    for the whole k loop (4 x 16 floats for the main tile)."""
+    """MR x 16 output tile with contiguous packed B[kc, 16] and row-major A[i0:i0+MR, k0:k0+kc]."""
+    comptime W = 16
     var c0 = SIMD[_F32, W](0)
     var c1 = SIMD[_F32, W](0)
     var c2 = SIMD[_F32, W](0)
@@ -81,23 +83,30 @@ def _tile[
         comptime if MR > 2:
             c2 = c.unsafe_load[width=W]((i0 + 2) * ldc + j0)
             c3 = c.unsafe_load[width=W]((i0 + 3) * ldc + j0)
-    for p in range(k):
-        var bv = b.unsafe_load[width=W](p * ldb + j0)
-        comptime if TA:
-            var base = p * lda + i0
-            c0 = fma(SIMD[_F32, W](a[unsafe_offset=base]), bv, c0)
+    var a0 = i0 * lda + k0
+    var a1 = a0 + lda
+    var a2 = a1 + lda
+    var a3 = a2 + lda
+    var p = 0
+    while p + 4 <= kc:
+        comptime for u in range(4):
+            var bv = bp.unsafe_load[width=W]((p + u) * W)
+            c0 = fma(SIMD[_F32, W](a[unsafe_offset = a0 + p + u]), bv, c0)
             comptime if MR > 1:
-                c1 = fma(SIMD[_F32, W](a[unsafe_offset=base + 1]), bv, c1)
+                c1 = fma(SIMD[_F32, W](a[unsafe_offset = a1 + p + u]), bv, c1)
             comptime if MR > 2:
-                c2 = fma(SIMD[_F32, W](a[unsafe_offset=base + 2]), bv, c2)
-                c3 = fma(SIMD[_F32, W](a[unsafe_offset=base + 3]), bv, c3)
-        else:
-            c0 = fma(SIMD[_F32, W](a[unsafe_offset=i0 * lda + p]), bv, c0)
-            comptime if MR > 1:
-                c1 = fma(SIMD[_F32, W](a[unsafe_offset=(i0 + 1) * lda + p]), bv, c1)
-            comptime if MR > 2:
-                c2 = fma(SIMD[_F32, W](a[unsafe_offset=(i0 + 2) * lda + p]), bv, c2)
-                c3 = fma(SIMD[_F32, W](a[unsafe_offset=(i0 + 3) * lda + p]), bv, c3)
+                c2 = fma(SIMD[_F32, W](a[unsafe_offset = a2 + p + u]), bv, c2)
+                c3 = fma(SIMD[_F32, W](a[unsafe_offset = a3 + p + u]), bv, c3)
+        p += 4
+    while p < kc:
+        var bv = bp.unsafe_load[width=W](p * W)
+        c0 = fma(SIMD[_F32, W](a[unsafe_offset = a0 + p]), bv, c0)
+        comptime if MR > 1:
+            c1 = fma(SIMD[_F32, W](a[unsafe_offset = a1 + p]), bv, c1)
+        comptime if MR > 2:
+            c2 = fma(SIMD[_F32, W](a[unsafe_offset = a2 + p]), bv, c2)
+            c3 = fma(SIMD[_F32, W](a[unsafe_offset = a3 + p]), bv, c3)
+        p += 1
     c.unsafe_store(i0 * ldc + j0, c0)
     comptime if MR > 1:
         c.unsafe_store((i0 + 1) * ldc + j0, c1)
@@ -107,11 +116,122 @@ def _tile[
 
 
 @always_inline
-def _row_block[
+def _tile_packed_tn[
+    MR: Int
+](
+    kc: Int,
+    ap: FPtr,
+    bp: FPtr,
+    c: FPtr,
+    ldc: Int,
+    i0: Int,
+    j0: Int,
+    acc: Bool,
+):
+    """MR x 16 output tile with contiguous packed A[kc, 4] and packed B[kc, 16]."""
+    comptime W = 16
+    var c0 = SIMD[_F32, W](0)
+    var c1 = SIMD[_F32, W](0)
+    var c2 = SIMD[_F32, W](0)
+    var c3 = SIMD[_F32, W](0)
+    if acc:
+        c0 = c.unsafe_load[width=W](i0 * ldc + j0)
+        comptime if MR > 1:
+            c1 = c.unsafe_load[width=W]((i0 + 1) * ldc + j0)
+        comptime if MR > 2:
+            c2 = c.unsafe_load[width=W]((i0 + 2) * ldc + j0)
+            c3 = c.unsafe_load[width=W]((i0 + 3) * ldc + j0)
+    var p = 0
+    while p + 4 <= kc:
+        comptime for u in range(4):
+            var bv = bp.unsafe_load[width=W]((p + u) * W)
+            var ab = (p + u) * 4
+            c0 = fma(SIMD[_F32, W](ap[unsafe_offset=ab]), bv, c0)
+            comptime if MR > 1:
+                c1 = fma(SIMD[_F32, W](ap[unsafe_offset = ab + 1]), bv, c1)
+            comptime if MR > 2:
+                c2 = fma(SIMD[_F32, W](ap[unsafe_offset = ab + 2]), bv, c2)
+                c3 = fma(SIMD[_F32, W](ap[unsafe_offset = ab + 3]), bv, c3)
+        p += 4
+    while p < kc:
+        var bv = bp.unsafe_load[width=W](p * W)
+        var ab = p * 4
+        c0 = fma(SIMD[_F32, W](ap[unsafe_offset=ab]), bv, c0)
+        comptime if MR > 1:
+            c1 = fma(SIMD[_F32, W](ap[unsafe_offset = ab + 1]), bv, c1)
+        comptime if MR > 2:
+            c2 = fma(SIMD[_F32, W](ap[unsafe_offset = ab + 2]), bv, c2)
+            c3 = fma(SIMD[_F32, W](ap[unsafe_offset = ab + 3]), bv, c3)
+        p += 1
+    c.unsafe_store(i0 * ldc + j0, c0)
+    comptime if MR > 1:
+        c.unsafe_store((i0 + 1) * ldc + j0, c1)
+    comptime if MR > 2:
+        c.unsafe_store((i0 + 2) * ldc + j0, c2)
+        c.unsafe_store((i0 + 3) * ldc + j0, c3)
+
+
+@always_inline
+def _tile_k[
+    MR: Int, W: Int, TA: Bool
+](
+    k0: Int,
+    kc: Int,
+    a: FPtr,
+    lda: Int,
+    i0: Int,
+    b: FPtr,
+    ldb: Int,
+    j0: Int,
+    c: FPtr,
+    ldc: Int,
+    acc: Bool,
+):
+    """One MR x W output tile over `p in k0..k0+kc` without packing (used for small m or column tails)."""
+    var c0 = SIMD[_F32, W](0)
+    var c1 = SIMD[_F32, W](0)
+    var c2 = SIMD[_F32, W](0)
+    var c3 = SIMD[_F32, W](0)
+    if acc:
+        c0 = c.unsafe_load[width=W](i0 * ldc + j0)
+        comptime if MR > 1:
+            c1 = c.unsafe_load[width=W]((i0 + 1) * ldc + j0)
+        comptime if MR > 2:
+            c2 = c.unsafe_load[width=W]((i0 + 2) * ldc + j0)
+            c3 = c.unsafe_load[width=W]((i0 + 3) * ldc + j0)
+    for p in range(k0, k0 + kc):
+        var bv = b.unsafe_load[width=W](p * ldb + j0)
+        comptime if TA:
+            var base = p * lda + i0
+            c0 = fma(SIMD[_F32, W](a[unsafe_offset=base]), bv, c0)
+            comptime if MR > 1:
+                c1 = fma(SIMD[_F32, W](a[unsafe_offset = base + 1]), bv, c1)
+            comptime if MR > 2:
+                c2 = fma(SIMD[_F32, W](a[unsafe_offset = base + 2]), bv, c2)
+                c3 = fma(SIMD[_F32, W](a[unsafe_offset = base + 3]), bv, c3)
+        else:
+            c0 = fma(SIMD[_F32, W](a[unsafe_offset = i0 * lda + p]), bv, c0)
+            comptime if MR > 1:
+                c1 = fma(SIMD[_F32, W](a[unsafe_offset = (i0 + 1) * lda + p]), bv, c1)
+            comptime if MR > 2:
+                c2 = fma(SIMD[_F32, W](a[unsafe_offset = (i0 + 2) * lda + p]), bv, c2)
+                c3 = fma(SIMD[_F32, W](a[unsafe_offset = (i0 + 3) * lda + p]), bv, c3)
+    c.unsafe_store(i0 * ldc + j0, c0)
+    comptime if MR > 1:
+        c.unsafe_store((i0 + 1) * ldc + j0, c1)
+    comptime if MR > 2:
+        c.unsafe_store((i0 + 2) * ldc + j0, c2)
+        c.unsafe_store((i0 + 3) * ldc + j0, c3)
+
+
+@always_inline
+def _row_block_range[
     MR: Int, TA: Bool
 ](
-    n: Int,
-    k: Int,
+    j_start: Int,
+    j_end: Int,
+    k0: Int,
+    kc: Int,
     a: FPtr,
     lda: Int,
     i0: Int,
@@ -121,38 +241,127 @@ def _row_block[
     ldc: Int,
     acc: Bool,
 ):
-    """MR output rows over all n columns: 16-wide tiles, then 8, 4 and single columns for the right edge."""
-    var j = 0
-    while j + 16 <= n:
-        _tile[MR, 16, TA](k, a, lda, i0, b, ldb, j, c, ldc, acc)
+    """MR output rows over columns `j_start..j_end`: 16-wide tiles, then 8, 4 and 1."""
+    var j = j_start
+    while j + 16 <= j_end:
+        _tile_k[MR, 16, TA](k0, kc, a, lda, i0, b, ldb, j, c, ldc, acc)
         j += 16
-    if j + 8 <= n:
-        _tile[MR, 8, TA](k, a, lda, i0, b, ldb, j, c, ldc, acc)
+    if j + 8 <= j_end:
+        _tile_k[MR, 8, TA](k0, kc, a, lda, i0, b, ldb, j, c, ldc, acc)
         j += 8
-    if j + 4 <= n:
-        _tile[MR, 4, TA](k, a, lda, i0, b, ldb, j, c, ldc, acc)
+    if j + 4 <= j_end:
+        _tile_k[MR, 4, TA](k0, kc, a, lda, i0, b, ldb, j, c, ldc, acc)
         j += 4
-    while j < n:
-        _tile[MR, 1, TA](k, a, lda, i0, b, ldb, j, c, ldc, acc)
+    while j < j_end:
+        _tile_k[MR, 1, TA](k0, kc, a, lda, i0, b, ldb, j, c, ldc, acc)
         j += 1
+
+
+@always_inline
+def _pack_a_tn[MR: Int](kc: Int, k0: Int, a: FPtr, lda: Int, i0: Int, ap: FPtr):
+    """Packs `A[k0:k0+kc, i0:i0+MR]` (TA=True) into contiguous `ap[kc, 4]`."""
+    for p in range(kc):
+        var base = (k0 + p) * lda + i0
+        comptime if MR == 4:
+            ap.unsafe_store(p * 4, a.unsafe_load[width=4](base))
+        elif MR == 2:
+            ap[unsafe_offset = p * 4] = a[unsafe_offset=base]
+            ap[unsafe_offset = p * 4 + 1] = a[unsafe_offset = base + 1]
+        else:
+            ap[unsafe_offset = p * 4] = a[unsafe_offset=base]
+
+
+@always_inline
+def _run_packed_rows[
+    MR: Int, TA: Bool
+](
+    i0: Int,
+    kc: Int,
+    k0: Int,
+    n16: Int,
+    jb: Int,
+    a: FPtr,
+    lda: Int,
+    bp: FPtr,
+    ap: FPtr,
+    c: FPtr,
+    ldc: Int,
+    acc_k: Bool,
+):
+    comptime if TA:
+        _pack_a_tn[MR](kc, k0, a, lda, i0, ap)
+        for s in range(n16):
+            _tile_packed_tn[MR](kc, ap, bp.unsafe_offset(s * kc * 16), c, ldc, i0, jb + s * 16, acc_k)
+    else:
+        for s in range(n16):
+            _tile_packed_nn[MR](kc, a, lda, i0, k0, bp.unsafe_offset(s * kc * 16), c, ldc, jb + s * 16, acc_k)
 
 
 @always_inline
 def _gemm_core[
     TA: Bool
 ](m: Int, n: Int, k: Int, a: FPtr, lda: Int, b: FPtr, ldb: Int, c: FPtr, ldc: Int, acc: Bool):
-    """Shared driver of gemm_nn (TA False) and gemm_tn (TA True): 4-row blocks, then 2 and 1 rows."""
+    """Shared driver of gemm_nn (TA False) and gemm_tn (TA True): L1-tiled KC x NC with stack-packed B (and A for TA)
+    so every output element executes the exact sequential FMA chain over p = 0..k-1 without cache-set aliasing."""
     if m <= 0 or n <= 0:
         return
-    var i = 0
-    while i + 4 <= m:
-        _row_block[4, TA](n, k, a, lda, i, b, ldb, c, ldc, acc)
-        i += 4
-    if i + 2 <= m:
-        _row_block[2, TA](n, k, a, lda, i, b, ldb, c, ldc, acc)
-        i += 2
-    if i < m:
-        _row_block[1, TA](n, k, a, lda, i, b, ldb, c, ldc, acc)
+    if k <= 0:
+        if not acc:
+            for i in range(m):
+                fill_f32(c.unsafe_offset(i * ldc), n, 0.0)
+        return
+    if m < 8 or n < 16:
+        var i = 0
+        while i + 4 <= m:
+            _row_block_range[4, TA](0, n, 0, k, a, lda, i, b, ldb, c, ldc, acc)
+            i += 4
+        if i + 2 <= m:
+            _row_block_range[2, TA](0, n, 0, k, a, lda, i, b, ldb, c, ldc, acc)
+            i += 2
+        if i < m:
+            _row_block_range[1, TA](0, n, 0, k, a, lda, i, b, ldb, c, ldc, acc)
+        return
+
+    var bp = unsafe_stack_allocation[_KC * _NC, Float32, alignment=64]().as_unsafe_any_origin()
+    var ap = unsafe_stack_allocation[_KC * 4, Float32, alignment=64]().as_unsafe_any_origin()
+
+    var k0 = 0
+    while k0 < k:
+        var kc = min(_KC, k - k0)
+        var acc_k = acc or (k0 > 0)
+        var jb = 0
+        while jb < n:
+            var nc = min(_NC, n - jb)
+            var n16 = nc // 16
+            if n16 > 0:
+                # Pack n16 strips of (kc x 16) contiguously into stack L1 buffer
+                for s in range(n16):
+                    var dst = bp.unsafe_offset(s * kc * 16)
+                    var col = jb + s * 16
+                    for p in range(kc):
+                        dst.unsafe_store(p * 16, b.unsafe_load[width=16]((k0 + p) * ldb + col))
+                var i = 0
+                while i + 4 <= m:
+                    _run_packed_rows[4, TA](i, kc, k0, n16, jb, a, lda, bp, ap, c, ldc, acc_k)
+                    i += 4
+                if i + 2 <= m:
+                    _run_packed_rows[2, TA](i, kc, k0, n16, jb, a, lda, bp, ap, c, ldc, acc_k)
+                    i += 2
+                if i < m:
+                    _run_packed_rows[1, TA](i, kc, k0, n16, jb, a, lda, bp, ap, c, ldc, acc_k)
+            var j_tail = jb + n16 * 16
+            if j_tail < jb + nc:
+                var i = 0
+                while i + 4 <= m:
+                    _row_block_range[4, TA](j_tail, jb + nc, k0, kc, a, lda, i, b, ldb, c, ldc, acc_k)
+                    i += 4
+                if i + 2 <= m:
+                    _row_block_range[2, TA](j_tail, jb + nc, k0, kc, a, lda, i, b, ldb, c, ldc, acc_k)
+                    i += 2
+                if i < m:
+                    _row_block_range[1, TA](j_tail, jb + nc, k0, kc, a, lda, i, b, ldb, c, ldc, acc_k)
+            jb += nc
+        k0 += kc
 
 
 def gemm_nn(m: Int, n: Int, k: Int, a: FPtr, lda: Int, b: FPtr, ldb: Int, c: FPtr, ldc: Int, acc: Bool):
@@ -168,28 +377,168 @@ def gemm_tn(m: Int, n: Int, k: Int, a: FPtr, lda: Int, b: FPtr, ldb: Int, c: FPt
 # ------------------------------------------------------------------------------------------------ gemm_nt
 
 
+@always_inline
+def _transpose_4x4(src: FPtr, lds: Int, dst: FPtr, ldd: Int):
+    """SIMD 4x4 float32 transpose: dst[j*ldd + i] = src[i*lds + j]."""
+    var r0 = src.unsafe_load[width=4](0)
+    var r1 = src.unsafe_load[width=4](lds)
+    var r2 = src.unsafe_load[width=4](2 * lds)
+    var r3 = src.unsafe_load[width=4](3 * lds)
+    var t0 = r0.interleave(r2)  # [r0[0], r2[0], r0[1], r2[1], r0[2], r2[2], r0[3], r2[3]]
+    var t1 = r1.interleave(r3)  # [r1[0], r3[0], r1[1], r3[1], r1[2], r3[2], r1[3], r3[3]]
+    var u0 = t0.slice[4, offset=0]().interleave(t1.slice[4, offset=0]())
+    var u1 = t0.slice[4, offset=4]().interleave(t1.slice[4, offset=4]())
+    dst.unsafe_store(0, u0.slice[4, offset=0]())
+    dst.unsafe_store(ldd, u0.slice[4, offset=4]())
+    dst.unsafe_store(2 * ldd, u1.slice[4, offset=0]())
+    dst.unsafe_store(3 * ldd, u1.slice[4, offset=4]())
+
+
 def transpose_into(rows: Int, cols: Int, src: FPtr, lds: Int, dst: FPtr, ldd: Int):
-    """`dst[j*ldd + i] = src[i*lds + j]` for `i < rows`, `j < cols` (cache-blocked 8x8 tiles). Used by gemm_nt and by
-    callers that keep a transposed copy of a weight for `gemm_nn`."""
+    """`dst[j*ldd + i] = src[i*lds + j]` for `i < rows`, `j < cols` (SIMD 4x4 micro-transposes over 4-row strips).
+    Used by callers that keep a transposed copy of a weight for `gemm_nn`."""
     var ib = 0
-    while ib < rows:
-        var ie = min(ib + 8, rows)
+    while ib + 4 <= rows:
         var jb = 0
+        while jb + 4 <= cols:
+            _transpose_4x4(src.unsafe_offset(ib * lds + jb), lds, dst.unsafe_offset(jb * ldd + ib), ldd)
+            jb += 4
         while jb < cols:
-            var je = min(jb + 8, cols)
-            for i in range(ib, ie):
-                for j in range(jb, je):
-                    dst[unsafe_offset = j * ldd + i] = src[unsafe_offset = i * lds + j]
-            jb += 8
-        ib += 8
+            for i in range(ib, ib + 4):
+                dst[unsafe_offset = jb * ldd + i] = src[unsafe_offset = i * lds + jb]
+            jb += 1
+        ib += 4
+    while ib < rows:
+        for j in range(cols):
+            dst[unsafe_offset = j * ldd + ib] = src[unsafe_offset = ib * lds + j]
+        ib += 1
 
 
 def _gemm_nt_dot(m: Int, n: Int, k: Int, a: FPtr, lda: Int, b: FPtr, ldb: Int, c: FPtr, ldc: Int, acc: Bool):
-    """Small-matrix path: every output is a SIMD dot product of an A row with a B row (two accumulators)."""
+    """Small-matrix / GEMV path: SIMD dot products (two accumulators, 4-way unrolled over output rows or columns)."""
     var main = (k // (2 * LANES)) * (2 * LANES)
+    if n == 1 and m >= 4:
+        # 4-row-unrolled GEMV for single-output heads (e.g. value head rows x 1)
+        var i = 0
+        while i + 4 <= m:
+            var ai0 = i * lda
+            var ai1 = (i + 1) * lda
+            var ai2 = (i + 2) * lda
+            var ai3 = (i + 3) * lda
+            var s00 = SIMD[_F32, LANES](0)
+            var s01 = SIMD[_F32, LANES](0)
+            var s10 = SIMD[_F32, LANES](0)
+            var s11 = SIMD[_F32, LANES](0)
+            var s20 = SIMD[_F32, LANES](0)
+            var s21 = SIMD[_F32, LANES](0)
+            var s30 = SIMD[_F32, LANES](0)
+            var s31 = SIMD[_F32, LANES](0)
+            var p = 0
+            while p < main:
+                var bv0 = b.unsafe_load[width=LANES](p)
+                var bv1 = b.unsafe_load[width=LANES](p + LANES)
+                s00 = fma(a.unsafe_load[width=LANES](ai0 + p), bv0, s00)
+                s01 = fma(a.unsafe_load[width=LANES](ai0 + p + LANES), bv1, s01)
+                s10 = fma(a.unsafe_load[width=LANES](ai1 + p), bv0, s10)
+                s11 = fma(a.unsafe_load[width=LANES](ai1 + p + LANES), bv1, s11)
+                s20 = fma(a.unsafe_load[width=LANES](ai2 + p), bv0, s20)
+                s21 = fma(a.unsafe_load[width=LANES](ai2 + p + LANES), bv1, s21)
+                s30 = fma(a.unsafe_load[width=LANES](ai3 + p), bv0, s30)
+                s31 = fma(a.unsafe_load[width=LANES](ai3 + p + LANES), bv1, s31)
+                p += 2 * LANES
+            var v0 = (s00 + s01).reduce_add()
+            var v1 = (s10 + s11).reduce_add()
+            var v2 = (s20 + s21).reduce_add()
+            var v3 = (s30 + s31).reduce_add()
+            while p < k:
+                var bp = b[unsafe_offset=p]
+                v0 = fma(a[unsafe_offset = ai0 + p], bp, v0)
+                v1 = fma(a[unsafe_offset = ai1 + p], bp, v1)
+                v2 = fma(a[unsafe_offset = ai2 + p], bp, v2)
+                v3 = fma(a[unsafe_offset = ai3 + p], bp, v3)
+                p += 1
+            if acc:
+                v0 += c[unsafe_offset = i * ldc]
+                v1 += c[unsafe_offset = (i + 1) * ldc]
+                v2 += c[unsafe_offset = (i + 2) * ldc]
+                v3 += c[unsafe_offset = (i + 3) * ldc]
+            c[unsafe_offset = i * ldc] = v0
+            c[unsafe_offset = (i + 1) * ldc] = v1
+            c[unsafe_offset = (i + 2) * ldc] = v2
+            c[unsafe_offset = (i + 3) * ldc] = v3
+            i += 4
+        while i < m:
+            var ai = i * lda
+            var s0 = SIMD[_F32, LANES](0)
+            var s1 = SIMD[_F32, LANES](0)
+            var p = 0
+            while p < main:
+                s0 = fma(a.unsafe_load[width=LANES](ai + p), b.unsafe_load[width=LANES](p), s0)
+                s1 = fma(a.unsafe_load[width=LANES](ai + p + LANES), b.unsafe_load[width=LANES](p + LANES), s1)
+                p += 2 * LANES
+            var v = (s0 + s1).reduce_add()
+            while p < k:
+                v = fma(a[unsafe_offset = ai + p], b[unsafe_offset=p], v)
+                p += 1
+            var o = i * ldc
+            if acc:
+                v += c[unsafe_offset=o]
+            c[unsafe_offset=o] = v
+            i += 1
+        return
+
     for i in range(m):
         var ai = i * lda
-        for j in range(n):
+        var j = 0
+        while j + 4 <= n:
+            var bj0 = j * ldb
+            var bj1 = (j + 1) * ldb
+            var bj2 = (j + 2) * ldb
+            var bj3 = (j + 3) * ldb
+            var s00 = SIMD[_F32, LANES](0)
+            var s01 = SIMD[_F32, LANES](0)
+            var s10 = SIMD[_F32, LANES](0)
+            var s11 = SIMD[_F32, LANES](0)
+            var s20 = SIMD[_F32, LANES](0)
+            var s21 = SIMD[_F32, LANES](0)
+            var s30 = SIMD[_F32, LANES](0)
+            var s31 = SIMD[_F32, LANES](0)
+            var p = 0
+            while p < main:
+                var av0 = a.unsafe_load[width=LANES](ai + p)
+                var av1 = a.unsafe_load[width=LANES](ai + p + LANES)
+                s00 = fma(av0, b.unsafe_load[width=LANES](bj0 + p), s00)
+                s01 = fma(av1, b.unsafe_load[width=LANES](bj0 + p + LANES), s01)
+                s10 = fma(av0, b.unsafe_load[width=LANES](bj1 + p), s10)
+                s11 = fma(av1, b.unsafe_load[width=LANES](bj1 + p + LANES), s11)
+                s20 = fma(av0, b.unsafe_load[width=LANES](bj2 + p), s20)
+                s21 = fma(av1, b.unsafe_load[width=LANES](bj2 + p + LANES), s21)
+                s30 = fma(av0, b.unsafe_load[width=LANES](bj3 + p), s30)
+                s31 = fma(av1, b.unsafe_load[width=LANES](bj3 + p + LANES), s31)
+                p += 2 * LANES
+            var v0 = (s00 + s01).reduce_add()
+            var v1 = (s10 + s11).reduce_add()
+            var v2 = (s20 + s21).reduce_add()
+            var v3 = (s30 + s31).reduce_add()
+            while p < k:
+                var ap = a[unsafe_offset = ai + p]
+                v0 = fma(ap, b[unsafe_offset = bj0 + p], v0)
+                v1 = fma(ap, b[unsafe_offset = bj1 + p], v1)
+                v2 = fma(ap, b[unsafe_offset = bj2 + p], v2)
+                v3 = fma(ap, b[unsafe_offset = bj3 + p], v3)
+                p += 1
+            var o = i * ldc + j
+            if acc:
+                v0 += c[unsafe_offset=o]
+                v1 += c[unsafe_offset = o + 1]
+                v2 += c[unsafe_offset = o + 2]
+                v3 += c[unsafe_offset = o + 3]
+            c[unsafe_offset=o] = v0
+            c[unsafe_offset = o + 1] = v1
+            c[unsafe_offset = o + 2] = v2
+            c[unsafe_offset = o + 3] = v3
+            j += 4
+        while j < n:
             var bj = j * ldb
             var s0 = SIMD[_F32, LANES](0)
             var s1 = SIMD[_F32, LANES](0)
@@ -206,27 +555,67 @@ def _gemm_nt_dot(m: Int, n: Int, k: Int, a: FPtr, lda: Int, b: FPtr, ldb: Int, c
             if acc:
                 v += c[unsafe_offset=o]
             c[unsafe_offset=o] = v
+            j += 1
 
 
 def gemm_nt(m: Int, n: Int, k: Int, a: FPtr, lda: Int, b: FPtr, ldb: Int, c: FPtr, ldc: Int, acc: Bool):
     """C[m,n] (+)= A[m,k] . B[n,k]^T.
 
-    For matrices with at least 8 rows and 8 columns the weight `B` is transposed into a scratch buffer and `gemm_nn`
-    runs (the transpose is O(n k) against O(m n k) of work); a caller that multiplies by the same weight many times
-    keeps its own transposed copy (`transpose_into`) and calls `gemm_nn` directly. Smaller shapes use dot products."""
+    For matrices with at least 8 rows and 8 columns, B[n,k] is transposed on-the-fly in KC x NC stack panels (zero
+    heap allocation) and multiplied by the packed L1 kernel; a caller that multiplies by the same weight many times
+    can still pre-transpose once (`transpose_into`) and call `gemm_nn` directly. Smaller shapes use SIMD dot products."""
     if m <= 0 or n <= 0:
         return
     if k <= 0:
-        _gemm_core[False](m, n, 0, a, lda, b, ldb, c, ldc, acc)
+        if not acc:
+            for i in range(m):
+                fill_f32(c.unsafe_offset(i * ldc), n, 0.0)
         return
-    if m < 8 or n < 8:
+    if m < GEMM_NT_PACK_MIN or n < GEMM_NT_PACK_MIN:
         _gemm_nt_dot(m, n, k, a, lda, b, ldb, c, ldc, acc)
         return
-    var bt = List[Float32](length=k * n, fill=0.0)
-    var pbt = bt.unsafe_ptr().as_unsafe_any_origin()
-    transpose_into(n, k, b, ldb, pbt, n)
-    _gemm_core[False](m, n, k, a, lda, pbt, n, c, ldc, acc)
-    _ = len(bt)
+    var bp = unsafe_stack_allocation[_KC * _NC, Float32, alignment=64]().as_unsafe_any_origin()
+    var k0 = 0
+    while k0 < k:
+        var kc = min(_KC, k - k0)
+        var acc_k = acc or (k0 > 0)
+        var jb = 0
+        while jb < n:
+            var nc = min(_NC, n - jb)
+            var n16 = nc // 16
+            if n16 > 0:
+                for s in range(n16):
+                    var dst = bp.unsafe_offset(s * kc * 16)
+                    var col = jb + s * 16
+                    transpose_into(16, kc, b.unsafe_offset(col * ldb + k0), ldb, dst, 16)
+                var i = 0
+                while i + 4 <= m:
+                    for s in range(n16):
+                        _tile_packed_nn[4](kc, a, lda, i, k0, bp.unsafe_offset(s * kc * 16), c, ldc, jb + s * 16, acc_k)
+                    i += 4
+                if i + 2 <= m:
+                    for s in range(n16):
+                        _tile_packed_nn[2](kc, a, lda, i, k0, bp.unsafe_offset(s * kc * 16), c, ldc, jb + s * 16, acc_k)
+                    i += 2
+                if i < m:
+                    for s in range(n16):
+                        _tile_packed_nn[1](kc, a, lda, i, k0, bp.unsafe_offset(s * kc * 16), c, ldc, jb + s * 16, acc_k)
+            var j_tail = jb + n16 * 16
+            var rem = jb + nc - j_tail
+            if rem > 0:
+                # Pack the remaining `rem` (< 16) columns of B^T into bp[kc, rem] and run _row_block_range
+                transpose_into(rem, kc, b.unsafe_offset(j_tail * ldb + k0), ldb, bp, rem)
+                var i = 0
+                while i + 4 <= m:
+                    _row_block_range[4, False](0, rem, 0, kc, a.unsafe_offset(k0), lda, i, bp, rem, c.unsafe_offset(j_tail), ldc, acc_k)
+                    i += 4
+                if i + 2 <= m:
+                    _row_block_range[2, False](0, rem, 0, kc, a.unsafe_offset(k0), lda, i, bp, rem, c.unsafe_offset(j_tail), ldc, acc_k)
+                    i += 2
+                if i < m:
+                    _row_block_range[1, False](0, rem, 0, kc, a.unsafe_offset(k0), lda, i, bp, rem, c.unsafe_offset(j_tail), ldc, acc_k)
+            jb += nc
+        k0 += kc
 
 
 # ------------------------------------------------------------------------------------------------ vector kernels
@@ -317,6 +706,18 @@ def add_inplace(dst: FPtr, src: FPtr, n: Int):
         i += LANES
     while i < n:
         dst[unsafe_offset=i] = dst[unsafe_offset=i] + src[unsafe_offset=i]
+        i += 1
+
+
+def sub_inplace(dst: FPtr, src: FPtr, n: Int):
+    """dst -= src (exact subtracts; used for negative sign-embedding accumulation in RouterNet)."""
+    var main = (n // LANES) * LANES
+    var i = 0
+    while i < main:
+        dst.unsafe_store(i, dst.unsafe_load[width=LANES](i) - src.unsafe_load[width=LANES](i))
+        i += LANES
+    while i < n:
+        dst[unsafe_offset=i] = dst[unsafe_offset=i] - src[unsafe_offset=i]
         i += 1
 
 

@@ -3,7 +3,7 @@
 Per row (post-twist logits `z` of length A, **unmasked**, value `v`, action `a`, advantage `adv`, return `ret`, recorded
 `old_lp`), batch size N, constants `c = clip`, `vf`, `ent`:
 
-    lp_all = log_softmax(z) ; p = exp(lp_all) ; lp = lp_all[a] ; H = -sum p * lp_all
+    lp_all = log_softmax(z) ; p = exp(z - max) / sum(exp(z - max)) ; lp = lp_all[a] ; H = -sum p * lp_all
     ratio  = exp(lp - old_lp) ; s1 = ratio * adv ; s2 = clamp(ratio, 1-c, 1+c) * adv
     policy = -(1/N) sum min(s1, s2) ; value = (1/N) sum (v - ret)^2 ; entropy = (1/N) sum H
     loss   = policy + vf * value - ent * entropy
@@ -20,6 +20,7 @@ Per row (post-twist logits `z` of length A, **unmasked**, value `v`, action `a`,
 """
 
 from std.math import exp, log
+from std.memory import unsafe_stack_allocation
 from std.os import abort
 from qrl.tensor import FPtr
 from qrl.rlrng import mulf
@@ -132,18 +133,34 @@ def ppo_chunk_loss(
     var ent: Float64 = 0.0
     var ent_n = cfg.ent_coef * inv_n
     var vf2 = cfg.vf_coef * 2.0
+    var p_stack = unsafe_stack_allocation[64, Float32]().as_unsafe_any_origin()
+    var p_heap = List[Float32]()
+    var probs = p_stack
+    if A > 64:
+        p_heap = List[Float32](length=A, fill=0.0)
+        probs = p_heap.unsafe_ptr().as_unsafe_any_origin()
     for r in range(rows):
         var z = logits.unsafe_offset(r * A)
         var g = dz.unsafe_offset(r * A)
         var a = Int(acts[unsafe_offset=r])
         if a < 0 or a >= A:
             abort("qrl.loss.ppo_chunk_loss: action " + String(a) + " of row " + String(r) + " is outside 0.." + String(A - 1))
-        # lp_all lives in the dz row until the gradient overwrites it
-        log_softmax_row(z, A, g)
+        # Single-pass exp: cache unnormalised exp(z - max) in `probs`, compute log_softmax in `g`, reuse `probs / s`
+        var mx = _row_max(z, A)
+        var s: Float32 = 0.0
+        for j in range(A):
+            var ej = exp(z[unsafe_offset=j] - mx)
+            probs[unsafe_offset=j] = ej
+            s += ej
+        var ls = log(s)
+        var inv_s = Float32(1.0) / s
         var h: Float32 = 0.0
         for j in range(A):
-            var lj = g[unsafe_offset=j]
-            h -= exp(lj) * lj
+            var lj = (z[unsafe_offset=j] - mx) - ls
+            var pj = probs[unsafe_offset=j] * inv_s
+            g[unsafe_offset=j] = lj
+            probs[unsafe_offset=j] = pj
+            h -= pj * lj
         var lp = g[unsafe_offset=a]
         var ratio = exp(lp - old_lp[unsafe_offset=r])
         var adv = advs[unsafe_offset=r]
@@ -168,11 +185,12 @@ def ppo_chunk_loss(
         var dlp = -(inv_n * g_ratio * ratio)
         for j in range(A):
             var lj = g[unsafe_offset=j]
-            var pj = exp(lj)
+            var pj = probs[unsafe_offset=j]
             var onehot: Float32 = 0.0
             if j == a:
                 onehot = 1.0
             g[unsafe_offset=j] = dlp * (onehot - pj) + ent_n * pj * (lj + h)
+    _ = len(p_heap)
     return LossParts(pol, val, ent)
 
 
