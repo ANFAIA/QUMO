@@ -547,6 +547,25 @@ a circuit unrolls to at most 50,000,000 lines and a detector error model to at m
 2,000,000 lines, counted per pass of every `REPEAT`, so an empty body is charged too.
 The detector error model limit is about 1 GB of memory at a million mechanisms.
 
+Text outside `#` comments is ASCII. Stim also allows other text in tags, but QUMO
+refuses every tag. The parsers cut lines by bytes, and a non-ASCII character used to
+stop the process. The error names the line and the character with its code point, for
+example `'−' (U+2212)` for a look-alike minus. Qubit targets, record lookbacks,
+`REPEAT` / `repeat` counts, `shift_detectors` and `D` / `L` ids are plain decimal
+digits, with no sign, `_` or spaces, and at most 18 digits after leading zeros (Stim
+takes detector ids up to 2^60 - 1). Probabilities and coordinates are floating-point
+numbers, as before (`X_ERROR(1e-3)`, `DETECTOR(-1.5, 2)`).
+
+- Qubit targets go up to 16,777,215 (2^24 - 1, Stim's limit).
+- Record lookbacks start at `rec[-1]`. Stim parses `rec[-0]`, but its sampler refuses it.
+- An `OBSERVABLE_INCLUDE` index is a whole number below 10^18.
+- `REPEAT` / `repeat` needs a count.
+- Detector error model targets are `D<k>`, `L<k>` or `^`.
+- The `shift_detectors` of a detector error model add up to at most 999999999999999999.
+  Stim does not bound the total.
+
+`DEPOLARIZE2`, `PAULI_CHANNEL_2`, `MXX`, `MYY` and `MZZ` take pairs of targets.
+
 Two noise opcodes use side tables, since `Instruction` holds three qubits:
 `PAULI_CHANNEL_2` (`Circuit.noise_table`) and `E` / `ELSE_CORRELATED_ERROR`
 (`Circuit.pauli_table`). Frames, the tableau, trajectories and DEM extraction take

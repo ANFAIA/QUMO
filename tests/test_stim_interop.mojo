@@ -405,6 +405,85 @@ def test_tags_and_bad_arguments_are_coded() raises:
     print("  tags and bad arguments give QM-E734")
 
 
+def _with_byte_80(s: String) -> String:
+    """`s` with each `~` replaced by the byte 0x80, which starts no UTF-8 character. Raw bytes
+    reach `qumo_stim_import` unchanged through the MCP reader and the JSON parser."""
+    var out = List[UInt8]()
+    for b in s.as_bytes():
+        out.append(UInt8(0x80) if Int(b) == ord("~") else b)
+    return String(unsafe_from_utf8=Span(out))
+
+
+def _coded(text: String, dem: Bool, line: Int) raises -> String:
+    """The error of `text`, checked to be QUMO's own code on `line`."""
+    var e = _dem_error_of(text) if dem else _circuit_error(text)
+    var head = String("QM-E735: detector error model line ") if dem else String("QM-E734: Stim circuit line ")
+    assert_true(e.startswith(head + String(line) + ": "), repr(text) + " -> " + e)
+    return e
+
+
+def test_non_ascii_and_bad_numbers_are_coded() raises:
+    """The parsers cut lines by bytes: a cut inside a non-ASCII character stopped the process
+    (SIGILL), a number that was not plain digits raised the standard library's uncoded error
+    (QM-E999), and a missing count or an odd number of pair targets read past the target list."""
+    # non-ASCII outside a comment: the line and the character, by code point
+    assert_true(_coded("MPP \u00e90\n", False, 1).find("'\u00e9' (U+00E9)") >= 0, "names the character")
+    _ = _coded("E(0.1) \u00e90\n", False, 1)
+    _ = _coded("H \u00e9\n", False, 1)
+    _ = _coded("\u00e9 0\n", False, 1)
+    _ = _coded("M 0\nDETECTOR rec[-\u00e9]\n", False, 2)
+    assert_true(_coded("H 0\nH\u00a00\n", False, 2).find("'\\u00a0' (U+00A0)") >= 0, "an invisible character is escaped")
+    assert_true(_coded("M 0\nDETECTOR rec[\u22121]\n", False, 2).find("(U+2212)") >= 0, "a look-alike minus")
+    _ = _coded("detector \u00e90\n", True, 1)
+    _ = _coded("logical_observable \u00e9\n", True, 1)
+    _ = _coded("error(0.1) D\u00e9\n", True, 1)
+    # bytes that are not UTF-8, also on a line that starts inside a character and has a comment
+    assert_true(_coded(_with_byte_80("~# x\n"), False, 1).find("'\\x80'") >= 0, "the byte is escaped")
+    _ = _coded(_with_byte_80("H 0\n~#\n"), False, 2)
+    _ = _coded(_with_byte_80("MPP ~0\n"), False, 1)
+    _ = _coded(_with_byte_80("~# x\n"), True, 1)
+    assert_equal(from_stim(_with_byte_80("H 0  # ~\n")).circuit.num_qubits, 1, "a comment may hold any byte")
+    # numbers: plain decimal digits; record lookbacks from 1; qubit targets up to 2^24 - 1, as in Stim
+    for bad in ["M 0\nDETECTOR rec[-]\n", "M 0\nDETECTOR rec[-0]\n", "M 0\nDETECTOR rec[--1]\n",
+                "M 0\nDETECTOR rec[-+1]\n", "M 0\nDETECTOR rec[-99999999999999999999]\n",
+                "M 0\nOBSERVABLE_INCLUDE(-1) rec[-1]\n", "M 0\nOBSERVABLE_INCLUDE(0.5) rec[-1]\n",
+                "M 0\nOBSERVABLE_INCLUDE(nan) rec[-1]\n"]:
+        _ = _coded(bad, False, 2)
+    for bad in ["H !\n", "H 99999999999999999999\n", "H 16777216\n", "REPEAT {\nH 0\n}\n", "REPEAT\nH 0\n}\n",
+                "REPEAT -2 {\nH 0\n}\n", "DEPOLARIZE2(0.1) 0\n", "MXX 0\n", "MZZ 0 1 2\n",
+                "PAULI_CHANNEL_2(0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01) 0 1 2\n"]:
+        _ = _coded(bad, False, 1)
+    for bad in ["detector D\n", "detector X5\n", "repeat {\nerror(0.1) D0\n}\n", "repeat\nerror(0.1) D0\n}\n",
+                "shift_detectors x\n", "shift_detectors -3\n", "error(0.1) D-1\n", "error(0.1) L-1\n", "error(0.1) L\n",
+                "error(0.1) D+1\n", "error(0.1) D1_0\n", "error(0.1) D99999999999999999999\n"]:
+        _ = _coded(bad, True, 1)
+    # main read `detector L0` as D0 and `logical_observable D0` as L0; the hint names the prefix that was expected
+    assert_true(_coded("detector L0\n", True, 1).find("Hint: targets look like D3,") >= 0, "detector takes D")
+    assert_true(_coded("logical_observable D0\n", True, 1).find("Hint: targets look like L3,") >= 0, "logical_observable takes L")
+    # shifts that add up past 999999999999999999 are refused, though each one alone is in range
+    _ = _coded("shift_detectors 999999999999999999\nshift_detectors 1\n", True, 2)
+    # a number of 19 or more digits after leading zeros is refused, and the message gives the range
+    assert_true(_coded("REPEAT 1000000000000000000 {\nH 0\n}\n", False, 1).find("from 0 to 999999999999999999") >= 0, "REPEAT range")
+    assert_true(_coded("error(0.1) D1000000000000000000\n", True, 1).find("up to 999999999999999999") >= 0, "id range")
+    # valid text is read as before: non-ASCII in comments, leading zeros, REPEAT 0, lower-case DEM ids
+    var c = from_stim("H 0  # caf\u00e9\nREPEAT 2 {  # \u00e9\n  M 00\n}\nREPEAT 0 {\n  H 1\n}\nOBSERVABLE_INCLUDE(3) rec[-1]\n").circuit.copy()
+    assert_equal(c.num_measurements, 2, "comments may hold non-ASCII text")
+    assert_equal(c.num_observables, 4, "OBSERVABLE_INCLUDE(3)")
+    assert_equal(c.num_qubits, 2, "qubits named inside REPEAT 0 still count")
+    var z = from_stim("H 0000000000000000000001\nREPEAT 0000000000000000000002 {\n  M 0\n}\nDETECTOR rec[-0000000000000000000001]\n").circuit.copy()
+    assert_equal(z.num_qubits, 2, "leading zeros do not count against the 18 digits")
+    assert_equal(z.num_measurements, 2, "REPEAT 000...2")
+    assert_equal(z.num_detectors, 1, "rec[-000...1]")
+    assert_equal(parse_dem("error(0.1) D0000000000000000000001\n").num_detectors, 2, "D000...1")
+    assert_equal(parse_dem("detector d0\n").num_detectors, 1, "Stim takes d0")
+    assert_equal(parse_dem("logical_observable l0\n").num_observables, 1, "Stim takes l0")
+    var d = parse_dem("shift_detectors(0, 0, 1) 4\ndetector(1, 0, 0) D0\nerror(0.1) D0 L0  # caf\u00e9\n")
+    assert_equal(d.num_detectors, 5, "shift_detectors with coordinates")
+    assert_equal(d.num_observables, 1, "L0")
+    assert_equal(d.errors[0].dets, [4], "D0 after the shift")
+    print("  non-ASCII text, bad numbers and odd pairs give QM-E734 / QM-E735")
+
+
 def main() raises:
     test_round_trip_generated()
     test_syntax()
@@ -420,4 +499,5 @@ def main() raises:
     test_dem_piece_with_three_detectors()
     test_nesting_and_budget()
     test_tags_and_bad_arguments_are_coded()
+    test_non_ascii_and_bad_numbers_are_coded()
     print("test_stim_interop OK")
