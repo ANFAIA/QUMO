@@ -1708,7 +1708,7 @@ def suite_sv_gpu_probe(ctx, s):
     grid, clamp = fit_qubits(qubit_grid(plo, phi), [("GPU memory", ctx.gpu_budget(), bpa * 1.25)])
     if not grid:
         return result("skipped", reason=err(E_MEMORY, "no probe width fits the GPU memory budget"), clamp=clamp)
-    rows, cmds, builds, notes, problems, var_problems = [], [], [], [], [], []
+    rows, cmds, builds, notes, problems, var_problems, uses = [], [], [], [], [], [], []
     for label, extra_defines, env in _gpu_variants(s, prec):
         ok, exe, defines, binfo = _bench_gpu_binary(ctx, s, prec, label, extra_defines, src, stem)
         builds.append(binfo)

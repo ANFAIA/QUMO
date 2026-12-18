@@ -44,6 +44,7 @@ Read the matching skill before undertaking a substantial task:
 | SOTA scans, paper/framework triage, and a ranked research backlog | `skills/qumo-sota-scout/SKILL.md` |
 | Investigating or implementing an approved research direction | `skills/qumo-research/SKILL.md` |
 | Optimising correctness-preserving code, compilation output, or runtime behaviour | `skills/qumo-optimize/SKILL.md` |
+| Reviewing, validating or merging a pull request | `skills/qumo-pr-review/SKILL.md` |
 
 ## Validation map
 

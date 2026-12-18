@@ -114,38 +114,19 @@ Full install, update, GPU and hardware steps: [docs/GETTING_STARTED.md](docs/GET
 | Optional | `examples/` (runnable, checked examples), `plugins/` (hardware providers), `agents/` (AI agents), `bench/` (benchmark harnesses and results) | learning by example, real devices, reproducing the numbers below |
 | Research | `rl/` (native Mojo reinforcement-learning stack that trains the AI-transpiler models), `models/` (the trained models, loaded only by the AI transpiler) | the AI transpiler ([docs/AI_TRANSPILER.md](docs/AI_TRANSPILER.md)); nothing else depends on them |
 
-### New in 0.6.0
+### New in 0.7.0
 
 | Feature | Module | Doc | Example |
 |---|---|---|---|
-| Faster state-vector readout: norms, inner products, probabilities and Pauli expectation values (SIMD and threads); 6x to 9x on 22 qubits for norms, inner products and probabilities (Apple M5) | `qumo.sim.statevector` | [SIMULATION](docs/SIMULATION.md) | |
-| Faster SABRE routing: `transpile` takes 10% to 20% less time on 20- and 25-qubit circuits, with the same output | `qumo.compiler.routing` | [COMPILER](docs/COMPILER.md) | |
-| Faster two-qubit synthesis (KAK) and Pauli-gadget resynthesis in the compiler | `qumo.compiler.kak`, `qumo.compiler.pauli_simp` | [COMPILER](docs/COMPILER.md) | |
-| Faster detector error models and union-find decoding, with the same output | `qumo.qec.dem`, `qumo.qec.decoders` | [QEC](docs/QEC.md) | |
-| Faster matrix product states and complex SVD; new `thin_qr` | `qumo.sim.mps`, `qumo.core.svd` | [SIMULATION](docs/SIMULATION.md) | |
-| Pooled read-out and certified shot allocation over commuting measurement settings | `qumo.sim.qwc` | [SIMULATION](docs/SIMULATION.md) | [shot_allocation](examples/chemistry_and_physics/shot_allocation.mojo) |
-| `sample_split`: the shots of one circuit in several batches, as over several QPUs | `qumo.sim.runner` | [SIMULATION](docs/SIMULATION.md) | [split_shots_over_qpus](examples/simulation/split_shots_over_qpus.mojo) |
-| Exact sign-fault enumeration of magic-state preparations | `qumo.ft.magic_faults` | [FT](docs/FT.md) | [magic_prep_sign_faults](examples/ft/magic_prep_sign_faults.mojo) |
-| Several jobs over several backends from one manifest (`python -m qumo_hardware schedule`) | `plugins/hardware` | [HARDWARE_PLUGINS](docs/HARDWARE_PLUGINS.md) | [schedule](examples/hardware/schedule/) |
+| `Circuit.to_qir()`: the QIR 1.0 Base Profile export from Python | `python/qumo` | [PYTHON](docs/PYTHON.md) | |
+| Numbers in OpenQASM and JSON output read back as the same double | `qumo.core.json` | [MOJO_GUIDE](docs/MOJO_GUIDE.md) | |
+| Error fields (code, hint, position, snippet) that input cannot set | `qumo.core.error_text` | [ERRORS](docs/ERRORS.md) | |
+| Stim and detector error model import refuse malformed text instead of stopping the process | `qumo.qec.stim_text` | [QEC](docs/QEC.md) | |
+| Faster simulators with the same results: density matrix, stabilizer measurement, Pauli propagation, stabilizer branching, matrix product states and SVD, Rydberg | `qumo.sim`, `qumo.core.svd` | [SIMULATION](docs/SIMULATION.md) | |
+| Faster layout and routing with the same output; routing options are validated | `qumo.compiler` | [COMPILER](docs/COMPILER.md) | |
+| CPU benchmark notebook for Google Colab | `examples/colab` | [BENCHMARKING_ON_CLOUD_GPUS](docs/BENCHMARKING_ON_CLOUD_GPUS.md) | [QUMO_CPU_Benchmark_Colab](examples/colab/QUMO_CPU_Benchmark_Colab.ipynb) |
 
-**When upgrading from 0.5.0:** the old import paths kept "for one release" are gone, the native vendor bindings moved from `qumo_py` to `qumo_hw_py` (`make py-hw`), and `qumo run` and `qumo emulate` draw a new seed unless given `--seed`. The [changelog](CHANGELOG.md) has the details.
-
-### New in 0.5.0
-
-Each item has a module doc and a checked example; the full list is in the [changelog](CHANGELOG.md).
-
-| Feature | Module | Doc | Example |
-|---|---|---|---|
-| QIR export (QIR 1.0 Base Profile), also `qumo convert --to qir` and the MCP tool `qumo_convert` | `qumo.ir.qir` | [AI_NATIVE](docs/AI_NATIVE.md) | [qir_export](examples/foundations/qir_export.mojo) |
-| Matrix product state simulator for wide, low-entanglement circuits | `qumo.sim.mps` | [SIMULATION](docs/SIMULATION.md) | [mps_wide_states](examples/simulation/mps_wide_states.mojo) |
-| Pauli propagation on up to 64 qubits, with a truncation error bound | `qumo.sim.pauli_prop` | [SIMULATION](docs/SIMULATION.md) | [pauli_propagation](examples/simulation/pauli_propagation.mojo) |
-| Adaptive stopping of shot estimates (empirical-Bernstein confidence sequence) | `qumo.sim.cseq` | [SIMULATION](docs/SIMULATION.md) | [adaptive_stopping](examples/noise_and_mitigation/adaptive_stopping.mojo) |
-| Trotter error: rigorous bound and estimate for first-order product formulas | `qumo.algorithms.trotter_error` | [ALGORITHMS](docs/ALGORITHMS.md) | [trotter_error_bound](examples/chemistry_and_physics/trotter_error_bound.mojo) |
-| Complex-amplitude single and double excitations | `qumo.algorithms.library` | [ALGORITHMS](docs/ALGORITHMS.md) | [complex_ucc_excitations](examples/chemistry_and_physics/complex_ucc_excitations.mojo) |
-| Exact circuit distance of a detector error model | `qumo.qec.distance` | [QEC](docs/QEC.md) | [circuit_distance_exact](examples/error_correction/circuit_distance_exact.mojo) |
-| Complementary-gap soft output of matching and post-selection | `qumo.qec.gap` | [QEC](docs/QEC.md) | [gap_postselection](examples/error_correction/gap_postselection.mojo) |
-| Complex SVD | `qumo.core.svd` | [SIMULATION](docs/SIMULATION.md) | [schmidt_svd](examples/simulation/schmidt_svd.mojo) |
-| Web demo: a model writes a circuit through the MCP server, a person runs it | `qumo mcp` | [README](examples/heterogeneous/web_mcp/README.md) | [web_mcp](examples/heterogeneous/web_mcp/) |
+The full list is in the [changelog](CHANGELOG.md).
 
 ## Results (Apple M5 unless noted)
 
@@ -214,7 +195,7 @@ The full map is [docs/README.md](docs/README.md). Common entry points:
 
 ## Status
 
-Research prototype (version string 0.6.0, no tagged release yet). APIs are small and documented but may change, and Mojo itself moves quickly. In progress: measuring the GPU engine on NVIDIA/AMD, parity with Qiskit on the densest 100+ qubit circuits, and real-hardware submission (the plugins are tested offline only).
+Research prototype (version string 0.7.0, no tagged release yet). APIs are small and documented but may change, and Mojo itself moves quickly. In progress: measuring the GPU engine on NVIDIA/AMD, parity with Qiskit on the densest 100+ qubit circuits, and real-hardware submission (the plugins are tested offline only).
 
 ## Citing and contributing
 
