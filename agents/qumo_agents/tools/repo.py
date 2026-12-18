@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 from pathlib import Path
 
@@ -87,8 +88,11 @@ def read_file(path: str, start_line: int = 1, max_lines: int = 400) -> str:
     out = "\n".join(f"{start_line + i}\t{line}" for i, line in enumerate(chunk))
     out = out[:MAX_READ] + (f"\n... ({len(lines)} lines total)" if len(lines) > start_line - 1 + len(chunk) else "")
     # Reports are written by agents that read web pages: a reader gets them labelled. (A
-    # sandbox copy was wrapped when it was made.)
-    if p.parent == REPORTS_DIR.resolve():
+    # sandbox copy was wrapped when it was made.) Compare case-folded so `agents/REPORTS/...`
+    # on macOS cannot bypass wrapping.
+    reports_folded = str(REPORTS_DIR.resolve()).casefold()
+    p_folded = str(p).casefold()
+    if p_folded.startswith(reports_folded + os.sep):
         out = untrusted.wrap(out, f"report {p.name}", untrusted.MAX_REPORT_CHARS)
     return out
 
@@ -221,15 +225,32 @@ def run_check(argv: list[str], timeout_s: int = 600) -> str:
     why = _run_check_refusal(argv)
     if why:
         return why
+    limit = max(10, min(timeout_s, 1800))
     try:
-        r = subprocess.run(argv, cwd=_root(), env=_check_env(), capture_output=True, text=True,
-                           timeout=max(10, min(timeout_s, 1800)))
-    except subprocess.TimeoutExpired:
-        return f"timeout after {timeout_s}s"
+        proc = subprocess.Popen(
+            argv, cwd=_root(), env=_check_env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, start_new_session=True,
+        )
     except OSError as e:
         return f"error: {e}"
-    out = (r.stdout + r.stderr)[-MAX_OUTPUT:]
-    return f"exit {r.returncode}\n{out}"
+    try:
+        stdout, stderr = proc.communicate(timeout=limit)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            proc.kill()
+        proc.wait()
+        return f"timeout after {limit}s"
+    except BaseException:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            proc.kill()
+        proc.wait()
+        raise
+    out = (stdout + stderr)[-MAX_OUTPUT:]
+    return f"exit {proc.returncode}\n{out}"
 
 
 def _run_check_refusal(argv: list[str]) -> str:
@@ -259,9 +280,12 @@ def write_report(name: str, markdown: str) -> str:
     """Save a markdown report under agents/reports/ as <date>-<name>.md and return
     its path. Use it for every finding list, research digest or plan."""
     slug = re.sub(r"[^\w-]+", "-", name).strip("-")[:80] or "report"
-    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    path = REPORTS_DIR / f"{_dt.date.today().isoformat()}-{slug}.md"
-    path.write_text(markdown)
+    try:
+        REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+        path = REPORTS_DIR / f"{_dt.date.today().isoformat()}-{slug}.md"
+        path.write_text(markdown)
+    except OSError as e:
+        return f"error: {e}"
     return str(path.relative_to(REPO_ROOT))
 
 
@@ -310,10 +334,10 @@ def write_file(path: str, content: str) -> str:
         return "refused: call open_sandbox first; the main checkout is read-only for agents"
     try:
         p = _resolve(path, root)
-    except ValueError as e:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content)
+    except (OSError, ValueError) as e:
         return f"error: {e}"
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(content)
     return f"wrote {path} ({len(content)} chars)"
 
 

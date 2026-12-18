@@ -87,10 +87,13 @@ def _contains(items: List[String], x: String) -> Bool:
     return False
 
 
+comptime QUMO_MCP_CALL_TIMEOUT_MS = 300_000
+
+
 def _start_session(qumo_bin: String) raises -> McpStdioSession:
     """Spawn `qumo mcp` with the six-name environment of Python's MCP client and initialize it."""
     var args: List[String] = ["mcp"]
-    var params = StdioServerParams(qumo_bin, args^, mcp_server_env(), "", 0, DEFAULT_MAX_MESSAGE_BYTES,
+    var params = StdioServerParams(qumo_bin, args^, mcp_server_env(), "", QUMO_MCP_CALL_TIMEOUT_MS, DEFAULT_MAX_MESSAGE_BYTES,
                                    STDIO_INHERIT, Optional[Confinement](None), "")
     var session = McpStdioSession(params)
     try:
@@ -107,6 +110,11 @@ def _start_session(qumo_bin: String) raises -> McpStdioSession:
 def _is_protocol_error(e: Error) -> Bool:
     """A JSON-RPC error answered by a working server (not a transport failure)."""
     return String(e).startswith(_MCP_ERROR_PREFIX)
+
+
+def _is_timeout_error(e: Error) -> Bool:
+    """A per-call timeout from McpStdioSession (do not re-run a timed-out tool call)."""
+    return String(e).find("did not answer") >= 0
 
 
 struct QumoMcp(Movable):
@@ -181,7 +189,7 @@ struct QumoMcp(Movable):
         try:
             return self._call_once(name, args_json)
         except e:
-            if _is_protocol_error(e):
+            if _is_protocol_error(e) or _is_timeout_error(e):
                 raise e^
         try:
             return self._call_once(name, args_json)

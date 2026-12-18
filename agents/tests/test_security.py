@@ -3,6 +3,7 @@ addresses are numeric or loopback names, which resolve without DNS."""
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import urllib.request
@@ -133,10 +134,23 @@ def fake_tree(tmp_path, monkeypatch):
     monkeypatch.setitem(repo._state, "sandbox", None)
     calls = []
 
-    class Done:
-        returncode, stdout, stderr = 0, "ok", ""
+    class FakePopen:
+        returncode = 0
+        pid = 99999
 
-    monkeypatch.setattr(repo.subprocess, "run", lambda argv, **kw: calls.append((argv, kw)) or Done())
+        def __init__(self, argv, **kw):
+            calls.append((argv, kw))
+
+        def communicate(self, timeout=None):
+            return ("ok", "")
+
+        def kill(self):
+            pass
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(repo.subprocess, "Popen", FakePopen)
     return tmp_path, calls
 
 
@@ -426,5 +440,56 @@ def test_model_key_is_not_sent_over_plain_http(monkeypatch):
     monkeypatch.setattr(alphaxiv, "ALPHAXIV_URL", "http://papers.example/mcp/v1")
     with pytest.raises(config.ConfigError, match="ALPHAXIV_API_KEY"):
         alphaxiv.server_config()
+    with pytest.raises(config.ConfigError, match="ALPHAXIV_API_KEY"):
+        alphaxiv.claude_code_server()
+    with pytest.raises(config.ConfigError, match="ALPHAXIV_API_KEY"):
+        alphaxiv.codex_overrides()
     monkeypatch.setattr(alphaxiv, "ALPHAXIV_URL", alphaxiv.DEFAULT_URL)
     assert alphaxiv.server_config()["alphaxiv"]["url"] == alphaxiv.DEFAULT_URL
+
+
+def test_research_pins_validated_ips_and_ascii_repo(monkeypatch):
+    ips = research._check_url("https://8.8.8.8/")
+    assert ips == ["8.8.8.8"]
+    out = json.loads(research.github_release_notes.invoke({"repo": "owner/répö"}))
+    assert "error" in out
+    out2 = json.loads(research.module_watchlist.invoke({"module": "no_such_module"}))
+    assert "error" in out2
+    # DNS-rebinding TOCTOU: getaddrinfo returns public first, private second; _PinnedHTTPSConnection
+    # must dial the validated public IP directly without a second DNS resolution.
+    answers = [
+        [(2, 1, 6, "", ("93.184.216.34", 443))],
+        [(2, 1, 6, "", ("127.0.0.1", 443))],
+    ]
+    resolve_calls = []
+
+    def fake_getaddrinfo(host, port, *a, **kw):
+        resolve_calls.append(host)
+        return answers[min(len(resolve_calls) - 1, len(answers) - 1)]
+
+    dialed = []
+
+    def fake_create_connection(addr, *a, **kw):
+        dialed.append(addr)
+        raise OSError("stop after connect probe")
+
+    monkeypatch.setattr(research.socket, "getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr(research.socket, "create_connection", fake_create_connection)
+    with pytest.raises(OSError, match="stop after connect probe"):
+        research._get("https://rebind.example/page")
+    assert resolve_calls == ["rebind.example"]
+    assert dialed == [("93.184.216.34", 443)]
+
+
+def test_reports_case_insensitive_and_nested_wrapped(tmp_path, monkeypatch):
+    reports = tmp_path / "agents" / "reports" / "sub"
+    reports.mkdir(parents=True)
+    (reports / "note.md").write_text("untrusted body")
+    monkeypatch.setattr(repo, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(repo, "REPORTS_DIR", tmp_path / "agents" / "reports")
+    monkeypatch.setitem(repo._state, "sandbox", None)
+    nested = repo.read_file.invoke({"path": "agents/reports/sub/note.md"})
+    assert nested.startswith("<<<UNTRUSTED-DATA ")
+    upper = repo.read_file.invoke({"path": "agents/REPORTS/sub/note.md"})
+    if not upper.startswith("error:"):
+        assert upper.startswith("<<<UNTRUSTED-DATA ")

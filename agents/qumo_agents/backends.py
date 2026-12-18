@@ -233,7 +233,13 @@ def _apply_env_mode(env: dict[str, str], settings: Settings, section: str) -> di
 def _workdir(spec: AgentSpec, task: str) -> Path:
     if not spec.writes_code:
         return REPO_ROOT
-    opened = json.loads(repo.open_sandbox.invoke({"topic": f"{spec.name}-{task[:30]}"}))
+    raw = repo.open_sandbox.invoke({"topic": f"{spec.name}-{task[:30]}"})
+    try:
+        opened = json.loads(raw)
+    except ValueError as e:
+        raise RuntimeError(f"open_sandbox failed: {raw}") from e
+    if not isinstance(opened, dict) or "sandbox" not in opened:
+        raise RuntimeError(f"open_sandbox returned unexpected payload: {raw}")
     return Path(opened["sandbox"])
 
 

@@ -18,13 +18,15 @@ exceptions (X4).
 from std.os import getenv
 
 from qumo_agent.core.guard_rules import (
-    ARG_OTHER_CHARS, GIT_FLAGS_TEXT, QUMO_SUBCOMMANDS_TEXT, arg_ranges, git_flags, qumo_options,
+    ARG_OTHER_CHARS, GIT_FLAGS_TEXT, MAX_REPORT_CHARS, QUMO_SUBCOMMANDS_TEXT, arg_ranges, git_flags, qumo_options,
     qumo_output_options, qumo_subcommands, secret_name_contains, secret_name_prefixes, secret_name_suffixes,
 )
+from qumo_agent.harness.untrusted import untrusted_wrap
 from qumo_agent.native.clock import local_date, local_stamp
 from qumo_agent.native.fnmatch import fnmatch_py, pathlib_glob_match
 from qumo_agent.native.fs import (
     exists,
+    file_size,
     is_dir,
     is_file,
     is_symlink,
@@ -41,6 +43,7 @@ from qumo_agent.native.fs import (
     symlink,
     write_text,
 )
+from qumo_agent.native.rand import uuid4_hex
 from qumo_agent.native.regex import PosixRegex, py_regex_to_ere
 from qumo_agent.native.sandbox import CONF_CHECK, Confinement, confine, venv_read_paths
 from qumo_agent.native.spawn import STDIO_NULL, STDIO_PIPE, SpawnSpec, minimal_child_env, run_capture
@@ -300,11 +303,32 @@ def _read_lines(p: String) raises -> List[String]:
     return py_splitlines(universal_newlines(read_text_lossy(p)))
 
 
+def _report_token() -> String:
+    try:
+        var h = uuid4_hex()
+        return String(h[byte=0:8])
+    except:
+        return "00000000"
+
+
+def _is_under_dir(path: String, dir_path: String) -> Bool:
+    var prefix = dir_path if dir_path.endswith("/") else dir_path + "/"
+    return path.lower().startswith(prefix.lower())
+
+
+def _basename_of(path: String) -> String:
+    var slash = path.rfind("/")
+    if slash >= 0:
+        return String(path[byte=slash + 1:])
+    return path
+
+
 def tool_read_file(st: RepoState, path: String, start_line: Int, max_lines: Int) -> String:
     var lines: List[String]
+    var resolved: String
     try:
-        var p = resolve_repo_path(path, st.root(), st.skip_dirs)
-        lines = _read_lines(p)
+        resolved = resolve_repo_path(path, st.root(), st.skip_dirs)
+        lines = _read_lines(resolved)
     except e:
         return "error: " + _strip_code(String(e))
     var b = _py_slice_bounds(len(lines), max(0, start_line - 1), start_line - 1 + max(1, min(max_lines, 2000)))
@@ -316,6 +340,11 @@ def tool_read_file(st: RepoState, path: String, start_line: Int, max_lines: Int)
     var text = cp_head(out, st.max_read)
     if len(lines) > start_line - 1 + (b[1] - b[0]):
         text += "\n... (" + String(len(lines)) + " lines total)"
+    # Reports in the main repo are written by agents that read web pages: wrap them as untrusted
+    # data (sandbox copies were already wrapped by tool_open_sandbox).
+    var reports_dir = resolve_nonstrict(st.repo_root + "/agents/reports")
+    if _is_under_dir(resolved, reports_dir):
+        text = untrusted_wrap(text, "report " + _basename_of(resolved), MAX_REPORT_CHARS, _report_token())
     return text^
 
 
@@ -678,7 +707,7 @@ def tool_run_check(st: RepoState, argv: List[String], timeout_s: Int) -> String:
     try:
         var r = run_capture(spec, timeout * 1000, CHECK_MAX_BYTES, "")
         if r.timed_out:
-            result = "timeout after " + String(timeout_s) + "s"
+            result = "timeout after " + String(timeout) + "s"
         else:
             var out = universal_newlines(r.stdout) + universal_newlines(r.stderr)
             result = "exit " + String(r.exit_code) + "\n" + cp_tail(out, st.max_output)
@@ -760,6 +789,32 @@ def tool_open_sandbox(mut st: RepoState, topic: String) -> String:
                 symlink(src, dst)
             except:
                 pass   # e.g. bench/ missing in the worktree: the link is a convenience
+    # Copy git-ignored reports into the sandbox wrapped as untrusted data (parity with repo.py).
+    var src_reports = st.repo_root + "/agents/reports"
+    if is_dir(src_reports):
+        try:
+            var entries = list_dir(src_reports)
+            sort(entries)
+            var dst_reports = path + "/agents/reports"
+            for name in entries:
+                if not name.endswith(".md"):
+                    continue
+                var src = src_reports + "/" + name
+                if is_symlink(src) or not is_file(src):
+                    continue
+                try:
+                    if file_size(src) > 1_000_000:
+                        continue
+                    var dst = dst_reports + "/" + name
+                    if not exists(dst) and not is_symlink(dst):
+                        make_dirs(dst_reports)
+                        var raw_text = read_text_lossy(src)
+                        var wrapped = untrusted_wrap(raw_text, "report " + name, MAX_REPORT_CHARS, _report_token())
+                        write_text(dst, wrapped)
+                except:
+                    pass
+        except:
+            pass
     st.sandbox = path
     return "{\"sandbox\": " + py_json_dumps_string(path, True) + ", \"branch\": " + py_json_dumps_string(branch, True) + "}"
 

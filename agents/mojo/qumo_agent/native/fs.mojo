@@ -546,6 +546,14 @@ def file_mode(path: String) raises -> Int:
         raise _err(_errno_or(ENOENT), path)
 
 
+def file_size(path: String) raises -> Int:
+    """Byte size (`st_size`), following symlinks."""
+    try:
+        return Int(stat(path).st_size)
+    except:
+        raise _err(_errno_or(ENOENT), path)
+
+
 def chmod(path: String, mode: Int) raises:
     var c = CStr(path)
     var rc = c_chmod(c.addr(), mode)

@@ -136,7 +136,8 @@ def cmd_doctor(_args, settings: Settings) -> int:
     ]
     for name, ok, hint in checks:
         print(f"[{'ok' if ok else '--'}] {name}" + ("" if ok else f": {hint}"))
-    usable = [b for b, ok in (("openrouter", checks[1][1]), ("local", checks[2][1]), ("mojo", checks[3][1]),
+    usable = [b for b, ok in (("openrouter", checks[1][1]), ("local", checks[2][1]),
+                              ("mojo", checks[1][1] and checks[3][1]),
                               ("claude-code", checks[4][1]), ("codex", checks[5][1])) if ok]
     print(f"\nusable back ends: {', '.join(usable) or 'none'}")
     return 0 if checks[0][1] and usable else 1
