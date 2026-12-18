@@ -1207,7 +1207,7 @@ def test_safety_and_correctness_regressions() raises:
     cun.cx(0, 2)  # uncoupled on line(4)
     var wm = List[Int]()
     var gain = post_layout(cun, tline, wm, 1000)
-    assert_true(gain > 0.0, "post_layout must move uncoupled edge onto a coupled edge")
+    assert_true(gain > 0.0 and gain < 1e6, "post_layout must move uncoupled edge with finite non-sentinel gain")
     assert_equal(conformance_error(cun, tline), "", "post_layout output must conform to coupling map")
 
     # 5. PassId.WRAP_ANGLES propagates symbolic_phase_dropped from basis translation

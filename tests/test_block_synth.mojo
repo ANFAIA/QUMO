@@ -21,6 +21,7 @@ from qumo.compiler.blockalg import (
 )
 from qumo.compiler.block_synth import (
     synth_perm, synth_linear, synth_clifford, synth_pauli_network, exact_supported, synth_local,
+    _clifford_bfs, _lf_bibfs,
 )
 
 
@@ -723,6 +724,37 @@ def test_timing_and_determinism() raises:
     print("  auto 9q mean CX: perm", Float64(cp) / Float64(reps), "LF", Float64(cl) / Float64(reps), "Clifford", Float64(cc) / Float64(reps))
 
 
+def test_bibfs_early_break() raises:
+    # Tight-budget regression: once bidirectional BFS frontiers meet, expansion must
+    # break immediately rather than exhausting the budget on the rest of the layer.
+    var g = SubGraph.complete(3)
+    var lf_ops = List[Instruction]()
+    lf_ops.append(g2(Op.CX, 0, 1))
+    lf_ops.append(g2(Op.CX, 1, 2))
+    lf_ops.append(g2(Op.CX, 0, 2))
+    var m = GF2Mat.from_ops(lf_ops, 3)
+    var lf_out = List[Instruction]()
+    # Layer 0 expands 1 node on each side (2 expansions, 6 frontier nodes on side 0);
+    # meeting happens early in layer 1 (expansions <= 5), whereas finishing the full
+    # layer takes 8 expansions.
+    assert_true(_lf_bibfs(m, g, 5, lf_out), "_lf_bibfs must break on meeting before exhausting budget")
+    assert_true(GF2Mat.from_ops(lf_out, 3) == m, "_lf_bibfs early-break result exact")
+
+    var cl_ops = List[Instruction]()
+    cl_ops.append(g2(Op.CX, 0, 1))
+    cl_ops.append(g1(Op.H, 1))
+    cl_ops.append(g2(Op.CX, 1, 2))
+    cl_ops.append(g1(Op.S, 2))
+    cl_ops.append(g2(Op.CX, 0, 2))
+    var tab = SympTab.from_ops(cl_ops, 3)
+    var cl_out = List[Instruction]()
+    # Layer 0 expands 1 node per side; full layer 1 has ~27 nodes, so budget=15
+    # fails without early break but succeeds with it.
+    assert_true(_clifford_bfs(tab, g, 15, cl_out), "_clifford_bfs must break on meeting before exhausting budget")
+    assert_true(SympTab.from_ops(cl_out, 3) == tab, "_clifford_bfs early-break result exact")
+    print("  bi-BFS early break under tight budget ok")
+
+
 def main() raises:
     test_algebra()
     test_pauli_net_algebra()
@@ -730,5 +762,6 @@ def main() raises:
     test_linear()
     test_clifford()
     test_pauli()
+    test_bibfs_early_break()
     test_timing_and_determinism()
     print("test_block_synth OK")
