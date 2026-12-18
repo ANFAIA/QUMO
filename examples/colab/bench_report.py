@@ -345,6 +345,25 @@ def environment_markdown(docs):
     return "\n".join(lines) + "\n"
 
 
+def gpu_use_markdown(docs):
+    """What nvidia-smi saw next to each GPU run (the runner's GPU-use check); '' when a result
+    has none (no NVIDIA GPU, an older runner, or --no-gpu-use-check)."""
+    lines = []
+    for d in docs:
+        for n, s in d.get("suites", {}).items():
+            for u in s.get("gpu_use", []) or []:
+                what = " ".join(str(u[k]) for k in ("engine", "precision", "variant") if u.get(k))
+                num = lambda k, unit: f"{u[k]:.0f} {unit}" if isinstance(u.get(k), (int, float)) else "-"  # noqa: E731
+                lines.append(f"| {run_label(d)} | {n} | {what} | {u.get('verdict')} | {num('memory_growth_mib', 'MiB')} | "
+                             f"{num('memory_peak_mib', 'MiB')} | {num('utilization_peak_pct', '%')} | {u.get('samples', 0)} |")
+    if not lines:
+        return ""
+    head = ["run", "suite", "GPU run", "GPU use", "memory growth", "peak memory", "peak utilisation", "samples"]
+    return "\n".join(["| " + " | ".join(head) + " |", "|" + "---|" * len(head)] + lines) + (
+        "\n\n`confirmed`: the GPU memory grew while the run was active. `not observed`: it did not, so the run "
+        "did not allocate on the GPU. `unknown`: too few samples to tell.\n")
+
+
 def problems_markdown(docs):
     """Every non-ok suite with its reason (QM-E96x codes), failed diagnostic variants, and
     the runner's cross-engine consistency checks."""
@@ -662,8 +681,11 @@ def plot_series_across_runs(docs, prefix="QUMO GPU", family="layered", out=None)
 
 def summary_markdown(docs, reference=DEFAULT_REFERENCE):
     """Everything a results page needs, in one markdown string."""
-    parts = ["## Machines\n", environment_markdown(docs), "\n## Suites\n", status_markdown(docs),
-             "\n## How each series was timed\n", fairness_markdown(docs),
+    parts = ["## Machines\n", environment_markdown(docs), "\n## Suites\n", status_markdown(docs)]
+    gpu_use = gpu_use_markdown(docs)
+    if gpu_use:
+        parts += ["\n## GPU use (nvidia-smi next to each GPU run)\n", gpu_use]
+    parts += ["\n## How each series was timed\n", fairness_markdown(docs),
              "\n## State-vector timings\n", timing_markdown(docs), "\n## Speed-ups\n", speedup_markdown(docs, reference)]
     sweeps = sweeps_markdown(docs)
     if sweeps:

@@ -130,13 +130,16 @@ encodes this table in `gpu_supported()` and stores the verdict for every detecte
 
 ### Suites (`bench/run_benchmarks.py --list`)
 
+The suites run in the order of this table. QUMO and Qiskit Aer come first, so a session that is cut short
+keeps that comparison (the result file is rewritten after every suite).
+
 | Suite | What runs | Rows |
 |---|---|---|
 | `gpu_check` | `make gpu-check` for the host GPU's architecture (plus any listed targets) | PASS/FAIL per target x file, kernel count |
 | `sv_cpu` | `build/bench_sv` (QUMO CPU, fp64): `layered`, optionally `qft` and `random` | seconds, gates/s per width |
 | `sv_gpu` | `build/gpu/bench_gpu_fp32` (`-D QUMO_GPU`: fp32 is QUMO's default) and, with `--fp64`, `_fp64` (`-D QUMO_GPU -D QUMO_GPU_FP64`); a checkout from before 2026-10-13 gets its own flags (`-D QUMO_GPU_FP32` for fp32, none for fp64), read from `qumo/gpu/device.mojo` | GPU seconds (+ per-repetition times), launches (state sweeps) per evolve, gates per launch, effective GB/s, CPU seconds, speed-up, expectation and 10k-shot sampling time, fidelity vs CPU (up to `cpu_max` qubits); plus the QEC Pauli-frame table (surface code d = 3, 5, 7; 1M shots). Optional labelled `variants` (extra `-D` defines in their own binary, or environment variables) |
-| `sv_gpu_probe` | `bench_gpu <n> <reps> probe fp32[,fp64]` once (one binary measures the run's GPU precisions; fp64 never on Apple; an older `bench_gpu` takes no list and measures fp32 and, where the device has it, fp64; widths n-2 and n), only when the checkout has the mode; otherwise a recorded skip | one row of kind `gpu_probe` per `PROBE,<dtype>,<n>,<metric>,<value>,<unit>` line: device facts (multiprocessors, shared memory, warp width, compute capability; `n/a` where the API has none, e.g. on Metal), empty-sweep time, per-op-kind cost slopes, transpose cost, 32 / 64 / 128 B chunked-stream bandwidth, kernel registers / spills / occupancy, and evolve / (runs x sweep) of the three families |
 | `baseline_aer` | Qiskit Aer statevector: CPU fp64 (same families as `sv_cpu`) and fp32 (`layered`, the like-for-like reference of the fp32 GPU series), GPU in the run's GPU precisions (fp32; + fp64 with `--fp64`; `layered`); optional labelled `variants` (other `AerSimulator` options) | seconds per width, Aer's own `time_taken`, the fusion Aer reports it applied |
+| `sv_gpu_probe` | `bench_gpu <n> <reps> probe fp32[,fp64]` once (one binary measures the run's GPU precisions; fp64 never on Apple; an older `bench_gpu` takes no list and measures fp32 and, where the device has it, fp64; widths n-2 and n), only when the checkout has the mode; otherwise a recorded skip | one row of kind `gpu_probe` per `PROBE,<dtype>,<n>,<metric>,<value>,<unit>` line: device facts (multiprocessors, shared memory, warp width, compute capability; `n/a` where the API has none, e.g. on Metal), empty-sweep time, per-op-kind cost slopes, transpose cost, 32 / 64 / 128 B chunked-stream bandwidth, kernel registers / spills / occupancy, and evolve / (runs x sweep) of the three families |
 | `baseline_cudaq` | CUDA-Q `nvidia` target in the run's GPU precisions (`option="fp32"`; + `"fp64"` with `--fp64`; optional `qpp-cpu`); optional labelled `variants` (`CUDAQ_*` environment, e.g. no fusion) | seconds per width, `CUDAQ_*` fusion settings, compile-time gate count |
 | `baseline_lightning` | PennyLane `lightning.qubit` (fp64) / `.gpu` / `.amdgpu` (the run's GPU precisions) | seconds per width |
 | `baseline_polypus` | [Polypus](https://github.com/Bahia-Software/polypus) native Rust state vector, CPU fp64 (same families as `sv_cpu`). Polypus has no GPU back end and no fp32, so its series is a CPU reference next to QUMO CPU and Aer CPU fp64 | seconds per width (the timed call returns the 2^n amplitudes to NumPy; Polypus has no call that leaves the state in the engine), its parallel-threshold calibration |
@@ -162,6 +165,31 @@ the gate-for-gate twins in `bench/bench_sv_aer.py`. Widths run on the grid 16, 1
   reference of the circuit (`reference_state`); the fidelity and the engine's qubit order (little- or big-endian)
   are stored under `versions[].verify`.
 * `tests` with `test-gpu` runs QUMO's GPU test suites on the device (device == emulator == CPU checks).
+
+### Is the GPU really used? (NVIDIA)
+
+Each GPU engine names its own device: QUMO's `method` (`gpu:statevector:fp32`; `gpu-emulator:...` would be the host
+emulator), Aer's result metadata, CUDA-Q's `is_on_gpu`. That is the engine describing itself, so the runner also asks
+the driver. Next to every GPU run (QUMO GPU, the probe, Aer GPU, CUDA-Q, Lightning GPU) it starts
+`nvidia-smi --query-gpu=index,memory.used,utilization.gpu -lms 500` and compares the peak GPU memory with the level
+before the run:
+
+| `gpu_use` | Meaning |
+|---|---|
+| `confirmed` | the GPU memory grew by at least 16 MiB while the run was active (a CUDA context alone is larger) |
+| `not observed` | two or more samples over at least two periods, and no growth: the run allocated nothing on the GPU |
+| `unknown` | too few samples (a run shorter than about one second, `nvidia-smi` failed, or the driver reports no memory) |
+
+The log prints one line per run, for example
+`GPU use, qumo gpu fp32 (nvidia-smi): confirmed: GPU memory +812 MiB (peak 815 MiB), utilisation up to 97 %, 37 samples`,
+the summary and the notebook report list every run, and each row carries `gpu_use`. A run that is labelled GPU,
+returns rows and is `not observed` gets a `QM-E967` reason and its suite becomes `partial`. Utilisation is shown
+and is not part of the verdict: `nvidia-smi` averages it over up to one second, so a first sample can belong to the
+previous run. The check costs one sleeping process that reads the driver twice a second; `--no-gpu-use-check`
+turns it off. AMD and Apple runs have no such check yet (`gpu_use` is absent there).
+
+In Colab's *Resources* panel the GPU RAM stays at 0 during the install, the build, `gpu_check` and `sv_cpu`: none
+of them touches the GPU. It rises when `sv_gpu` starts.
 
 ### Timing rules
 
@@ -399,7 +427,9 @@ runner at another Mojo compiler. `--no-build` never compiles; missing binaries a
 ### Result files
 
 `bench/results/cloud/qumo_bench_<preset>_<gpu>_<timestamp>.json` (schema `qumo-bench/1`): `environment`, `config`
-(name, path, full content, `quick`), `precision_policy` (GPU precisions of the run and their source), and per suite
+(name, path, full content, `quick`), `precision_policy` (GPU precisions of the run and their source), `gpu_use_check`
+(whether `nvidia-smi` was sampled, and how), and per suite (GPU suites also `gpu_use`: what `nvidia-smi` saw next to
+each GPU run; rows carry its verdict as `gpu_use`)
 (GPU suites also `gpu_precisions`): `status`, `reason`, `rows`, `commands` (exact,
 repository-relative), `build(s)`, `clamp(s)`, `skipped`, `not_applicable`, `versions` (baseline versions and
 verification), `duration_s`, `loadavg_before/after`, `machine_state_before/after`, `variant_problems`, and for
