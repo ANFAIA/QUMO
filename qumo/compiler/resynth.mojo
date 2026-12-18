@@ -354,9 +354,46 @@ def _unitary(ops: List[Instruction], n: Int, cols: Int, mut re: List[Float64], m
                     pr[unsafe_offset=y] = m2r * ar - m2i * ai + m3r * br - m3i * bi
                     pi_[unsafe_offset=y] = m2r * ai + m2i * ar + m3r * bi + m3i * br
             continue
-        var m4 = matrix_2q(g.kind, g.p0.value())
         var b0 = 1 << g.q0
         var b1 = 1 << g.q1
+        if g.kind == Op.CX:
+            for base in range(0, cols * dim, dim):
+                for i in range(dim):
+                    if i & b0 != 0 or i & b1 != 0:
+                        continue
+                    var i1 = base + i + b0
+                    var i3 = i1 + b1
+                    var tr = pr[unsafe_offset=i1]
+                    var ti = pi_[unsafe_offset=i1]
+                    pr[unsafe_offset=i1] = pr[unsafe_offset=i3]
+                    pi_[unsafe_offset=i1] = pi_[unsafe_offset=i3]
+                    pr[unsafe_offset=i3] = tr
+                    pi_[unsafe_offset=i3] = ti
+            continue
+        if g.kind == Op.CZ:
+            for base in range(0, cols * dim, dim):
+                for i in range(dim):
+                    if i & b0 != 0 or i & b1 != 0:
+                        continue
+                    var i3 = base + i + b0 + b1
+                    pr[unsafe_offset=i3] = -pr[unsafe_offset=i3]
+                    pi_[unsafe_offset=i3] = -pi_[unsafe_offset=i3]
+            continue
+        if g.kind == Op.SWAP:
+            for base in range(0, cols * dim, dim):
+                for i in range(dim):
+                    if i & b0 != 0 or i & b1 != 0:
+                        continue
+                    var i1 = base + i + b0
+                    var i2 = base + i + b1
+                    var tr = pr[unsafe_offset=i1]
+                    var ti = pi_[unsafe_offset=i1]
+                    pr[unsafe_offset=i1] = pr[unsafe_offset=i2]
+                    pi_[unsafe_offset=i1] = pi_[unsafe_offset=i2]
+                    pr[unsafe_offset=i2] = tr
+                    pi_[unsafe_offset=i2] = ti
+            continue
+        var m4 = matrix_2q(g.kind, g.p0.value())
         for base in range(0, cols * dim, dim):
             for i in range(dim):
                 if i & b0 != 0 or i & b1 != 0:
@@ -1106,9 +1143,7 @@ def _sweep(mut c: Circuit, target: Target, physical: Bool, opts: SynthOptions, f
     var up = use_policy
 
     def work(w: Int) {imm adjs, imm subs, imm locals, imm gs, imm opts, imm seeds, imm sess, imm up, imm todo, imm slot_start, imm nt, imm nchunks, imm sp, imm rp, imm bp, imm lp}:
-        var lo = w * nt // nchunks
-        var hi = (w + 1) * nt // nchunks
-        for t in range(lo, hi):
+        for t in range(w, nt, nchunks):
             var j = todo[t]
             if bp[unsafe_offset=t]:
                 rp[unsafe_offset=t] = _BlockResult(False, 0, 0, 0.0, 0, -1, 0, 0, 0, False, True)

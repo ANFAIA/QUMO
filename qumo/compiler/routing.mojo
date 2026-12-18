@@ -1451,19 +1451,30 @@ def dense_layout(ops: List[Instruction], n: Int, target: Target) -> List[Int]:
     return l2p^
 
 
-def vf2_layout(ops: List[Instruction], n: Int, target: Target, max_steps: Int,
-               mut l2p: List[Int], relax: List[Int] = List[Int](), relax_d: Int = 0,
-               root_phys: Int = -1) -> Bool:
-    """Exact embedding of the interaction graph (subgraph monomorphism).
+struct _VF2Plan(Movable):
+    var n: Int
+    var inf: Int
+    var ok: Bool
+    var nbr_start: List[Int]
+    var nbr: List[Int]
+    var di: List[Int]
+    var order: List[Int]
+    var parent: List[Int]
 
-    VF2++-style: BFS order from the highest-degree vertex, candidates are
-    neighbours of an already-mapped neighbour's image tried in Warnsdorff
-    order (fewest free neighbours first, which threads paths / rings along
-    the boundary), degree pruning, and distance pruning
-    d_coupling(p_l, p_m) <= d_interaction(l, m) for every mapped m.
-    `relax` (flat pairs) are extra soft edges that must land within `relax_d`
-    hops (used for edges dropped from a relaxed query, e.g. a ring's closure).
-    """
+    def __init__(out self, n: Int):
+        self.n = n
+        self.inf = 4 * n + 4
+        self.ok = False
+        self.nbr_start = List[Int]()
+        self.nbr = List[Int]()
+        self.di = List[Int]()
+        self.order = List[Int]()
+        self.parent = List[Int]()
+
+
+def _prepare_vf2(ops: List[Instruction], n: Int, target: Target,
+                 relax: List[Int], relax_d: Int) -> _VF2Plan:
+    var plan = _VF2Plan(n)
     var N = target.num_qubits
     var seen = Dict[Int, Bool]()
     var nbr_start = List[Int](length=n + 1, fill=0)
@@ -1480,10 +1491,10 @@ def vf2_layout(ops: List[Instruction], n: Int, target: Target, max_steps: Int,
             ea.append(a)
             eb.append(b)
         elif op_is_unitary(g.kind) and op_arity(g.kind) == 3:
-            return False
+            return plan^
     var m = len(ea)
     if m > target.num_edges():
-        return False
+        return plan^
     for i in range(m):
         nbr_start[ea[i] + 1] += 1
         nbr_start[eb[i] + 1] += 1
@@ -1501,9 +1512,9 @@ def vf2_layout(ops: List[Instruction], n: Int, target: Target, max_steps: Int,
         maxdeg_t = max(maxdeg_t, target.degree(p))
     for l in range(n):
         if nbr_start[l + 1] - nbr_start[l] > maxdeg_t:
-            return False
+            return plan^
     # interaction-graph distances (for pruning)
-    var inf = 4 * n + 4
+    var inf = plan.inf
     var di = List[Int](length=n * n, fill=inf)
     var queue = List[Int](length=n, fill=0)
     for s in range(n):
@@ -1572,11 +1583,29 @@ def vf2_layout(ops: List[Instruction], n: Int, target: Target, max_steps: Int,
                     placed[x] = True
                     parent[x] = u
                     order.append(x)
+    plan.nbr_start = nbr_start^
+    plan.nbr = nbr^
+    plan.di = di^
+    plan.order = order^
+    plan.parent = parent^
+    plan.ok = True
+    return plan^
+
+
+def _vf2_search(plan: _VF2Plan, target: Target, max_steps: Int,
+                relax: List[Int], relax_d: Int, root_phys: Int,
+                mut l2p: List[Int]) -> Bool:
+    if not plan.ok:
+        return False
+    var n = plan.n
+    var inf = plan.inf
+    var N = target.num_qubits
     var assign = List[Int](length=n, fill=-1)
     var used = List[Bool](length=N, fill=False)
-    var cands = List[List[Int]]()
+    var cands = List[List[Int]](capacity=n)
     for _ in range(n):
-        cands.append(List[Int]())
+        cands.append(List[Int](capacity=8))
+    var key_buf = List[Int](capacity=N)
     var cand_idx = List[Int](length=n + 1, fill=0)
     var built = List[Bool](length=n + 1, fill=False)
     var depth = 0
@@ -1585,8 +1614,8 @@ def vf2_layout(ops: List[Instruction], n: Int, target: Target, max_steps: Int,
         steps += 1
         if steps > max_steps:
             return False
-        var l = order[depth]
-        var deg_l = nbr_start[l + 1] - nbr_start[l]
+        var l = plan.order[depth]
+        var deg_l = plan.nbr_start[l + 1] - plan.nbr_start[l]
         if deg_l == 0:
             depth += 1
             if depth < n:
@@ -1597,36 +1626,36 @@ def vf2_layout(ops: List[Instruction], n: Int, target: Target, max_steps: Int,
             used[assign[l]] = False
             assign[l] = -1
         if not built[depth]:
-            # candidate list in Warnsdorff order
-            var lst = List[Int]()
-            var anchor = assign[parent[l]] if parent[l] >= 0 else -1
+            # candidate list in Warnsdorff order (reuse cands[depth] & key_buf)
+            cands[depth].clear()
+            var anchor = assign[plan.parent[l]] if plan.parent[l] >= 0 else -1
             if anchor >= 0:
                 for k in range(target.adj_start[anchor], target.adj_start[anchor + 1]):
-                    lst.append(target.adj[k])
+                    cands[depth].append(target.adj[k])
             elif depth == 0 and root_phys >= 0:
-                lst.append(root_phys)
+                cands[depth].append(root_phys)
             else:
                 for p in range(N):
-                    lst.append(p)
-            var key = List[Int](length=len(lst), fill=0)
-            for i in range(len(lst)):
+                    cands[depth].append(p)
+            var m_c = len(cands[depth])
+            key_buf.clear()
+            for i in range(m_c):
                 var free = 0
-                var p = lst[i]
+                var p = cands[depth][i]
                 for k in range(target.adj_start[p], target.adj_start[p + 1]):
                     if not used[target.adj[k]]:
                         free += 1
-                key[i] = free * (N + 1) + p
-            for i in range(1, len(lst)):
-                var kv = key[i]
-                var pv = lst[i]
+                key_buf.append(free * (N + 1) + p)
+            for i in range(1, m_c):
+                var kv = key_buf[i]
+                var pv = cands[depth][i]
                 var j = i - 1
-                while j >= 0 and key[j] > kv:
-                    key[j + 1] = key[j]
-                    lst[j + 1] = lst[j]
+                while j >= 0 and key_buf[j] > kv:
+                    key_buf[j + 1] = key_buf[j]
+                    cands[depth][j + 1] = cands[depth][j]
                     j -= 1
-                key[j + 1] = kv
-                lst[j + 1] = pv
-            cands[depth] = lst^
+                key_buf[j + 1] = kv
+                cands[depth][j + 1] = pv
             built[depth] = True
             cand_idx[depth] = 0
         var found = False
@@ -1636,8 +1665,8 @@ def vf2_layout(ops: List[Instruction], n: Int, target: Target, max_steps: Int,
             if used[p] or target.degree(p) < deg_l:
                 continue
             var ok = True
-            for k in range(nbr_start[l], nbr_start[l + 1]):
-                var a = assign[nbr[k]]
+            for k in range(plan.nbr_start[l], plan.nbr_start[l + 1]):
+                var a = assign[plan.nbr[k]]
                 if a >= 0 and not target.are_connected(p, a):
                     ok = False
                     break
@@ -1652,9 +1681,9 @@ def vf2_layout(ops: List[Instruction], n: Int, target: Target, max_steps: Int,
             if ok:
                 # distance pruning against every mapped vertex of this component
                 for d2 in range(depth):
-                    var mq = order[d2]
+                    var mq = plan.order[d2]
                     var pm = assign[mq]
-                    if pm >= 0 and di[l * n + mq] < inf and target.distance(p, pm) > di[l * n + mq]:
+                    if pm >= 0 and plan.di[l * n + mq] < inf and target.distance(p, pm) > plan.di[l * n + mq]:
                         ok = False
                         break
             if ok:
@@ -1670,7 +1699,7 @@ def vf2_layout(ops: List[Instruction], n: Int, target: Target, max_steps: Int,
         else:
             built[depth] = False
             depth -= 1
-            while depth >= 0 and nbr_start[order[depth] + 1] - nbr_start[order[depth]] == 0:
+            while depth >= 0 and plan.nbr_start[plan.order[depth] + 1] - plan.nbr_start[plan.order[depth]] == 0:
                 depth -= 1
     if depth < 0:
         return False
@@ -1682,6 +1711,23 @@ def vf2_layout(ops: List[Instruction], n: Int, target: Target, max_steps: Int,
     return True
 
 
+def vf2_layout(ops: List[Instruction], n: Int, target: Target, max_steps: Int,
+               mut l2p: List[Int], relax: List[Int] = List[Int](), relax_d: Int = 0,
+               root_phys: Int = -1) -> Bool:
+    """Exact embedding of the interaction graph (subgraph monomorphism).
+
+    VF2++-style: BFS order from the highest-degree vertex, candidates are
+    neighbours of an already-mapped neighbour's image tried in Warnsdorff
+    order (fewest free neighbours first, which threads paths / rings along
+    the boundary), degree pruning, and distance pruning
+    d_coupling(p_l, p_m) <= d_interaction(l, m) for every mapped m.
+    `relax` (flat pairs) are extra soft edges that must land within `relax_d`
+    hops (used for edges dropped from a relaxed query, e.g. a ring's closure).
+    """
+    var plan = _prepare_vf2(ops, n, target, relax, relax_d)
+    return _vf2_search(plan, target, max_steps, relax, relax_d, root_phys, l2p)
+
+
 def relaxed_vf2_seed(ops: List[Instruction], n: Int, target: Target, maxdeg: Int,
                      steps: Int) -> List[Int]:
     """Multi-start embedding of the max-weight spanning forest; the start whose
@@ -1691,25 +1737,92 @@ def relaxed_vf2_seed(ops: List[Instruction], n: Int, target: Target, maxdeg: Int
     var best = List[Int]()
     if len(tree) == 0:
         return best^
+    var plan = _prepare_vf2(tree, n, target, dropped, 0)
+    if not plan.ok:
+        return best^
     var N = target.num_qubits
-    var bscore = -1
     var tries = min(N, 160)
-    var fails = 0
-    for r in range(tries):
+    var step_cap = max(steps // 8, 2000)
+    var nd = len(dropped) // 2
+    var scores = List[Int](length=tries, fill=-1)
+    var layouts = List[Int](length=tries * N, fill=0)
+    var scp = scores.unsafe_ptr().as_unsafe_any_origin()
+    var lyp = layouts.unsafe_ptr().as_unsafe_any_origin()
+
+    # First batch of 25 starts preserves the fast-fail heuristic (fails > 24 with no hit)
+    var batch1 = min(tries, 25)
+
+    def worker1(r: Int) {imm plan, imm target, imm step_cap, imm dropped, imm nd, imm N, imm scp, imm lyp}:
         var l = List[Int]()
-        if not vf2_layout(tree, n, target, max(steps // 8, 2000), l, dropped, 0, (r * 7919) % N):
+        if not _vf2_search(plan, target, step_cap, dropped, 0, (r * 7919) % N, l):
+            return
+        var score = 0
+        for i in range(nd):
+            score += target.distance(l[dropped[2 * i]], l[dropped[2 * i + 1]])
+        scp[unsafe_offset=r] = score
+        var base = r * N
+        for q in range(N):
+            lyp[unsafe_offset=base + q] = l[q]
+
+    if batch1 == 1:
+        worker1(0)
+    elif batch1 > 1:
+        parallelize(worker1, batch1)
+
+    var bscore = -1
+    var best_r = -1
+    var fails = 0
+    var early_stop = False
+    for r in range(batch1):
+        var sc = scores[r]
+        if sc < 0:
             fails += 1
-            if fails > 24 and len(best) == 0:
+            if fails > 24 and best_r < 0:
+                early_stop = True
                 break
             continue
-        var score = 0
-        for i in range(len(dropped) // 2):
-            score += target.distance(l[dropped[2 * i]], l[dropped[2 * i + 1]])
-        if bscore < 0 or score < bscore:
-            bscore = score
-            best = l^
-            if score <= len(dropped) // 2:
-                break  # every dropped edge already adjacent
+        if bscore < 0 or sc < bscore:
+            bscore = sc
+            best_r = r
+            if sc <= nd:
+                early_stop = True
+                break
+    if not early_stop and tries > batch1:
+        var rem = tries - batch1
+
+        def worker2(idx: Int) {imm batch1, imm plan, imm target, imm step_cap, imm dropped, imm nd, imm N, imm scp, imm lyp}:
+            var r = batch1 + idx
+            var l = List[Int]()
+            if not _vf2_search(plan, target, step_cap, dropped, 0, (r * 7919) % N, l):
+                return
+            var score = 0
+            for i in range(nd):
+                score += target.distance(l[dropped[2 * i]], l[dropped[2 * i + 1]])
+            scp[unsafe_offset=r] = score
+            var base = r * N
+            for q in range(N):
+                lyp[unsafe_offset=base + q] = l[q]
+
+        if rem == 1:
+            worker2(0)
+        else:
+            parallelize(worker2, rem)
+        for r in range(batch1, tries):
+            var sc = scores[r]
+            if sc < 0:
+                continue
+            if bscore < 0 or sc < bscore:
+                bscore = sc
+                best_r = r
+                if sc <= nd:
+                    break
+    if best_r >= 0:
+        best = List[Int](capacity=N)
+        var base = best_r * N
+        for q in range(N):
+            best.append(layouts[base + q])
+    _ = len(scores)
+    _ = len(layouts)
     return best^
 
 
@@ -1730,18 +1843,69 @@ def spanning_path_ops(ops: List[Instruction], n: Int, maxdeg: Int, mut dropped: 
     for kv in w.items():
         keys.append(kv.key)
         wts.append(kv.value)
-    # sort edges by weight desc, then key asc (insertion sort is fine for sparse graphs;
-    # use a counting pass when large)
-    var idx = List[Int](length=len(keys), fill=0)
-    for i in range(len(keys)):
+    # sort edges by weight desc, then key asc (O(E log E) heapsort for larger graphs)
+    var m_e = len(keys)
+    var idx = List[Int](length=m_e, fill=0)
+    for i in range(m_e):
         idx[i] = i
-    for i in range(1, len(idx)):
-        var v = idx[i]
-        var j = i - 1
-        while j >= 0 and (wts[idx[j]] < wts[v] or (wts[idx[j]] == wts[v] and keys[idx[j]] > keys[v])):
-            idx[j + 1] = idx[j]
-            j -= 1
-        idx[j + 1] = v
+    if m_e <= 32:
+        for i in range(1, m_e):
+            var v = idx[i]
+            var j = i - 1
+            while j >= 0 and (wts[idx[j]] < wts[v] or (wts[idx[j]] == wts[v] and keys[idx[j]] > keys[v])):
+                idx[j + 1] = idx[j]
+                j -= 1
+            idx[j + 1] = v
+    else:
+        # max-heap under the inverse of desired order (smallest weight / largest key at root)
+        # so popping to the end yields (wts desc, keys asc)
+        var start_h = m_e // 2 - 1
+        while start_h >= 0:
+            var root = start_h
+            while 2 * root + 1 < m_e:
+                var ch = 2 * root + 1
+                var sw = root
+                var a = idx[sw]
+                var b = idx[ch]
+                if wts[b] < wts[a] or (wts[b] == wts[a] and keys[b] > keys[a]):
+                    sw = ch
+                    a = b
+                if ch + 1 < m_e:
+                    var c = idx[ch + 1]
+                    if wts[c] < wts[a] or (wts[c] == wts[a] and keys[c] > keys[a]):
+                        sw = ch + 1
+                if sw == root:
+                    break
+                var tmp = idx[root]
+                idx[root] = idx[sw]
+                idx[sw] = tmp
+                root = sw
+            start_h -= 1
+        var end_h = m_e - 1
+        while end_h > 0:
+            var tmp = idx[end_h]
+            idx[end_h] = idx[0]
+            idx[0] = tmp
+            var root = 0
+            while 2 * root + 1 < end_h:
+                var ch = 2 * root + 1
+                var sw = root
+                var a = idx[sw]
+                var b = idx[ch]
+                if wts[b] < wts[a] or (wts[b] == wts[a] and keys[b] > keys[a]):
+                    sw = ch
+                    a = b
+                if ch + 1 < end_h:
+                    var c = idx[ch + 1]
+                    if wts[c] < wts[a] or (wts[c] == wts[a] and keys[c] > keys[a]):
+                        sw = ch + 1
+                if sw == root:
+                    break
+                var t2 = idx[root]
+                idx[root] = idx[sw]
+                idx[sw] = t2
+                root = sw
+            end_h -= 1
     var parent = List[Int](length=n, fill=0)
     var deg = List[Int](length=n, fill=0)
     for i in range(n):
@@ -1848,8 +2012,6 @@ def greedy_layout(ig: InteractionGraph, target: Target, start_phys: Int) -> List
     var used = List[Bool](length=N, fill=False)
     var conn = List[Float64](length=n, fill=0.0)
     var placed = List[Bool](length=n, fill=False)
-    var cost = List[Float64](length=N, fill=0.0)
-    var touched = List[Int]()
     for _ in range(n):
         var l = -1
         var bc = -1.0
@@ -1902,8 +2064,6 @@ def greedy_layout(ig: InteractionGraph, target: Target, start_phys: Int) -> List
         placed[l] = True
         for k in range(ig.start[l], ig.start[l + 1]):
             conn[ig.nbr[k]] += ig.w[k]
-    _ = cost
-    _ = touched
     _complete_layout(l2p, N)
     return l2p^
 
@@ -2156,10 +2316,13 @@ def plan_route(c: Circuit, target: Target, opts: RouteOptions) raises -> RoutePl
     var lay = opts.layout
     var src = List[Int]()
     var skel = routing_skeleton(c.ops, n, src)
-    var units = RUnits(c.ops, n, opts.commute or opts.commute_auto)
+    var want_comm = opts.commute or opts.commute_auto
+    var units = RUnits(c.ops, n, want_comm)
     plan.commute = resolve_commute(opts, units)
-    var units_off = RUnits(c.ops, n, False)
-    var sfwd = RDag(c.ops, units if plan.commute else units_off, n, False, True)
+    var empty_ops0 = List[Instruction]()
+    var have_units_off = not plan.commute and want_comm
+    var units_off = RUnits(c.ops, n, False) if have_units_off else RUnits(empty_ops0, 0, False)
+    var sfwd = RDag(c.ops, units_off if have_units_off else units, n, False, True)
     var ropts = resolve_mirror(opts, src)
     plan.mirror = ropts.mirror
     plan.mirror_gain = ropts.mirror_gain
@@ -2235,10 +2398,13 @@ def plan_route(c: Circuit, target: Target, opts: RouteOptions) raises -> RoutePl
                     need_off = True
             var empty_ops = List[Instruction]()
             var empty_u = RUnits(empty_ops, 0, False)
+            if need_off and want_comm and not have_units_off:
+                units_off = RUnits(c.ops, n, False)
+                have_units_off = True
             var f_on = RDag(c.ops, units, n, False, True) if (need_on and not plan.commute) else RDag(empty_ops, empty_u, 0, False, True)
             var r_on = RDag(c.ops, units, n, True, True) if need_on else RDag(empty_ops, empty_u, 0, True, True)
-            var f_off = RDag(c.ops, units_off, n, False, True) if (need_off and plan.commute) else RDag(empty_ops, empty_u, 0, False, True)
-            var r_off = RDag(c.ops, units_off, n, True, True) if need_off else RDag(empty_ops, empty_u, 0, True, True)
+            var f_off = RDag(c.ops, units_off if want_comm else units, n, False, True) if (need_off and plan.commute) else RDag(empty_ops, empty_u, 0, False, True)
+            var r_off = RDag(c.ops, units_off if want_comm else units, n, True, True) if need_off else RDag(empty_ops, empty_u, 0, True, True)
             var TB = max(ropts.trials, 1)
             var T = TB * nv
             var sws = List[Int](length=T, fill=0)
@@ -2361,19 +2527,23 @@ def finish_route(mut c: Circuit, target: Target, opts: RouteOptions, plan: Route
         var srp = sres.unsafe_ptr().as_unsafe_any_origin()
         var seed0 = UInt64(opts.seed) + 17
 
-        def strial(k: Int) {imm c, imm sfwd, imm target, imm hopts, imm best, imm srp, imm seed0}:
-            var l = best.copy()
-            var pl = _inverse(l)
-            var scratch = List[Instruction]()
-            var o = hopts.copy()
-            if k % 2 == 1:
-                o.absorb = hopts.absorb_alt
-            var cst = 0
-            var mm = 0
-            var sw = sabre_pass(c.ops, sfwd, target, l, pl, seed0 + UInt64(k) * 7919, False, scratch, o, cst, mm)
-            srp[unsafe_offset=k] = cst if sw >= 0 else -1
+        var nworkers = min(ST, 8)
 
-        parallelize(strial, ST)
+        def sworker(w: Int) {imm c, imm sfwd, imm target, imm hopts, imm best, imm srp, imm seed0, imm ST, imm nworkers, imm N}:
+            var sc = _SabreScratch(sfwd.n, N, hopts.lookahead)
+            var scratch = List[Instruction]()
+            for k in range(w, ST, nworkers):
+                var l = best.copy()
+                var pl = _inverse(l)
+                var o = hopts.copy()
+                if k % 2 == 1:
+                    o.absorb = hopts.absorb_alt
+                var cst = 0
+                var mm = 0
+                var sw = _sabre_pass_sc(c.ops, sfwd, target, l, pl, seed0 + UInt64(k) * 7919, False, scratch, o, cst, mm, sc)
+                srp[unsafe_offset=k] = cst if sw >= 0 else -1
+
+        parallelize(sworker, nworkers)
         var bk = 0
         for k in range(ST):
             if sres[k] >= 0 and (sres[bk] < 0 or sres[k] < sres[bk]):
