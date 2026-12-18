@@ -452,6 +452,7 @@ def test_safety_regressions(model: RouteModel) raises:
             var fl = List[Int]()
             var note = String()
             assert_true(ai_route_with_model(c, t, RouteOptions(), ao, model, out, il, fl, note), "invalid seed_layout sanitized")
+            assert_true(note.find("invalid seed_layout") >= 0, "note reports invalid seed_layout: " + note)
             assert_true(conforms(out, t), "sanitized seed_layout conforms")
             routed_equiv(c, out, il, fl, "sanitized seed_layout equiv")
 
@@ -469,7 +470,7 @@ def test_safety_regressions(model: RouteModel) raises:
     ep.push_swap(prob, 0, 1)
     assert_equal(ep.n_absorbed, 1, "swap absorbed by preceding 2-CX unit")
     assert_true(ep.absorb_credit > 0, "positive absorb_credit before fusion")
-    # Update l2p/p2l so logical (1,2) maps to physical (0,1) for the fusion check
+    # Update l2p so logical (1,2) maps to physical (0,1) for the fusion check
     ep.l2p = [2, 0, 1]
     ep.push_node(prob, 1)
     assert_equal(ep.n_fused, 1, "SWAP + CX fused into IT_FUSED")

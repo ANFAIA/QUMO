@@ -1723,6 +1723,18 @@ def _check_routable(c: Circuit, target: Target) raises:
         raise Error("QM-E605: circuit has " + String(n) + " qubits but target '" + target.name + "' has only " + String(N) + ". Hint: pick a larger target (e.g. Target.grid / heavy_hex) or reduce the circuit width.")
 
 
+def _is_valid_layout(l2p: List[Int], n: Int, N: Int) -> Bool:
+    if len(l2p) > N:
+        return False
+    var used = List[Bool](length=N, fill=False)
+    for w in range(min(n, len(l2p))):
+        var p = l2p[w]
+        if p < 0 or p >= N or used[p]:
+            return False
+        used[p] = True
+    return True
+
+
 def _complete(l2p: List[Int], n: Int, N: Int) -> List[Int]:
     """Wire -> physical of length N from the first n entries (ancillas fill
     the unused physical qubits in order); invalid input -> trivial layout."""
@@ -1829,6 +1841,9 @@ def ai_route_with_model(c: Circuit, target: Target, ropts: RouteOptions, aopts: 
     var s_note = String()
     var s_layout = List[Int]()
     var keep = aopts.layout_mode == "keep"
+    var seed_warn = String()
+    if len(aopts.seed_layout) > 0 and not _is_valid_layout(aopts.seed_layout, n, N):
+        seed_warn = " [invalid seed_layout; using trivial]"
     var ro = ropts.copy()
     if keep:
         if len(aopts.seed_layout) > 0:
@@ -1854,7 +1869,7 @@ def ai_route_with_model(c: Circuit, target: Target, ropts: RouteOptions, aopts: 
         init_layout = s_il^
         final_layout = s_fl^
         var why = "policy=off" if aopts.policy == "off" else "no router model found (policy=" + aopts.policy + ")"
-        note = "ai_route: " + why + "; ran SABRE: " + s_note
+        note = "ai_route: " + why + "; ran SABRE: " + s_note + seed_warn
         return True
     # seeds
     var lvl = min(max(aopts.level, 1), 3)
@@ -1930,7 +1945,7 @@ def ai_route_with_model(c: Circuit, target: Target, ropts: RouteOptions, aopts: 
         out = s_out^
         init_layout = s_il^
         final_layout = s_fl^
-        note = "ai_route: " + a_note + "; fell back to SABRE: " + s_note
+        note = "ai_route: " + a_note + "; fell back to SABRE: " + s_note + seed_warn
         return True
     if ai_ok and have_sabre:
         var ca = routed_cost(a_out, target)
@@ -1943,23 +1958,23 @@ def ai_route_with_model(c: Circuit, target: Target, ropts: RouteOptions, aopts: 
             init_layout = s_il^
             final_layout = s_fl^
             var how = "tie, SABRE kept" if not _better(ss, sa) else "SABRE won"
-            note = "ai_route portfolio: " + how + " (cx " + String(cs[0]) + " vs policy " + String(ca[0]) + ", 2q depth " + String(cs[1]) + " vs " + String(ca[1]) + "); " + a_note
+            note = "ai_route portfolio: " + how + " (cx " + String(cs[0]) + " vs policy " + String(ca[0]) + ", 2q depth " + String(cs[1]) + " vs " + String(ca[1]) + "); " + a_note + seed_warn
             return True
         out = a_out^
         init_layout = a_il^
         final_layout = a_fl^
-        note = "ai_route portfolio: policy won (cx " + String(ca[0]) + " vs SABRE " + String(cs[0]) + ", 2q depth " + String(ca[1]) + " vs " + String(cs[1]) + "); " + a_note
+        note = "ai_route portfolio: policy won (cx " + String(ca[0]) + " vs SABRE " + String(cs[0]) + ", 2q depth " + String(ca[1]) + " vs " + String(cs[1]) + "); " + a_note + seed_warn
         return True
     if ai_ok:
         out = a_out^
         init_layout = a_il^
         final_layout = a_fl^
-        note = "ai_route: " + a_note
+        note = "ai_route: " + a_note + seed_warn
         return True
     out = s_out^
     init_layout = s_il^
     final_layout = s_fl^
-    note = "ai_route: " + a_note + "; SABRE result kept: " + s_note
+    note = "ai_route: " + a_note + "; SABRE result kept: " + s_note + seed_warn
     return True
 
 
