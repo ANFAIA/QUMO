@@ -166,13 +166,14 @@ make cli
 build/qumo run \
   examples/foundations/bell.qasm \
   --shots 1000 --seed 7</pre></div>
-    <div class="card" data-ai="0.35"><h3>Python</h3><pre data-lang="python"># make py && pip install -e .
+    <div class="card" data-ai="0.35"><h3>Python</h3><pre data-lang="python"># pip install pyqumo
 import qumo
 
 bell = (qumo.Circuit(2)
         .h(0).cx(0, 1)
         .measure_all())
-print(qumo.sample(bell, shots=1000))</pre></div>
+print(qumo.sample(bell,
+      shots=1000, seed=7))</pre><p>The <a href="https://pypi.org/project/pyqumo/">PyPI wheel</a> is for macOS 13+ on Apple silicon. On Linux, build from source.</p></div>
     <div class="card" data-ai="1"><h3>AI agent (MCP)</h3><pre data-lang="shell">claude mcp add qumo -- \
   /abs/path/to/QUMO/build/qumo mcp</pre><p>JSON results and stable <code>QM-Exxx</code> error codes, each with a hint.</p></div>
   </div>
@@ -254,7 +255,7 @@ print(qumo.sample(bell, shots=1000))</pre></div>
 </section>
 </main>
 <footer class="wrap">
-  Version 0.7.0, research prototype: APIs may change, and real-hardware submission is tested offline only.
+  Version 0.7.1, research prototype: APIs may change, and real-hardware submission is tested offline only.
   <a href="https://github.com/ANFAIA/QUMO/blob/main/LICENSE">Apache 2.0</a> ·
   <a href="https://mojolang.org/docs/">Mojo SDK</a> ·
   <a href="https://github.com/ANFAIA/QUMO/blob/main/CITATION.cff">Cite</a> ·
