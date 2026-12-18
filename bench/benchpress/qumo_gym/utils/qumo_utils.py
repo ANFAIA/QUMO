@@ -52,7 +52,7 @@ def _truthy(v):
 
 
 def ai_settings():
-    """`[qumo] ai = true` (or env QUMO_BENCH_AI=1) switches every gym test to
+    """`[qumo] ai = True` (or env QUMO_BENCH_AI=1) switches every gym test to
     the hybrid heuristic + AI preset `transpile_ai`; `[qumo] ai_level` (1..3,
     default: the optimization level clamped to 1..3) picks its level."""
     opts = Configuration.options.get("qumo", {})
