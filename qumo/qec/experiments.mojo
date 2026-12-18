@@ -34,7 +34,8 @@ from std.time import perf_counter_ns
 from std.runtime import parallelism_level
 from max.algorithm import parallelize
 
-from qumo.ir.circuit import Circuit
+from qumo.ir.circuit import Circuit, check_shots
+from qumo.core.json import JsonWriter
 from qumo.core.rng import Rng
 from qumo.sim.frame import FrameProgram, FrameBuffers, batch_rng, FW, BATCH
 from qumo.qec.codes import NoiseParams, CodeCircuit, generate_code
@@ -124,20 +125,34 @@ struct ExperimentResult(Copyable, Writable):
 
     def to_json(self) -> String:
         var wi = self.wilson_interval()
-        return (
-            "{\"code\": \"" + self.code + "\", \"basis\": \"" + self.basis + "\", \"decoder\": \""
-            + self.decoder + "\", \"distance\": " + String(self.distance) + ", \"rounds\": "
-            + String(self.rounds) + ", \"p\": " + String(self.p) + ", \"shots\": "
-            + String(self.shots) + ", \"errors\": " + String(self.errors)
-            + ", \"logical_error_rate\": " + String(self.logical_error_rate())
-            + ", \"std_error\": " + String(self.std_error()) + ", \"wilson\": [" + String(wi[0])
-            + ", " + String(wi[1]) + "], \"per_round_error_rate\": "
-            + String(self.per_round_error_rate()) + ", \"seconds\": " + String(self.seconds)
-            + ", \"setup_seconds\": " + String(self.setup_seconds) + ", \"num_qubits\": "
-            + String(self.num_qubits) + ", \"num_detectors\": " + String(self.num_detectors)
-            + ", \"num_dem_errors\": " + String(self.num_dem_errors) + ", \"seed\": "
-            + String(self.seed) + "}"
-        )
+        var w = JsonWriter()
+        w.begin_object()
+        w.kv_string("code", self.code)
+        w.kv_string("basis", self.basis)
+        w.kv_string("decoder", self.decoder)
+        w.kv_int("distance", self.distance)
+        w.kv_int("rounds", self.rounds)
+        w.kv_float("p", self.p)
+        w.kv_int("shots", self.shots)
+        w.kv_int("errors", self.errors)
+        w.kv_float("logical_error_rate", self.logical_error_rate())
+        w.kv_float("std_error", self.std_error())
+        w.key("wilson")
+        w.begin_array()
+        w.number(wi[0])
+        w.number(wi[1])
+        w.end_array()
+        w.kv_float("per_round_error_rate", self.per_round_error_rate())
+        w.kv_float("seconds", self.seconds)
+        w.kv_float("setup_seconds", self.setup_seconds)
+        w.kv_int("num_qubits", self.num_qubits)
+        w.kv_int("num_detectors", self.num_detectors)
+        w.kv_int("num_dem_errors", self.num_dem_errors)
+        w.kv_int("num_edges", self.num_edges)
+        w.key("seed")
+        w.unsigned(self.seed)
+        w.end_object()
+        return w.finish()
 
     def write_to(self, mut w: Some[Writer]):
         var wi = self.wilson_interval()
@@ -160,6 +175,8 @@ struct RunStats(ImplicitlyCopyable, Writable):
 def sample_and_decode[D: Decoder](prog: FrameProgram, dec: D, shots: Int, seed: UInt64, max_errors: Int = -1) -> RunStats:
     """Fused parallel sample+decode loop; counts shots whose predicted
     observable mask differs from the sampled one."""
+    if shots <= 0:
+        return RunStats(0, 0, 0.0)
     var total_batches = (shots + BATCH - 1) // BATCH
     var errs = List[Int](length=max(1, total_batches), fill=0)
     var eptr = errs.unsafe_ptr().as_unsafe_any_origin()
@@ -275,6 +292,7 @@ def make_decoder_and_run(name: String, dem: DetectorErrorModel, prog: FrameProgr
 
 def run_circuit_experiment(cc: CodeCircuit, shots: Int, decoder: String = "mwpm", seed: UInt64 = 1, max_errors: Int = -1) raises -> ExperimentResult:
     """Decode an already-generated code circuit (custom noise models welcome)."""
+    check_shots(shots)
     var t0 = perf_counter_ns()
     var dem = detector_error_model(cc.circuit)
     var prog = FrameProgram(cc.circuit)

@@ -90,6 +90,11 @@ struct FrameOp(ImplicitlyCopyable):
         return FrameOp(kind, a, b, -1, p, px, py, lp)
 
 
+def _check_prob(p: Float64, what: String) raises:
+    if not (p >= 0.0 and p <= 1.0):
+        raise Error("QM-E711: " + what + " probability " + String(p) + " is outside [0, 1]. Hint: Probabilities must lie in [0, 1].")
+
+
 def _lower_gate(mut ops: List[FrameOp], g: Instruction) raises:
     """Append the frame primitives of one Clifford instruction."""
     var k = g.kind
@@ -214,37 +219,56 @@ struct FrameProgram(Copyable):
             elif op_is_noise(k):
                 var p = g.p0.value()
                 if k == Op.X_ERROR:
+                    _check_prob(p, "X_ERROR")
                     if p > 0: self.ops.append(FrameOp.noise(FrameKind.XE, g.q0, -1, p))
                 elif k == Op.Y_ERROR:
+                    _check_prob(p, "Y_ERROR")
                     if p > 0: self.ops.append(FrameOp.noise(FrameKind.YE, g.q0, -1, p))
                 elif k == Op.Z_ERROR:
+                    _check_prob(p, "Z_ERROR")
                     if p > 0: self.ops.append(FrameOp.noise(FrameKind.ZE, g.q0, -1, p))
                 elif k == Op.DEPOLARIZE1:
+                    _check_prob(p, "DEPOLARIZE1")
                     if p > 0: self.ops.append(FrameOp.noise(FrameKind.DEP1, g.q0, -1, p))
                 elif k == Op.DEPOLARIZE2:
+                    _check_prob(p, "DEPOLARIZE2")
                     if p > 0: self.ops.append(FrameOp.noise(FrameKind.DEP2, g.q0, g.q1, p))
                 elif k == Op.PAULI_CHANNEL_1:
                     var px = g.p0.value()
                     var py = g.p1.value()
                     var pz = g.p2.value()
+                    _check_prob(px, "PAULI_CHANNEL_1 px")
+                    _check_prob(py, "PAULI_CHANNEL_1 py")
+                    _check_prob(pz, "PAULI_CHANNEL_1 pz")
                     var tot = px + py + pz
+                    if not (tot <= 1.0 + 1e-9):
+                        raise Error("QM-E711: PAULI_CHANNEL_1 probabilities sum to " + String(tot) + " > 1. Hint: Probabilities must lie in [0, 1].")
+                    if tot > 1.0:
+                        tot = 1.0
                     if tot > 0: self.ops.append(FrameOp.noise(FrameKind.PC1, g.q0, -1, tot, px, py))
                 elif k == Op.PAULI_CHANNEL_2:
                     var off = Int(g.p0.value())
                     var tot = 0.0
                     var at = len(self.table)
                     for i in range(15):
-                        tot += circuit.noise_table[off + i]
+                        var pi_ = circuit.noise_table[off + i]
+                        _check_prob(pi_, "PAULI_CHANNEL_2")
+                        tot += pi_
                         self.table.append(tot)
+                    if not (tot <= 1.0 + 1e-9):
+                        raise Error("QM-E711: PAULI_CHANNEL_2 probabilities sum to " + String(tot) + " > 1. Hint: Probabilities must lie in [0, 1].")
+                    if tot > 1.0:
+                        tot = 1.0
                     if tot > 0:
                         var fo = FrameOp.noise(FrameKind.PC2, g.q0, g.q1, tot)
                         fo.c = at
                         self.ops.append(fo)
                 elif k == Op.CORRELATED_ERROR:
+                    _check_prob(p, "CORRELATED_ERROR")
                     var at = len(self.product)
                     for i in range(2 * g.q1):
                         self.product.append(circuit.pauli_table[g.q0 + i])
-                    var fo = FrameOp.noise(FrameKind.CORR, at, g.q1, g.p0.value())
+                    var fo = FrameOp.noise(FrameKind.CORR, at, g.q1, p)
                     fo.c = g.q2
                     self.ops.append(fo)
                 else:
@@ -268,9 +292,12 @@ def _rand_words(mut rng: Rng) -> Words:
 
 
 @always_inline
-def _skip(mut rng: Rng, lp: Float64) -> Int:
-    """Number of Bernoulli failures before the next success (geometric)."""
-    return Int(log(1.0 - rng.uniform()) / lp)
+def _skip(mut rng: Rng, lp: Float64, limit: Int = BATCH) -> Int:
+    """Number of Bernoulli failures before the next success (geometric), capped at `limit`."""
+    var s = log(1.0 - rng.uniform()) / lp
+    if not (s >= 0.0 and s < Float64(limit)):
+        return limit
+    return Int(s)
 
 
 @always_inline
@@ -479,10 +506,11 @@ struct DetectorSamples(Copyable, Writable):
     var seconds: Float64
 
     def __init__(out self, shots: Int, num_detectors: Int, num_observables: Int):
-        self.shots = shots
+        var s = max(0, shots)
+        self.shots = s
         self.num_detectors = num_detectors
         self.num_observables = num_observables
-        self.num_batches = num_batches_for(shots)
+        self.num_batches = num_batches_for(s)
         self.dets = List[UInt64](length=max(1, self.num_batches * num_detectors * FW), fill=0)
         self.obs = List[UInt64](length=max(1, self.num_batches * num_observables * FW), fill=0)
         self.seconds = 0.0
@@ -560,9 +588,10 @@ struct MeasurementSamples(Copyable, Writable):
     var seconds: Float64
 
     def __init__(out self, shots: Int, num_measurements: Int):
-        self.shots = shots
+        var s = max(0, shots)
+        self.shots = s
         self.num_measurements = num_measurements
-        self.num_batches = num_batches_for(shots)
+        self.num_batches = num_batches_for(s)
         self.bits = List[UInt64](length=max(1, self.num_batches * num_measurements * FW), fill=0)
         self.seconds = 0.0
 

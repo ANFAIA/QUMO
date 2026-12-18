@@ -56,7 +56,7 @@ struct NoiseParams(ImplicitlyCopyable, Writable):
             self.after_reset_flip_probability, self.before_round_data_depolarization,
         ]
         for v in vals:
-            if v < 0.0 or v > 1.0:
+            if not (v >= 0.0 and v <= 1.0):
                 raise Error("QM-E711: noise probability " + String(v) + " outside [0, 1]. Hint: NoiseParams.uniform(0.001) is a typical circuit-level noise strength.")
 
     def write_to(self, mut w: Some[Writer]):

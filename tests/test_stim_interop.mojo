@@ -484,6 +484,68 @@ def test_non_ascii_and_bad_numbers_are_coded() raises:
     print("  non-ASCII text, bad numbers and odd pairs give QM-E734 / QM-E735")
 
 
+def test_safety_regressions() raises:
+    from qumo.qec.dem import DetectorErrorModel, DemError
+    # 1. Inverted noisy measurement M(p) !0 must keep the inversion.
+    var inv_c = from_stim("M(0.01) !0\n").circuit.copy()
+    var ms = FrameSimulator(inv_c).sample_measurements(20000, 42)
+    var f1 = ms.fraction_one(0)
+    assert_true(f1 > 0.97 and f1 < 0.998, "M(0.01) !0 fraction_one expected ~0.99, got " + String(f1))
+
+    # 2. Stray unmatched '}' raises QM-E734 / QM-E735.
+    _ = _coded("H 0\n}\n", False, 2)
+    _ = _coded("error(0.1) D0\n}\n", True, 2)
+
+    # 3. logical_observable L64 rejected with QM-E735.
+    _ = _coded("logical_observable L64\n", True, 1)
+
+    # 4. Lowercase d/l targets and repeated detectors in one component (XOR-cancelled).
+    var d_low = parse_dem("error(0.1) d0 d0 d1 l0\n")
+    assert_equal(d_low.num_detectors, 2)
+    assert_equal(d_low.num_observables, 1)
+    assert_equal(d_low.errors[0].dets, [1], "D0 D0 cancels in parse_dem")
+    assert_equal(d_low.errors[0].obs, UInt64(1), "l0 parsed")
+
+    # 5. Invalid probabilities rejected in from_stim, parse_dem, and sample_dem.
+    for bad in ["X_ERROR(-0.1) 0\n", "X_ERROR(1.5) 0\n", "X_ERROR(nan) 0\n",
+                "DEPOLARIZE1(nan) 0\n", "PAULI_CHANNEL_1(0.5, 0.5, 0.5) 0\n",
+                "PAULI_CHANNEL_2(0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1) 0 1\n",
+                "M(-0.1) 0\n", "M(nan) 0\n", "MPP(1.2) Z0\n"]:
+        _ = _coded(bad, False, 1)
+    for bad in ["error(-0.1) D0\n", "error(1.5) D0\n", "error(nan) D0\n"]:
+        _ = _coded(bad, True, 1)
+
+    # 6. sample_dem handles tiny p=1e-300, p=1.0, shots=0, and rejects shots<0 / NaN p.
+    var d_tiny = parse_dem("error(1e-300) D0 L0\n")
+    var s_tiny = sample_dem(d_tiny, 1000, 7)
+    assert_equal(s_tiny.num_detection_events(), 0, "p=1e-300 no OOB / no events")
+    var d_one = parse_dem("error(1.0) D0 L0\n")
+    var s_one = sample_dem(d_one, 128, 7)
+    assert_equal(s_one.num_detection_events(), 128, "p=1.0 fires on all 128 shots")
+    assert_equal(s_one.observable_flip_count(0), 128)
+    var s_zero = sample_dem(d_one, 0, 7)
+    assert_equal(s_zero.shots, 0)
+
+    var neg_shots = False
+    try:
+        _ = sample_dem(d_one, -1, 7)
+    except e:
+        neg_shots = True
+        assert_true(String(e).startswith("QM-E913"), "negative shots: " + String(e))
+    assert_true(neg_shots, "sample_dem shots=-1 must raise QM-E913")
+
+    var d_nan = DetectorErrorModel(1, 1)
+    d_nan.errors.append(DemError(Float64(0.0) / Float64(0.0), [0], UInt64(1)))
+    var nan_raised = False
+    try:
+        _ = sample_dem(d_nan, 10, 7)
+    except e:
+        nan_raised = True
+        assert_true(String(e).startswith("QM-E735"), "NaN sample_dem: " + String(e))
+    assert_true(nan_raised, "sample_dem NaN p must raise QM-E735")
+    print("  safety regressions (M(p) !q, stray }, L64, lowercase/dup DEM, tiny/NaN p) OK")
+
+
 def main() raises:
     test_round_trip_generated()
     test_syntax()
@@ -500,4 +562,5 @@ def main() raises:
     test_nesting_and_budget()
     test_tags_and_bad_arguments_are_coded()
     test_non_ascii_and_bad_numbers_are_coded()
+    test_safety_regressions()
     print("test_stim_interop OK")

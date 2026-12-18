@@ -69,8 +69,8 @@ def implied_weights(dem: DetectorErrorModel, g: MatchingGraph) raises -> List[Li
     var m = g.num_edges()
     var joint = Dict[Int, Float64]()
     for err in dem.errors:
-        if err.p > 0.5:
-            raise Error("QM-E731: correlated matching needs error probabilities up to 0.5, got " + String(err.p) + ". Hint: use plain 'mwpm'.")
+        if not (err.p >= 0.0 and err.p <= 0.5):
+            raise Error("QM-E731: correlated matching needs error probabilities in [0, 0.5], got " + String(err.p) + ". Hint: use plain 'mwpm'.")
         var ids = _component_edges(g, err)
         for i in range(len(ids)):
             for j in range(len(ids)):
