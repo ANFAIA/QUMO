@@ -21,9 +21,13 @@ from qumo.compiler.optimize import (
 )
 from qumo.compiler.phase_fold import phase_fold
 from qumo.compiler.basis import translate_to_basis, unroll_3q
-from qumo.compiler.routing import RouteOptions, route_circuit, star_preroute, slide_swaps
+from qumo.compiler.routing import (
+    RouteOptions, route_circuit, star_preroute, slide_swaps,
+    relaxed_vf2_seed, spanning_path_ops, routing_skeleton,
+)
 from qumo.compiler.common import same_qubit_set
 from qumo.compiler.layout_fidelity import post_layout
+from qumo.compiler.resynth import _unitary
 from qumo.compiler.kak import consolidate_2q, kak_synthesize, gate_m4, min_cx_lower_bound
 from qumo.ir.gates import M4
 from qumo.compiler.pauli_simp import pauli_resynthesize
@@ -1220,6 +1224,93 @@ def test_safety_and_correctness_regressions() raises:
     var pm_w = PassManager("wrap_angles(rzz[0:pi/2])")
     var rw = pm_w.run(cw, tw)
     assert_true(rw.symbolic_phase_dropped, "PassId.WRAP_ANGLES must propagate symbolic_phase_dropped")
+
+    # 6. Hot-path optimization parity regressions:
+    # (a) relaxed_vf2_seed deterministic hit + fast-fail (>24 failures)
+    var tg8 = Target.grid(6, 6)
+    var cring = Circuit(20, name="ring_vf2")
+    for i in range(20):
+        cring.cx(i, (i + 1) % 20)
+    cring.cx(0, 10)
+    cring.cx(5, 15)
+    var skel_r = routing_skeleton(cring.ops, 20)
+    var lv1 = relaxed_vf2_seed(skel_r, 20, tg8, 4, 20000)
+    var lv2 = relaxed_vf2_seed(skel_r, 20, tg8, 4, 20000)
+    assert_equal(len(lv1), 36, "relaxed_vf2_seed finds embedding on grid 6x6")
+    for q in range(36):
+        assert_equal(lv1[q], lv2[q], "relaxed_vf2_seed deterministic across calls")
+    # Unembeddable tree on heavy_hex(5) -> fast-fail returns empty
+    var thh = Target.heavy_hex(5)
+    var cdense = Circuit(48, name="dense_fail")
+    var rng_d = Rng(42)
+    for _ in range(220):
+        var a = rng_d.below(48)
+        var b = rng_d.below(47)
+        if b >= a:
+            b += 1
+        cdense.cx(a, b)
+    var lv_fail = relaxed_vf2_seed(routing_skeleton(cdense.ops, 48), 48, thh, 3, 20000)
+    assert_equal(len(lv_fail), 0, "relaxed_vf2_seed fast-fail returns empty")
+
+    # (b) spanning_path_ops heapsort path (E = 45 > 32) picks max-weight spanning tree
+    var ck10 = Circuit(10, name="k10_mst")
+    # Give chain 0-1-2-...-9 weight 5, all other K10 edges weight 1
+    for i in range(9):
+        for _ in range(5):
+            ck10.cx(i, i + 1)
+    for a in range(10):
+        for b in range(a + 2, 10):
+            ck10.cx(a, b)
+    var dropped_k10 = List[Int]()
+    var tree_k10 = spanning_path_ops(ck10.ops, 10, 4, dropped_k10)
+    assert_equal(len(tree_k10), 9, "K10 spanning tree has 9 edges")
+    assert_equal(len(dropped_k10) // 2, 36, "K10 drops 36 of 45 edges")
+    for e in range(9):
+        assert_equal(tree_k10[e].q0, e, "MST edge start matches heavy chain")
+        assert_equal(tree_k10[e].q1, e + 1, "MST edge end matches heavy chain")
+
+    # (c) post_layout deterministic tie-breaking with identical candidate costs
+    var tsym = Target.line(6)
+    for q in range(6):
+        tsym.error_1q[q] = 0.001
+        tsym.readout_error[q] = 0.01
+    for e in range(tsym.num_edges()):
+        tsym.error_2q[e] = 0.05 if e == 0 else 0.002  # edges (1,2),(2,3),(3,4),(4,5) tie
+    var ctie = Circuit(6, name="tie_post")
+    ctie.cx(0, 1)  # currently on noisy edge (0,1); best tied edges start at (1,2)
+    var wm_tie = List[Int]()
+    var g_tie = post_layout(ctie, tsym, wm_tie, 5000)
+    assert_true(g_tie > 0.0, "post_layout moves off noisy edge")
+    assert_equal(wm_tie[0], 1, "post_layout breaks ties by ascending physical qubit id")
+    assert_equal(wm_tie[1], 2, "post_layout breaks ties by ascending physical qubit id")
+
+    # (d) resynth._unitary fast CX/CZ/SWAP kernels match StateVector evolve oracle
+    var cu = Circuit(3, name="resynth_unitary_check")
+    cu.h(0)
+    cu.ry(0.7, 1)
+    cu.rx(1.1, 2)
+    cu.cx(0, 2)
+    cu.cz(2, 1)
+    cu.swap(0, 1)
+    cu.cx(1, 0)
+    cu.rz(0.4, 2)
+    cu.swap(1, 2)
+    var ure = List[Float64]()
+    var uim = List[Float64]()
+    _unitary(cu.ops, 3, 8, ure, uim)
+    var dim = 8
+    for col in range(dim):
+        var prep = Circuit(3, name="col")
+        for q in range(3):
+            if (col >> q) & 1 != 0:
+                prep.x(q)
+        for g in cu.ops:
+            prep.ops.append(g)
+        var sv = evolve(prep)
+        for row in range(dim):
+            var dr = abs(ure[col * dim + row] - sv.re[row])
+            var di = abs(uim[col * dim + row] - sv.im[row])
+            assert_true(dr < 1e-12 and di < 1e-12, "resynth._unitary CX/CZ/SWAP kernel matches StateVector")
     print("  safety & correctness regressions ok")
 
 

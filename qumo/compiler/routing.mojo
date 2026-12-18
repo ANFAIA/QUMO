@@ -37,6 +37,7 @@ qubits; `final_layout[l]` says where logical l ends up after the SWAPs.
 
 from std.collections import Dict
 from std.math import isfinite
+from std.runtime import parallelism_level
 from qumo.ir.gates import Op, op_arity, op_is_unitary, op_is_noise
 from qumo.ir.circuit import Circuit, Instruction
 from qumo.device.target import Target
@@ -1749,49 +1750,20 @@ def relaxed_vf2_seed(ops: List[Instruction], n: Int, target: Target, maxdeg: Int
     var scp = scores.unsafe_ptr().as_unsafe_any_origin()
     var lyp = layouts.unsafe_ptr().as_unsafe_any_origin()
 
-    # First batch of 25 starts preserves the fast-fail heuristic (fails > 24 with no hit)
-    var batch1 = min(tries, 25)
-
-    def worker1(r: Int) {imm plan, imm target, imm step_cap, imm dropped, imm nd, imm N, imm scp, imm lyp}:
-        var l = List[Int]()
-        if not _vf2_search(plan, target, step_cap, dropped, 0, (r * 7919) % N, l):
-            return
-        var score = 0
-        for i in range(nd):
-            score += target.distance(l[dropped[2 * i]], l[dropped[2 * i + 1]])
-        scp[unsafe_offset=r] = score
-        var base = r * N
-        for q in range(N):
-            lyp[unsafe_offset=base + q] = l[q]
-
-    if batch1 == 1:
-        worker1(0)
-    elif batch1 > 1:
-        parallelize(worker1, batch1)
-
+    # Run in waves of parallelism_level() starts so early hits (score <= nd) or
+    # fast-fail (fails > 24 with no hit) stop between waves without wasting work
+    # on low-core machines while preserving exact index-ordered determinism.
+    var wave_size = max(1, parallelism_level())
     var bscore = -1
     var best_r = -1
     var fails = 0
-    var early_stop = False
-    for r in range(batch1):
-        var sc = scores[r]
-        if sc < 0:
-            fails += 1
-            if fails > 24 and best_r < 0:
-                early_stop = True
-                break
-            continue
-        if bscore < 0 or sc < bscore:
-            bscore = sc
-            best_r = r
-            if sc <= nd:
-                early_stop = True
-                break
-    if not early_stop and tries > batch1:
-        var rem = tries - batch1
+    var lo = 0
+    while lo < tries:
+        var hi = min(lo + wave_size, tries)
+        var count = hi - lo
 
-        def worker2(idx: Int) {imm batch1, imm plan, imm target, imm step_cap, imm dropped, imm nd, imm N, imm scp, imm lyp}:
-            var r = batch1 + idx
+        def worker(idx: Int) {imm lo, imm plan, imm target, imm step_cap, imm dropped, imm nd, imm N, imm scp, imm lyp}:
+            var r = lo + idx
             var l = List[Int]()
             if not _vf2_search(plan, target, step_cap, dropped, 0, (r * 7919) % N, l):
                 return
@@ -1803,25 +1775,33 @@ def relaxed_vf2_seed(ops: List[Instruction], n: Int, target: Target, maxdeg: Int
             for q in range(N):
                 lyp[unsafe_offset=base + q] = l[q]
 
-        if rem == 1:
-            worker2(0)
+        if count == 1:
+            worker(0)
         else:
-            parallelize(worker2, rem)
-        for r in range(batch1, tries):
+            parallelize(worker, count)
+        var stop = False
+        for r in range(lo, hi):
             var sc = scores[r]
             if sc < 0:
+                fails += 1
+                if fails > 24 and best_r < 0:
+                    stop = True
+                    break
                 continue
             if bscore < 0 or sc < bscore:
                 bscore = sc
                 best_r = r
                 if sc <= nd:
+                    stop = True
                     break
+        if stop:
+            break
+        lo = hi
     if best_r >= 0:
         best = List[Int](capacity=N)
         var base = best_r * N
         for q in range(N):
             best.append(layouts[base + q])
-    _ = len(scores)
     _ = len(layouts)
     return best^
 
@@ -2527,7 +2507,7 @@ def finish_route(mut c: Circuit, target: Target, opts: RouteOptions, plan: Route
         var srp = sres.unsafe_ptr().as_unsafe_any_origin()
         var seed0 = UInt64(opts.seed) + 17
 
-        var nworkers = min(ST, 8)
+        var nworkers = max(1, min(ST, parallelism_level()))
 
         def sworker(w: Int) {imm c, imm sfwd, imm target, imm hopts, imm best, imm srp, imm seed0, imm ST, imm nworkers, imm N}:
             var sc = _SabreScratch(sfwd.n, N, hopts.lookahead)
@@ -2541,7 +2521,12 @@ def finish_route(mut c: Circuit, target: Target, opts: RouteOptions, plan: Route
                 var cst = 0
                 var mm = 0
                 var sw = _sabre_pass_sc(c.ops, sfwd, target, l, pl, seed0 + UInt64(k) * 7919, False, scratch, o, cst, mm, sc)
-                srp[unsafe_offset=k] = cst if sw >= 0 else -1
+                if sw < 0:
+                    srp[unsafe_offset=k] = -1
+                    # early return skips scratch cleanup; reset before any subsequent trial
+                    sc = _SabreScratch(sfwd.n, N, hopts.lookahead)
+                else:
+                    srp[unsafe_offset=k] = cst
 
         parallelize(sworker, nworkers)
         var bk = 0
