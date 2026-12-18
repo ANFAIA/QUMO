@@ -91,7 +91,7 @@ def _hex_into(mut out: String, v: Int, digits: Int):
     var k = digits - 1
     while k >= 0:
         var d = (v >> (4 * k)) & 15
-        out.write_string(StringSlice(unsafe_from_utf8=hexb[d:d + 1]))
+        out.write_string(StringSpan(unsafe_from_utf8=hexb[d:d + 1]))
         k -= 1
 
 
@@ -129,7 +129,7 @@ def escaped_width(cp: Int, keep_tab: Bool = False) -> Int:
     return 6 if cp <= 0xFFFF else 10
 
 
-def _escape_into(mut out: String, s: StringSlice, quoted: Bool, keep_tab: Bool):
+def _escape_into(mut out: String, s: StringSpan, quoted: Bool, keep_tab: Bool):
     var bs = s.as_bytes()
     var n = len(bs)
     var run = 0
@@ -147,7 +147,7 @@ def _escape_into(mut out: String, s: StringSlice, quoted: Bool, keep_tab: Bool):
             i += ln
             continue
         if i > run:
-            out.write_string(StringSlice(unsafe_from_utf8=bs[run:i]))
+            out.write_string(StringSpan(unsafe_from_utf8=bs[run:i]))
         if cp < 0:
             out += "\\x"
             _hex_into(out, b, 2)
@@ -162,10 +162,10 @@ def _escape_into(mut out: String, s: StringSlice, quoted: Bool, keep_tab: Bool):
         i += ln
         run = i
     if n > run:
-        out.write_string(StringSlice(unsafe_from_utf8=bs[run:n]))
+        out.write_string(StringSpan(unsafe_from_utf8=bs[run:n]))
 
 
-def escape_text(s: StringSlice, keep_tab: Bool = False) -> String:
+def escape_text(s: StringSpan, keep_tab: Bool = False) -> String:
     """`s` with every hidden code point (`is_hidden_code_point`) and every invalid UTF-8 byte
     written as an escape, and nothing else changed. For OpenQASM identifiers inside a code
     example of a hint (the lexer keeps spaces, quotes and ':' out of identifiers, so they stay
@@ -176,7 +176,7 @@ def escape_text(s: StringSlice, keep_tab: Bool = False) -> String:
     return out^
 
 
-def quote_text(s: StringSlice) -> String:
+def quote_text(s: StringSpan) -> String:
     """`s` between single quotes, for free input text echoed in an error (names read from JSON,
     argument values, OpenQASM string literals): hidden code points and invalid bytes as in
     `escape_text`, plus `\\` -> `\\\\`, `'` -> `\\'` and ": " -> `\\x3a `. The result cannot
@@ -205,7 +205,7 @@ def _is_digit(c: Int) -> Bool:
     return c >= 0x30 and c <= 0x39
 
 
-def error_code_prefix(text: StringSlice) -> String:
+def error_code_prefix(text: StringSpan) -> String:
     """`QM-Exxx` (or `QM-Wxxx`, `QM-Ixxx`) when `text` starts with it and a ':'; "" otherwise.
     A code anywhere else in the text is input or a wrapped error, never the code of this one."""
     var bs = text.as_bytes()
@@ -219,7 +219,7 @@ def error_code_prefix(text: StringSlice) -> String:
     return String(unsafe_from_utf8=bs[0:7])
 
 
-def snippet_start(text: StringSlice) -> Int:
+def snippet_start(text: StringSpan) -> Int:
     """Byte index of the line break that starts a trailing snippet, or -1. A snippet is the last
     two lines of the text, exactly as `format_qasm_error` writes them: ` L | <source line>` and
     ` <as many spaces as L has digits> | <spaces and tabs>^<~...>`, with nothing after. The text
@@ -275,7 +275,7 @@ def snippet_start(text: StringSlice) -> Int:
     return p1 if j == n else -1
 
 
-def byte_slice(s: StringSlice, start: Int, end: Int) -> String:
+def byte_slice(s: StringSpan, start: Int, end: Int) -> String:
     """Bytes `[start, end)` of `s` as a String. Unlike `s[byte=start:end]`, it does not stop on a
     cut inside a code point: an error text may hold invalid UTF-8, which the escapes show as
     `\\xHH`, and the readers cut at the ASCII markers they find."""
@@ -285,7 +285,7 @@ def byte_slice(s: StringSlice, start: Int, end: Int) -> String:
     return String(unsafe_from_utf8=bs[a:b])
 
 
-def find_hint(head: StringSlice) -> Int:
+def find_hint(head: StringSpan) -> Int:
     """Byte index of the LAST " Hint: " in `head` (the hint is what follows it), or -1. QUMO
     writes its hint after the message, so input echoed in the message cannot replace it."""
     var bs = head.as_bytes()
@@ -311,7 +311,7 @@ def _number_at(bs: Span[Byte, _], i: Int, end: Int) -> Tuple[Int, Int]:
     return (v if j > i else -1, j)
 
 
-def _starts_at(bs: Span[Byte, _], i: Int, end: Int, word: StringSlice) -> Bool:
+def _starts_at(bs: Span[Byte, _], i: Int, end: Int, word: StringSpan) -> Bool:
     var w = word.as_bytes()
     if i + len(w) > end:
         return False
@@ -321,7 +321,7 @@ def _starts_at(bs: Span[Byte, _], i: Int, end: Int, word: StringSlice) -> Bool:
     return True
 
 
-def position_start(body: StringSlice) -> Tuple[Int, Int, Int]:
+def position_start(body: StringSpan) -> Tuple[Int, Int, Int]:
     """(start, line, col) of a position that ENDS `body` (trailing dots and spaces ignored):
     ` (line N)`, ` (line N, col M)` or ` (line N, col M, offset P)`, digits only. (-1, 0, 0) when
     the body does not end with one: a position inside the message is input, not a location."""
@@ -331,7 +331,7 @@ def position_start(body: StringSlice) -> Tuple[Int, Int, Int]:
         e -= 1
     if e == 0 or Int(bs[e - 1]) != ord(")"):
         return (-1, 0, 0)
-    var s = String(unsafe_from_utf8=bs[0:e]).rfind(" (line ")
+    var s = String(unsafe_from_utf8=bs[0:e]).rfind(" (line ").or_else(-1)
     if s < 0:
         return (-1, 0, 0)
     var ln = _number_at(bs, s + 7, e)

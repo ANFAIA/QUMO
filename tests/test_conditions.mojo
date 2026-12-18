@@ -54,8 +54,8 @@ def test_int_mirror_is_a_copy() raises:
 def test_partial_register_condition_round_trip() raises:
     var c = parse_qasm("qubit[2] q; bit[2] c; bit[3] r; x q[0]; c[0] = measure q[0]; switch (c) { case 1 { x q[1]; } default { } } r[0] = measure q[1];")
     var text = to_qasm(c)
-    assert_true(text.find("QM-E552") < 0)
-    assert_true(text.find("if (c[0] == 1 && c[1] == 0) x q[1];") >= 0)
+    assert_true("QM-E552" not in text)
+    assert_true("if (c[0] == 1 && c[1] == 0) x q[1];" in text)
     assert_equal(to_qasm(parse_qasm(text)), text)
     assert_equal(sample(c, 20, 3).counts.get("00101", 0), 20)
     assert_equal(sample(parse_qasm(text), 20, 3).counts.get("00101", 0), 20)
@@ -80,7 +80,7 @@ def test_json_keeps_register_conditions() raises:
     assert_equal(to_qasm(back), to_qasm(c))
     # a one-bit condition keeps its old JSON shape
     var one = parse_qasm("qubit[2] q; bit[1] c; x q[0]; c[0] = measure q[0]; if (c[0]) x q[1];")
-    assert_true(circuit_to_json(one).find("\"condition\":{\"clbit\":0,\"value\":1}") >= 0)
+    assert_true("\"condition\":{\"clbit\":0,\"value\":1}" in circuit_to_json(one))
 
 
 def test_noise_pragmas_keep_their_condition() raises:
@@ -153,7 +153,7 @@ def test_estimator_reports_the_nested_error() raises:
     except e:
         msg = String(e)
     assert_true(msg.startswith("QM-E403"), msg)
-    assert_true(msg.find("QM-E401") > 0, msg)
+    assert_true(msg.find("QM-E401").or_else(-1) > 0, msg)
 
 
 def main() raises:

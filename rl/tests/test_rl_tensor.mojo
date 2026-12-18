@@ -407,7 +407,7 @@ def test_vector_kernels() raises:
 def test_relu_nan_semantics() raises:
     # torch: relu(NaN) = NaN; the ReLU backward lets the gradient through where the pre-activation is NaN
     # (threshold_backward masks only x <= 0).
-    var nan = Float32.MAX * 2.0 - Float32.MAX * 2.0  # inf - inf = NaN
+    var nan = Float32.max * 2.0 - Float32.max * 2.0  # inf - inf = NaN
     var g = guard_alloc(9)
     var d: List[Float32] = [nan, -1.0, 0.0, 2.0, nan, -0.0, 5.0, -5.0, 1.0]
     guard_set(g, d)

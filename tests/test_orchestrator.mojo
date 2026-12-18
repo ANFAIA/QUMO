@@ -114,7 +114,7 @@ def main() raises:
     # GPU precision: per device and per job ("auto" = the device's); unknown selectors fail in plan
     var gdev = Device.gpu("gpu0", 30, "fp64")
     assert_equal(gdev.precision, "fp64")
-    assert_true(String(gdev).find("precision=fp64") >= 0, String(gdev))
+    assert_true("precision=fp64" in String(gdev), String(gdev))
     assert_equal(Device.gpu().precision, "auto")
     assert_equal(Device.cpu().precision, "auto")
     var wf2 = Workflow()

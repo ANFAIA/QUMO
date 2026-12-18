@@ -398,9 +398,9 @@ struct GeneratedTools(Movable):
             var msg = String(err)
             if msg.startswith("refused: "):
                 return error_outcome("error: " + msg)
-            if msg.find("did not answer") >= 0:
+            if "did not answer" in msg:
                 return error_outcome("error: generated tool " + e.name + " timed out after " + String(entry_timeout_s(e)) + " s")
-            if msg.find("QA-E161") >= 0:
+            if "QA-E161" in msg:
                 return error_outcome("error: generated tool " + e.name + " returned a message longer than "
                                      + String(entry_max_output_bytes(e)) + " bytes")
             return error_outcome("error: generated tool " + e.name + " failed: " + redact_mcp_text(_flat(msg)))

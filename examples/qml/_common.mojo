@@ -165,5 +165,6 @@ def fmt_s(x: Float64) -> String:
     var ms = Int(x * 1000.0 + 0.5)
     var frac = String(ms % 1000)
     while frac.byte_length() < 3:
-        frac = "0" + frac
+        var frac_next = "0" + frac
+        frac = frac_next^
     return String(ms // 1000) + "." + frac

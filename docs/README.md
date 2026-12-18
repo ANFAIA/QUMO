@@ -66,7 +66,7 @@ Read all of it in the browser, with search: `make docs`, then open http://127.0.
 ## Contributing
 
 - [CONTRIBUTING](../CONTRIBUTING.md): setup, tests, adding an example, reporting benchmark results.
-- [MOJO_GUIDE](MOJO_GUIDE.md): the Mojo 1.2 dialect QUMO uses.
+- [MOJO_GUIDE](MOJO_GUIDE.md): the Mojo 1.3 dialect QUMO uses.
 - [EXTENDING](EXTENDING.md): where the extension points are and which ones need core edits.
 - [CHANGELOG](../CHANGELOG.md): what changed, by pull request.
 - Tests: `make test` (Mojo), `make test-python` (the Python package), `make test-py` (every Python test); examples: `make examples`; all targets: `make help`.

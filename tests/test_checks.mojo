@@ -65,7 +65,7 @@ def test_finish() raises:
         raised = True
         var msg = String(e)
         assert_equal(msg, "bad: 2 of 3 checks failed (b, c)")
-        assert_true(msg.find("QM-") < 0)
+        assert_true("QM-" not in msg)
     assert_true(raised)
 
 

@@ -129,7 +129,7 @@ def test_r1_negation_at_the_edges() raises:
 def test_w055_truncated_constant_used_as_a_float() raises:
     var w = _warnings(H + "float t = 3 / 4 * pi; rz(t) q[0];")
     assert_equal(_count(w, "QM-W055"), 1)
-    assert_true(w[0].find("3.0 / 4") > 0, w[0])
+    assert_true(w[0].find("3.0 / 4").or_else(-1) > 0, w[0])
     assert_equal(_count(_warnings(H + "for int i in [1:3] { rz(i / 4 * pi) q[0]; }"), "QM-W055"), 1)
     assert_equal(_count(_warnings(H + "const int k = 3; rz(k / 4) q[0];"), "QM-W055"), 1)
     # an integer stays an integer, and nothing was lost here
@@ -141,7 +141,7 @@ def test_w055_truncated_constant_used_as_a_float() raises:
 def test_w055_real_division_in_a_literal_argument() raises:
     var w = _warnings(H + "rz(3/4*pi) q[0];")
     assert_equal(_count(w, "QM-W055"), 1)
-    assert_true(w[0].find("Qiskit") > 0, w[0])
+    assert_true(w[0].find("Qiskit").or_else(-1) > 0, w[0])
     assert_true(abs(parse_qasm(H + "rz(3/4*pi) q[0];").ops[0].p0.value() - 0.75 * pi) < 1e-15)
     assert_equal(_count(_warnings(H + "rz(pi/2) q[0]; rz(4/2) q[0]; rz(3.0/4) q[0];"), "QM-W055"), 0)
     assert_equal(_count(_warnings(H + "gate g a { rz(1/2) a; } g q[0]; g q[1];"), "QM-W055"), 1)

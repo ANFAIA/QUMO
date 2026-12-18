@@ -1,7 +1,7 @@
 # Native Mojo agent harness: design and implementation plan
 
 Status: design, ready for implementation. Scope: `agents/mojo/` (the `qumo-agent` executable).
-Target toolchain: Mojo 1.2.0 (`.venv/bin/mojo`, dialect in `docs/MOJO_GUIDE.md`), macOS arm64 and
+Target toolchain: Mojo 1.3.0 (`.venv/bin/mojo`, dialect in `docs/MOJO_GUIDE.md`), macOS arm64 and
 Linux x86_64/arm64, OpenSSL 3 loaded at run time.
 
 This document turns the two requests below into a buildable plan:
@@ -91,7 +91,7 @@ written for this port). Implementers copy from the appendices, not from the repo
 
 ### 0.5 Conventions used throughout
 
-- Mojo 1.2: `def` only; `raises` explicit; `comptime` constants; `out self` constructors;
+- Mojo 1.3: `def` only; `raises` explicit; `comptime` constants; `out self` constructors;
   `var` for owned arguments; generic struct parameters are written `Self.E` inside the struct
   (probe: `struct Agent[E: AgentEnv]` needs `var env: Self.E`, and the trait must refine
   `Movable, Deinitable`). Verified constructs: nested packages, raising function-type
@@ -2140,7 +2140,7 @@ Behaviour (`W/agents/qumo_agents/tools/research.py`, [gaps §2]); every result i
   headers `User-Agent: qumo-agents/0.1 (+https://github.com/ANFAIA/QUMO)` plus the given
   ones; `HttpOptions(30 s, 30 s, max_bytes, truncate_at_max=True, REDIRECT_URLLIB, 3,
   allow_plain_http=False, accept_ragged_eof=True)` (urllib parity, X15), sent with
-  `HttpClient.request_guarded` and a `UrlGuard` (`net/guard.mojo`);
+  `HttpClient.request_guarded` and a `UrlGuard` (`net/url_guard.mojo`);
 - Outbound rules (`_check_url` and `_public_host` of `research.py`), applied to the URL and to
   every redirect target before a connection is opened; each refusal is a `ValueError` with
   Python's text: `only https URLs are fetched`; `only the default https port is fetched` (a
@@ -4522,7 +4522,7 @@ Method:
    to hide a bug.
 6. toolsmith_publish(name, version).
 Rules for tool code:
-- Mojo 1.2 as in docs/MOJO_GUIDE.md; import only std, qumo.core.json and qumo_agent.tool_sdk.
+- Mojo 1.3 as in docs/MOJO_GUIDE.md; import only std, qumo.core.json and qumo_agent.tool_sdk.
 - tool.mojo is compiled alone, against the main checkout's qumo/ and qumo_agent/; changes you
   make to other files in the sandbox are not part of the build. Put everything in tool.mojo.
 - No network, no subprocesses, no environment variables (the tool runs with an empty

@@ -22,7 +22,7 @@ from qumo.core.json import JsonWriter, JsonValue, JsonKind, parse_json
 from qumo.core.error_text import quote_text
 
 
-def _kv_number(mut w: JsonWriter, key: StringSlice, v: Float64):
+def _kv_number(mut w: JsonWriter, key: StringSpan, v: Float64):
     """JSON has no NaN or infinity, and an affine coefficient that overflowed is one."""
     if isnan(v) or isinf(v):
         w.kv_string(key, "nan" if isnan(v) else ("inf" if v > 0.0 else "-inf"))
@@ -549,7 +549,7 @@ def _type_from_name(s: String, what: String) raises -> CType:
     if s == "bit": return CType(CTypeKind.BIT, 1, False)
     if s == "int": return CType(CTypeKind.INT, 64, True)
     if s == "uint": return CType(CTypeKind.UINT, 64, True)
-    var open = s.find("[")
+    var open = s.find("[").or_else(-1)
     if open > 0 and s.endswith("]"):
         var nm = String(s[byte=0:open])
         var width: Int

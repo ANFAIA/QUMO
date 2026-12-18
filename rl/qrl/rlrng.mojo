@@ -162,7 +162,7 @@ def sample_softmax(logits: FPtr, n: Int, mut r: Rng) -> Int:
     for i in range(n):
         total += exp(logits[unsafe_offset=i] - mx)
     var u = uniform_f32(r)
-    if not (total > 0.0) or not (total < Float32.MAX):
+    if not (total > 0.0) or not (total < Float32.max):
         return arg
     var target = u * total
     var cum: Float32 = 0.0

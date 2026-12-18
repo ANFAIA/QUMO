@@ -310,7 +310,7 @@ struct _Parser(Movable):
 
     def _resolve(self, qname: String, is_element: Bool, at: Int) raises -> Tuple[String, String]:
         """(namespace URI, local name) of a qualified name."""
-        var colon = qname.find(":")
+        var colon = qname.find(":").or_else(-1)
         var prefix = String()
         var local = qname
         if colon >= 0:
@@ -371,7 +371,7 @@ struct _Parser(Movable):
             elif aname.startswith("xmlns:"):
                 self.ns.append(_NsBinding(String(aname[byte=6:]), value, depth))
         for a in attr_names:
-            if a.find(":") >= 0 and not a.startswith("xmlns:"):
+            if ":" in a and not a.startswith("xmlns:"):
                 _ = self._resolve(a, False, lt)
         var r = self._resolve(qname, True, lt)
         var parent = -1
@@ -547,7 +547,7 @@ def _collapse(s: String) -> String:
 
 def _after_last_slash(s: String) -> String:
     """s.rsplit("/", 1)[-1]."""
-    var k = s.rfind("/")
+    var k = s.rfind("/").or_else(-1)
     if k < 0:
         return s
     return String(s[byte=k + 1:])

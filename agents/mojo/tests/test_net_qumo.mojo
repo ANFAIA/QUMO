@@ -267,12 +267,12 @@ def test_tls() raises:
     # A CA that did not sign the leaf: verify error 20, as QM-E959.
     var stranger = HttpClient(ArcPointer(TlsContext(dir + "/ca2.pem")))
     var untrusted = _call(stranger, "GET", base + "/hello.txt", "", 3000)
-    assert_true(untrusted.startswith("ERR QM-E959: TLS handshake with localhost failed") and untrusted.find("20") >= 0, untrusted)
+    assert_true(untrusted.startswith("ERR QM-E959: TLS handshake with localhost failed") and "20" in untrusted, untrusted)
     good.stop()
     # A leaf for another name: host name mismatch (62).
     var wrong = Server(o, dir, "other", "", "-WWW")
     var mismatch = _call(c, "GET", "https://localhost:" + String(wrong.port) + "/hello.txt", "", 3000)
-    assert_true(mismatch.startswith("ERR QM-E959: TLS handshake with localhost failed") and mismatch.find("62") >= 0, mismatch)
+    assert_true(mismatch.startswith("ERR QM-E959: TLS handshake with localhost failed") and "62" in mismatch, mismatch)
     wrong.stop()
     remove_tree(dir)
 

@@ -37,8 +37,8 @@ def qubit_id(arg: String) raises -> Int:
     """`%Qubit* null` is qubit 0; `%Qubit* inttoptr (i64 N to %Qubit*)` is qubit N."""
     if arg.endswith("null"):
         return 0
-    var start = arg.find("(i64 ") + 5
-    return Int(String(arg[byte=start:arg.find(" to ")]))
+    var start = arg.find("(i64 ").or_else(-1) + 5
+    return Int(String(arg[byte=start:arg.find(" to ").or_else(-1)]))
 
 
 def read_back(text: String, num_qubits: Int) raises -> Circuit:
@@ -48,13 +48,13 @@ def read_back(text: String, num_qubits: Int) raises -> Circuit:
         var line = String(raw)
         if line.startswith("  ; global phase "):
             var t = String(line[byte=17:])
-            c.global_phase = Float64(String(t[byte=0:t.find(" ")]))
+            c.global_phase = Float64(String(t[byte=0:t.find(" ").or_else(-1)]))
             continue
         var pre = "  call void @__quantum__qis__"
         if not line.startswith(pre) or line.startswith(pre + "mz__"):
             continue
-        var name = String(line[byte=pre.byte_length():line.find("(")])
-        var arg_text = String(line[byte=line.find("(") + 1:line.byte_length() - 1])
+        var name = String(line[byte=pre.byte_length():line.find("(").or_else(-1)])
+        var arg_text = String(line[byte=line.find("(").or_else(-1) + 1:line.byte_length() - 1])
         var args = arg_text.split(", ")
         if name == "h__body":
             c.h(qubit_id(String(args[0])))
@@ -87,9 +87,9 @@ def main() raises:
     print(module)
 
     _ = log.check("module is QIR 1.0 Base Profile",
-                  module.find("\"qir_profiles\"=\"base_profile\"") >= 0 and module.find("!{i32 1, !\"qir_major_version\", i32 1}") >= 0)
+                  "\"qir_profiles\"=\"base_profile\"" in module and "!{i32 1, !\"qir_major_version\", i32 1}" in module)
     _ = log.check("3 qubits and 3 results are declared",
-                  module.find("\"required_num_qubits\"=\"3\" \"required_num_results\"=\"3\"") >= 0)
+                  "\"required_num_qubits\"=\"3\" \"required_num_results\"=\"3\"" in module)
     _ = log.check("cp is written as rz and cx (5 calls)",
                   module.count("call void @__quantum__qis__rz__body(") == 3 and module.count("call void @__quantum__qis__cx__body(") == 3)
 
@@ -110,7 +110,7 @@ def main() raises:
     p.measure(1, 0)
     var mp = to_qir(p)
     _ = log.check("clbit 0 records the result of qubit 1",
-                  mp.find("result_record_output(%Result* inttoptr (i64 1 to %Result*), i8* getelementptr inbounds ([3 x i8], [3 x i8]* @1,") >= 0)
+                  "result_record_output(%Result* inttoptr (i64 1 to %Result*), i8* getelementptr inbounds ([3 x i8], [3 x i8]* @1," in mp)
 
     # The Base Profile has no mid-circuit measurement: a gate after a qubit's measurement is refused.
     var mid = Circuit(1, 1)

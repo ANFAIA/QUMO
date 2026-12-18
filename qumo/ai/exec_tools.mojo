@@ -410,9 +410,9 @@ def precision_of_method(method: String) -> String:
     'fp32' / 'fp64' for state vectors (GPU: the method's suffix; the CPU state
     vector is fp64), 'exact' for the stabilizer tableau and Pauli frames (no
     floating-point amplitudes)."""
-    if method.find(":statevector:fp32") >= 0:
+    if ":statevector:fp32" in method:
         return "fp32"
-    if method.find(":statevector:fp64") >= 0 or method.startswith("statevector"):
+    if ":statevector:fp64" in method or method.startswith("statevector"):
         return "fp64"
     return "exact"
 

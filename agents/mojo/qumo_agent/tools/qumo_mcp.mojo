@@ -114,7 +114,7 @@ def _is_protocol_error(e: Error) -> Bool:
 
 def _is_timeout_error(e: Error) -> Bool:
     """A per-call timeout from McpStdioSession (do not re-run a timed-out tool call)."""
-    return String(e).find("did not answer") >= 0
+    return "did not answer" in String(e)
 
 
 struct QumoMcp(Movable):

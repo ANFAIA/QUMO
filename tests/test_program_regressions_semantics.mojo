@@ -74,8 +74,8 @@ def test_a1_gate_reads_count_as_reads() raises:
     _is(_error_of(branch), "QM-E581")
     var msg = _error_of("qubit[1] q; bit[1] c; float x; rz(x) q[0]; c[0] = measure q[0];")
     _is(msg, "QM-E581")
-    assert_true(msg.find("__qumo") < 0, msg)
-    assert_true(msg.find("'x'") > 0, msg)
+    assert_true("__qumo" not in msg, msg)
+    assert_true(msg.find("'x'").or_else(-1) > 0, msg)
     var viaany = String()
     try:
         _ = sample_program(load_any("qubit[1] q; bit[1] c; float x; rz(x) q[0]; c[0] = measure q[0];"), 2, 1)
@@ -337,13 +337,13 @@ def test_d4_conservative_error_stays() raises:
 def test_d5_range_values_must_be_integers() raises:
     var step = _err("output int r = 0; for int i in [0:0.5:3] { r += 1; }")
     _is(step, "QM-E570")
-    assert_true(step.find("step") > 0 and step.find("integer") > 0, step)
+    assert_true(step.find("step").or_else(-1) > 0 and step.find("integer").or_else(-1) > 0, step)
     var region = _err("output int r = 0; for int i in [0:0.5:3] { if (i == 9) { break; } r += 1; }")
     _is(region, "QM-E570")
-    assert_true(region.find("integer") > 0, region)
+    assert_true(region.find("integer").or_else(-1) > 0, region)
     var bound = _err("output int r = 0; for int i in [0:2.5] { r += 1; }")
     _is(bound, "QM-E570")
-    assert_true(bound.find("integer") > 0, bound)
+    assert_true(bound.find("integer").or_else(-1) > 0, bound)
 
 
 def test_d6_constant_zero_denominators() raises:
@@ -374,7 +374,7 @@ def test_e2_literal_wider_than_its_operand() raises:
     _is(_err("output int r; int[8] a = 100; a = a; r = a + 1000;"), "QM-E580")
     _is(_err("output uint r; uint[8] a = 255; a = a; r = a + 300;"), "QM-E580")
     _is(_err("output uint r; uint[8] a = 255; a = a; r = a & 300;"), "QM-E580")
-    assert_true(_err("output uint r; uint[8] a = 255; a = a; r = a + 300;").find("cast") > 0)
+    assert_true(_err("output uint r; uint[8] a = 255; a = a; r = a + 300;").find("cast").or_else(-1) > 0)
     # fitting literals keep the operand's type, and wrap with it
     assert_equal(_int("output int r; uint[8] a = 255; a = a; r = int(a + 1);"), 0)
     # shift counts and comparisons take any literal

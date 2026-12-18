@@ -125,7 +125,7 @@ def test_t_echo_past_the_limit() raises:
     assert_equal(r.method, "stabilizer:branching", "method")
     assert_equal(len(r.counts), 1, "the echo is deterministic")
     assert_equal(r.counts.get(r.most_frequent(), 0), 64, "all zero")
-    assert_true(r.most_frequent().find("1") < 0, "data qubits back to 0")
+    assert_true("1" not in r.most_frequent(), "data qubits back to 0")
     print("  111 qubits, T / Tdg echo returns to 0")
 
 

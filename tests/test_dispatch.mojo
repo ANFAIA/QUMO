@@ -67,7 +67,7 @@ def main() raises:
         _ = setenv(GPU_PRECISION_ENV, "fp64")
         var rg = sample_on(nc, 100, 5, List[Float64](), "gpu", note, "fp64")
         assert_equal(rg.method, "statevector:static")
-        assert_true(note.find("not compiled") >= 0, note)
+        assert_true("not compiled" in note, note)
         _ = unsetenv(GPU_PRECISION_ENV)
     # no measurements: QM-E402 from every route, not the empty outcome {"": shots} of the
     # tableau / Pauli-frame samplers (wide Clifford -> tableau; noisy Clifford -> frames)

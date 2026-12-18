@@ -181,12 +181,12 @@ def close(a: Float64, b: Float64, atol: Float64, rtol: Float64) -> Bool:
 def max_abs_diff(a: List[Float64], b: List[Float64]) -> Float64:
     """Largest elementwise `|a - b|` (NaN counts as infinity); lengths must agree."""
     if len(a) != len(b):
-        return Float64.MAX
+        return Float64.max
     var m: Float64 = 0.0
     for i in range(len(a)):
         var d = abs64(a[i] - b[i])
         if d != d:
-            return Float64.MAX
+            return Float64.max
         if d > m:
             m = d
     return m
@@ -194,12 +194,12 @@ def max_abs_diff(a: List[Float64], b: List[Float64]) -> Float64:
 
 def max_abs_diff32(a: List[Float32], b: List[Float32]) -> Float64:
     if len(a) != len(b):
-        return Float64.MAX
+        return Float64.max
     var m: Float64 = 0.0
     for i in range(len(a)):
         var d = abs64(Float64(a[i]) - Float64(b[i]))
         if d != d:
-            return Float64.MAX
+            return Float64.max
         if d > m:
             m = d
     return m
@@ -208,7 +208,7 @@ def max_abs_diff32(a: List[Float32], b: List[Float32]) -> Float64:
 def max_rel_diff32(a: List[Float32], b: List[Float32], floor: Float64 = 1e-12) -> Float64:
     """Largest `|a - b| / max(|b|, floor)`."""
     if len(a) != len(b):
-        return Float64.MAX
+        return Float64.max
     var m: Float64 = 0.0
     for i in range(len(a)):
         var den = abs64(Float64(b[i]))
@@ -216,7 +216,7 @@ def max_rel_diff32(a: List[Float32], b: List[Float32], floor: Float64 = 1e-12) -
             den = floor
         var d = abs64(Float64(a[i]) - Float64(b[i])) / den
         if d != d:
-            return Float64.MAX
+            return Float64.max
         if d > m:
             m = d
     return m
@@ -272,7 +272,7 @@ def two_sample_z(m1: Float64, se1: Float64, m2: Float64, se2: Float64) -> Float6
     if den == 0.0:
         if m1 == m2:
             return 0.0
-        return Float64.MAX
+        return Float64.max
     return (m1 - m2) / den
 
 

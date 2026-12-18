@@ -248,7 +248,7 @@ struct McpHttpSession(Movable):
         """A read/write timeout becomes the MCP "did not answer" error; anything else keeps
         its text (redacted), under the harness's network codes."""
         var text = net_text(String(e))
-        if error_code(e) == E_NETWORK and (text.find("read timed out") >= 0 or text.find("write timed out") >= 0):
+        if error_code(e) == E_NETWORK and ("read timed out" in text or "write timed out" in text):
             return qa_error(E_MCP, "MCP server did not answer " + method + " within " + String(wait_ms) + " ms", "")
         return Error(self._redact(text))
 

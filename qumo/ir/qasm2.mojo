@@ -48,8 +48,8 @@ def qasm2_real(v: Float64) -> String:
     so `1e-07` becomes `1.0e-07`; a whole number is written `2.0`, as in OpenQASM 3,
     because the QDK reads `2` as an int and does not cast it to an angle.)"""
     var s = format_angle_literal(v)
-    if s.find(".") < 0:
-        var e = s.find("e")
+    if "." not in s:
+        var e = s.find("e").or_else(-1)
         if e >= 0:
             return String(s[byte=0:e]) + ".0" + String(s[byte=e:])
     return s^

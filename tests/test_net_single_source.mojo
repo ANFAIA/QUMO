@@ -21,7 +21,7 @@ def _read(path: String) raises -> String:
 
 
 def net_modules() -> List[String]:
-    return ["url", "ossl", "tls", "socket", "http", "guard", "sse", "fdutil", "libc", "errors"]
+    return ["url", "ossl", "tls", "socket", "http", "url_guard", "sse", "fdutil", "libc", "errors"]
 
 
 def test_the_agent_keeps_no_copy() raises:
@@ -34,24 +34,24 @@ def test_sources_carry_no_agent_names() raises:
     """qumo/net stays below the agent: it neither imports it nor raises its codes."""
     for name in net_modules():
         var src = _read(SOURCE_DIR + "/" + name + ".mojo")
-        assert_true(src.find("qumo_agent.") < 0, name + ": imports the agent package")
-        assert_true(src.find("QA-E") < 0, name + ": names an agent error code")
+        assert_true("qumo_agent." not in src, name + ": imports the agent package")
+        assert_true("QA-E" not in src, name + ": names an agent error code")
         if name != "errors":
-            assert_true(src.find("\"QM-E") < 0, name + ": a literal code instead of qumo.net.errors")
+            assert_true("\"QM-E" not in src, name + ": a literal code instead of qumo.net.errors")
 
 
 def test_the_agent_translates_at_the_boundary() raises:
     """The harness codes for network failures are defined from the stack's own, in one place."""
     var errors = _read(AGENT_DIR + "/core/errors.mojo")
-    assert_true(errors.find("from qumo.net.errors import E_NETWORK as _NET_NETWORK, E_TLS_SETUP as _NET_TLS_SETUP") >= 0)
-    assert_true(errors.find("def net_text(") >= 0 and errors.find("def from_net(") >= 0)
+    assert_true("from qumo.net.errors import E_NETWORK as _NET_NETWORK, E_TLS_SETUP as _NET_TLS_SETUP" in errors)
+    assert_true("def net_text(" in errors and "def from_net(" in errors)
 
 
 def test_libc_is_bound_once() raises:
     """Module libc exists once: the agent path only re-exports it."""
     var libc = _read(AGENT_DIR + "/native/libc.mojo")
-    assert_true(libc.find("from qumo.net.libc import *") >= 0)
-    assert_true(libc.find("external_call[") < 0, "a libc binding was added to the agent re-export; add it to qumo/net/libc.mojo")
+    assert_true("from qumo.net.libc import *" in libc)
+    assert_true("external_call[" not in libc, "a libc binding was added to the agent re-export; add it to qumo/net/libc.mojo")
 
 
 def main() raises:

@@ -764,7 +764,7 @@ def test_mask_new_logits() raises:
 
 
 def has_text(msg: String, needle: String) -> Bool:
-    return msg.find(needle) >= 0
+    return needle in msg
 
 
 def test_status_slots() raises:

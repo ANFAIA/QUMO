@@ -218,7 +218,7 @@ def test_merged_routing() raises:
     calls = [
         "{\"name\":\"write_file\",\"args\":{\"path\":\"/v.md\",\"content\":\"l1\\nl2\\nl3\"}}",
     ]
-    r = _agent_run(v1, calls, ops)
+    _ = _agent_run(v1, calls, ops)
     # V2: relative writes and edits go to the sandbox; mutation keys follow the route.
     ops = List[String]()
     calls = [

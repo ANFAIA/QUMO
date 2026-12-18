@@ -29,8 +29,8 @@ def _refusal(text: String) -> String:
 def _expect_refused(text: String, frag: String) raises:
     var msg = _refusal(text)
     assert_true(msg.startswith("QM-E915: "), "expected QM-E915 for " + text + ", got: " + msg)
-    assert_true(msg.find(frag) >= 0, "expected '" + frag + "' in: " + msg)
-    assert_true(msg.find("Hint: ") > 0, "no hint in: " + msg)
+    assert_true(frag in msg, "expected '" + frag + "' in: " + msg)
+    assert_true(msg.find("Hint: ").or_else(-1) > 0, "no hint in: " + msg)
 
 
 def test_round_trip() raises:

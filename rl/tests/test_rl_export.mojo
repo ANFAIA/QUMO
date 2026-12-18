@@ -412,7 +412,7 @@ def test_export_matches_shipped() raises:
         var topo = sm.get("training").get_string("topology_spec", "")
         var kind = model_kind_code(sm.get_string("kind", ""))
         var common: List[Int] = [256]
-        var info = make_run(work + "/run_" + dir, dir, kind, topo, 512, common, 1 + r)
+        _ = make_run(work + "/run_" + dir, dir, kind, topo, 512, common, 1 + r)
         var res = export_synth_run(work + "/run_" + dir, "best", dir, root, "f16", False)
         var mm = parse_json(read_text(root + "/" + dir + "/manifest.json"))
         var keys: List[String] = ["format", "id", "kind", "num_qubits", "edges", "actions", "obs", "max_depth", "arch", "symmetries", "tensors", "weights_file", "weights_bytes", "license"]
@@ -636,8 +636,8 @@ def test_independent_checks_abort() raises:
         inv_act.append(inv^)
     # the wrong head: same obs_perms, inverted act_perms
     var rhead = checkpoint_head(ring, rnet)
-    var cut = rhead.find('"symmetries":')
-    var cut2 = rhead.find(',"license"')
+    var cut = rhead.find('"symmetries":').or_else(-1)
+    var cut2 = rhead.find(',"license"').or_else(-1)
     var wh = String(rhead[byte=0:cut]) + '"symmetries":{"obs_perms":' + perms_json(rsym.obs_perms) + ',"act_perms":' + perms_json(inv_act) + "}" + String(rhead[byte=cut2:])
     _ = write_model_dir(work + "/bad3", wh, rten, "f16", List[String](), "")
     var rview = _view_from_tensors(rten, "f16", rsym.obs_perms, rsym.act_perms, rspec.obs_size, ring.actions)

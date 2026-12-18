@@ -327,7 +327,7 @@ def pline(dt: String, n: Int, metric: String, value: String, unit: String = ""):
 def short_err(e: Error) -> String:
     """First line of an error, without commas (one CSV field)."""
     var t = String(e)
-    var cut = t.find("\n")
+    var cut = t.find("\n").or_else(-1)
     var u = String(t[byte=0:cut]) if cut >= 0 else t
     return u.replace(",", ";")
 
@@ -360,14 +360,14 @@ def gk_probe_stream[dt: DType](re: GPtr[dt], im: GPtr[dt], c: Int32, k: Int32, t
 def probe_device() raises:
     """Device facts (each query guarded: Metal raises 'Attributes not supported')."""
     var ctx = DeviceContext()
-    pline("-", 0, "device_name", ctx.name())
+    pline("-", 0, "device_name", ctx.device().get_name())
     pline("-", 0, "api", ctx.api())
     try:
         pline("-", 0, "compute_capability", String(ctx.compute_capability()))
     except e:
         pline("-", 0, "compute_capability", "n/a", short_err(e))
     try:
-        pline("-", 0, "arch_name", ctx.arch_name())
+        pline("-", 0, "arch_name", ctx.device().get_arch())
     except e:
         pline("-", 0, "arch_name", "n/a", short_err(e))
     var names: List[String] = ["MULTIPROCESSOR_COUNT", "MAX_SHARED_MEMORY_PER_MULTIPROCESSOR",
@@ -383,7 +383,7 @@ def probe_device() raises:
                                         DeviceAttribute.MAX_BLOCKS_PER_MULTIPROCESSOR, DeviceAttribute.CLOCK_RATE]
     for i in range(len(attrs)):
         try:
-            pline("-", 0, names[i], String(ctx.get_attribute(attrs[i])))
+            pline("-", 0, names[i], String(ctx.device().get_attribute(attrs[i])))
         except e:
             pline("-", 0, names[i], "n/a", short_err(e))
 
@@ -548,12 +548,12 @@ def probe_engine[dt: DType](n: Int, reps: Int, first: Bool) raises:
 
 def probe_stream[dt: DType](mut g: GpuStateVector[dt], n: Int, k: Int, c: Int, reps: Int, tag: String, label: String) raises:
     comptime if is_defined["QUMO_GPU"]():
-        ref ctx = g.ctx.value()
         var top = n - (k - c)
         var ts = List[Float64]()
         comptime COPIES = 8
         for _ in range(reps + 1):
             g.synchronize()
+            ref ctx = g.ctx.value()  # taken after g.synchronize(): a `mut` call invalidates references into g
             var t0 = perf_counter_ns()
             for _ in range(COPIES):
                 ctx.enqueue_function[gk_probe_stream[dt]](

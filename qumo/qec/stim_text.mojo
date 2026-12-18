@@ -73,7 +73,8 @@ def _non_ascii_error(dem: Bool, where_: Int, line: String) -> Error:
     if d[0] >= 0:
         var h = hex(d[0], prefix="").upper()
         while h.byte_length() < 4:
-            h = "0" + h
+            var h_next = "0" + h
+            h = h_next^
         what = "the non-ASCII character " + quote_text(byte_slice(line, i, i + d[1])) + " (U+" + h + ")"
     var msg = quote_text(line) + " holds " + what + ". Hint: instructions, arguments and targets are ASCII; other text belongs in a # comment"
     return _dem_error(where_, msg) if dem else _stim_error(where_, msg)
@@ -94,9 +95,10 @@ struct _Parser:
         for raw in text.split("\n"):
             n += 1
             var s = String(raw)
-            var hash = s.find("#")
+            var hash = s.find("#").or_else(-1)
             if hash >= 0:
-                s = byte_slice(s, 0, hash)  # s[byte=0:hash] stops the process if the line starts inside a character
+                var s_next = byte_slice(s, 0, hash)  # s[byte=0:hash] stops the process if the line starts inside a character
+                s = s_next^
             var line = String(s.strip())  # strips ASCII whitespace only, byte by byte
             for b in line.as_bytes():
                 if Int(b) >= 0x80:
@@ -126,7 +128,7 @@ def _split_instruction(line: String, mut name: String, mut args: List[Float64], 
     var rest = String(line[byte=i:].strip())
     args.clear()
     if rest.startswith("("):
-        var close = rest.find(")")
+        var close = rest.find(")").or_else(-1)
         if close < 0:
             raise _stim_error(where_, "missing ')' in '" + line + "'. Hint: arguments look like NAME(0.1, 0.2)")
         var inner = String(rest[byte=1:close])

@@ -72,7 +72,8 @@ def _sanitize_ident(name: String, reserved: List[String], used: List[String]) ->
     var trimmed = String(out[byte=0:e])
     out = trimmed^
     if out.byte_length() == 0 or _is_digit(Int(out.as_bytes()[0])):
-        out = "p_" + out
+        var out_next = "p_" + out
+        out = out_next^
     if _contains(reserved, out) or _contains(used, out):
         var k = 1
         while _contains(reserved, out + "_" + String(k)) or _contains(used, out + "_" + String(k)):
@@ -389,7 +390,7 @@ def _float_text(v: Float64) -> String:
     var s = float_text(v)
     if isnan(v) or isinf(v):
         return s^
-    if s.find(".") < 0 and s.find("e") < 0:
+    if "." not in s and "e" not in s:
         s += ".0"
     return s^
 

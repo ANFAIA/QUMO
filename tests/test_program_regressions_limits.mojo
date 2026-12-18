@@ -41,13 +41,13 @@ def _code(text: String) -> String:
 
 
 def _swap(text: String, old: String, new: String) raises -> String:
-    assert_true(text.find(old) >= 0, "the document has no " + old)
+    assert_true(old in text, "the document has no " + old)
     return text.replace(old, new)
 
 
 def _between(text: String, a: String, b: String) -> String:
-    var lo = text.find(a) + a.byte_length()
-    return String(text[byte=lo : text.find(b, lo)])
+    var lo = text.find(a).or_else(-1) + a.byte_length()
+    return String(text[byte=lo : text.find(b, lo).or_else(-1)])
 
 
 def _loops() raises -> String:
@@ -112,12 +112,12 @@ def test_8_a_parameter_nothing_gives_a_value() raises:
     _refused(_swap(doc, "\"user_params\":[0]", "\"user_params\":[]"), "neither an input nor a slot")
     # a program file that names its parameter loads and reads back
     var p = program_from_json(parse_json(doc))
-    assert_true(to_qasm(p).find("input") >= 0)
+    assert_true("input" in to_qasm(p))
 
 
 def test_9_a_small_document_cannot_ask_for_much() raises:
     var doc = _loops()
-    assert_true(doc.find("\"num_store\":9") >= 0, doc)
+    assert_true("\"num_store\":9" in doc, doc)
     _refused(_swap(doc, "\"num_store\":9", "\"num_store\":10"), "one store past what it justifies")
     _refused(_swap(doc, "\"num_store\":9", "\"num_store\":1048576"), "the review's store")
     _refused(_swap(doc, "\"num_store\":9", "\"num_store\":" + INT_MAX), "INT_MAX stores")
@@ -166,7 +166,7 @@ def _load_err(src: String) -> String:
 
 def _repeat(s: String, n: Int) -> String:
     var out = String()
-    out.reserve(s.byte_length() * n)
+    out.reserve_bytes(s.byte_length() * n)
     for _ in range(n):
         out += s
     return out^
@@ -263,9 +263,9 @@ def test_depth_json_recursion() raises:
     assert_equal(_load_said(one), "")
     assert_equal(_load_said(_swap(one, at, _repeat(head, 256) + _repeat(close + ",", 255) + close)), "")
     var said = _load_said(_swap(one, at, _repeat(head, 257) + _repeat(close + ",", 256) + close))
-    assert_true(said.startswith("QM-E587") and said.find("nests past") >= 0, said)
+    assert_true(said.startswith("QM-E587") and "nests past" in said, said)
     said = _load_said(_swap(one, at, _repeat(head, n) + _repeat(close + ",", n - 1) + close))
-    assert_true(said.startswith("QM-E587") and said.find("nests past") >= 0, said)
+    assert_true(said.startswith("QM-E587") and "nests past" in said, said)
 
 
 def _load_said(text: String) -> String:
@@ -341,7 +341,7 @@ def _tool(name: String, args: String) raises -> String:
 def test_3_through_the_mcp_server() raises:
     var src = "\"OPENQASM 3.0; input float t; qubit[1] q; bit[1] c; rz(t) q[0]; c[0] = measure q[0];\""
     var r = _tool("qumo_run_qasm", "{\"qasm\":" + src + ",\"params\":[1e400]}")
-    assert_true(r.find("QM-E482") >= 0, r)
+    assert_true("QM-E482" in r, r)
 
 
 comptime HUGE = "OPENQASM 3.0; output uint r; output uint s; output int n; output angle[64] a; bit[1] c; qubit[1] q; uint u = 18446744073709551615; u = u; r = u; s = 7; n = -1; a = 3 * pi / 2; c[0] = measure q[0];"
@@ -368,9 +368,9 @@ def test_4_in_every_summary() raises:
     write_program_outputs(w, r)
     w.end_object()
     var text = w.finish()
-    assert_true(text.find("\"min\":18446744073709551615,\"max\":18446744073709551615") >= 0, text)
-    assert_true(text.find("\"first_shots\":[18446744073709551615,18446744073709551615]") >= 0, text)
-    assert_true(text.find("\"min\":-1") >= 0, text)
+    assert_true("\"min\":18446744073709551615,\"max\":18446744073709551615" in text, text)
+    assert_true("\"first_shots\":[18446744073709551615,18446744073709551615]" in text, text)
+    assert_true("\"min\":-1" in text, text)
     # the reader of that text keeps every digit, and only an integer is one
     var v = parse_json(text).get("outputs").get("r")
     assert_equal(v.get("max").number_text(), "18446744073709551615")
@@ -521,8 +521,8 @@ def test_11_float_remainder_is_exact() raises:
 def test_12_draw_shows_a_constant_with_no_literal() raises:
     var p = parse_qasm_program("OPENQASM 3.0; qubit[1] q; float u = 1.0; while (u < 1e400) { u = 2e400; }")
     var text = draw_program(p, 80, "ascii")
-    assert_true(text.find("inf") >= 0, text)
-    assert_true(text.find("inf.0") < 0, text)
+    assert_true("inf" in text, text)
+    assert_true("inf.0" not in text, text)
     var said = String("")
     try:
         _ = to_qasm(p)  # OpenQASM has no such literal, and that stays an error

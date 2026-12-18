@@ -31,7 +31,7 @@ Needs macOS 15+ (Apple silicon) or Linux, and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone https://github.com/ANFAIA/QUMO.git && cd QUMO
-make setup        # Mojo 1.2 toolchain in .venv
+make setup        # Mojo 1.3 toolchain in .venv
 make cli          # build/qumo : CLI + MCP server
 build/qumo run examples/foundations/bell.qasm --shots 1000 --seed 7
 ```

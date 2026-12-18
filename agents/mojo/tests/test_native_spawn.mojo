@@ -229,7 +229,7 @@ def test_envs() raises:
     var mcp = mcp_server_env()
     var allowed: List[String] = ["HOME", "LOGNAME", "PATH", "SHELL", "TERM", "USER"]
     for e in mcp:
-        var name = String(e[byte=0 : e.find("=")])
+        var name = String(e[byte=0 : e.find("=").or_else(-1)])
         var ok = False
         for a in allowed:
             if a == name:
@@ -237,16 +237,16 @@ def test_envs() raises:
         assert_true(ok, "unexpected " + name)
     var h = harness_child_env("OPENROUTER_API_KEY")
     var joined = String("\n").join(h)
-    assert_true(joined.find("OPENROUTER_API_KEY=or1") >= 0)
-    assert_true(joined.find("QUMO_ROOT=/r") >= 0)
-    assert_true(joined.find("QUMO_AGENT_DETERMINISTIC=1") >= 0)
-    assert_true(joined.find("GITHUB_TOKEN=t1") >= 0)
-    assert_true(joined.find("SSL_CERT_FILE=/c.pem") >= 0)
-    assert_true(joined.find("AWS_SECRET_ACCESS_KEY") < 0)
-    assert_true(joined.find("X_API_KEY") < 0)
-    assert_true(joined.find("MY_SECRET") < 0)
+    assert_true("OPENROUTER_API_KEY=or1" in joined)
+    assert_true("QUMO_ROOT=/r" in joined)
+    assert_true("QUMO_AGENT_DETERMINISTIC=1" in joined)
+    assert_true("GITHUB_TOKEN=t1" in joined)
+    assert_true("SSL_CERT_FILE=/c.pem" in joined)
+    assert_true("AWS_SECRET_ACCESS_KEY" not in joined)
+    assert_true("X_API_KEY" not in joined)
+    assert_true("MY_SECRET" not in joined)
     var bad = harness_child_env("BAD NAME=1")
-    assert_true(String("\n").join(bad).find("BAD") < 0)
+    assert_true("BAD" not in String("\n").join(bad))
     # no duplicate names
     var dup = harness_child_env("PATH")
     var n_path = 0

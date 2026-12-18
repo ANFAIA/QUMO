@@ -204,7 +204,8 @@ def validate_vfs_path(path: String) raises -> String:
         raise Error(fmt1(ERR_WINDOWS_PATH, "path", path))
     var normalized = normpath(path).replace("\\", "/")
     if not normalized.startswith("/"):
-        normalized = "/" + normalized
+        var normalized_next = "/" + normalized
+        normalized = normalized_next^
     for part in normalized.split("/"):
         if part == "..":
             raise Error(fmt2(ERR_PATH_TRAVERSAL_AFTER_NORMALIZE, "path", path, "normalized", normalized))

@@ -711,11 +711,11 @@ def check_errors() raises:
         assert_true(not query_gpu().available)
     var js = query_gpu().to_json()
     assert_true(js.startswith("{\"compiled\":"), js)
-    assert_true(js.find("\"profile\":{") >= 0, js)
+    assert_true("\"profile\":{" in js, js)
     var pe = GpuProfile.emulator()
     assert_true(pe.low[DType.float32]() >= 3 and pe.low[DType.float32]() <= 5)
-    assert_true(pe.to_json().find("\"low_bits_fp32\":") >= 0)
-    assert_true(pe.to_json().find("\"tile_bits_fp64\":") >= 0)
+    assert_true("\"low_bits_fp32\":" in pe.to_json())
+    assert_true("\"tile_bits_fp64\":" in pe.to_json())
     comptime if REG_BITS >= 3:
         check_tile_policy()
     print(gpu_info())
@@ -940,7 +940,7 @@ def check_memory() raises:
     except e:
         raised = True
         expect_code("QM-E477", "28 qubits fp32 in 2 GiB - 1", e)
-        assert_true(String(e).find("needs 2147483648 bytes") >= 0 and String(e).find("test memory is 2147483647 bytes") >= 0,
+        assert_true("needs 2147483648 bytes" in String(e) and "test memory is 2147483647 bytes" in String(e),
                     String(e))
     assert_true(raised, "QM-E477 expected")
     var hm = host_memory_bytes()
@@ -955,7 +955,7 @@ def check_memory() raises:
         except e:
             raised = True
             expect_code("QM-E477", "32-qubit fp64 emulator", e)
-            assert_true(String(e).find("needs 68719476736 bytes") >= 0, String(e))
+            assert_true("needs 68719476736 bytes" in String(e), String(e))
         assert_true(raised, "QM-E477 expected for a 64 GiB emulated state")
 
 
@@ -994,7 +994,7 @@ def check_integration() raises:
         if gpu_compiled() and gpu_available():
             assert_true(jr.backend.startswith("gpu:"), jr.backend)
         else:
-            assert_true(jr.backend.find("fallback") >= 0, jr.backend)
+            assert_true("fallback" in jr.backend, jr.backend)
     assert_almost_equal(res[1].expectation, evolve(prep_circuit(4)).expectation(parse_pauli_sum("Z0 Z3")), atol=1e-5)
 
 
@@ -1018,9 +1018,9 @@ def check_tools() raises:
         else:
             assert_equal(method, "statevector:static")
         if dev == "gpu" and not (gpu_compiled() and gpu_available()):
-            assert_true(r.structured.find("QM-W020") >= 0, r.structured)
+            assert_true("QM-W020" in r.structured, r.structured)
     var bad = reg.call("qumo_run_device", parse_json("{\"qasm\":\"" + q + "\",\"device\":\"tpu\"}"))
-    assert_true(bad.is_error and bad.structured.find("QM-E940") >= 0, bad.structured)
+    assert_true(bad.is_error and "QM-E940" in bad.structured, bad.structured)
 
 
 def raises_code(code: String, e: Error) -> Bool:
@@ -1068,12 +1068,12 @@ def check_precision() raises:
     try:
         _ = resolve_gpu_precision("auto")
     except e:
-        raised = raises_code("QM-E941", e) and String(e).find(GPU_PRECISION_ENV) >= 0
+        raised = raises_code("QM-E941", e) and GPU_PRECISION_ENV in String(e)
     assert_true(raised, "QM-E941 expected for an invalid " + GPU_PRECISION_ENV)
     assert_equal(resolve_gpu_precision("fp64"), "fp64")  # the environment is read for 'auto' only
     var ji = parse_json(query_gpu().to_json())  # info reports the invalid value instead of raising
     assert_equal(ji.get("precision_env").as_string(), "half")
-    assert_true(ji.get("precision_note").as_string().find("QM-E941") >= 0, ji.to_json())
+    assert_true("QM-E941" in ji.get("precision_note").as_string(), ji.to_json())
     _ = unsetenv(GPU_PRECISION_ENV)
     # availability on this target
     assert_true(gpu_precision_available("fp32"))
@@ -1186,7 +1186,7 @@ def check_precision() raises:
     _ = wf.add_estimate("zz", prep_circuit(4), parse_pauli_sum("Z0 Z3"))
     var pool = List[Device]()
     pool.append(Device.gpu("gpu0", precision="fp64"))
-    assert_true(String(pool[0]).find("precision=fp64") >= 0, String(pool[0]))
+    assert_true("precision=fp64" in String(pool[0]), String(pool[0]))
     var res = wf.run(pool)
     if gpu_ok:
         assert_true(res[0].ok, res[0].error)
@@ -1199,7 +1199,7 @@ def check_precision() raises:
     else:
         for jr in res:
             assert_true(jr.ok, jr.error)
-            assert_true(jr.backend.find("fallback") >= 0, jr.backend)
+            assert_true("fallback" in jr.backend, jr.backend)
     var bad_pool = List[Device]()
     bad_pool.append(Device.gpu("gpu0", precision="fp80"))
     raised = False
@@ -1216,17 +1216,17 @@ def check_precision() raises:
     var jc = parse_json(rc.structured)
     assert_equal(jc.get("precision").as_string(), "fp32")
     assert_equal(jc.get("precision_used").as_string(), "fp64")
-    assert_true(rc.structured.find("QM-W021") >= 0, rc.structured)
+    assert_true("QM-W021" in rc.structured, rc.structured)
     var rg = reg.call("qumo_run_device", parse_json("{\"qasm\":\"" + q + "\",\"shots\":100,\"device\":\"gpu\",\"precision\":\"fp64\"}"))
     if gpu_ok and not GPU_FP64_SUPPORTED:
-        assert_true(rg.is_error and rg.structured.find("QM-E472") >= 0, rg.structured)
+        assert_true(rg.is_error and "QM-E472" in rg.structured, rg.structured)
     else:
         assert_true(not rg.is_error, rg.structured)
         var jg = parse_json(rg.structured)
         assert_equal(jg.get("precision_used").as_string(), "fp64")
         assert_equal(jg.get("method").as_string(), "gpu:statevector:fp64" if gpu_ok else "statevector:static")
     var rb = reg.call("qumo_run_device", parse_json("{\"qasm\":\"" + q + "\",\"device\":\"gpu\",\"precision\":\"fp16\"}"))
-    assert_true(rb.is_error and rb.structured.find("QM-E941") >= 0, rb.structured)
+    assert_true(rb.is_error and "QM-E941" in rb.structured, rb.structured)
 
 
 def check_low_bits[dt: DType](emulate: Bool, tol: Float64, big: Bool) raises:

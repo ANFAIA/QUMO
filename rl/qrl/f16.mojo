@@ -30,7 +30,7 @@ def max_abs_f32(src: Span[Float32, _]) -> Float32:
     for i in range(len(src)):
         var v = src[i]
         var a = v if v >= 0 else -v
-        if a > m and a < Float32.MAX:
+        if a > m and a < Float32.max:
             m = a
     return m
 

@@ -271,7 +271,7 @@ def check_expectation(c: ToolCase, is_error: Bool, text: String) -> String:
     if c.has_text_equals and text != c.text_equals:
         return "text is " + _quote_head(text, 300) + ", expected " + _quote_head(c.text_equals, 300)
     for s in c.text_contains:
-        if text.find(s) < 0:
+        if s not in text:
             return "text does not contain " + _quote_head(s, 200) + ": " + _quote_head(text, 300)
     if c.has_json_equals:
         var got: JsonValue
@@ -291,7 +291,7 @@ def check_expectation(c: ToolCase, is_error: Bool, text: String) -> String:
 # Small helpers
 # ---------------------------------------------------------------------------
 def _dirname(path: String) -> String:
-    var i = path.rfind("/")
+    var i = path.rfind("/").or_else(-1)
     if i <= 0:
         return "/" if i == 0 else "."
     return String(path[byte=0:i])
@@ -344,7 +344,7 @@ def _env_with(base: List[String], name: String, value: String) -> List[String]:
 def _drop_crashpad_lines(text: String) -> String:
     """The Modular toolchain prints a harmless "Failed to initialize Crashpad" line
     on every run (docs/MOJO_GUIDE.md); drop it from diagnostics."""
-    if text.find("Failed to initialize Crashpad") < 0:
+    if "Failed to initialize Crashpad" not in text:
         return text
     var kept = List[String]()
     for line in text.split("\n"):

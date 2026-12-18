@@ -111,7 +111,7 @@ def prep(n: Int) -> Circuit:
 def expect_error(code: String, msg: String) raises:
     if not msg.startswith(code):
         raise Error("expected " + code + ", got: " + msg)
-    assert_true(msg.find("Hint:") >= 0, "error must carry a Hint: " + msg)
+    assert_true("Hint:" in msg, "error must carry a Hint: " + msg)
 
 
 def main() raises:

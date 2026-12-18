@@ -28,7 +28,7 @@ from qumo_agent.core.guard_rules import (
 from qumo_agent.llm.client import LlmClient
 from qumo_agent.native.fs import make_dirs, make_temp_dir, realpath_strict, remove_tree, symlink, write_text
 from qumo_agent.native.spawn import check_env_keeps, is_secret_env_name
-from qumo.net.guard import UrlGuard, literal_is_global
+from qumo.net.url_guard import UrlGuard, literal_is_global
 from qumo.net.url import Url, parse_url, resolve_reference
 from qumo_agent.harness.untrusted import untrusted_wrap
 from qumo_agent.tools.config import AgentSpecData, LocalToolsCatalog, Registry, check_web_exec
@@ -65,7 +65,7 @@ def reason_of(spec: JsonValue, rule: String, text: String) raises -> String:
     for i in range(len(classes)):
         var markers = classes.at(i)
         for k in range(len(markers)):
-            if text.find(markers.at(k).as_string()) >= 0:
+            if markers.at(k).as_string() in text:
                 return classes.key_at(i)
     return "unclassified: " + text
 
@@ -105,12 +105,12 @@ def run_url(inp: JsonValue) raises -> String:
     var hosts = List[String]()
     if inp.get("hosts").as_string() == "api":
         hosts = api_hosts()
-    var guard = UrlGuard(True, hosts^, String())
+    var url_guard = UrlGuard(True, hosts^, String())
     var hops = strings(inp.get("hops"))
     var current: Url
     try:
         current = parse_url(hops[0])
-        _ = guard.check(current)
+        _ = url_guard.check(current)
     except e:
         return String(e)
     var why = _addresses_refusal(inp, current.host)
@@ -121,7 +121,7 @@ def run_url(inp: JsonValue) raises -> String:
             return "refused URL: too many redirects"
         try:
             var target = resolve_reference(current, hops[i])
-            _ = guard.check(target)
+            _ = url_guard.check(target)
             current = target^
         except e:
             return String(e)
@@ -218,7 +218,7 @@ def test_vectors(spec: JsonValue) raises:
     var fx = spec.get("path_fixture")
     for rel in strings(fx.get("files")):
         var p = base + "/" + rel
-        make_dirs(String(p[byte=0:p.rfind("/")]))
+        make_dirs(String(p[byte=0:p.rfind("/").or_else(-1)]))
         write_text(p, "x\n")
     var links = fx.get("symlinks")
     for i in range(len(links)):

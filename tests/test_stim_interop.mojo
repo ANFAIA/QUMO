@@ -91,7 +91,7 @@ def test_pauli_channel_2_and_e() raises:
         d1 += 1 if s.get(shot, 1) else 0
     assert_true(abs(Float64(d0) / 100000.0 - 0.3) < 0.01, "X on qubit 0")
     assert_equal(d1, 0, "Z on qubit 1 is invisible to M")
-    assert_true(to_stim(c).find("PAULI_CHANNEL_2(") >= 0, "export")
+    assert_true("PAULI_CHANNEL_2(" in to_stim(c), "export")
     var dem = detector_error_model(c)
     assert_equal(dem.num_errors(), 1, "one mechanism")
     # E: correlated X0 X1, ELSE: X2
@@ -113,7 +113,7 @@ def test_pauli_channel_2_and_e() raises:
     assert_equal(clash, 0, "ELSE never fires after E")
     var tab = sample_stabilizer(from_stim("E(1) X0 Z1\nM 0 1").circuit.copy(), 8, 1)
     assert_equal(len(tab.counts), 1, "tableau takes E")
-    assert_true(to_stim(from_stim("E(0.5) X0 Y2 Z3").circuit.copy()).find("E(0.5) X0 Y2 Z3") >= 0, "E export")
+    assert_true("E(0.5) X0 Y2 Z3" in to_stim(from_stim("E(0.5) X0 Y2 Z3").circuit.copy()), "E export")
     print("  PAULI_CHANNEL_2, E, ELSE_CORRELATED_ERROR")
 
 
@@ -370,13 +370,13 @@ def test_nesting_and_budget() raises:
     assert_equal(c.count(Op.H), 1, "innermost body once per level")
     assert_equal(_circuit_error(_nest("REPEAT 1", "H 0\n", MAX_NESTING)), "", "circuit at the limit parses")
     var over = _circuit_error(_nest("REPEAT 1", "H 0\n", MAX_NESTING + 1))
-    assert_true(over.startswith("QM-E734") and over.find(String(MAX_NESTING)) >= 0, "circuit one past the limit: " + over)
+    assert_true(over.startswith("QM-E734") and String(MAX_NESTING) in over, "circuit one past the limit: " + over)
     assert_equal(_dem_error_of(_nest("repeat 1", "error(0.1) D0\n", MAX_NESTING)), "", "DEM at the limit parses")
     var dem_over = _dem_error_of(_nest("repeat 1", "error(0.1) D0\n", 3000))
-    assert_true(dem_over.startswith("QM-E735") and dem_over.find(String(MAX_NESTING)) >= 0, "DEM far past the limit: " + dem_over)
+    assert_true(dem_over.startswith("QM-E735") and String(MAX_NESTING) in dem_over, "DEM far past the limit: " + dem_over)
     # budget: a DEM repeat that expands past the budget is refused before it fills memory
     var big = _dem_error_of("repeat 1000000000 {\nerror(0.1) D0\n}\n")
-    assert_true(big.startswith("QM-E735") and big.find("instructions after unrolling") >= 0, "DEM budget: " + big)
+    assert_true(big.startswith("QM-E735") and "instructions after unrolling" in big, "DEM budget: " + big)
     var empty = _circuit_error("REPEAT 1000000000 {\n}\nH 0\n")
     assert_true(empty.startswith("QM-E734"), "empty REPEAT bodies are charged too: " + empty)
     # normal repeated circuits are unaffected
@@ -401,7 +401,7 @@ def test_tags_and_bad_arguments_are_coded() raises:
         _ = from_stim("I[R_Z(theta=0.25*pi)] 0\n")
     except e:
         tagged = String(e)
-    assert_true(tagged.find("I[R_Z(theta=0.25*pi)]") >= 0, "the message names the whole instruction: " + tagged)
+    assert_true("I[R_Z(theta=0.25*pi)]" in tagged, "the message names the whole instruction: " + tagged)
     print("  tags and bad arguments give QM-E734")
 
 
@@ -427,18 +427,18 @@ def test_non_ascii_and_bad_numbers_are_coded() raises:
     (SIGILL), a number that was not plain digits raised the standard library's uncoded error
     (QM-E999), and a missing count or an odd number of pair targets read past the target list."""
     # non-ASCII outside a comment: the line and the character, by code point
-    assert_true(_coded("MPP \u00e90\n", False, 1).find("'\u00e9' (U+00E9)") >= 0, "names the character")
+    assert_true("'\u00e9' (U+00E9)" in _coded("MPP \u00e90\n", False, 1), "names the character")
     _ = _coded("E(0.1) \u00e90\n", False, 1)
     _ = _coded("H \u00e9\n", False, 1)
     _ = _coded("\u00e9 0\n", False, 1)
     _ = _coded("M 0\nDETECTOR rec[-\u00e9]\n", False, 2)
-    assert_true(_coded("H 0\nH\u00a00\n", False, 2).find("'\\u00a0' (U+00A0)") >= 0, "an invisible character is escaped")
-    assert_true(_coded("M 0\nDETECTOR rec[\u22121]\n", False, 2).find("(U+2212)") >= 0, "a look-alike minus")
+    assert_true("'\\u00a0' (U+00A0)" in _coded("H 0\nH\u00a00\n", False, 2), "an invisible character is escaped")
+    assert_true("(U+2212)" in _coded("M 0\nDETECTOR rec[\u22121]\n", False, 2), "a look-alike minus")
     _ = _coded("detector \u00e90\n", True, 1)
     _ = _coded("logical_observable \u00e9\n", True, 1)
     _ = _coded("error(0.1) D\u00e9\n", True, 1)
     # bytes that are not UTF-8, also on a line that starts inside a character and has a comment
-    assert_true(_coded(_with_byte_80("~# x\n"), False, 1).find("'\\x80'") >= 0, "the byte is escaped")
+    assert_true("'\\x80'" in _coded(_with_byte_80("~# x\n"), False, 1), "the byte is escaped")
     _ = _coded(_with_byte_80("H 0\n~#\n"), False, 2)
     _ = _coded(_with_byte_80("MPP ~0\n"), False, 1)
     _ = _coded(_with_byte_80("~# x\n"), True, 1)
@@ -458,13 +458,13 @@ def test_non_ascii_and_bad_numbers_are_coded() raises:
                 "error(0.1) D+1\n", "error(0.1) D1_0\n", "error(0.1) D99999999999999999999\n"]:
         _ = _coded(bad, True, 1)
     # main read `detector L0` as D0 and `logical_observable D0` as L0; the hint names the prefix that was expected
-    assert_true(_coded("detector L0\n", True, 1).find("Hint: targets look like D3,") >= 0, "detector takes D")
-    assert_true(_coded("logical_observable D0\n", True, 1).find("Hint: targets look like L3,") >= 0, "logical_observable takes L")
+    assert_true("Hint: targets look like D3," in _coded("detector L0\n", True, 1), "detector takes D")
+    assert_true("Hint: targets look like L3," in _coded("logical_observable D0\n", True, 1), "logical_observable takes L")
     # shifts that add up past 999999999999999999 are refused, though each one alone is in range
     _ = _coded("shift_detectors 999999999999999999\nshift_detectors 1\n", True, 2)
     # a number of 19 or more digits after leading zeros is refused, and the message gives the range
-    assert_true(_coded("REPEAT 1000000000000000000 {\nH 0\n}\n", False, 1).find("from 0 to 999999999999999999") >= 0, "REPEAT range")
-    assert_true(_coded("error(0.1) D1000000000000000000\n", True, 1).find("up to 999999999999999999") >= 0, "id range")
+    assert_true("from 0 to 999999999999999999" in _coded("REPEAT 1000000000000000000 {\nH 0\n}\n", False, 1), "REPEAT range")
+    assert_true("up to 999999999999999999" in _coded("error(0.1) D1000000000000000000\n", True, 1), "id range")
     # valid text is read as before: non-ASCII in comments, leading zeros, REPEAT 0, lower-case DEM ids
     var c = from_stim("H 0  # caf\u00e9\nREPEAT 2 {  # \u00e9\n  M 00\n}\nREPEAT 0 {\n  H 1\n}\nOBSERVABLE_INCLUDE(3) rec[-1]\n").circuit.copy()
     assert_equal(c.num_measurements, 2, "comments may hold non-ASCII text")
