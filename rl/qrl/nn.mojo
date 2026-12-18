@@ -35,9 +35,11 @@ from qrl.tensor import (
     FPtr,
     CHUNK_ROWS,
     VW,
+    GEMM_NT_PACK_MIN,
     gemm_nt,
     gemm_nn,
     gemm_tn,
+    transpose_into,
     add_bias_rows,
     relu_inplace,
     relu_backward,
@@ -462,6 +464,20 @@ def _linear_fwd(rows: Int, n_in: Int, n_out: Int, x: FPtr, w: FPtr, b: FPtr, y: 
 
 
 @always_inline
+def _linear_fwd_t(
+    rows: Int, n_in: Int, n_out: Int, x: FPtr, w: FPtr, wt_t: FPtr, use_wt_t: Bool, b: FPtr, y: FPtr, relu: Bool
+):
+    """Same as `_linear_fwd`, using pre-transposed `wt_t [n_in, n_out]` via `gemm_nn` when available and large enough."""
+    if use_wt_t and rows >= GEMM_NT_PACK_MIN and n_out >= GEMM_NT_PACK_MIN:
+        gemm_nn(rows, n_out, n_in, x, n_in, wt_t, n_out, y, n_out, False)
+    else:
+        gemm_nt(rows, n_out, n_in, x, n_in, w, n_in, y, n_out, False)
+    add_bias_rows(y, rows, n_out, b)
+    if relu:
+        relu_inplace(y, rows * n_out)
+
+
+@always_inline
 def _linear_bwd(
     rows: Int, n_in: Int, n_out: Int, x: FPtr, dy: FPtr, w: FPtr, dw: FPtr, db: FPtr, dx: FPtr, acc_dx: Bool
 ):
@@ -678,9 +694,30 @@ struct BasicNet(Movable):
         ):
             abort("qrl.nn.BasicNet." + what + ": the ChunkCache was built for a different NetSpec")
 
-    def forward_chunk(self, sb: SparseBatch, lo: Int, hi: Int, mut cc: ChunkCache):
-        """Batched forward over rows `lo..hi` of `sb` (at most `cc.cap` rows). Logits (post-twist) and values land in
-        `cc.logits` / `cc.values`; the activations stay in `cc` for `backward_chunk`."""
+    def prepare_transposed_weights(self, mut wt_buf: List[Float32]):
+        """Pre-transposes all Linear weights (`n_out >= 8`) into `wt_buf` at their `ps` offsets so repeated
+        `forward_chunk_t` calls run `gemm_nn` directly without per-chunk weight transposes."""
+        var total = self.param_count()
+        if len(wt_buf) != total:
+            wt_buf = List[Float32](length=total, fill=0.0)
+        var src = _wptr(self.ps.data)
+        var dst = wt_buf.unsafe_ptr().as_unsafe_any_origin()
+        for k in range(len(self.lay.common)):
+            var l = self.lay.common[k].copy()
+            if l.n_out >= GEMM_NT_PACK_MIN:
+                transpose_into(l.n_out, l.n_in, src.unsafe_offset(l.w), l.n_in, dst.unsafe_offset(l.w), l.n_out)
+        for k in range(len(self.lay.action)):
+            var l = self.lay.action[k].copy()
+            if l.n_out >= GEMM_NT_PACK_MIN:
+                transpose_into(l.n_out, l.n_in, src.unsafe_offset(l.w), l.n_in, dst.unsafe_offset(l.w), l.n_out)
+        for k in range(len(self.lay.value)):
+            var l = self.lay.value[k].copy()
+            if l.n_out >= GEMM_NT_PACK_MIN:
+                transpose_into(l.n_out, l.n_in, src.unsafe_offset(l.w), l.n_in, dst.unsafe_offset(l.w), l.n_out)
+        _ = len(self.ps.data)
+        _ = len(wt_buf)
+
+    def _forward_chunk_impl(self, sb: SparseBatch, lo: Int, hi: Int, mut cc: ChunkCache, use_wt_t: Bool, wt_t: FPtr):
         self._check_chunk(sb, lo, hi, cc, "forward_chunk")
         var R = hi - lo
         cc.rows = R
@@ -716,9 +753,9 @@ struct BasicNet(Movable):
         # common layers: acts[j] = relu(acts[j-1] W_j^T + b_j)
         for k in range(len(self.lay.common)):
             var l = self.lay.common[k].copy()
-            _linear_fwd(
-                R, l.n_in, l.n_out, acts.unsafe_offset(cc.act_off[k]), wt.unsafe_offset(l.w), wt.unsafe_offset(l.b),
-                acts.unsafe_offset(cc.act_off[k + 1]), True,
+            _linear_fwd_t(
+                R, l.n_in, l.n_out, acts.unsafe_offset(cc.act_off[k]), wt.unsafe_offset(l.w), wt_t.unsafe_offset(l.w),
+                use_wt_t, wt.unsafe_offset(l.b), acts.unsafe_offset(cc.act_off[k + 1]), True,
             )
         var trunk = acts.unsafe_offset(cc.act_off[cc.n_common])
         # action head -> raw (R x A)
@@ -730,7 +767,10 @@ struct BasicNet(Movable):
             var y = raw
             if k + 1 < na:
                 y = acts.unsafe_offset(cc.act_off[1 + cc.n_common + k])
-            _linear_fwd(R, l.n_in, l.n_out, x, wt.unsafe_offset(l.w), wt.unsafe_offset(l.b), y, k + 1 < na)
+            _linear_fwd_t(
+                R, l.n_in, l.n_out, x, wt.unsafe_offset(l.w), wt_t.unsafe_offset(l.w), use_wt_t, wt.unsafe_offset(l.b),
+                y, k + 1 < na,
+            )
             x = y
         # value head -> rawv (R)
         var rawv = cc.rawv.unsafe_ptr().as_unsafe_any_origin()
@@ -741,7 +781,10 @@ struct BasicNet(Movable):
             var y = rawv
             if k + 1 < nv:
                 y = acts.unsafe_offset(cc.act_off[1 + cc.n_common + cc.n_ph + k])
-            _linear_fwd(R, l.n_in, l.n_out, x, wt.unsafe_offset(l.w), wt.unsafe_offset(l.b), y, k + 1 < nv)
+            _linear_fwd_t(
+                R, l.n_in, l.n_out, x, wt.unsafe_offset(l.w), wt_t.unsafe_offset(l.w), use_wt_t, wt.unsafe_offset(l.b),
+                y, k + 1 < nv,
+            )
             x = y
         # post-twist logits and values
         var lg = cc.logits.unsafe_ptr().as_unsafe_any_origin()
@@ -760,6 +803,15 @@ struct BasicNet(Movable):
         _ = len(cc.raw)
         _ = len(cc.rawv)
         _ = len(cc.logits)
+
+    def forward_chunk(self, sb: SparseBatch, lo: Int, hi: Int, mut cc: ChunkCache):
+        """Batched forward over rows `lo..hi` of `sb` (at most `cc.cap` rows). Logits (post-twist) and values land in
+        `cc.logits` / `cc.values`; the activations stay in `cc` for `backward_chunk`."""
+        self._forward_chunk_impl(sb, lo, hi, cc, False, _wptr(self.ps.data))
+
+    def forward_chunk_t(self, sb: SparseBatch, lo: Int, hi: Int, mut cc: ChunkCache, wt_t: FPtr):
+        """Batched forward using pre-transposed weights `wt_t` (from `prepare_transposed_weights`)."""
+        self._forward_chunk_impl(sb, lo, hi, cc, True, wt_t)
 
     def backward_chunk(
         self, sb: SparseBatch, lo: Int, hi: Int, mut cc: ChunkCache, dz: FPtr, dv: FPtr, grad: FPtr

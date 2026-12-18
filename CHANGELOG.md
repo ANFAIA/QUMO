@@ -14,6 +14,11 @@ QUMO is a research prototype. Its version string is `0.6.0` (`build/qumo version
   - Avoided redundant `RUnits(..., False)` construction in `plan_route`, reused per-worker `_SabreScratch` across parallel swap trials in `finish_route`, replaced the `O(E²)` insertion sort in `spanning_path_ops` with heapsort for `E > 32`, and removed unused scratch allocations in `greedy_layout` (`1.51×` faster on 32q/6×6 grid, bit-exact swap count).
   - Eliminated per-step heap allocations in `Episode.build_layers` and `Episode.execute` and skipped building the reverse `RProblem` when `bidir == False` (`1.25×` faster on 12q/4×4 grid `ai_route`, bit-exact op count).
   - Added fast row-swap/sign-flip 2Q kernels (`CX`, `CZ`, `SWAP`) in `resynth._unitary` and strided worker assignment in `resynthesize_blocks`.
+- **RL GEMM, PPO workspace, and loss hot-path optimizations** (`rl/qrl/tensor.mojo`, `rl/qrl/nn.mojo`, `rl/qrl/ppo.mojo`, `rl/qrl/loss.mojo`, `rl/qrl/router_loss.mojo`, `rl/qrl/router_net.mojo`, `rl/qrl/bc.mojo`, `rl/qrl/optim.mojo`):
+  - Added L1-tiled `KC=128 × NC=64` stack-packed GEMM kernels (`gemm_nn`, `gemm_tn`, `gemm_nt`) preserving exact sequential FMA order and zero heap allocation, SIMD 4×4 `transpose_into`, 4-way unrolled SIMD GEMV in `_gemm_nt_dot`, and `sub_inplace`.
+  - Pre-transposed Linear weights once per epoch/batch (`BasicNet.prepare_transposed_weights` / `forward_chunk_t`, `RouterNet.prepare_w1_t` / `forward_chunk_t`), added reusable `PPOWorkspace` on `Trainer`, hoisted `TrainEnv.copy()` to once per worker block in `collect`/`evaluate`, and reserved `ro.sb.idx` before merge.
+  - Eliminated redundant `exp()` passes in `ppo_chunk_loss` (3× → 1×), `bc_soft_ce_chunk` (5× → 2×), and `route_ppo_chunk_loss` (3× → 1×) (ULP-level rounding difference vs prior recomputed `exp(lp)` / `/ tau` form, within golden tolerances and deterministic across core counts), removed the redundant `RouterCache.pre` buffer/copy, and vectorized `clip_grad_norm` scaling via `scale_inplace`.
+  - Measured 3-round interleaved A/B gains on `rl/bench/bench_rl.mojo`: G1 GEMM worst-of-3 `84.8 → 97.8 GFLOP/s` (+15.3%, stretch gate met), G4 collector `324.5k → 397.2k decisions/s` (+22.4%), G5 `ppo_update` `283.5k → 299.9k row-epochs/s` (+5.8%).
 
 ### Fixed
 

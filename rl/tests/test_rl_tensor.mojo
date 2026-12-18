@@ -6,6 +6,7 @@ every buffer (a kernel that writes one float outside its documented region is ca
 Run once more with `-D ASSERT=all` in `make test-rl-slow` (MOJO_PORT.md 13.2).
 """
 
+from std.math import fma
 from std.memory import bitcast
 from qrl.tensor import (
     FPtr,
@@ -21,6 +22,7 @@ from qrl.tensor import (
     col_sum_acc,
     saxpy,
     add_inplace,
+    sub_inplace,
     scale_inplace,
     fill_f32,
     sumsq_f64,
@@ -441,13 +443,83 @@ def test_mat() raises:
     _ = len(mm.data)
 
 
+def test_sub_inplace() raises:
+    for n in [1, 7, 8, 9, 16, 23]:
+        var a = List[Float32](length=n, fill=0.0)
+        var b = List[Float32](length=n, fill=0.0)
+        rand_fill(a, UInt64(900 + n))
+        rand_fill(b, UInt64(1000 + n))
+        var ga = guard_alloc(n)
+        var gb = guard_alloc(n)
+        guard_set(ga, a)
+        guard_set(gb, b)
+        sub_inplace(guard_ptr(ga), guard_ptr(gb), n)
+        guard_check(ga, n, "sub_inplace dst n=" + String(n))
+        guard_check(gb, n, "sub_inplace src n=" + String(n))
+        var got = guard_data(ga, n)
+        for i in range(n):
+            if bitcast[DType.uint32](got[i]) != bitcast[DType.uint32](a[i] - b[i]):
+                raise Error("sub_inplace mismatch at n=" + String(n) + " i=" + String(i))
+        _ = len(a) + len(b)
+
+
+def test_gemm_bitwise_fma_chain() raises:
+    """Locks exact sequential FMA order of packed/tiled gemm_nn, gemm_tn and gemm_nt (m, n >= 8) across KC=128 / NC=64."""
+    var shapes: List[Tuple[Int, Int, Int, Int]] = [
+        (9, 17, 130, 0),
+        (13, 67, 135, 3),
+        (21, 131, 257, 2),
+    ]
+    var seed: UInt64 = 7700
+    for si in range(len(shapes)):
+        var m = shapes[si][0]
+        var n = shapes[si][1]
+        var k = shapes[si][2]
+        var pad = shapes[si][3]
+        for v in range(3):
+            for acc_i in range(2):
+                var acc = acc_i == 1
+                var a_r = k if v == 2 else m
+                var a_c = m if v == 2 else k
+                var b_r = n if v == 1 else k
+                var b_c = k if v == 1 else n
+                var lda = a_c + pad
+                var ldb = b_c + pad
+                var ldc = n + pad
+                var da = List[Float32](length=_sz(a_r, a_c, lda), fill=0.0)
+                var db = List[Float32](length=_sz(b_r, b_c, ldb), fill=0.0)
+                var dc = List[Float32](length=_sz(m, n, ldc), fill=0.0)
+                rand_fill(da, seed)
+                rand_fill(db, seed + 1)
+                rand_fill(dc, seed + 2)
+                seed += 5
+                var got = dc.copy()
+                _call(
+                    v, m, n, k, da.unsafe_ptr().as_unsafe_any_origin(), lda,
+                    db.unsafe_ptr().as_unsafe_any_origin(), ldb, got.unsafe_ptr().as_unsafe_any_origin(), ldc, acc,
+                )
+                for i in range(m):
+                    for j in range(n):
+                        var s: Float32 = dc[i * ldc + j] if acc else Float32(0.0)
+                        for p in range(k):
+                            var av = da[p * lda + i] if v == 2 else da[i * lda + p]
+                            var bv = db[j * ldb + p] if v == 1 else db[p * ldb + j]
+                            s = fma(av, bv, s)
+                        if bitcast[DType.uint32](got[i * ldc + j]) != bitcast[DType.uint32](s):
+                            raise Error("bitwise FMA mismatch for " + _variant_name(v) + " m=" + String(m) + " n=" + String(n) + " k=" + String(k))
+                _ = len(da) + len(db) + len(dc) + len(got)
+    print("  gemm bitwise sequential FMA chain (crossing KC=128, NC=64) OK")
+
+
 def main() raises:
     test_mat()
     test_gemm_shapes()
     test_gemm_larger()
     test_gemm_k_zero()
     test_tile_independence()
+    test_gemm_bitwise_fma_chain()
     test_transpose()
     test_vector_kernels()
+    test_sub_inplace()
     test_relu_nan_semantics()
     print("test_rl_tensor OK")

@@ -264,7 +264,8 @@ struct _Block(Movable):
 
 
 def _collect_episode(
-    env: TrainEnv,
+    mut ev: TrainEnv,
+    base_err: Int,
     net: BasicNet,
     cfg: PPOConfig,
     iteration: Int,
@@ -278,7 +279,7 @@ def _collect_episode(
     """One collector episode appended to `blk` (rows, GAE included). Returns the environment error code (0 = ok)."""
     var A = net.spec.num_actions
     var T = len(net.spec.obs_perms)
-    var ev = env.copy()
+    ev.set_error_code(base_err)
     ev.reseed(collect_env_seed(cfg, iteration, e))
     ev.reset()
     var arng = Rng(collect_actor_seed(cfg, iteration, e))
@@ -353,7 +354,10 @@ def collect(env: TrainEnv, net: BasicNet, cfg: PPOConfig, iteration: Int) -> Rol
     var p_start = ep_start.unsafe_ptr().as_unsafe_any_origin()
     var p_status = ep_status.unsafe_ptr().as_unsafe_any_origin()
 
-    def task(b: Int) {imm env, imm net, imm cfg, imm iteration, imm E, imm nblk, mut blocks, imm p_rows, imm p_start, imm p_status}:
+    var base_err = env.error_code()
+
+    def task(b: Int) {imm env, imm base_err, imm net, imm cfg, imm iteration, imm E, imm nblk, mut blocks, imm p_rows, imm p_start, imm p_status}:
+        var ev = env.copy()
         var sc = ActorScratch(net.spec)
         var obs = List[Int]()
         var obs32 = List[Int32]()
@@ -361,7 +365,7 @@ def collect(env: TrainEnv, net: BasicNet, cfg: PPOConfig, iteration: Int) -> Rol
         var e = b
         while e < E:
             var rs = blocks[b].rows()
-            var code = _collect_episode(env, net, cfg, iteration, e, blocks[b], sc, obs, obs32, masked)
+            var code = _collect_episode(ev, base_err, net, cfg, iteration, e, blocks[b], sc, obs, obs32, masked)
             p_start[unsafe_offset=e] = Int32(rs)
             p_rows[unsafe_offset=e] = Int32(blocks[b].rows() - rs)
             p_status[unsafe_offset=e] = Int32(code)
@@ -375,6 +379,9 @@ def collect(env: TrainEnv, net: BasicNet, cfg: PPOConfig, iteration: Int) -> Rol
     var total = 0
     for e in range(E):
         total += Int(ep_rows[e])
+    var total_idx = 0
+    for b in range(nblk):
+        total_idx += len(blocks[b].idx)
     var A = net.spec.num_actions
     ro.logits.reserve(total * A)
     ro.acts.reserve(total)
@@ -384,6 +391,7 @@ def collect(env: TrainEnv, net: BasicNet, cfg: PPOConfig, iteration: Int) -> Rol
     ro.allowed.reserve(total)
     ro.values.reserve(total)
     ro.rewards.reserve(total)
+    ro.sb.idx.reserve(total_idx)
     ro.sb.perm.reserve(total)
     ro.sb.off.reserve(total + 1)
     for e in range(E):
@@ -417,7 +425,8 @@ def collect(env: TrainEnv, net: BasicNet, cfg: PPOConfig, iteration: Int) -> Rol
 
 
 def _eval_episode(
-    env: TrainEnv,
+    mut base: TrainEnv,
+    base_err: Int,
     net: BasicNet,
     cfg: PPOConfig,
     iteration: Int,
@@ -436,7 +445,7 @@ def _eval_episode(
     environment error code."""
     var A = net.spec.num_actions
     var T = len(net.spec.obs_perms)
-    var base = env.copy()
+    base.set_error_code(base_err)
     base.reseed(eval_env_seed(cfg, iteration, e))
     base.reset()
     var lp = logits.unsafe_ptr().as_unsafe_any_origin()
@@ -509,7 +518,10 @@ def evaluate(
     var pt = stat.unsafe_ptr().as_unsafe_any_origin()
     var nblk = min(E, _MAX_BLOCKS)
 
-    def task(b: Int) {imm env, imm net, imm cfg, imm iteration, imm E, imm nblk, imm deterministic, imm searches, imm ps, imm pr, imm pt}:
+    var base_err = env.error_code()
+
+    def task(b: Int) {imm env, imm base_err, imm net, imm cfg, imm iteration, imm E, imm nblk, imm deterministic, imm searches, imm ps, imm pr, imm pt}:
+        var base = env.copy()
         var sc = ActorScratch(net.spec)
         var obs = List[Int]()
         var obs32 = List[Int32]()
@@ -518,7 +530,7 @@ def evaluate(
         while e < E:
             var s: Float32 = 0.0
             var r: Float32 = 0.0
-            var code = _eval_episode(env, net, cfg, iteration, e, deterministic, searches, sc, obs, obs32, logits, s, r)
+            var code = _eval_episode(base, base_err, net, cfg, iteration, e, deterministic, searches, sc, obs, obs32, logits, s, r)
             ps[unsafe_offset=e] = s
             pr[unsafe_offset=e] = r
             pt[unsafe_offset=e] = Int32(code)
@@ -544,6 +556,51 @@ def evaluate(
 # ------------------------------------------------------------------------------------------------ the update
 
 
+struct PPOWorkspace(Movable):
+    """Reusable scratch buffers for `ppo_update` across epochs and training iterations."""
+
+    var n_params: Int
+    var chunk_rows: Int
+    var num_actions: Int
+    var gb: GradBufs
+    var grad: List[Float32]
+    var caches: List[ChunkCache]
+    var dz_all: List[Float32]
+    var dv_all: List[Float32]
+    var part: List[Float64]
+    var wt_t: List[Float32]
+
+    def __init__(out self):
+        self.n_params = 0
+        self.chunk_rows = 0
+        self.num_actions = 0
+        self.gb = GradBufs(0, VW)
+        self.grad = List[Float32]()
+        self.caches = List[ChunkCache]()
+        self.dz_all = List[Float32]()
+        self.dv_all = List[Float32]()
+        self.part = List[Float64]()
+        self.wt_t = List[Float32]()
+
+    def ensure(mut self, net: BasicNet, chunk_rows: Int, nchunks: Int):
+        var P = net.param_count()
+        var A = net.spec.num_actions
+        if self.n_params != P or self.chunk_rows != chunk_rows or self.num_actions != A or len(self.caches) != VW:
+            self.n_params = P
+            self.chunk_rows = chunk_rows
+            self.num_actions = A
+            self.gb = GradBufs(P, VW)
+            self.grad = List[Float32](length=P, fill=0.0)
+            self.caches = List[ChunkCache]()
+            for _ in range(VW):
+                self.caches.append(ChunkCache(net.spec, chunk_rows))
+            self.dz_all = List[Float32](length=VW * chunk_rows * A, fill=0.0)
+            self.dv_all = List[Float32](length=VW * chunk_rows, fill=0.0)
+            self.wt_t = List[Float32](length=P, fill=0.0)
+        if len(self.part) < 3 * nchunks:
+            self.part = List[Float64](length=3 * nchunks, fill=0.0)
+
+
 def _epoch_pass(
     net: BasicNet,
     ro: Rollout,
@@ -555,25 +612,23 @@ def _epoch_pass(
     chunk_rows: Int,
     mask_new: Bool,
     cores: Int,
-    mut gb: GradBufs,
-    mut caches: List[ChunkCache],
-    mut dz_all: List[Float32],
-    mut dv_all: List[Float32],
-    mut part: List[Float64],
+    mut ws: PPOWorkspace,
 ):
-    """Forward, loss and backward of every chunk over the virtual workers: the private gradient buffers of `gb` hold the
-    chunk sums of each worker, and `part` the (policy, value, entropy) partial sums per chunk."""
+    """Forward, loss and backward of every chunk over the virtual workers: the private gradient buffers of `ws.gb` hold the
+    chunk sums of each worker, and `ws.part` the (policy, value, entropy) partial sums per chunk."""
     var n = ro.n
     var A = net.spec.num_actions
     var P = net.param_count()
     var nchunks = (n + chunk_rows - 1) // chunk_rows
     var inv_n = Float32(1.0) / Float32(n)
-    var gp = gb.data.unsafe_ptr().as_unsafe_any_origin()
-    var pdz = dz_all.unsafe_ptr().as_unsafe_any_origin()
-    var pdv = dv_all.unsafe_ptr().as_unsafe_any_origin()
-    var pp = part.unsafe_ptr().as_unsafe_any_origin()
+    net.prepare_transposed_weights(ws.wt_t)
+    var pwt = ws.wt_t.unsafe_ptr().as_unsafe_any_origin()
+    var gp = ws.gb.data.unsafe_ptr().as_unsafe_any_origin()
+    var pdz = ws.dz_all.unsafe_ptr().as_unsafe_any_origin()
+    var pdv = ws.dv_all.unsafe_ptr().as_unsafe_any_origin()
+    var pp = ws.part.unsafe_ptr().as_unsafe_any_origin()
 
-    def task(w: Int) {imm net, imm ro, imm p_advs, imm p_rets, imm p_old, imm p_acts, imm lcfg, imm chunk_rows, imm mask_new, imm n, imm A, imm P, imm nchunks, imm inv_n, imm gp, imm pdz, imm pdv, imm pp, mut caches}:
+    def task(w: Int) {imm net, imm ro, imm p_advs, imm p_rets, imm p_old, imm p_acts, imm lcfg, imm chunk_rows, imm mask_new, imm n, imm A, imm P, imm nchunks, imm inv_n, imm pwt, imm gp, imm pdz, imm pdv, imm pp, mut ws}:
         var gw = gp.unsafe_offset(w * P)
         fill_f32(gw, P, 0.0)
         var dz = pdz.unsafe_offset(w * chunk_rows * A)
@@ -583,8 +638,8 @@ def _epoch_pass(
             var lo = c * chunk_rows
             var hi = min(lo + chunk_rows, n)
             var rows = hi - lo
-            net.forward_chunk(ro.sb, lo, hi, caches[w])
-            var lg = caches[w].logits.unsafe_ptr().as_unsafe_any_origin()
+            net.forward_chunk_t(ro.sb, lo, hi, ws.caches[w], pwt)
+            var lg = ws.caches[w].logits.unsafe_ptr().as_unsafe_any_origin()
             if mask_new:
                 for r in range(rows):
                     if ro.allowed[lo + r] == 0:
@@ -592,7 +647,7 @@ def _epoch_pass(
                             lg[unsafe_offset = r * A + a] = MASKED_LOGIT
             var parts = ppo_chunk_loss(
                 lg,
-                caches[w].values.unsafe_ptr().as_unsafe_any_origin(),
+                ws.caches[w].values.unsafe_ptr().as_unsafe_any_origin(),
                 rows,
                 A,
                 p_acts.unsafe_offset(lo),
@@ -612,31 +667,27 @@ def _epoch_pass(
             pp[unsafe_offset = 3 * c] = parts.policy
             pp[unsafe_offset = 3 * c + 1] = parts.value
             pp[unsafe_offset = 3 * c + 2] = parts.entropy
-            net.backward_chunk(ro.sb, lo, hi, caches[w], dz, dv, gw)
+            net.backward_chunk(ro.sb, lo, hi, ws.caches[w], dz, dv, gw)
             c += VW
 
     parallelize(task, VW, cores)
-    _ = len(gb.data)
-    _ = len(dz_all)
-    _ = len(dv_all)
-    _ = len(part)
+    _ = len(ws.wt_t)
+    _ = len(ws.gb.data)
+    _ = len(ws.dz_all)
+    _ = len(ws.dv_all)
+    _ = len(ws.part)
     for w in range(VW):
-        _ = len(caches[w].logits)
-        _ = len(caches[w].values)
+        _ = len(ws.caches[w].logits)
+        _ = len(ws.caches[w].values)
 
 
-def ppo_update(mut net: BasicNet, mut opt: Adam, ro: Rollout, cfg: PPOConfig) -> LossStats:
-    """`cfg.num_epochs` full-batch Adam steps over all `ro.n` rows (MOJO_PORT.md 7.3). Every epoch re-runs the forward
-    pass with the row's recorded twist on the *unmasked* logits (unless `mask_new_logits`), the clipped surrogate loss
-    with `old_lp` from the rollout, and the hand-derived backward. The returned losses are those of the last epoch's
-    forward (as the reference returns them). Bit-identical for any `cfg.num_cores`."""
+def ppo_update_with_ws(mut net: BasicNet, mut opt: Adam, ro: Rollout, cfg: PPOConfig, mut ws: PPOWorkspace) -> LossStats:
+    """`ppo_update` reusing caller-owned `PPOWorkspace` buffers."""
     if ro.n == 0 or cfg.num_epochs <= 0:
         return LossStats(0.0, 0.0, 0.0, 0.0)
     if cfg.mask_new_logits and len(ro.allowed) != ro.n:
         abort("qrl.ppo.ppo_update: mask_new_logits needs Rollout.allowed for every row")
     var n = ro.n
-    var A = net.spec.num_actions
-    var P = net.param_count()
     var chunk_rows = max(1, cfg.chunk_rows)
     var nchunks = (n + chunk_rows - 1) // chunk_rows
     var cores = effective_cores(cfg.num_cores)
@@ -650,32 +701,25 @@ def ppo_update(mut net: BasicNet, mut opt: Adam, ro: Rollout, cfg: PPOConfig) ->
     var p_rets = ro.rets.unsafe_ptr().unsafe_mut_cast[True]().as_unsafe_any_origin()
     var p_old = ro.old_lp.unsafe_ptr().unsafe_mut_cast[True]().as_unsafe_any_origin()
     var p_acts = ro.acts.unsafe_ptr().unsafe_mut_cast[True]().as_unsafe_any_origin()
-    var gb = GradBufs(P, VW)
-    var grad = List[Float32](length=P, fill=0.0)
-    var caches = List[ChunkCache]()
-    for _ in range(VW):
-        caches.append(ChunkCache(net.spec, chunk_rows))
-    var dz_all = List[Float32](length=VW * chunk_rows * A, fill=0.0)
-    var dv_all = List[Float32](length=VW * chunk_rows, fill=0.0)
-    var part = List[Float64](length=3 * nchunks, fill=0.0)
+    ws.ensure(net, chunk_rows, nchunks)
     var last_pol: Float64 = 0.0
     var last_val: Float64 = 0.0
     var last_ent: Float64 = 0.0
     for _epoch in range(cfg.num_epochs):
-        _epoch_pass(net, ro, src_advs, p_rets, p_old, p_acts, lcfg, chunk_rows, cfg.mask_new_logits, cores, gb, caches, dz_all, dv_all, part)
+        _epoch_pass(net, ro, src_advs, p_rets, p_old, p_acts, lcfg, chunk_rows, cfg.mask_new_logits, cores, ws)
         # chunk partial sums in chunk order, then the gradient buffers in worker order
         var sp: Float64 = 0.0
         var sv: Float64 = 0.0
         var se: Float64 = 0.0
         for c in range(nchunks):
-            sp += part[3 * c]
-            sv += part[3 * c + 1]
-            se += part[3 * c + 2]
+            sp += ws.part[3 * c]
+            sv += ws.part[3 * c + 1]
+            se += ws.part[3 * c + 2]
         last_pol = sp
         last_val = sv
         last_ent = se
-        gb.reduce_into(grad)
-        opt.step(net.ps.data, grad, cfg.lr)
+        ws.gb.reduce_into(ws.grad)
+        opt.step(net.ps.data, ws.grad, cfg.lr)
     _ = len(ro.advs)
     _ = len(ro.rets)
     _ = len(ro.old_lp)
@@ -687,6 +731,15 @@ def ppo_update(mut net: BasicNet, mut opt: Adam, ro: Rollout, cfg: PPOConfig) ->
     var ent = last_ent / nf
     var total = pol + Float64(cfg.vf_coef) * val - Float64(cfg.ent_coef) * ent
     return LossStats(val, pol, ent, total)
+
+
+def ppo_update(mut net: BasicNet, mut opt: Adam, ro: Rollout, cfg: PPOConfig) -> LossStats:
+    """`cfg.num_epochs` full-batch Adam steps over all `ro.n` rows (MOJO_PORT.md 7.3). Every epoch re-runs the forward
+    pass with the row's recorded twist on the *unmasked* logits (unless `mask_new_logits`), the clipped surrogate loss
+    with `old_lp` from the rollout, and the hand-derived backward. The returned losses are those of the last epoch's
+    forward (as the reference returns them). Bit-identical for any `cfg.num_cores`."""
+    var ws = PPOWorkspace()
+    return ppo_update_with_ws(net, opt, ro, cfg, ws)
 
 
 # ------------------------------------------------------------------------------------------------ the trainer
@@ -704,6 +757,7 @@ struct Trainer(Movable):
     var iteration: Int  # local iteration count of this process (the global key adds cfg.start_iteration)
     var evaluated: List[Float32]  # weights the last learn_step evaluated and collected with (pre-update); for the
     # D6 `best_checkpoint = "evaluated"` alternative
+    var ws: PPOWorkspace
 
     def __init__(out self, env: TrainEnv, var net: BasicNet, cfg: PPOConfig):
         self.opt = Adam(net.param_count(), cfg.lr)
@@ -715,6 +769,7 @@ struct Trainer(Movable):
         self.cfg = cfg.copy()
         self.iteration = 0
         self.evaluated = List[Float32]()
+        self.ws = PPOWorkspace()
 
     def learn_step(mut self) raises -> StepReport:
         """evals -> collect -> update; does NOT promote difficulty; raises the first status-slot error (QM-E642) or
@@ -746,7 +801,7 @@ struct Trainer(Movable):
         var m_snap = self.opt.m.copy()
         var v_snap = self.opt.v.copy()
         var t_snap = self.opt.t
-        var loss = ppo_update(self.net, self.opt, ro, self.cfg)
+        var loss = ppo_update_with_ws(self.net, self.opt, ro, self.cfg, self.ws)
         if not isfinite(loss.total) or not _all_finite(self.net.ps.data):
             self.net.ps.data = self.evaluated.copy()
             self.opt.load_state(t_snap, m_snap, v_snap)

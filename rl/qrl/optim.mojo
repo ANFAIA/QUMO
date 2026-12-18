@@ -17,7 +17,7 @@ skipped; the result is bit-identical to the dense update).
 
 from std.math import cos, fma, pi, pow, sqrt
 from std.os import abort
-from qrl.tensor import FPtr, sumsq_f64
+from qrl.tensor import FPtr, sumsq_f64, scale_inplace
 
 comptime _F32 = DType.float32
 comptime _CPtr = Pointer[Float32, ImmutAnyOrigin]  # read-only gradient pointer
@@ -272,13 +272,11 @@ def clip_grad_norm(mut grads: List[Float32], ranges: List[Int], max_norm: Float6
         coef64 = 1.0
     var coef = Float32(coef64)
     if len(ranges) == 0:
-        for i in range(len(grads)):
-            grads[i] = grads[i] * coef
+        scale_inplace(p, len(grads), coef)
     else:
         for r in range(n_ranges):
-            var off = ranges[2 * r]
-            for i in range(off, off + ranges[2 * r + 1]):
-                grads[i] = grads[i] * coef
+            scale_inplace(p.unsafe_offset(ranges[2 * r]), ranges[2 * r + 1], coef)
+    _ = len(grads)
     return Float64(total)
 
 

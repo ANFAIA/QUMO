@@ -1050,6 +1050,47 @@ def test_bc_reference() raises:
             raise Error("A6b: val_regret " + String(last.val_regret) + " outside [" + String(r_lo) + ", " + String(r_hi) + "]")
 
 
+def test_router_loss_large_slots() raises:
+    """Exercises the heap fallback (slots > 32) of `bc_soft_ce_chunk` and `route_ppo_chunk_loss`."""
+    var rows = 3
+    var slots = 40
+    var rng = Rng(5678)
+    var logits = List[Float32](length=rows * slots, fill=0.0)
+    var q = List[Float32](length=rows * slots, fill=0.0)
+    var valid = List[Int8](length=rows * slots, fill=0)
+    for r in range(rows):
+        for k in range(slots):
+            logits[r * slots + k] = Float32(rng.uniform()) - 0.5
+            q[r * slots + k] = Float32(k % 5)
+            valid[r * slots + k] = 1 if k < 35 else 0
+    var gdz = guard_alloc(rows * slots)
+    var tot = bc_soft_ce_chunk(
+        _mutp(logits), _mutp(q), valid.unsafe_ptr().as_unsafe_any_origin(), rows, slots, Float32(0.5), Float32(1.0) / Float32(rows), guard_ptr(gdz),
+    )
+    guard_check(gdz, rows * slots, "bc_soft_ce_chunk slots=40 dz")
+    if not (tot > 0.0):
+        raise Error("bc_soft_ce_chunk slots=40 unexpected loss")
+    var vals = List[Float32](length=rows, fill=0.1)
+    var acts = List[Int32](length=rows, fill=3)
+    var lpo = List[Float32](length=rows, fill=-3.5)
+    var adv = List[Float32](length=rows, fill=0.5)
+    var ret = List[Float32](length=rows, fill=0.8)
+    var gdz2 = guard_alloc(rows * slots)
+    var gdv2 = guard_alloc(rows)
+    var grat2 = guard_alloc(rows)
+    var rp = route_ppo_chunk_loss(
+        _mutp(logits), _mutp(vals), valid.unsafe_ptr().as_unsafe_any_origin(), rows, slots, acts.unsafe_ptr().as_unsafe_any_origin(),
+        _mutp(lpo), _mutp(adv), _mutp(ret), RoutePPOCfg(), Float32(1.0) / Float32(rows),
+        guard_ptr(gdz2), guard_ptr(gdv2), guard_ptr(grat2),
+    )
+    guard_check(gdz2, rows * slots, "route_ppo_chunk_loss slots=40 dz")
+    guard_check(gdv2, rows, "route_ppo_chunk_loss slots=40 dv")
+    guard_check(grat2, rows, "route_ppo_chunk_loss slots=40 ratio")
+    if not (rp.entropy > 0.0):
+        raise Error("route_ppo_chunk_loss slots=40 unexpected entropy")
+    _ = len(logits) + len(q) + len(valid) + len(vals) + len(acts) + len(lpo) + len(adv) + len(ret)
+
+
 def main() raises:
     test_record_roundtrip()
     test_filter_rule()
@@ -1058,6 +1099,7 @@ def main() raises:
     test_bc_golden()
     test_multichunk_vs_naive()
     test_evaluate_vs_naive()
+    test_router_loss_large_slots()
     test_guard_regions()
     test_route_ppo_golden()
     test_route_gae_golden()
