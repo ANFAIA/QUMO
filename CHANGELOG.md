@@ -8,6 +8,12 @@ QUMO is a research prototype. Its version string is `0.6.0` (`build/qumo version
 
 ### Fixed
 
+- **Compiler & routing safety, correctness, and edge-case hardening** (`qumo/compiler/routing.mojo`, `qumo/compiler/ai_route.mojo`, `qumo/compiler/pass_manager.mojo`, `qumo/compiler/common.mojo`, `qumo/compiler/layout_fidelity.mojo`, `qumo/compiler/block_synth.mojo`):
+  - Validated `RouteOptions.initial_layout` (length, physical-qubit range `0..N-1`, and uniqueness) and float finiteness (`weight`, `decay`, `absorb`, `absorb_alt`, `mirror_gain`) in `plan_route` / `finish_route` (`QM-E602`), rejected non-finite pass arguments (`nan`, `inf`, `-inf`) in `pass_manager._is_float`, and sanitized `aopts.seed_layout` via `_complete` before forwarding to SABRE in `ai_route_with_model`.
+  - Replaced the shift-overflowing 62-bit bitmask in `same_qubit_set` (`Op.CCZ`) with an exact 3-element sorted comparison so CCZ cancellation/commutation works on circuits with 62+ qubits without undefined behavior.
+  - Initialized uncoupled entries of `edge_log` in `post_layout` (`layout_fidelity.mojo`) to `1e30` instead of `0.0` so uncoupled edges no longer look zero-cost.
+  - Added immediate loop break upon frontier meeting in `_clifford_bfs` and `_lf_bibfs` (`block_synth.mojo`) so optimal solutions are not discarded by post-meeting budget exhaustion.
+  - Propagated `symbolic_phase_dropped` from `translate_to_basis` in `PassId.KAK` and `PassId.WRAP_ANGLES`, and cleared absorbed SWAP credit (`absorb_credit`, `n_absorbed`, `it_partner`, `it_credit`) when `Episode.push_node` fuses an absorbed `IT_SWAP` into `IT_FUSED`.
 - **Agentic harness security, parity & reliability** (`agents/qumo_agents/`, `agents/mojo/`, `agents/spec/gen_mojo_rules.py`, `docs/AGENTS.md`):
   - Ported `agents/reports/*.md` `UNTRUSTED-DATA` wrapping (case-insensitive for macOS, using `MAX_REPORT_CHARS` generated from `guard_rules.json`) and sandbox report copying (regular non-symlink `.md` files <= 1 MB) to Mojo `tools/repo.mojo`, and hardened Python `tools/repo.py` against subdirectory and case-variant report paths.
   - Fixed DNS-rebinding TOCTOU in Python `tools/research.py` by pinning `HTTPSConnection` to the validated IP(s) with TLS SNI/hostname verification (disabling ambient proxy bypass), raised `sdk_releases` read cap to 16 MiB matching Mojo, restricted `github_release_notes` repo validation to ASCII, and caught unknown-module `ValueError` in `search_arxiv` and `module_watchlist`.
