@@ -38,7 +38,7 @@ build/qumo run examples/foundations/bell.qasm --shots 1000 --seed 7
 
 `make setup` installs about 850 MB into `.venv`; `make cli` takes about a minute. `make help` lists the build targets. On Windows, use WSL2: a user has run QUMO that way. The Mojo toolchain has no native Windows wheel ([platforms](docs/GETTING_STARTED.md#platforms)).
 
-From Python only, on macOS 13+ on Apple silicon and Linux on x86_64 (AVX2) or aarch64 with glibc 2.34+, no clone is needed: `pip install pyqumo`, then `import qumo` ([docs/PYTHON.md](docs/PYTHON.md)).
+From Python only, no clone is needed: `pip install pyqumo` ([below](#quick-start)).
 
 The same binary compiles a circuit for a device, runs it on a noisy model of that device, and runs a small VQE:
 
@@ -53,11 +53,13 @@ The last line writes the circuit as QIR (Base Profile, LLVM text) for QIR runtim
 
 `build/qumo --help` lists the commands and `build/qumo <command> --help` their options. An option a command does not know is an error, never ignored.
 
-**From Python** ([docs/PYTHON.md](docs/PYTHON.md)): build the extension, install the `qumo` package, and write circuits with gate methods.
+**From Python** ([docs/PYTHON.md](docs/PYTHON.md)): install [`pyqumo`](https://pypi.org/project/pyqumo/) from PyPI and write circuits with gate methods. The import name is `qumo`.
 
 ```bash
-make py && pip install -e .       # or: uv pip install -e .
+pip install pyqumo                # or: uv pip install pyqumo
 ```
+
+The wheels cover macOS 13+ on Apple silicon, and Linux with glibc 2.34+ on x86_64 (AVX2) or aarch64. In a clone, use your own build instead: `make py && pip install -e .`
 
 ```python
 import qumo
