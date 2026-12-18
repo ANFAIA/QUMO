@@ -151,7 +151,10 @@ if [ ! -x .venv/bin/mojo ]; then
 fi
 .venv/bin/mojo --version 2>&1 | grep -v Crashpad || true
 if [ ! -x bench/.venv/bin/python ]; then uv venv -q bench/.venv --python 3.12; fi
-uv pip install -q -U --python bench/.venv/bin/python qiskit qiskit-aer pytket pytket-qiskit stim pymatching numpy matplotlib psutil
+# --only-binary ibm-platform-services: this dependency of pytket-qiskit has source-only releases (before 0.55.3)
+# that no longer build with setuptools 82+, and the resolver can reach them while it backtracks
+uv pip install -q -U --python bench/.venv/bin/python --only-binary ibm-platform-services \
+  qiskit qiskit-aer pytket pytket-qiskit stim pymatching numpy matplotlib psutil
 
 # ---------------------------------------------------------------- vendor baselines (own venvs)
 VENVS="${QUMO_VENVS:-$DIR/build/baseline-venvs}"

@@ -8,6 +8,7 @@ QUMO is a research prototype. Its version string is `0.6.0` (`build/qumo version
 
 ### Fixed
 
+- **GPU benchmark notebooks: the baseline install failed on a fresh machine** (`examples/colab/QUMO_GPU_Benchmark_Colab.ipynb`, `QUMO_GPU_Benchmark_AMD.ipynb`, `run_on_any_gpu.sh`, `docs/BENCHMARKING_ON_CLOUD_GPUS.md`). `uv pip install -U qiskit qiskit-aer pytket pytket-qiskit ...` stopped with `Failed to build ibm-platform-services==0.55.2` (`No module named 'pkg_resources'`). Since `python-dateutil` 4.0.0 (2026-11-01) the resolver backtracks through old releases of `ibm-platform-services`, a dependency of `pytket-qiskit`; those before 0.55.3 are source-only and no longer build with setuptools 82 or newer. The install now passes `--only-binary ibm-platform-services`, so the resolver skips them and selects the current releases. A machine with an older uv cache did not show the failure.
 - **RL policy safety & training finiteness guards** (`rl/qrl/model.mojo`, `qumo/compiler/policy.mojo`, `rl/qrl/nn.mojo`, `rl/qumo_bridge/route_ppo.mojo`, `rl/qrl/bc.mojo`, `rl/qumo_bridge/eval_blocks.mojo`):
   - Checked observation index bounds before `obs_perms[perm][idx]` lookup in `MLPPolicy._raw` and `MLPPolicy.raw_batch` (both `qrl` and `qumo` copies), aborted on out-of-range `perm >= P` matching `BasicNet`, and validated range + bijectivity of `obs_perms` / `act_perms` in `MLPPolicy.from_model` (`QM-E617`).
   - Hoisted `BasicNet.backward_chunk`'s symmetry twist bounds check ahead of the first `act_perms[p]` access.
