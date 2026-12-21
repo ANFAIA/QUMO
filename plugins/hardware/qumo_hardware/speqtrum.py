@@ -78,7 +78,10 @@ ENV_USERNAME = "QUMO_SPEQTRUM_USERNAME"
 ENV_APIKEY = "QUMO_SPEQTRUM_APIKEY"
 ENV_URL = "QUMO_SPEQTRUM_URL"
 ENV_AUDIENCE = "QUMO_SPEQTRUM_AUDIENCE"
-DEFAULT_AUDIENCE = "urn:qilimanjaro.tech:public-api:beren"
+# The audience names a deployment, so it goes with QUMO_SPEQTRUM_URL. This is the one the public
+# qilisdk client sends by default since 0.4.0 (with https://backend-pro.qaas.qilimanjaro.tech/api/v1);
+# up to 0.3.2 it was "urn:qilimanjaro.tech:public-api:beren". Another deployment: QUMO_SPEQTRUM_AUDIENCE.
+DEFAULT_AUDIENCE = "urn:qilimanjaro.tech:public-api:pro"
 GRANT_TYPE = "urn:ietf:params:oauth:grant-type:jwt-bearer"
 TIMEOUT_S = 30.0
 LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")

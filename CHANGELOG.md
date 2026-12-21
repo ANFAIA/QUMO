@@ -6,6 +6,10 @@ QUMO is a research prototype. Its version string is `0.7.3` (`build/qumo version
 
 ## [Unreleased]
 
+### Changed
+
+- SpeQtrum: the default login audience is `urn:qilimanjaro.tech:public-api:pro` (was `...:beren`), following the default deployment of [qilisdk 0.4.0](https://github.com/qilimanjaro-tech/qilisdk/releases/tag/0.4.0). A deployment that expects the earlier claim needs `QUMO_SPEQTRUM_AUDIENCE=urn:qilimanjaro.tech:public-api:beren`. `QUMO_SPEQTRUM_URL` still has no default. The digital job protocol is unchanged in 0.4.0, so the native Mojo client and the Python fallback send the same requests as before; the new `model` job type is not used. Weekly provider watch, 2026-12-21.
+
 ### Fixed
 
 - `tests/test_dem_compare.mojo` expects `parse_dem` to refuse a probability outside [0, 1], as it does since #194; `compare_dem`'s own check is tested on models built through the API. The `pyqumo` 0.7.3 wheels include #194 and #196. Version string `0.7.3`.

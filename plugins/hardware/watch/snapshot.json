@@ -3687,10 +3687,10 @@
    "files": {
     "qilisdk/speqtrum/__init__.py": "b2cbbd96a6cd4702",
     "qilisdk/speqtrum/keyring.py": "2456a3e3354a206e",
-    "qilisdk/speqtrum/speqtrum.py": "68fdd2c250e48f5f",
-    "qilisdk/speqtrum/speqtrum_models.py": "d77f1bbaaeafce87"
+    "qilisdk/speqtrum/speqtrum.py": "6b5f49ba28ad1b0c",
+    "qilisdk/speqtrum/speqtrum_models.py": "ab4995fdd19aa9bc"
    },
-   "version": "0.3.2"
+   "version": "0.4.0"
   }
  }
 }
