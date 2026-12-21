@@ -868,7 +868,7 @@
     "qiskit_ibm_runtime/api/session.py": "f991b1dc8c0bdd32",
     "qiskit_ibm_runtime/api/utils.py": "c96fc4d94d35e070"
    },
-   "version": "0.52.1"
+   "version": "0.53.0"
   }
  },
  "ionq": {

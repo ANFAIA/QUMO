@@ -6,6 +6,10 @@ QUMO is a research prototype. Its version string is `0.7.3` (`build/qumo version
 
 ## [Unreleased]
 
+### Changed
+
+- The `[ibm]` extra of `qumo-hardware` accepts [qiskit-ibm-runtime 0.53.0](https://github.com/Qiskit/qiskit-ibm-runtime/releases/tag/0.53.0) (`>=0.50.1,<0.54`, was `<0.53`): the plugin tests pass on it, and its REST client modules and IBM's published API spec are unchanged, so the native Mojo client is not affected. Weekly provider watch, 2026-12-21.
+
 ### Fixed
 
 - `tests/test_dem_compare.mojo` expects `parse_dem` to refuse a probability outside [0, 1], as it does since #194; `compare_dem`'s own check is tested on models built through the API. The `pyqumo` 0.7.3 wheels include #194 and #196. Version string `0.7.3`.
