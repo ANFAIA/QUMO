@@ -8,6 +8,7 @@ QUMO is a research prototype. Its version string is `0.7.3` (`build/qumo version
 
 ### Fixed
 
+- IonQ, `--client python` (qiskit-ionq fallback): `--seed` now reaches IonQ as `noise.seed`, as it does with the native client. qiskit-ionq takes that field from the backend option `sampler_seed`, not from the `run()` argument, so the request carried `"seed": null`. Found by a new test that runs the installed SDK against the fake IonQ API (catalog, submit, status, counts). The reference test of the circuit JSON no longer depends on `helpers.get_n_qubits`, which [qiskit-ionq 1.2.0](https://github.com/qiskit-community/qiskit-ionq/releases/tag/v1.2.0) removed. Checked with qiskit-ionq 1.1.1 and 1.2.0; the native Mojo client needed no change. Weekly provider watch, 2026-12-21.
 - `tests/test_dem_compare.mojo` expects `parse_dem` to refuse a probability outside [0, 1], as it does since #194; `compare_dem`'s own check is tested on models built through the API. The `pyqumo` 0.7.3 wheels include #194 and #196. Version string `0.7.3`.
 
 ### Added

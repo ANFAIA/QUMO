@@ -891,11 +891,11 @@
   },
   "sdk qiskit-ionq": {
    "files": {
-    "qiskit_ionq/helpers.py": "ae780537af3b8ce3",
-    "qiskit_ionq/ionq_client.py": "aee97dafd1553aa3",
-    "qiskit_ionq/ionq_job.py": "f0eb62f3431943b6"
+    "qiskit_ionq/helpers.py": "9f977575fe5671e0",
+    "qiskit_ionq/ionq_client.py": "a0cd423fad6cf89d",
+    "qiskit_ionq/ionq_job.py": "3b774ba1812ff635"
    },
-   "version": "1.1.1"
+   "version": "1.2.0"
   }
  },
  "pasqal": {
