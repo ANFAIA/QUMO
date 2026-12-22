@@ -489,6 +489,11 @@ own HTTP/1.1 + TLS stack (`qumo/net`, OpenSSL 3 loaded at run time with `dlopen`
 the `qumo_hw_py` extension (`make py-hw`). qiskit-ionq is not needed. The previous
 qiskit-ionq client stays as the fallback (`--client python`, `ionq_sdk.py`;
 `pip install 'qiskit-ionq>=1.1.1'`); its counts are drawn by the SDK with numpy.
+The fallback is checked with qiskit-ionq 1.1.1 and 1.2.0. From 1.2.0 the SDK reads
+`GET /backends` with the key when it builds the backend object, so `--dry-run` with
+`--client python` contacts the IonQ API (1.1.1 asked for the qubit count without the
+key); the native client sends nothing before submission. QUMO uses neither `sharpen`
+nor `error_mitigation`, which 1.2.0 deprecates in favour of `aggregation` and `debiasing`.
 
 **Access.** An IonQ Cloud account and API key (create one at
 <https://cloud.ionq.com/settings/keys>). The Mojo client reads only the
@@ -522,7 +527,7 @@ client): `simulator` available; `qpu.aria-1` and `qpu.aria-2` **retired**;
 **Payload.** QUMO compiles to IONQ_BASIS (h, x, y, z, s, sdg, t, tdg, sx, rx, ry,
 rz, cx, cy, cz, swap, rxx, ryy, rzz) and the Mojo client writes the
 `ionq.circuit.v1` body with gateset `qis`: the same circuit list qiskit-ionq 1.1.1
-writes (aliases sdg -> si, tdg -> ti, sx -> v, rxx/ryy/rzz -> xx/yy/zz; CX is an `x`
+and 1.2.0 write (aliases sdg -> si, tdg -> ti, sx -> v, rxx/ryy/rzz -> xx/yy/zz; CX is an `x`
 gate with one control; rotations in radians). IonQ compiles the QIS gates to its
 native set (gpi, gpi2, ms for Aria). Measurements become the clbit -> qubit map.
 Gates outside the QIS set, resets, classical conditions and mid-circuit
@@ -533,7 +538,9 @@ outcome integer, bit q = qubit q). The client maps it through the measurement ma
 (leftmost character = highest clbit, as everywhere in QUMO) and draws `shots`
 samples with QUMO's RNG seeded by `--seed` (0 when not given). The same seed gives
 the same counts; they are not the same draws as qiskit-ionq's numpy sampler.
-The same seed also goes to IonQ as `noise.seed`, as qiskit-ionq does. Status and
+The same seed also goes to IonQ as `noise.seed`, as qiskit-ionq does. (qiskit-ionq
+takes `noise.seed` from the backend option `sampler_seed`, not from the `run()`
+argument, so the fallback sets both.) Status and
 result reads are retried 3 times on 429/502/503/504 and transport errors;
 submissions are never retried (the job may already exist), and a failed job
 reports IonQ's `failure` code and message.
@@ -556,7 +563,9 @@ python -m qumo_hardware backends --provider ionq --online                       
 **Test.** `plugins/hardware/tests/test_ionq.py` runs offline against a fake IonQ API
 on 127.0.0.1 (`tests/ionq_fake_server.py`), so the native HTTP client, headers,
 status mapping, JSON parsing and sampling all run for real. When qiskit-ionq is
-installed, the circuit JSON is also compared with that SDK's output (reference only).
+installed, the circuit JSON is also compared with that SDK's output (reference only),
+and the `--client python` fallback runs with the installed SDK against the same fake
+API: backend catalog, submit, status and counts.
 
 ## 6. Local emulators (`-p local`)
 
