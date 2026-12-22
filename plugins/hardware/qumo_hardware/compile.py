@@ -80,6 +80,25 @@ def _candidate_paths(name: str = "qumo_py") -> list[Path]:
     return out
 
 
+
+def _point_mojo_at_this_python() -> None:
+    """Tell the Mojo runtime which libpython to bind: the one running this interpreter.
+
+    A Mojo extension finds libpython through MOJO_PYTHON_LIBRARY, or else by asking a `python3`
+    on PATH. Without either (a minimal Linux image with a uv-managed Python, or a child process
+    with a reduced PATH) the runtime aborts the whole process while creating the module, which no
+    `except` can catch. An explicit MOJO_PYTHON_LIBRARY is left as it is."""
+    if os.environ.get("MOJO_PYTHON_LIBRARY"):
+        return
+    import sysconfig
+
+    libdir, name = sysconfig.get_config_var("LIBDIR"), sysconfig.get_config_var("LDLIBRARY")
+    if libdir and name:
+        lib = Path(libdir) / name
+        if lib.is_file():
+            os.environ["MOJO_PYTHON_LIBRARY"] = str(lib)
+
+
 _EXTENSIONS: dict[str, Any] = {}
 _BUILD_TARGET = {"qumo_py": "make py", "qumo_hw_py": "make py-hw"}
 
@@ -102,6 +121,7 @@ def _load_extension(name: str):
         import importlib.machinery
         import importlib.util
 
+        _point_mojo_at_this_python()
         loader = importlib.machinery.ExtensionFileLoader(name, str(path))
         spec = importlib.util.spec_from_file_location(name, str(path), loader=loader)
         module = importlib.util.module_from_spec(spec)
