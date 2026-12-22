@@ -61,7 +61,8 @@ from qumo_hardware.speqtrum import (
 DEVICE = "SPQ-TEST-2"
 USERNAME = "qumo-tester"
 API_KEY = "spq-key-7f3c2a9e41b8d0c6"  # a fake key; the fake server accepts only this one
-AUDIENCE = "urn:qilimanjaro.tech:public-api:beren"
+AUDIENCE = "urn:qilimanjaro.tech:public-api:pro"  # what QUMO sends when QUMO_SPEQTRUM_AUDIENCE is not set
+LEGACY_AUDIENCE = "urn:qilimanjaro.tech:public-api:beren"  # the default of qilisdk up to 0.3.2
 DEVICES = [
     {"code": DEVICE, "nqubits": 2, "name": "Test 2", "description": "two qubits", "type": "digital",
      "status": "online"},
@@ -132,6 +133,7 @@ class FakeSpeQtrum:
         self.base_url = ""
         self.token: str | None = None
         self.logins = 0
+        self.audience = AUDIENCE  # the only audience claim the login accepts
         self.requests: list[tuple[str, str]] = []
         self.job_queries: list[str] = []
         self.log_lines: list[str] = []
@@ -165,7 +167,7 @@ def _handler_for(fake: FakeSpeQtrum):
                 return self._reply(400, {"message": "malformed assertion"})
             ok = (body.get("grantType") == GRANT_TYPE and body.get("scope") == "user profile"
                   and claims.get("api_key") == API_KEY and claims.get("username") == USERNAME
-                  and claims.get("audience") == AUDIENCE)
+                  and claims.get("audience") == fake.audience)
             if not ok:
                 return self._reply(401, {"message": "invalid credentials"})
             fake.logins += 1
@@ -338,6 +340,26 @@ def test_login_devices_and_list_backends_online(configured):
     assert configured.logins == 1
     assert rows[DEVICE].num_qubits == 2 and rows[DEVICE].status == "online" and rows[DEVICE].billable
     assert rows["SPQ-OTHER"].num_qubits == 5 and rows["SPQ-OTHER"].status == "maintenance"
+
+
+def test_default_audience_is_the_one_of_qilisdk_0_4(configured):
+    """qilisdk 0.4.0 moved its default deployment: the audience changed with the URL."""
+    from qumo_hardware.speqtrum import DEFAULT_AUDIENCE
+
+    assert DEFAULT_AUDIENCE == AUDIENCE == "urn:qilimanjaro.tech:public-api:pro"
+    make_provider().list_backends(online=True)
+    assert configured.logins == 1
+
+
+def test_audience_of_another_deployment_comes_from_the_environment(configured, monkeypatch):
+    configured.audience = LEGACY_AUDIENCE  # a deployment that still expects the earlier claim
+    with pytest.raises(HardwareError) as exc:
+        make_provider().list_backends(online=True)
+    assert exc.value.code == E_CREDENTIALS and configured.logins == 0
+    monkeypatch.setenv(ENV_AUDIENCE, LEGACY_AUDIENCE)
+    make_provider().list_backends(online=True)
+    assert configured.logins == 1
+    assert make_provider(audience=LEGACY_AUDIENCE).list_backends(online=True) and configured.logins == 2
 
 
 def test_offline_listing_makes_no_request(configured):

@@ -17,6 +17,11 @@ or QUMO_HW_CLIENT_IONQ=python; it needs `pip install qiskit-ionq`.
   (the SDK maps the histogram through qiskit_ionq.ionq_job.map_output). Counts are
   sampled by the SDK with numpy, so they differ from the native client's draws.
 * Cost: unknown (IonQ publishes no simulator price).
+* Network before submission: qiskit-ionq 1.2.0 reads `GET /backends` with the key when the
+  backend object is built (1.1.1 asked for the qubit count without the key), so `--dry-run`
+  and `validate` with this client contact the IonQ API. The native client does not.
+* Checked with qiskit-ionq 1.1.1 and 1.2.0 (tests/test_ionq.py runs the installed SDK against
+  the fake API). QUMO uses neither `sharpen` nor `error_mitigation`, both deprecated in 1.2.0.
 """
 
 from __future__ import annotations
@@ -200,7 +205,11 @@ class IonQSdkProvider(IonQProvider):
                      "sampler_seed": seed, "finishing": report or {}, "max_cost": max_cost,
                      "client": "python (qiskit-ionq)", "qiskit_ionq": _sdk_version()})
         try:
-            job = self._sdk_backend().run(payload, **options)
+            sdk_backend = self._sdk_backend()
+            # qiskit-ionq builds `noise.seed` from the backend option; the run() argument only
+            # seeds its own count sampling. Set both, so the seed reaches IonQ as in the native client.
+            sdk_backend.set_options(sampler_seed=None if seed is None else int(seed))
+            job = sdk_backend.run(payload, **options)
         except HardwareError:
             raise
         except Exception as exc:
