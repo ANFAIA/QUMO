@@ -303,4 +303,4 @@ def main() raises:
     test_conjugate_is_draper_adder()
     test_controlled_conjugate_matches_controlled_by()
     test_conjugate_keeps_action_parameters_and_measurements()
-    print("test_arithmetic: all tests passed")
+    print("test_arithmetic OK")
