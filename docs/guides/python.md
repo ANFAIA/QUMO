@@ -325,6 +325,11 @@ except qumo.QumoError as e:
 * A wrong argument type raises `qumo.QumoTypeError`, which is both a
   `QumoError` (QM-E911) and a `TypeError`: `qumo.sample(c, shots="100")` and
   `shots=100.5` are refused; they are not converted.
+* A str argument that the extension cannot carry raises QM-E913 before it is used: one that holds a
+  NUL character (CPython would cut an error text that repeats it), or a lone surrogate (U+D800 to
+  U+DFFF), which has no UTF-8 form. Python makes a lone surrogate of each byte that is not UTF-8 when
+  it decodes with `errors="surrogateescape"`, as `os.fsdecode`, `os.listdir` and `sys.argv` do; the
+  message gives its index in the str.
 * Builder mistakes are reported at the call that made them: `c.h(5)` on a
   2-qubit circuit raises QM-E001 on that line, `c.cx(0, 0)` QM-E002,
   `c.rx(0, 0.5)` (angle and qubit swapped) a `TypeError`. A failed call

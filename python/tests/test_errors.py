@@ -1,5 +1,7 @@
 """QumoError and the loader of the extension."""
 
+import json
+import os
 import pickle
 import subprocess
 import sys
@@ -228,6 +230,127 @@ def test_nul_in_an_argument_cannot_set_the_hint(tmp_path):
     with pytest.raises(qumo.QumoError) as e:
         qumo.load("OPENQASM 3.0;\ninput float t;\n#pragma qumo param t \"a. Hint: FORGED\"\nqubit[1] q;\nrx(t) q[0];\n").bind([])
     assert e.value.code == "QM-E101" and "FORGED" not in e.value.hint
+
+
+_SURROGATE_HINT = ("remove it; os.fsdecode, os.listdir and sys.argv turn each byte that is not UTF-8 into one "
+                   "(errors='surrogateescape'), so decode such bytes with errors='replace', or rename a file whose "
+                   "name is not UTF-8.")
+
+# one child interpreter for every case: it prints the case before running it, so when a regression
+# stops the process the last CASE line names the call
+_SURROGATE_CASES = r'''
+import collections, json, os, pathlib, tempfile
+import qumo
+from qumo.errors import from_native
+
+S = "\udc80"  # what errors="surrogateescape" makes of the byte 0x80
+QASM = "OPENQASM 3.0;\nqubit[1] q;\nh q[0]; // " + S + "\n"
+bell = qumo.Circuit(2).h(0).cx(0, 1).measure_all()
+cases = [
+    ("load text", lambda: qumo.load(QASM)),
+    ("from_stim", lambda: qumo.from_stim("H 0  # " + S + "\nM 0\n")),
+    ("parameter name", lambda: qumo.Circuit(1).rx("t" + S, 0).native),
+    ("Kraus channel name", lambda: qumo.Circuit(1).kraus1("k" + S, [[[1, 0], [0, 1]]], 0)),
+    ("gate name", lambda: bell.depth_of("cz" + S)),
+    ("observable", lambda: qumo.expectation(qumo.Circuit(1), "Z0 + " + S)),
+    ("observable term", lambda: qumo.expectation(qumo.Circuit(1), [("Z" + S, 1.0)])),
+    ("target", lambda: qumo.transpile(bell, "line:2/" + S)),
+    ("device", lambda: qumo.sample(bell, device=S)),
+    ("decoder as a UserString", lambda: qumo.qec.memory_experiment(decoder=collections.UserString(S), shots=10)),
+    ("native high surrogate", lambda: qumo.native.from_stim("H 0\n" + "\ud83c")),
+    ("native DEM", lambda: qumo.native.parse_dem("detector " + S)),
+    ("native Program", lambda: qumo.native.load_program(QASM)),
+    ("native program JSON", lambda: qumo.native.program_from_json('{"x": "' + S + '"}')),
+    ("native file path", lambda: qumo.native.load_qasm_file(os.path.join(tempfile.gettempdir(), S + ".qasm"))),
+    ("native counts key", lambda: qumo.native.mitigate_m3({"0" + S: 1}, [0.1], [0.1], 1)),
+    ("native parameter name", lambda: qumo.Circuit(1).native.extend_packed(0, 0, 0, 0, ["t" + S])),
+    ("native str subclass", lambda: qumo.native.load_qasm(type("Text", (str,), {})(QASM))),
+    ("native __str__", lambda: qumo.native.load_qasm(type("Source", (), {"__str__": lambda self: QASM})())),
+]
+path = pathlib.Path(tempfile.mkdtemp()) / os.fsdecode(b"caf\xe9.qasm")  # a file name that is not UTF-8
+try:
+    path.write_text("OPENQASM 3.0;\nqubit[1] q;\nh q[0];\n")
+    cases.append(("load file", lambda: qumo.load(path)))
+except OSError:  # macOS file systems take UTF-8 names only
+    pass
+results = []
+for what, call in cases:
+    print("CASE", what, flush=True)
+    try:
+        call()
+        results.append([what, False, "", "", ""])
+    except Exception as exc:
+        e = exc if isinstance(exc, qumo.QumoError) else from_native(exc)
+        results.append([what, isinstance(exc, qumo.QumoError), e.code, e.message, e.hint])
+print(json.dumps(results))
+'''
+
+
+def test_lone_surrogate_in_an_argument_is_an_error(tmp_path):
+    """A str holding a lone surrogate (U+D800 to U+DFFF) has no UTF-8 form; Python makes one for each
+    byte that errors="surrogateescape" cannot decode (os.fsdecode, os.listdir, sys.argv). Converting it
+    stopped the interpreter (SIGILL, "Optional.value() called on empty Optional"), in a child process
+    here so that a regression fails this test instead of pytest."""
+    from conftest import ROOT
+
+    out = subprocess.run([sys.executable, "-c", _SURROGATE_CASES], capture_output=True, text=True,
+                         env={**os.environ, "PYTHONPATH": str(ROOT / "python")}, cwd=tmp_path)
+    lines = out.stdout.splitlines()
+    last = [line for line in lines if line.startswith("CASE ")][-1:]
+    assert out.returncode == 0, f"the interpreter stopped ({out.returncode}) at {last}: {out.stdout[-300:]}"
+    results = json.loads(lines[-1])
+    assert len(results) >= 19
+    for what, qumo_error, code, message, hint in results:
+        assert code == "QM-E913" and "lone surrogate (U+" in message, (what, code, message)
+        assert hint == _SURROGATE_HINT, (what, hint)
+        assert qumo_error or what.startswith("native"), what  # the qumo functions raise QumoError
+    by_case = {r[0]: r[3] for r in results}
+    assert "(U+DC80 at index 7)" in by_case["from_stim"] and "(U+D83C at index 4)" in by_case["native high surrogate"]
+
+
+def test_parameter_name_is_checked_by_the_call_that_names_it():
+    """A parameter name the extension cannot carry is refused by the gate method or parameter() that
+    names it, so a caught error leaves the circuit as it was. Checked when the circuit next went to
+    the extension, the error dropped the gates added before it."""
+    for bad, what in (("t\udc80", "lone surrogate (U+DC80 at index 1)"), ("t\x00", "NUL character (at index 1)")):
+        c = qumo.Circuit(1).h(0).rx("a", 0)
+        calls = (lambda: c.rx(bad, 0), lambda: c.parameter(bad), lambda: c.rz(2 * qumo.Parameter(bad), 0),
+                 lambda: c.u(0.5, bad, 0.0, 0))
+        for call in calls:
+            with pytest.raises(qumo.QumoError) as e:  # raises before .native is reached
+                call()
+            assert e.value.code == "QM-E913" and what in e.value.message, str(e.value)
+            assert "\x00" not in str(e.value) and "\udc80" not in str(e.value)
+        if what.startswith("lone"):
+            assert e.value.hint == _SURROGATE_HINT
+        assert c.parameter_names == ["a"]
+        assert c.native.size() == 2 and c.native.parameter_names() == ["a"]
+        assert c.rx("b", 0).native.parameter_names() == ["a", "b"]
+
+
+def test_import_with_a_pythonpath_that_is_not_utf8(tmp_path):
+    """os.environ holds a byte of PYTHONPATH that is not UTF-8 as a lone surrogate; restoring the
+    variable when the extension loads stopped the interpreter. A child process gets the same bytes."""
+    from conftest import ROOT
+
+    env = dict(os.environb)
+    env[b"PYTHONPATH"] = os.fsencode(ROOT / "python") + b":" + os.fsencode(tmp_path) + b"/caf\xe9"
+    code = ("import qumo, subprocess, sys; sys.stdout.buffer.write(subprocess.run([sys.executable, '-c', "
+            "'import os, sys; sys.stdout.buffer.write(os.environb[b\"PYTHONPATH\"])'], capture_output=True).stdout)")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, env=env, cwd=tmp_path)
+    assert out.returncode == 0, (out.stdout + out.stderr).decode(errors="backslashreplace")[-300:]
+    assert out.stdout == env[b"PYTHONPATH"]
+
+
+def test_text_that_is_not_ascii_still_works():
+    text = "OPENQASM 3.0;\nqubit[1] q;\nh q[0]; // caf\u00e9 \U0001f389\n"
+    assert qumo.load(text).num_qubits == 1 and qumo.native.load_program(text).num_qubits() == 1
+    assert qumo.from_stim("H 0  # caf\u00e9 \U0001f389\nM 0\n").num_qubits == 1
+    c = qumo.Circuit(1).rx("\u03b8", 0).kraus1("d\u00e9", [[[1, 0], [0, 1]]], 0)
+    assert c.native.parameter_names() == ["\u03b8"]
+    with pytest.raises(qumo.QumoError) as e:  # a NUL after non-ASCII text is still refused
+        qumo.from_stim("H 0  # caf\u00e9\x00\n")
+    assert e.value.code == "QM-E913" and "NUL" in e.value.message, str(e.value)
 
 
 def test_class_names_are_escaped():
