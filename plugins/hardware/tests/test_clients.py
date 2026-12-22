@@ -112,7 +112,8 @@ class TestIonQSdkFallback:
             def get_counts(self):
                 return self._counts
 
-        fake = SimpleNamespace(basis_gates=["h", "cx", "rz", "rzz", "x"], run_calls=[], jobs={})
+        fake = SimpleNamespace(basis_gates=["h", "cx", "rz", "rzz", "x"], run_calls=[], jobs={}, options={})
+        fake.set_options = lambda **fields: fake.options.update(fields)
 
         def run(circuit, **options):
             fake.run_calls.append((circuit, options))
@@ -139,6 +140,7 @@ class TestIonQSdkFallback:
         assert job.status == QUEUED and job.meta["client"].startswith("python")
         circuit, options = sdk.run_calls[0]
         assert options == {"shots": 100, "noise_model": "aria-1", "sampler_seed": 3}
+        assert sdk.options == {"sampler_seed": 3}  # the option qiskit-ionq sends as noise.seed
         assert dict(circuit.count_ops()) == {"h": 1, "cx": 1, "measure": 2}
         assert KEY not in json.dumps(job.to_dict(), default=str)
         sdk.jobs["sdk-job-1"] = sdk.FakeJob("sdk-job-1", sdk.JobStatus.DONE, {"00": 60, "11": 40})
