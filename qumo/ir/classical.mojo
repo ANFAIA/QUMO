@@ -217,6 +217,8 @@ struct CStore(Movable):
 def wrap_int(v: Int, ty: CType) -> Int:
     """Reduce to the type's width: masked, or sign-extended for `int`."""
     var w = ty.width
+    if w <= 0:
+        return 0
     if w >= 64:
         return v
     if ty.tag == CTypeKind.INT:
@@ -667,7 +669,7 @@ def ce_explicit_cast(a: CExpr, ty: CType) raises -> CExpr:
     if ty.tag == CTypeKind.BIT and src.tag != CTypeKind.FLOAT:
         var fits = src.width == ty.width
         if a.is_literal():
-            fits = a.const_int() >= 0 and _fits(a.const_int(), src.tag == CTypeKind.UINT, uint_type(ty.width))
+            fits = (src.tag == CTypeKind.UINT or a.const_int() >= 0) and _fits(a.const_int(), src.tag == CTypeKind.UINT, uint_type(ty.width))
         if not fits:
             raise Error("QM-E580: bit[" + String(ty.width) + "] takes a value of " + String(ty.width) + " bits, not " + type_name(src) + ". Hint: cast through uint[" + String(ty.width) + "] first.")
     return ce_cast(a, ty)
@@ -695,7 +697,7 @@ def _width_for(v: Int, unsigned_: Bool, signed_target: Bool) -> Int:
     if unsigned_:
         return 64
     var w = 1
-    while w < 64 and not (v < (1 << w) if not signed_target else (v >= -(1 << (w - 1)) and v < (1 << (w - 1)))):
+    while w < 64 and not ((w == 63 or v < (1 << w)) if not signed_target else (v >= -(1 << (w - 1)) and v < (1 << (w - 1)))):
         w += 1
     return w
 
@@ -1014,7 +1016,7 @@ def _angle_arith(op: Int, a: CExpr, b: CExpr) raises -> CExpr:
                 raise Error("QM-E580: angles of different widths do not divide. Hint: cast one side.")
             return _pair(op, uint_type(ta.width), a, b)
         # the divisor must keep its value: no truncation to the angle's width
-        if tb.tag == CTypeKind.FLOAT or (b.is_literal() and not _fits(b.const_int(), False, uint_type(ta.width))) or (not b.is_literal() and (tb.tag == CTypeKind.INT or tb.width != ta.width)):
+        if tb.tag == CTypeKind.FLOAT or (b.is_literal() and not _fits(b.const_int(), tb.tag == CTypeKind.UINT, uint_type(ta.width))) or (not b.is_literal() and (tb.tag == CTypeKind.INT or tb.width != ta.width)):
             raise Error("QM-E580: an angle divides by a uint of its width or an angle, not " + type_name(tb) + ". Hint: cast it to uint[" + String(angle.width) + "].")
         return _pair(op, angle, a, _angle_scale(b, angle))
     raise Error("QM-E580: this operator does not apply to " + type_name(angle) + ". Hint: angles take + - * / and shifts.")
@@ -1087,9 +1089,14 @@ def ce_function(f: Int, a: CExpr, b: Optional[CExpr] = None) raises -> CExpr:
         return a.copy()
     var fa = _to_common(a, float_type())
     if f == CFunc.MOD:
+        if not b:
+            raise Error("QM-E534: mod takes two arguments. Hint: write mod(a, b).")
+        var fb = _to_common(b.value(), float_type())
+        if _is_zero(fb):
+            raise Error("QM-E533: division by a constant zero. Hint: check the divisor.")
         var e = CExpr()
         var ra = _append(e, fa)
-        var rb = _append(e, _to_common(b.value(), float_type()))
+        var rb = _append(e, fb)
         e.nodes.append(CNode(CNodeOp.FN, float_type(), ra, rb, f, 0.0))
         return _fold(e^)
     return _unary(CNodeOp.FN, float_type(), fa, f)

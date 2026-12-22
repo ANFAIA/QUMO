@@ -37,6 +37,8 @@ written as a comment, because OpenQASM 2 cannot express it. Noise channels
 and QEC annotations become comments.
 """
 
+from std.math import isnan, isinf
+
 from qumo.ir.circuit import Circuit
 from qumo.ir.qasm import register_condition_value, format_angle_literal
 from qumo.ir.gates import Op, op_name, op_num_params, op_arity, op_is_annotation, op_is_noise
@@ -114,6 +116,7 @@ def to_qasm2(c: Circuit) raises -> String:
     """OpenQASM 2.0 text of `c` (see the module docstring for the contract)."""
     if c.num_params() > 0:
         raise Error("QM-E102: OpenQASM 2 export needs bound parameters; circuit has " + c.param_names_str() + ". Hint: call bind() first, or export OpenQASM 3 with to_qasm(), which keeps 'input float' parameters.")
+    c.validate()
     var s = String("OPENQASM 2.0;\ninclude \"qelib1.inc\";\n")
     # definitions first, in opcode order, each before any use
     var used = List[Bool](length=Op.NUM_OPS, fill=False)
@@ -158,11 +161,15 @@ def to_qasm2(c: Circuit) raises -> String:
             s += "barrier q;\n"
             continue
         if k == Op.MEASURE:
+            if g.clbit < 0 or g.clbit >= c.num_clbits:
+                raise Error("QM-E552: OpenQASM 2 export: measure of qubit " + String(g.q0) + " writes clbit " + String(g.clbit) + ", outside the register of " + String(c.num_clbits) + " clbits. Hint: measure into a declared clbit.")
             s += cond + "measure q[" + String(g.q0) + "] -> c[" + String(g.clbit) + "];\n"
             continue
         if k == Op.RESET:
             s += cond + "reset q[" + String(g.q0) + "];\n"
             continue
+        if k < 0 or k >= Op.NUM_OPS:
+            raise Error("QM-E552: OpenQASM 2 export: unknown opcode " + String(k) + ". Hint: build the circuit from QUMO's gates.")
         s += cond + qasm2_gate_name(k)
         var np = op_num_params(k)
         if np > 0:
@@ -170,7 +177,13 @@ def to_qasm2(c: Circuit) raises -> String:
             for j in range(np):
                 if j > 0:
                     s += ","
-                s += qasm2_real(g.param(j).value())
+                var pj = g.param(j)
+                if pj.is_symbolic():
+                    raise Error("QM-E102: OpenQASM 2 export needs bound parameters; gate '" + op_name(k) + "' has a symbolic angle. Hint: call bind() first.")
+                var v = pj.value()
+                if isnan(v) or isinf(v):
+                    raise Error("QM-E552: OpenQASM 2 cannot express non-finite angle " + String(v) + " on gate '" + op_name(k) + "'. Hint: use a finite angle.")
+                s += qasm2_real(v)
             s += ")"
         var a = op_arity(k)
         for j in range(a):
