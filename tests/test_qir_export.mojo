@@ -93,7 +93,7 @@ def qis_index(name: String) -> Int:
 
 def spec_calls(k: Int) -> Int:
     """Calls per opcode, from the issue's table (which leaves out `id`, no call, and `p`,
-    one rz)."""
+    one rz), except `ccz`: 3 calls, `h ccx h` (the table had 13, the Clifford+T form)."""
     if k == Op.I:
         return 0
     if k == Op.P:
@@ -102,7 +102,7 @@ def spec_calls(k: Int) -> Int:
     for n in natives:
         if n == k:
             return 1
-    if k == Op.SX or k == Op.SXDG or k == Op.U or k == Op.CY or k == Op.RZZ or k == Op.CSWAP:
+    if k == Op.SX or k == Op.SXDG or k == Op.U or k == Op.CY or k == Op.RZZ or k == Op.CSWAP or k == Op.CCZ:
         return 3
     if k == Op.CRY or k == Op.CRZ:
         return 4
@@ -112,8 +112,6 @@ def spec_calls(k: Int) -> Int:
         return 6
     if k == Op.CH or k == Op.RXX or k == Op.RYY:
         return 7
-    if k == Op.CCZ:
-        return 13
     return -1
 
 
@@ -568,6 +566,60 @@ def test_gate_set_and_lowering() raises:
     except e:
         msg = String(e)
     assert_true(msg.startswith("QM-E591:") and msg.find("Hint:").or_else(-1) > 0, msg)
+
+
+def test_ccz_is_h_ccx_h() raises:
+    """`ccz` is lowered to h, ccx, h with the H on its last operand, phase 0, for each order of
+    its operands; on each of the 8 basis states those calls give the column of
+    CCZ = diag(1, 1, 1, 1, 1, 1, 1, -1) written here (not QUMO's ccz), sign included. The
+    meaning of h and ccx is checked against Q# in test_gate_meanings_from_qsharp. A module
+    with one ccz has those three calls, and h and ccx are its only gate declarations."""
+    var no_params = List[Float64]()
+    var worst = 0.0
+    var orders = 0
+    for a in range(3):
+        for b in range(3):
+            if b == a:
+                continue
+            var t = 3 - a - b
+            var out = List[Instruction]()
+            var ph = qir_lower_gate(Instruction.make(Op.CCZ, a, b, t), out)
+            assert_equal(ph, 0.0)
+            assert_equal(len(out), 3)
+            assert_true(out[0].kind == Op.H and out[0].q0 == t, "ccz: first call")
+            assert_true(out[1].kind == Op.CCX and out[1].q0 == a and out[1].q1 == b and out[1].q2 == t, "ccz: second call")
+            assert_true(out[2].kind == Op.H and out[2].q0 == t, "ccz: third call")
+            var low = Circuit(3)
+            for i in range(len(out)):
+                var x = out[i]
+                low.append(x)
+            for j in range(8):
+                var sv = StateVector.basis(3, j)
+                evolve_into(sv, low, no_params)
+                for r in range(8):
+                    var want = 0.0
+                    if r == j:
+                        want = -1.0 if j == 7 else 1.0
+                    var e = abs(sv.re[r] - want) + abs(sv.im[r])
+                    worst = max(worst, e)
+                    assert_true(e < 1e-15, "ccz(" + String(a) + "," + String(b) + "," + String(t) + ") column " + String(j) + " row " + String(r) + ": " + String(sv.re[r]) + "+" + String(sv.im[r]) + "i")
+            orders += 1
+    assert_equal(orders, 6)
+    print("  ccz as h ccx h, 6 operand orders x 8 basis states: worst entry difference", worst)
+    var c = Circuit(3, 3)
+    c.ccz(0, 1, 2)
+    for q in range(3):
+        c.measure(q, q)
+    var text = to_qir(c)
+    assert_equal(len(scan_module(text).gates), 3)
+    var q2 = String("%Qubit* inttoptr (i64 2 to %Qubit*)")
+    var body = ("body:\n  call void @__quantum__qis__h__body(" + q2 + ")\n"
+                + "  call void @__quantum__qis__ccx__body(%Qubit* null, %Qubit* inttoptr (i64 1 to %Qubit*), " + q2 + ")\n"
+                + "  call void @__quantum__qis__h__body(" + q2 + ")\n  br label %measurements\n")
+    assert_equal(text.count(body), 1)
+    assert_equal(text.count("\ndeclare void @"), 6)  # initialize, h, ccx, mz and the two records
+    assert_equal(text.count("declare void @__quantum__qis__h__body(%Qubit*)\n"), 1)
+    assert_equal(text.count("declare void @__quantum__qis__ccx__body(%Qubit*, %Qubit*, %Qubit*)\n"), 1)
 
 
 def expected_example() -> String:
@@ -1101,13 +1153,13 @@ def test_limits() raises:
     _ = expect_error(neg, "QM-E592")
     var negc = Circuit(1, -3)
     _ = expect_error(negc, "QM-E592")
-    # a lowered gate counts its calls: 2 + 13 n <= 2^20 for ccz
-    var n = (LIMIT - 2) // 13
+    # a lowered gate counts its calls: 2 + 3 n <= 2^20 for ccz
+    var n = (LIMIT - 2) // 3
     var z = Circuit(3)
     for _ in range(n):
         z.ccz(0, 1, 2)
     var tz = to_qir(z)
-    assert_equal(tz.count("\n  call void @"), 2 + 13 * n)
+    assert_equal(tz.count("\n  call void @"), 2 + 3 * n)
     z.ccz(0, 1, 2)
     _ = expect_error(z, "QM-E592", "#" + String(n) + " 'ccz'")
     # measurements and records count: 4 qubits measured into 4 clbits after the x gates
@@ -1543,6 +1595,7 @@ def test_clbit_count_overflow() raises:
 def main() raises:
     test_layering()
     test_gate_set_and_lowering()
+    test_ccz_is_h_ccx_h()
     test_example_byte_for_byte()
     test_readback_all_opcodes()
     test_readback_random_circuits()

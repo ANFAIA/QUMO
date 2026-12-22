@@ -5,7 +5,7 @@ Two seeded random OpenQASM 3 circuits on 16 qubits, each ending with `c = measur
 
   native   N gates of the QIR gate set (h x y z s sdg t tdg, rx ry rz, cx cz swap, ccx), one QIR
            call each; default N = 10^5 and 10^6.
-  lowered  N gates that the exporter rewrites (ccz cp u ch crx iswap cswap: 13 5 3 7 6 6 3 calls),
+  lowered  N gates that the exporter rewrites (ccz cp u ch crx iswap cswap: 3 5 3 7 6 6 3 calls),
            so its lowering is timed too; default N = 10^4 and 10^5 (10^6 would pass the 2^20
            line limit).
 
@@ -16,7 +16,7 @@ For each circuit the script runs
 
 alternately, R times each (default 5), and reports every run, the median wall time, the largest
 peak RSS of the runs, the time per gate, the difference qir - qasm3 and the ratio qir / qasm3 per
-gate (with the number of QIR calls per gate: one on the native mix, 3 to 13 on the lowered mix).
+gate (with the number of QIR calls per gate: one on the native mix, 3 to 7 on the lowered mix).
 Then it runs each command once more into a file and checks the output (equal work): the QIR
 module has the expected number of gate calls, 16 mz calls, 16 output records and the required
 counts 16/16; the OpenQASM 3 text has one gate line per input gate and 16 measurements. The last
@@ -57,7 +57,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NQ = 16
 # QIR calls of each gate of the lowered mix (the docstring of qumo/ir/qir.mojo, "Calls per opcode")
-LOWERED_CALLS = {"ccz": 13, "cp": 5, "u": 3, "ch": 7, "crx": 6, "iswap": 6, "cswap": 3}
+LOWERED_CALLS = {"ccz": 3, "cp": 5, "u": 3, "ch": 7, "crx": 6, "iswap": 6, "cswap": 3}
 
 
 def write_circuit(path: str, n: int, seed: int, mix: str) -> int:
