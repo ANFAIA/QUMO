@@ -1091,12 +1091,11 @@ def ce_function(f: Int, a: CExpr, b: Optional[CExpr] = None) raises -> CExpr:
     if f == CFunc.MOD:
         if not b:
             raise Error("QM-E534: mod takes two arguments. Hint: write mod(a, b).")
-        var fb = _to_common(b.value(), float_type())
-        if _is_zero(fb):
-            raise Error("QM-E533: division by a constant zero. Hint: check the divisor.")
+        # a constant zero divisor is left to the run (QM-E481), or to the fold when
+        # both sides are constant (QM-E533): docs/CONTROL_FLOW.md, "Division by zero"
         var e = CExpr()
         var ra = _append(e, fa)
-        var rb = _append(e, fb)
+        var rb = _append(e, _to_common(b.value(), float_type()))
         e.nodes.append(CNode(CNodeOp.FN, float_type(), ra, rb, f, 0.0))
         return _fold(e^)
     return _unary(CNodeOp.FN, float_type(), fa, f)

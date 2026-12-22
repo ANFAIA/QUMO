@@ -715,7 +715,7 @@ def check_program(p: Program) raises -> Cfg:
             var k = g.kind
             for f in range(3):
                 var q = g.param(f)
-                if isnan(q.offset) or isinf(q.offset) or isnan(q.coeff) or isinf(q.coeff):
+                if isnan(q.offset) or isinf(q.offset) or isnan(q.coeff):
                     raise Error("QM-E482: gate '" + op_name(k) + "' has a constant angle that is NaN or infinite (line " + String(s.line) + "). Hint: check the expression that overflowed.")
             if k == Op.DETECTOR or k == Op.OBSERVABLE:
                 if runtime:
