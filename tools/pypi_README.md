@@ -17,6 +17,6 @@ print(qumo.sample(bell, shots=1000, seed=7))
 
 The import name is `qumo`. This project is unrelated to the `qumo` project on PyPI, which also installs a package named `qumo`; do not install both in one environment.
 
-Wheels are built for macOS 13 or later on Apple silicon. Installing also installs Modular's `max-core` and `mojo-compiler`, which are under Modular's own licence.
+Wheels are built for macOS 13 or later on Apple silicon, and for Linux with glibc 2.34 or later on x86_64 (with AVX2) and aarch64. Windows users can use WSL2. Installing also installs Modular's `max-core` and `mojo-compiler`, which are under Modular's own licence.
 
 Documentation and source: <https://github.com/ANFAIA/QUMO>

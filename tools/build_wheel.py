@@ -1,4 +1,4 @@
-"""Build the self-contained macOS wheel of the Python package (`make wheel`).
+"""Build the wheel of the Python package for this platform (`make wheel`).
 
 The wheel carries python/qumo and the compiled extension. It carries no Modular
 library: the extension's run path points at the `modular` package that the
@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -17,8 +18,16 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# the oldest macOS the Modular wheels are tagged for
+# the oldest macOS and glibc the Modular wheels are tagged for
 MACOS_TARGET = "13.0"
+GLIBC = (2, 34)
+# Mojo compiles for the build machine's CPU unless told otherwise: name a baseline,
+# so that a wheel runs on older processors than the one that built it
+TARGET_CPU = {
+    ("darwin", "arm64"): "apple-m1",
+    ("linux", "aarch64"): "generic",
+    ("linux", "x86_64"): "x86-64-v3",  # AVX2: Intel Haswell (2013), AMD Excavator and later
+}
 
 PYPROJECT = """\
 [build-system]
@@ -55,17 +64,58 @@ def rpaths(lib: Path) -> list[str]:
     return [lines[i + 2].split()[1] for i, line in enumerate(lines) if line.split()[-1:] == ["LC_RPATH"]]
 
 
+def compile_extension(args, so: Path, src: Path, cpu: str, env: dict) -> None:
+    """Build qumo_py.so for `args.arch`, from the copy of the sources in `src`."""
+    mojo = [args.mojo, "build", "-I", ".", "--target-cpu", cpu]
+    source = "python/qumo_py.mojo"
+    if args.arch == platform.machine():
+        run(*mojo, "--emit", "shared-lib", "-o", str(so), source, cwd=src, env=env)
+        return
+    # cross build (Linux only): Mojo emits the object, the cross gcc links it against
+    # the target's Modular runtime libraries
+    obj = src / "qumo_py.o"
+    triple = f"{args.arch}-unknown-linux-gnu"
+    run(*mojo, "--target-triple", triple, "--emit", "object", "-o", str(obj), source, cwd=src, env=env)
+    libs = Path(args.runtime_libs).resolve()
+    run(
+        f"{args.arch}-linux-gnu-gcc", "-shared", "-o", str(so), str(obj),
+        f"-L{libs}", "-lKGENCompilerRTShared", "-lAsyncRTMojoBindings", "-lm",
+        "-Wl,--allow-shlib-undefined",
+    )  # fmt: skip
+
+
+def relocate(so: Path, arch: str) -> str:
+    """Point the run path at the installed `modular` package; return the wheel's platform tag."""
+    if sys.platform == "darwin":
+        # the build machine's .venv path becomes one relative to the installed package
+        for old in rpaths(so):
+            run("install_name_tool", "-delete_rpath", old, str(so))
+        run("install_name_tool", "-add_rpath", "@loader_path/../modular/lib", "-id", "@rpath/qumo_py.so", str(so))
+        run("codesign", "--force", "--sign", "-", str(so))
+        return f"macosx_{MACOS_TARGET.replace('.', '_')}_{arch}"
+    run("patchelf", "--set-rpath", "$ORIGIN/../modular/lib", str(so))
+    needed = {tuple(map(int, v.split("."))) for v in re.findall(r"GLIBC_([0-9.]+)", run(f"{arch}-linux-gnu-objdump", "-T", str(so)))}
+    if max(needed) > GLIBC:
+        sys.exit(f"qumo_py.so needs glibc {max(needed)}, newer than {GLIBC}: build it with `make wheel-linux`")
+    return f"manylinux_{GLIBC[0]}_{GLIBC[1]}_{arch}"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--name", required=True, help="distribution name on the package index")
     ap.add_argument("--mojo", default=str(ROOT / ".venv/bin/mojo"))
     ap.add_argument("--mojo-version", required=True)
     ap.add_argument("--max-version", required=True)
+    ap.add_argument("--arch", default=platform.machine(), help="Linux only: x86_64 or aarch64")
+    ap.add_argument("--runtime-libs", help="cross build: directory with the target's Modular .so files")
     args = ap.parse_args()
+    if args.arch != platform.machine() and (sys.platform != "linux" or not args.runtime_libs):
+        sys.exit("a cross build needs Linux and --runtime-libs")
     args.mojo = os.path.abspath(args.mojo)  # the build runs in a temporary directory
 
-    if sys.platform != "darwin" or platform.machine() != "arm64":
-        sys.exit("build_wheel.py builds the macOS arm64 wheel only")
+    cpu = TARGET_CPU.get((sys.platform, args.arch))
+    if cpu is None:
+        sys.exit(f"no wheel for {sys.platform} {args.arch}: the Modular wheels do not cover it")
 
     version = next(
         line.split('"')[1]
@@ -87,12 +137,8 @@ def main() -> None:
         shutil.copytree(ROOT / "qumo", src / "qumo", ignore=skip)
         (src / "python").mkdir()
         shutil.copy(ROOT / "python/qumo_py.mojo", src / "python")
-        run(args.mojo, "build", "-I", ".", "--emit", "shared-lib", "-o", str(so), "python/qumo_py.mojo", cwd=src, env=env)
-    # replace the build machine's .venv path with one relative to the installed package
-    for old in rpaths(so):
-        run("install_name_tool", "-delete_rpath", old, str(so))
-    run("install_name_tool", "-add_rpath", "@loader_path/../modular/lib", "-id", "@rpath/qumo_py.so", str(so))
-    run("codesign", "--force", "--sign", "-", str(so))
+        compile_extension(args, so, src, cpu, env)
+    tag = relocate(so, args.arch)
     home = str(Path.home()).encode()
     if home in so.read_bytes():
         sys.exit("qumo_py.so still contains the home directory path; not packaging it")
@@ -102,12 +148,11 @@ def main() -> None:
             name=args.name, version=version, max_version=args.max_version, mojo_version=args.mojo_version
         )
     )
-    tag = f"macosx_{MACOS_TARGET.replace('.', '_')}_arm64"
     (stage / "setup.cfg").write_text(f"[bdist_wheel]\npython_tag = py3\nplat_name = {tag}\n")
     shutil.copy(ROOT / "tools/pypi_README.md", stage / "README.md")
     for f in ("LICENSE", "NOTICE"):
         shutil.copy(ROOT / f, stage / f)
-    run("uv", "build", "--wheel", "--out-dir", str(ROOT / "build/dist"), str(stage))
+    run(sys.executable, "-m", "pip", "wheel", "--quiet", "--no-deps", "--wheel-dir", str(ROOT / "build/dist"), str(stage))
 
 
 if __name__ == "__main__":

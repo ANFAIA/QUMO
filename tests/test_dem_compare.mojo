@@ -227,13 +227,24 @@ def test_invalid_and_zero_probability() raises:
     var empty = DetectorErrorModel(2, 0)
     var rn3 = compare_dem(nan_a, empty)
     assert_true(not rn3.consistent and rn3.invalid == 1, "NaN alone vs empty inconsistent")
-    # negative probability is invalid, not silently dropped
-    var neg = parse_dem("error(-0.01) D0\nerror(0.02) D0")
+    # negative probability is invalid, not silently dropped (parse_dem refuses it, so build it)
+    var neg = DetectorErrorModel(1, 0)
+    neg.errors.append(DemError(-0.01, [0], 0))
+    neg.errors.append(DemError(0.02, [0], 0))
     var rneg = compare_dem(neg, parse_dem("error(0.02) D0"))
     assert_true(not rneg.consistent and rneg.invalid == 1, "negative p inconsistent")
     # above 1 is invalid
-    var rhi = compare_dem(parse_dem("error(1.5) D0"), parse_dem("error(0.5) D0"))
+    var hi = DetectorErrorModel(1, 0)
+    hi.errors.append(DemError(1.5, [0], 0))
+    var rhi = compare_dem(hi, parse_dem("error(0.5) D0"))
     assert_true(not rhi.consistent and rhi.invalid == 1, "p > 1 inconsistent")
+    for text in ["error(-0.01) D0", "error(1.5) D0"]:
+        var refused = False
+        try:
+            _ = parse_dem(text)
+        except e:
+            refused = String(e).startswith("QM-E735")
+        assert_true(refused, "parse_dem refuses " + text)
     print("  zero merged probability dropped, invalid probabilities flagged")
 
 

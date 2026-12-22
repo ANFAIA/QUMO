@@ -108,6 +108,19 @@ def test_native_is_the_default_client(monkeypatch):
     assert type(get_provider("speqtrum", client="python")) is SpeQtrumProvider
 
 
+def test_native_login_sends_the_default_audience_and_the_configured_one(fake, monkeypatch):
+    """The audience claim reaches the Mojo client from the same setting as in the Python fallback."""
+    from qumo_hardware.errors import HardwareError
+
+    assert native().list_backends(online=True) and fake.get()["logins"] == 1  # default: the `pro` audience
+    other = "urn:qilimanjaro.tech:public-api:beren"  # the default of qilisdk up to 0.3.2
+    fake.update(credentials={"username": USERNAME, "api_key": API_KEY, "audience": other})
+    with pytest.raises(HardwareError, match="QM-E952"):
+        native().list_backends(online=True)
+    monkeypatch.setenv("QUMO_SPEQTRUM_AUDIENCE", other)
+    assert native().list_backends(online=True) and fake.get()["logins"] == 2
+
+
 # ----------------------------------------------------------------- byte parity (no network)
 @pytest.mark.parametrize("qasm", [
     make_compiled().qasm,
