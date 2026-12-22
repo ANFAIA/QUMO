@@ -6,6 +6,10 @@ QUMO is a research prototype. Its version string is `0.7.3` (`build/qumo version
 
 ## [Unreleased]
 
+### Changed
+
+- SpeQtrum: the default login audience is `urn:qilimanjaro.tech:public-api:pro` (was `...:beren`), following the default deployment of [qilisdk 0.4.0](https://github.com/qilimanjaro-tech/qilisdk/releases/tag/0.4.0). A deployment that expects the earlier claim needs `QUMO_SPEQTRUM_AUDIENCE=urn:qilimanjaro.tech:public-api:beren`. `QUMO_SPEQTRUM_URL` still has no default. The digital job protocol is unchanged in 0.4.0, so the native Mojo client and the Python fallback send the same requests as before; the new `model` job type is not used. Weekly provider watch, 2026-12-21.
+
 ### Fixed
 
 - IonQ, `--client python` (qiskit-ionq fallback): `--seed` now reaches IonQ as `noise.seed`, as it does with the native client. qiskit-ionq takes that field from the backend option `sampler_seed`, not from the `run()` argument, so the request carried `"seed": null`. Found by a new test that runs the installed SDK against the fake IonQ API (catalog, submit, status, counts). The reference test of the circuit JSON no longer depends on `helpers.get_n_qubits`, which [qiskit-ionq 1.2.0](https://github.com/qiskit-community/qiskit-ionq/releases/tag/v1.2.0) removed. Checked with qiskit-ionq 1.1.1 and 1.2.0; the native Mojo client needed no change. Weekly provider watch, 2026-12-21.

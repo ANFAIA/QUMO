@@ -827,7 +827,11 @@ Notes for the next ones:
 * SpeQtrum (`-p speqtrum`, `qumo_hardware/speqtrum.py`): the service publishes no
   topology, so targets come from `--targets FILE` (JSON `{device code: target spec}`)
   or `SpeQtrumProvider(targets=...)`. No cost is published, so `--max-cost` is refused
-  (QM-E956). Acceptance of QUMO's YAML payload by the live service is unverified: the
+  (QM-E956). `QUMO_SPEQTRUM_URL` is required and has no default. The login audience
+  defaults to `urn:qilimanjaro.tech:public-api:pro`, the one qilisdk 0.4.0 sends for its
+  default deployment (it was `...:beren` up to qilisdk 0.3.2); set
+  `QUMO_SPEQTRUM_AUDIENCE` for a deployment that expects another.
+  Acceptance of QUMO's YAML payload by the live service is unverified: the
   provider was tested only against a local fake server. Results that carry YAML tags
   are refused with QM-E955 and an `UnsafeFormatWarning` at the moment they are read,
   and nothing in them is loaded. See `docs/QILISDK_MAPPING.md`.
