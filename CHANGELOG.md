@@ -8,6 +8,7 @@ QUMO is a research prototype. Its version string is `0.7.3` (`build/qumo version
 
 ### Changed
 
+- The `[ibm]` extra of `qumo-hardware` accepts [qiskit-ibm-runtime 0.53.0](https://github.com/Qiskit/qiskit-ibm-runtime/releases/tag/0.53.0) (`>=0.50.1,<0.54`, was `<0.53`): the plugin tests pass on it, and its REST client modules and IBM's published API spec are unchanged, so the native Mojo client is not affected. Weekly provider watch, 2026-12-21.
 - SpeQtrum: the default login audience is `urn:qilimanjaro.tech:public-api:pro` (was `...:beren`), following the default deployment of [qilisdk 0.4.0](https://github.com/qilimanjaro-tech/qilisdk/releases/tag/0.4.0). A deployment that expects the earlier claim needs `QUMO_SPEQTRUM_AUDIENCE=urn:qilimanjaro.tech:public-api:beren`. `QUMO_SPEQTRUM_URL` still has no default. The digital job protocol is unchanged in 0.4.0, so the native Mojo client and the Python fallback send the same requests as before; the new `model` job type is not used. Weekly provider watch, 2026-12-21.
 
 ### Fixed
