@@ -114,7 +114,8 @@ def to_qasm2(c: Circuit) raises -> String:
     """OpenQASM 2.0 text of `c` (see the module docstring for the contract)."""
     if c.num_params() > 0:
         raise Error("QM-E102: OpenQASM 2 export needs bound parameters; circuit has " + c.param_names_str() + ". Hint: call bind() first, or export OpenQASM 3 with to_qasm(), which keeps 'input float' parameters.")
-    var s = String("OPENQASM 2.0;\ninclude \"qelib1.inc\";\n")
+    var s = String(capacity_bytes=len(c.ops) * 24 + 256)
+    s.write("OPENQASM 2.0;\ninclude \"qelib1.inc\";\n")
     # definitions first, in opcode order, each before any use
     var used = List[Bool](length=Op.NUM_OPS, fill=False)
     for g in c.ops:
@@ -124,28 +125,27 @@ def to_qasm2(c: Circuit) raises -> String:
         if used[k] and op_arity(k) > 0 and not op_is_noise(k) and not op_is_annotation(k):
             var d = qasm2_gate_definition(k)
             if d.byte_length() > 0:
-                s += d + "\n"
-    s += "qreg q[" + String(max(c.num_qubits, 1)) + "];\n"
+                s.write(d, "\n")
+    s.write("qreg q[", max(c.num_qubits, 1), "];\n")
     if c.num_clbits > 0:
-        s += "creg c[" + String(c.num_clbits) + "];\n"
+        s.write("creg c[", c.num_clbits, "];\n")
     for g in c.ops:
         var k = g.kind
         if op_is_annotation(k) and k != Op.BARRIER:
             continue  # detectors, observables, ticks: no OpenQASM 2 form
         if op_is_noise(k):
-            var line = String("// noise channel not exported: ") + op_name(k)
+            s.write("// noise channel not exported: ", op_name(k))
             var npn = op_num_params(k)
             if npn > 0:
-                line += "("
+                s.write("(")
                 for j in range(npn):
                     if j > 0:
-                        line += ","
-                    line += qasm2_real(g.param(j).value())
-                line += ")"
+                        s.write(",")
+                    s.write(qasm2_real(g.param(j).value()))
+                s.write(")")
             for j in range(op_arity(k)):
-                line += " q[" if j == 0 else ",q["
-                line += String(g.qubit(j)) + "]"
-            s += line + "\n"
+                s.write(" q[" if j == 0 else ",q[", g.qubit(j), "]")
+            s.write("\n")
             continue
         var cond = String()
         if g.cond_reg >= 0:
@@ -155,28 +155,29 @@ def to_qasm2(c: Circuit) raises -> String:
                 raise Error("QM-E552: OpenQASM 2 conditions compare a whole register, but instruction '" + op_name(k) + "' is conditioned on bit c[" + String(g.cond) + "] of a " + String(c.num_clbits) + "-bit register. Hint: export OpenQASM 3 with to_qasm(), which keeps single-bit conditions.")
             cond = "if(c==" + String(g.cond_val) + ") "
         if k == Op.BARRIER:
-            s += "barrier q;\n"
+            s.write("barrier q;\n")
             continue
         if k == Op.MEASURE:
-            s += cond + "measure q[" + String(g.q0) + "] -> c[" + String(g.clbit) + "];\n"
+            s.write(cond, "measure q[", g.q0, "] -> c[", g.clbit, "];\n")
             continue
         if k == Op.RESET:
-            s += cond + "reset q[" + String(g.q0) + "];\n"
+            s.write(cond, "reset q[", g.q0, "];\n")
             continue
-        s += cond + qasm2_gate_name(k)
+        if g.cond_reg >= 0 or g.cond >= 0:
+            s.write(cond)
+        s.write(qasm2_gate_name(k))
         var np = op_num_params(k)
         if np > 0:
-            s += "("
+            s.write("(")
             for j in range(np):
                 if j > 0:
-                    s += ","
-                s += qasm2_real(g.param(j).value())
-            s += ")"
+                    s.write(",")
+                s.write(qasm2_real(g.param(j).value()))
+            s.write(")")
         var a = op_arity(k)
         for j in range(a):
-            s += " q[" if j == 0 else ",q["
-            s += String(g.qubit(j)) + "]"
-        s += ";\n"
+            s.write(" q[" if j == 0 else ",q[", g.qubit(j), "]")
+        s.write(";\n")
     if c.global_phase != 0.0:
-        s += "// global phase " + qasm2_real(c.global_phase) + " (not expressible in OpenQASM 2)\n"
+        s.write("// global phase ", qasm2_real(c.global_phase), " (not expressible in OpenQASM 2)\n")
     return s^
