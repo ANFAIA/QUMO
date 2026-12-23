@@ -632,6 +632,7 @@ def sample_branching(c: Circuit, shots: Int, seed: UInt64 = 1234) raises -> Samp
     """Shot-by-shot sampling on the branching simulator (any qubit count up to 512)."""
     check_shots(shots)
     c.validate()
+    c.check_finite_angles(List[Float64]())  # constant angles; a symbolic one is QM-E413 below
     if c.num_measurements == 0:
         raise Error("QM-E402: circuit has no measurements. Hint: call measure_all() or use evolve()/expectation().")
     if c.num_clbits > 62:

@@ -623,6 +623,7 @@ struct GpuStateVector[dtype: DType = GPU_DEFAULT_DTYPE](Movable):
             raise Error("QM-E474: circuit has " + String(circuit.num_qubits) + " qubits but the GPU state has " + String(self.num_qubits) + ". Hint: allocate GpuStateVector(circuit.num_qubits).")
         if len(params) != circuit.num_params():
             raise Error("QM-E101: circuit has " + String(circuit.num_params()) + " parameters " + circuit.param_names_str() + " but " + String(len(params)) + " values were given.")
+        circuit.check_finite_angles(params)
         var plan = build_plan(circuit, params)
         self.run_ops(plan, circuit.global_phase)
 

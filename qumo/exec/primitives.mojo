@@ -133,8 +133,11 @@ def run_estimator(pub: EstimatorPub) raises -> EstimatorResult:
     for s in range(nsets):
         if len(pub.parameter_sets) > 0:
             _check_params(pub.circuit, pub.parameter_sets[s])
+            pub.circuit.check_finite_angles(pub.parameter_sets[s])  # the exact path runs evolve_into
         elif pub.circuit.num_params() > 0:
             raise Error("QM-E102: circuit has parameters " + pub.circuit.param_names_str() + " but the PUB has no parameter_sets. Hint: pass parameter_sets=[[...]].")
+        else:
+            pub.circuit.check_finite_angles(List[Float64]())
     var t0 = perf_counter_ns()
     var ev_ptr = List[Float64](length=nsets * nobs, fill=0.0)
     var sd_ptr = List[Float64](length=nsets * nobs, fill=0.0)

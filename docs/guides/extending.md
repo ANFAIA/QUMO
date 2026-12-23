@@ -195,7 +195,7 @@ kraus.qasm: 1 qubits, 10000 shots, seed 7, statevector:trajectories, 4.599 ms
   1         7056  0.7056  ############################
 ```
 
-A channel that does not preserve the trace is refused: `error[QM-E414]: Kraus channel 'bad' is not trace preserving`. A wrong number of values is `QM-E560`.
+A channel that does not preserve the trace is refused: `error[QM-E414]: Kraus channel 'bad' is not trace preserving`. So is a matrix entry that is NaN, which the trace check alone let through, or infinite (QM-E414, with its row and column). A wrong number of values is `QM-E560`.
 
 ### Which simulators accept it
 

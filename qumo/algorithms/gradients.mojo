@@ -45,7 +45,7 @@ from std.bit import pop_count
 from std.runtime import parallelism_level
 from max.algorithm import parallelize
 
-from qumo.ir.circuit import Circuit, Instruction
+from qumo.ir.circuit import Circuit, Instruction, check_finite_values
 from qumo.ir.gates import (
     Op, op_name, op_num_params, op_is_unitary, op_is_annotation, op_is_noise,
     op_inverse_kind, matrix_1q,
@@ -90,6 +90,16 @@ def grad_method_from_name(name: String) raises -> Int:
 
 comptime _C_PLUS = (1.4142135623730951 + 1.0) / (4.0 * 1.4142135623730951)
 comptime _C_MINUS = (1.4142135623730951 - 1.0) / (4.0 * 1.4142135623730951)
+
+
+def check_finite_inputs(circuit: Circuit, params: List[Float64]) raises:
+    """QM-E482 on entry to the gradient and VQE functions: a value that is not finite, or
+    a gate angle that is not once bound. Once per call: `ExpectationEngine._check` runs
+    on every optimiser step and only counts the values, so a step an optimiser takes is
+    not refused. A wrong count is left to `_check` (QM-E804)."""
+    check_finite_values(params)
+    if len(params) == circuit.num_params():
+        circuit.check_finite_angles(params)
 
 
 def check_differentiable(circuit: Circuit) raises:
@@ -434,17 +444,20 @@ def shift_evaluations(circuit: Circuit) -> Int:
 # ---------------------------------------------------------------------------
 def expectation_value(circuit: Circuit, h: PauliSum, params: List[Float64] = List[Float64]()) raises -> Float64:
     var eng = ExpectationEngine(circuit, h)
+    check_finite_inputs(circuit, params)
     return eng.value(params)
 
 
 def gradient(circuit: Circuit, h: PauliSum, params: List[Float64], method: Int = Grad.ADJOINT) raises -> List[Float64]:
     """dE/dtheta for E = <H> in the state circuit(params)|0>."""
     var eng = ExpectationEngine(circuit, h)
+    check_finite_inputs(circuit, params)
     return eng.gradient(params, method)
 
 
 def value_and_gradient(circuit: Circuit, h: PauliSum, params: List[Float64], mut grad: List[Float64], method: Int = Grad.ADJOINT) raises -> Float64:
     var eng = ExpectationEngine(circuit, h)
+    check_finite_inputs(circuit, params)
     return eng.value_and_gradient(params, grad, method)
 
 
@@ -466,6 +479,7 @@ def batch_expectation(circuit: Circuit, h: PauliSum, param_sets: List[List[Float
     var eng = ExpectationEngine(circuit, h)
     for b in range(nb):
         eng._check(param_sets[b])
+        check_finite_inputs(circuit, param_sets[b])
     if circuit.num_qubits > _BATCH_PAR_MAX_QUBITS or nb < 2:
         for b in range(nb):
             out[b] = eng.value(param_sets[b])
@@ -518,6 +532,7 @@ def batch_value_and_gradient(circuit: Circuit, h: PauliSum, param_sets: List[Lis
     var eng = ExpectationEngine(circuit, h)
     for b in range(nb):
         eng._check(param_sets[b])
+        check_finite_inputs(circuit, param_sets[b])
         if has_init and initial_states[b].num_qubits != circuit.num_qubits:
             raise Error("QM-E804: initial state " + String(b) + " has " + String(initial_states[b].num_qubits) + " qubits, the circuit has " + String(circuit.num_qubits) + ".")
     var values = List[Float64](length=nb, fill=0.0)

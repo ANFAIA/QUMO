@@ -32,6 +32,22 @@ ideal value on purpose, `circuit.without_noise()` returns a copy with the channe
 `qumo.sim.runner.check_pure_state_circuit`; `evolve_into` and `build_plan` do not run it
 (they are the building blocks that `sample` and the trajectory code call).
 
+A gate angle that is NaN or infinite once `params` are bound (a product `coeff * value` past
+the largest double too), or a global phase that is, is QM-E482 on entry to every simulator that
+takes rotations (`evolve`, `expectation`, `sample`, `sample_split`, `density_evolve`,
+`sample_ptsbe`, `sample_branching`, `mps_evolve`, `propagate_pauli`, the GPU state vector), the
+estimator primitive and the gradient and VQE functions (`Circuit.check_finite_angles`). It would
+run on as a NaN state, and `sample` returned plausible counts. The stabilizer and Pauli-frame
+simulators refuse an angle that is not Clifford, NaN included, with QM-E701. The gradient and VQE
+functions refuse a parameter value that is not finite too, once per call (`vqe` at the start
+point it runs, given or seeded): an optimiser's own steps are not checked. The building blocks
+(`evolve_into`, `build_plan`, the per-step methods of `ExpectationEngine`) and the Mojo
+algorithms that call them with their own inputs (the quantum-kernel embeddings, `mpf`) do not
+check. Neither does `Circuit.validate()`: the QIR exporter reports such an angle with QM-E591,
+`to_qasm` writes it as `inf`, `bind()` and `draw` keep it, and `transpile` turns it into a NaN
+global phase. A Program with run-time control flow checks it at the gate that reads it, an `input`
+or a variable, with the source line.
+
 ## 1. Layers
 
 | Layer | Where | What |

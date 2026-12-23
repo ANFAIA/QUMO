@@ -240,6 +240,7 @@ def _static_checks(c: Circuit, shots: Int, params: List[Float64]) raises:
     check_statevector_size(c.num_qubits)
     if len(params) != c.num_params():
         raise Error("QM-E101: circuit has " + String(c.num_params()) + " parameters " + c.param_names_str() + " but " + String(len(params)) + " values were given.")
+    c.check_finite_angles(params)
     if c.num_measurements == 0:
         raise Error("QM-E402: circuit has no measurements. Hint: call measure_all() or use evolve()/expectation().")
     if c.num_clbits > 62:

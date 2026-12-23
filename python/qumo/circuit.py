@@ -15,6 +15,7 @@ import os
 from array import array
 from collections.abc import Mapping
 from html import escape as _escape
+from math import isfinite as _isfinite
 from numbers import Real
 
 from ._native import native as _q
@@ -47,9 +48,16 @@ class Parameter:
     def __init__(self, name: str, coeff: float = 1.0, offset: float = 0.0):
         if not isinstance(name, str) or not name:
             raise QumoTypeError("a parameter name is a non-empty str", "QM-E911", "e.g. qumo.Parameter('theta').")
+        coeff = float(coeff)
+        offset = float(offset)
+        if not (_isfinite(coeff) and _isfinite(offset)):
+            # every arithmetic operator builds its result here: Parameter("t") * float("nan") too
+            raise QumoError(f"a Parameter needs a finite coefficient and offset, got coeff {coeff} and offset {offset}",
+                            "QM-E482", "use finite numbers: a NaN, an infinity or a product past the largest float "
+                            "has no angle.")
         object.__setattr__(self, "name", name)
-        object.__setattr__(self, "coeff", float(coeff))
-        object.__setattr__(self, "offset", float(offset))
+        object.__setattr__(self, "coeff", coeff)
+        object.__setattr__(self, "offset", offset)
 
     def __setattr__(self, key, value):
         raise AttributeError("Parameter is immutable")
@@ -174,7 +182,8 @@ def _rot1(name: str, what: str, angle: str = "theta"):
             q = self._index(name, q)
         if not 0 <= q < self._n:
             self._bad_qubit(name, q)
-        self._par.extend((theta, -1.0, 0.0) if theta.__class__ is float else self._angle(name, theta))
+        # theta - theta is 0.0 for a finite float and NaN for NaN and the infinities, which _angle refuses
+        self._par.extend((theta, -1.0, 0.0) if theta.__class__ is float and theta - theta == 0.0 else self._angle(name, theta))
         self._ops.extend((kind, q, -1, -1, -1))
         return self
 
@@ -194,7 +203,7 @@ def _rot2(name: str, what: str):
         n = self._n
         if not (0 <= q0 < n and 0 <= q1 < n) or q0 == q1:
             self._bad_qubits(name, (q0, q1))
-        self._par.extend((theta, -1.0, 0.0) if theta.__class__ is float else self._angle(name, theta))
+        self._par.extend((theta, -1.0, 0.0) if theta.__class__ is float and theta - theta == 0.0 else self._angle(name, theta))
         self._ops.extend((kind, q0, q1, -1, -1))
         return self
 
@@ -351,7 +360,10 @@ class Circuit:
         if isinstance(theta, str):
             return (0.0, float(self._declare(theta)), 1.0)
         if isinstance(theta, Real) and not isinstance(theta, bool):
-            return (float(theta), -1.0, 0.0)
+            value = float(theta)
+            if not _isfinite(value):
+                raise QumoError(f"{gate}(): the angle is {value}, not a finite number", "QM-E482", "pass a finite number.")
+            return (value, -1.0, 0.0)
         else:
             raise QumoTypeError(
                 f"{gate}(): an angle is a number, a qumo.Parameter or a parameter name, got "
@@ -435,7 +447,16 @@ class Circuit:
             q = self._index("u", q)
         if not 0 <= q < self._n:
             self._bad_qubit("u", q)
-        angles = self._angle("u", theta) + self._angle("u", phi) + self._angle("u", lam)
+        declared = len(self._new)
+        try:
+            angles = self._angle("u", theta) + self._angle("u", phi) + self._angle("u", lam)
+        except Exception:
+            # a refused angle (QM-E482, a wrong type, an int too large for a float) leaves
+            # no parameter declared by an angle before it
+            for name in self._new[declared:]:
+                del self._pindex[name]
+            del self._new[declared:]
+            raise
         self._par.extend(angles)
         self._ops.extend((_OPS["u"][0], q, -1, -1, -1))
         return self

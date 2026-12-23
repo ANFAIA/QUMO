@@ -329,3 +329,108 @@ def test_large_build_is_bulk():
     assert c._nat.num_ops() == 0  # nothing crossed into the extension yet
     assert len(c) == layers * n + sum(len(range(layer % 2, n - 1, 2)) for layer in range(layers))
     assert math.isclose(float(np.abs(qumo.statevector(qumo.Circuit(1).ry(math.pi, 0))[1])), 1.0)
+
+
+NON_FINITE = [float("nan"), float("inf"), float("-inf"), np.float64("nan")]
+
+
+@pytest.mark.parametrize("value", NON_FINITE, ids=["nan", "inf", "-inf", "np.nan"])
+def test_a_non_finite_angle_is_refused_at_the_call(value):
+    # it used to be accepted, and then sample() returned {'1': 16} for rx(nan), statevector()
+    # NaN amplitudes, transpile() dropped the rotation and to_qasm() wrote text load() refuses
+    c = qumo.Circuit(2).h(0)
+    calls = [lambda: c.rx(value, 0), lambda: c.rzz(value, 0, 1), lambda: c.p(value, 1),
+             lambda: c.u(0.1, value, 0.3, 0), lambda: c.u(value, "a", 0.3, 0), lambda: c.u("a", "b", value, 0)]
+    for call in calls:
+        with pytest.raises(qumo.QumoError) as e:
+            call()
+        assert e.value.code == "QM-E482" and "not a finite number" in e.value.message, str(e.value)
+        assert e.value.hint == "pass a finite number."
+    # nothing half-appended, and no parameter left declared by a refused u()
+    assert c.count_ops() == {"h": 1} and c.parameter_names == []
+    c.u("a", 0.2, "b", 0)
+    with pytest.raises(TypeError):
+        c.u("a", "c", object(), 0)  # a wrong type too: 'c' is not left declared
+    with pytest.raises(OverflowError):
+        c.u("a", "d", 10**400, 0)  # and an int too large for a float
+    assert c.parameter_names == ["a", "b"] and len(c) == 2
+
+
+@pytest.mark.parametrize("make", [
+    lambda t: t * float("nan"), lambda t: t + float("inf"), lambda t: float("-inf") - t,
+    lambda t: t / 1e-320, lambda t: t * 1e200 * 1e200, lambda t: (t + 1e308) + 1e308,
+    lambda t: qumo.Parameter("t", float("nan")), lambda t: qumo.Parameter("t", 1.0, float("inf")),
+], ids=["times-nan", "plus-inf", "minus-inf", "over-tiny", "times-huge", "plus-huge", "coeff-nan", "offset-inf"])
+def test_a_parameter_with_a_non_finite_coefficient_or_offset_is_refused(make):
+    with pytest.raises(qumo.QumoError) as e:
+        make(qumo.Parameter("t"))
+    assert e.value.code == "QM-E482" and "finite coefficient and offset" in e.value.message, str(e.value)
+
+
+def test_finite_angles_still_build_and_run():
+    t = qumo.Parameter("t")
+    c = qumo.Circuit(1).ry(t * 1e300, 0)
+    # ry(a)|0> = cos(a/2)|0> + sin(a/2)|1>, by hand; 1e300 * 1e-300 is 1 to rounding
+    amps = qumo.statevector(c, params={"t": 1e-300})
+    assert np.allclose(amps, [math.cos(0.5), math.sin(0.5)], atol=1e-12)
+    qumo.Circuit(1).rx(1e300, 0).rx(-1e300, 0).u(5e307, -5e307, 0.0, 0)  # huge finite angles are angles
+    assert (2 * t + 1) == qumo.Parameter("t", 2.0, 1.0)
+
+
+def test_simulators_refuse_an_angle_that_overflows_once_bound():
+    # coeff * value past the largest float: params= and bind() take finite values, the product is inf
+    c = qumo.Circuit(1).rx(qumo.Parameter("t") * 1e300, 0).measure_all()
+    p = {"t": 1e300}
+    for run in (lambda: qumo.sample(c, shots=16, params=p),
+                lambda: qumo.sample(c, shots=16, params=p, method="statevector"),
+                lambda: qumo.sample(c, shots=16, params=p, method="ptsbe"),
+                lambda: qumo.sample(c, shots=16, params=p, method="branching"),
+                lambda: qumo.sample(c, shots=16, params=p, device="gpu"),  # the CPU when no GPU
+                lambda: qumo.statevector(c.copy(), params=p),
+                lambda: qumo.sample(c.bind(p), shots=16),
+                lambda: qumo.value_and_gradient(c.copy(), "Z0", p),
+                lambda: qumo.batch_value_and_gradient(c.copy(), "Z0", [[0.5], [1e300]]),
+                lambda: qumo.vqe(c.copy(), "Z0", x0=[1e300], maxiter=5)):
+        with pytest.raises(qumo.QumoError) as e:
+            run()
+        assert e.value.code == "QM-E482" and "has angle inf" in e.value.message, str(e.value)
+
+
+def test_gradients_and_vqe_refuse_a_non_finite_value():
+    # sample() and statevector() refused a NaN value; these returned (nan, [nan])
+    c = qumo.Circuit(1).ry("t", 0)
+    for run in (lambda: qumo.value_and_gradient(c, "Z0", {"t": float("nan")}),
+                lambda: qumo.batch_value_and_gradient(c, "Z0", [[0.5], [float("inf")]]),
+                lambda: qumo.vqe(c, "Z0", x0=[float("nan")], maxiter=5)):
+        with pytest.raises(qumo.QumoError) as e:
+            run()
+        assert e.value.code == "QM-E482" and "input value" in e.value.message, str(e.value)
+    # vqe's seeded default start point is checked too: here a NaN constant angle of the ansatz
+    nan_ansatz = qumo.Circuit(1).ry("t", 0).compose(qumo.trotter([("X", float("nan"))], 1.0))
+    with pytest.raises(qumo.QumoError) as e:
+        qumo.vqe(nan_ansatz, "Z0", maxiter=5)
+    assert e.value.code == "QM-E482" and "has angle nan" in e.value.message, str(e.value)
+    value, grad = qumo.value_and_gradient(c, "Z0", {"t": 0.5})
+    assert math.isclose(value, math.cos(0.5)) and math.isclose(grad[0], -math.sin(0.5))  # by hand
+
+
+def test_trotter_refuses_a_non_finite_time():
+    for time in (float("nan"), float("inf")):
+        with pytest.raises(qumo.QumoError) as e:
+            qumo.trotter("X0", time)
+        assert e.value.code == "QM-E482" and "the time is" in e.value.message, str(e.value)
+    # a circuit made in Mojo from a NaN, here a Hamiltonian coefficient: the simulator refuses it
+    with pytest.raises(qumo.QumoError) as e:
+        qumo.sample(qumo.trotter([("X", float("nan"))], 1.0).measure_all(), shots=16)
+    assert e.value.code == "QM-E482" and "has angle nan" in e.value.message, str(e.value)
+
+
+@pytest.mark.parametrize("entry", [float("nan"), float("inf"), complex(1.0, float("nan"))], ids=["nan", "inf", "nanj"])
+def test_a_kraus_channel_with_a_non_finite_entry_is_refused(entry):
+    # a NaN entry passed the trace check (abs(NaN - 1) > 1e-9 is false): probabilities() gave
+    # [nan, 0] and sample() {'0': 16}
+    c = qumo.Circuit(1).h(0)
+    with pytest.raises(qumo.QumoError) as e:
+        c.kraus1("k", [[[entry, 0], [0, 1]]], 0)
+    assert e.value.code == "QM-E414" and "row 0, column 0" in e.value.message, str(e.value)
+    assert c.count_ops() == {"h": 1}

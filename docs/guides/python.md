@@ -327,8 +327,9 @@ except qumo.QumoError as e:
   `shots=100.5` are refused; they are not converted.
 * Builder mistakes are reported at the call that made them: `c.h(5)` on a
   2-qubit circuit raises QM-E001 on that line, `c.cx(0, 0)` QM-E002,
-  `c.rx(0, 0.5)` (angle and qubit swapped) a `TypeError`. A failed call
-  leaves the circuit as it was.
+  `c.rx(0, 0.5)` (angle and qubit swapped) a `TypeError`, `c.rx(float("nan"), 0)`
+  QM-E482, as does a `Parameter` whose coefficient or offset is NaN or infinite
+  (`Parameter("t") * 1e200 * 1e200`). A failed call leaves the circuit as it was.
 * OpenQASM errors (QM-E5xx) keep the source excerpt with the caret in
   `.message`.
 * A missing or stale extension raises `qumo.QumoNativeMissing` (QM-E950, an

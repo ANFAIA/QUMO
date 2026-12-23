@@ -797,6 +797,7 @@ def propagate_pauli(
     if len(params) != circuit.num_params():
         raise Error("QM-E101: circuit has " + String(circuit.num_params()) + " parameters " + circuit.param_names_str() + " but " + String(len(params)) + " values were given.")
     check_finite_values(params)
+    circuit.check_finite_angles(params)
     _check_circuit(circuit)
     if options.max_terms < 1:
         raise Error("QM-E436: max_terms = " + String(options.max_terms) + " leaves no room for the observable. Hint: pass max_terms >= 1 (the default is 2^22).")
