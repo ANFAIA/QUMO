@@ -61,6 +61,39 @@ def test_non_clifford_40_qubits_explains_the_limit():
     with pytest.raises(qumo.QumoError) as e:
         qumo.sample(c, method="statevector")
     assert e.value.code == "QM-E404" and "qumo.sample()" in e.value.hint
+    assert "62 classical bits" in e.value.hint and "circuit.bind(" in e.value.hint and "not params=" in e.value.hint
+    # what the hint says: with params= automatic dispatch keeps a symbolic circuit on the state vector,
+    # the bound circuit runs on the stabilizer (if dispatch learns to bind first, change the hint and
+    # docs/PYTHON.md with this test)
+    wide = qumo.Circuit(40).rx("t", 0).measure(0)
+    with pytest.raises(qumo.QumoError) as e:
+        qumo.sample(wide, shots=8, params={"t": 0.0})
+    assert e.value.code == "QM-E404", str(e.value)
+    assert qumo.sample(wide.bind({"t": 0.0}), shots=8).method.startswith("stabilizer")
+
+
+def test_more_than_62_classical_bits_hint_is_python():
+    """Counts hold at most 62 classical bits on every simulator: QM-E705 from the stabilizer, QM-E406
+    from the others, whose native hints named TableauSimulator.run() and said to split the register.
+    One call per raise site that qumo.sample and qumo.sample_split reach."""
+    calls = (
+        (lambda: qumo.sample(qumo.Circuit(63).h(0).measure_all(), shots=4), "QM-E705"),  # stabilizer.mojo
+        (lambda: qumo.sample(qumo.Circuit(100).h(99).measure(99), shots=4), "QM-E705"),  # measure(q) writes bit q
+        (lambda: qumo.sample(qumo.Circuit(1).h(0).measure(0, 70), shots=4), "QM-E406"),  # runner.mojo, sample
+        (lambda: qumo.sample(qumo.Circuit(1).h(0).x_error(0.1, 0).measure(0, 70), shots=4, method="ptsbe"),
+         "QM-E406"),  # ptsbe.mojo (also qumo.emulate)
+        (lambda: qumo.sample(qumo.Circuit(63).h(0).measure_all(), shots=4, method="branching"), "QM-E406"),
+        (lambda: qumo.sample_split(qumo.Circuit(1).h(0).measure(0, 70), 8, parts=2), "QM-E406"),  # sample_split
+    )
+    for call, code in calls:
+        with pytest.raises(qumo.QumoError) as e:
+            call()
+        assert e.value.code == code and "circuit.measure(q, c)" in e.value.hint, str(e.value)
+        assert "TableauSimulator" not in e.value.hint and "split the register" not in e.value.hint
+    # what the hint says works: the qubit that matters into bit 0, or at most 62 bits
+    counts = qumo.sample(qumo.Circuit(100).h(99).measure(99, 0), shots=64, seed=1)
+    assert set(counts) == {"0", "1"} and counts.method.startswith("stabilizer")
+    assert qumo.sample(qumo.Circuit(62).h(0).measure_all(), shots=4).shots == 4
 
 
 def test_no_measurements_hint_is_python(q):

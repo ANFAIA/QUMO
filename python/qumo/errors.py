@@ -41,18 +41,33 @@ _HIDDEN = (
 )
 _HIDDEN_STARTS = [a for a, _ in _HIDDEN]
 
-# Hints of the native library name Mojo functions; these replace them with what
-# a Python caller can type.
+# Counts hold at most 62 classical bits, whatever the simulator: QM-E705 (stabilizer tableau or
+# Pauli frames) and QM-E406 (state vector, PTSBE, branching) say so.
+_HINT_62_CLBITS = ("use at most 62 classical bits: measure only the qubits you need, into bits 0 to 61 with "
+                   "circuit.measure(q, c). circuit.measure_all() adds one bit per qubit; a circuit loaded from "
+                   "OpenQASM has every bit the program declares.")
+
+# Hints of the native library that name Mojo functions or would not help a Python
+# caller; these replace them with what a Python caller can type.
 _PYTHON_HINTS = {
     "QM-E402": "call circuit.measure_all() (or circuit.measure(q, c)) before sampling, or use "
                "qumo.statevector(circuit) / qumo.expectation(circuit, observable).",
-    "QM-E404": "Clifford circuits of any width run with qumo.sample() (automatic dispatch picks the "
-               "stabilizer simulator); otherwise reduce the number of qubits.",
+    "QM-E404": "Clifford circuits of any width run with qumo.sample() (method='auto' picks the stabilizer "
+               "simulator) when they have at most 62 classical bits, only Pauli noise and no symbolic "
+               "parameters (sample circuit.bind(...), not params=); otherwise reduce the number of qubits.",
     "QM-E101": "pass params={name: value, ...} or bind first with circuit.bind({name: value, ...}); "
                "circuit.parameter_names lists the names.",
     "QM-E410": "qumo.sample() takes Pauli noise on more qubits (trajectories), or reduce the number of qubits.",
     "QM-E411": "use qumo.sample(), which runs per-shot trajectories.",
     "QM-E409": "use qumo.sample(circuit, method='auto'), which falls back to per-shot trajectories.",
+}
+
+# The same for one hint of a code whose other messages keep theirs, keyed by the code and the native
+# hint: QUMO writes the hint after the message, so input cannot select an entry. QM-E705 is also the
+# lookup decoder's 64 detectors and the 64 logical observables, and qumo.ft has a QM-E406 of its own.
+_PYTHON_HINTS_BY_HINT = {
+    ("QM-E406", "measure fewer bits or split the register."): _HINT_62_CLBITS,
+    ("QM-E705", "use TableauSimulator.run() records or FrameSimulator.sample_measurements()."): _HINT_62_CLBITS,
 }
 
 _REWRITES = (
@@ -210,6 +225,8 @@ def from_native(exc: BaseException) -> QumoError:
         text = text[:at].rstrip()
     if code in _PYTHON_HINTS:
         hint = _PYTHON_HINTS[code]
+    elif (code, hint) in _PYTHON_HINTS_BY_HINT:
+        hint = _PYTHON_HINTS_BY_HINT[code, hint]
     elif hint:
         for old, new in _REWRITES:
             if new in hint:

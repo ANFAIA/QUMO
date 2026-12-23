@@ -85,7 +85,8 @@ def sample(circuit, shots: int = 1024, seed: int = 1234, *, params=None, device:
     the stabilizer tableau or Pauli frames (hundreds of qubits), the rest to
     the state vector (up to 32 qubits), on the GPU when the build has it and
     the circuit is large enough. Noise channels and mid-circuit measurement
-    with feed-forward are sampled as trajectories.
+    with feed-forward are sampled as trajectories. Counts hold at most 62
+    classical bits, whatever the simulator.
 
     Args:
         circuit: a `qumo.Circuit` with at least one measurement.
@@ -107,7 +108,9 @@ def sample(circuit, shots: int = 1024, seed: int = 1234, *, params=None, device:
 
     Raises:
         QumoError: QM-E402 no measurements, QM-E404 too many qubits for the
-            state vector, QM-E101 unbound parameters.
+            state vector, QM-E705 (stabilizer tableau or Pauli frames) or
+            QM-E406 (state vector, PTSBE, branching) more than 62 classical
+            bits, QM-E101 unbound parameters.
         TypeError: `shots` or `seed` is not an int (also a `QumoError`, QM-E911).
 
     Example:

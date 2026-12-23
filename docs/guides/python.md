@@ -224,7 +224,22 @@ The defaults of `sample`, `run` and `transpile` are those of the command line.
   for Clifford circuits (hundreds of qubits), state vector otherwise (32
   qubits at most), GPU when the build has it (`make py-gpu`) and the circuit
   is large enough. `method="statevector"`, `"ptsbe"` or `"branching"` forces
-  one simulator. `device` is `"auto"`, `"cpu"` or `"gpu"`.
+  one simulator. `device` is `"auto"`, `"cpu"` or `"gpu"`. A circuit counts
+  as Clifford when `circuit.is_clifford()` is True and its noise channels are
+  Pauli channels (every noise channel but `kraus1` and `kraus2`). With
+  `params=`, automatic dispatch treats the circuit as parametrised and does
+  not pick the stabilizer, even for Clifford angles: sample
+  `circuit.bind({...})` instead.
+* Counts hold at most 62 classical bits, whatever the simulator: past that
+  `sample` raises QM-E705 (stabilizer tableau or Pauli frames) or QM-E406
+  (state vector, PTSBE, branching). The bits are every bit up to the highest
+  one a measurement writes, or every bit an OpenQASM program declares,
+  measured or not: `measure(q)` writes bit `q`, `measure_all()` adds one bit
+  per qubit, and a circuit from `qumo.from_stim()` has one bit per
+  measurement. Measure only the qubits you need, into bits 0 to 61:
+  `qumo.Circuit(100).h(99).measure(99, 0)` samples on the stabilizer,
+  `.measure(99)` (100 bits) does not. For a QEC memory experiment,
+  `qumo.QecMemory.sample()` returns the detectors and observables bit-packed.
 * Index `i` of a state vector has qubit `q` in bit `q` (qubit 0 is the least
   significant bit). Terminal measurements are skipped; a reset or a mid-circuit
   measurement raises QM-E416 (use `sample`). A circuit with noise
