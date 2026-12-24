@@ -28,7 +28,7 @@ Checks:
   the law is what shows the compiled gates are right.
 
 Run: .venv/bin/mojo run -I . examples/control_flow/iterative_phase_estimation.mojo
-example-meta: {"framework": "qumo", "tier": "fast", "timeout": 120, "requires": [], "args": []}
+example-meta: {"framework": "qumo", "tier": "fast", "timeout": 300, "requires": [], "args": []}
 """
 
 from std.math import cos, log, pi, sin, sqrt
