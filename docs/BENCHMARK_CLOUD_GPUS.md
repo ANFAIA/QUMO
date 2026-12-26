@@ -1,6 +1,6 @@
 # Benchmarking QUMO on cloud GPUs (NVIDIA, AMD, Apple)
 
-QUMO's GPU code is vendor-neutral Mojo (the MAX `DeviceContext` API, see [GPU.md](GPU.md)). This page explains
+QUMO's GPU code is vendor-neutral Mojo (the MAX `DeviceContext` API, see [GPU](GPU.md)). This page explains
 how to benchmark it on GPUs you rent or own, and how to compare results across machines:
 
 * **Google Colab** (NVIDIA T4 / L4 / A100 / H100 / G4): `examples/colab/QUMO_GPU_Benchmark_Colab.ipynb`
@@ -104,7 +104,7 @@ encodes this table in `gpu_supported()` and stores the verdict for every detecte
   CPU, and the like-for-like pair is QUMO CPU against Polypus. The notebook and `run_on_any_gpu.sh` install it in
   its own environment (`QUMO_POLYPUS_PYTHON`); the `baseline_polypus` suite runs the families of `sv_cpu` from the
   OpenQASM 2 twins in `bench/polypus/run_polypus.py`. Local run with real-world circuits, sampling and memory:
-  [POLYPUS_BENCHMARK_REPORT.md](POLYPUS_BENCHMARK_REPORT.md).
+  [Benchmark: Polypus, state vector](BENCHMARK_POLYPUS.md).
 
 ### AMD GPUs and baselines
 
@@ -275,7 +275,7 @@ result instead of hidden. The rules below are those of the harness of 2026-10-13
 ### Precision: fp32 by default, fp64 on request
 
 * **Default: fp32 for every GPU engine** (QUMO GPU, CUDA-Q, Aer GPU, Lightning GPU and the QUMO probe). This is
-  CUDA-Q's default (`nvidia` target) and, since 2026-10-13, QUMO's on every GPU ([GPU.md](GPU.md#precision-policy)),
+  CUDA-Q's default (`nvidia` target) and, since 2026-10-13, QUMO's on every GPU ([GPU](GPU.md#precision-policy)),
   so the default run compares the engines as users get them. On GPUs with slow fp64 units (T4, L4, A10, RTX:
   1/32-1/64 of the fp32 rate) fp64 multiplies every engine's GPU time (CUDA-Q on the T4 at 26 qubits: 0.170 s fp32,
   1.45 s fp64), so there the fp64 series take most of a GPU suite's time.

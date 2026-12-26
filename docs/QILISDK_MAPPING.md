@@ -84,7 +84,7 @@ quoted string is still accepted.
 | `serialize`, `deserialize` (flow form) | `pauli_sum_to_yaml`, `pauli_sum_from_yaml`, `yaml_load_flow` | `qumo/ai/yaml_io.mojo` | Writes and reads YAML 1.2 flow style (JSON). No tags, anchors, aliases, block style or several documents. |
 
 Errors: QM-E415 (perturbation), QM-E811 to QM-E814 (QUBO, schedule), QM-E822
-(annealing parameters), QM-E915 (YAML). All are in `docs/ERRORS.md`.
+(annealing parameters), QM-E915 (YAML). All are in [`docs/ERRORS.md`](ERRORS.md).
 
 ### Not added, and why
 
@@ -129,7 +129,7 @@ Errors: QM-E415 (perturbation), QM-E811 to QM-E814 (QUBO, schedule), QM-E822
 - `tests/test_qilisdk_qubo.mojo`, `tests/test_qilisdk_schedule.mojo`,
   `tests/test_qilisdk_perturbation.mojo`, `tests/test_qilisdk_yaml.mojo`: each prints
   its `OK` line.
-- `tests/test_mcp.mojo` checks the error catalogue; `docs/ERRORS.md` was regenerated
+- `tests/test_mcp.mojo` checks the error catalogue; [`docs/ERRORS.md`](ERRORS.md) was regenerated
   with `QUMO_UPDATE_DOCS=1`.
 - Not verified: numerical parity with qilisdk, and any behaviour of the SpeQtrum
   service (no account, no network test).

@@ -1,7 +1,7 @@
 # QUMO for agents
 
 Short reference for an LLM agent that uses QUMO. For depth, follow the links. Contributing to
-QUMO itself: [AGENTS.md](../AGENTS.md). The deepagents harness: [AGENTS.md](AGENTS.md).
+QUMO itself: [AGENTS.md](../AGENTS.md). The deepagents harness: [QUMO agents](AGENTS.md).
 
 ## 1. Setup
 
@@ -44,7 +44,7 @@ result everywhere.
 - **Determinism**: every random call takes `seed`. Defaults: 1234 for sampling (but `build/qumo run` and `emulate` draw a new seed without `--seed`), 7 for
   transpile / VQE / QAOA, 1 for QEC.
 - **Errors**: `QM-Exxx: message (line L, col C). Hint: fix`. Branch on the code, apply the hint,
-  look it up with `qumo describe error QM-Exxx` or [ERRORS.md](ERRORS.md). `QM-Wxxx` are warnings.
+  look it up with `qumo describe error QM-Exxx` or [Error and warning codes](ERRORS.md). `QM-Wxxx` are warnings.
 - **Exact state** (`statevector`, `expectation`) refuses reset, noise or mid-circuit measurement
   (QM-E416). Use `run` (sampling) or `qumo_density`.
 - **QUMO-only operations** (noise, detectors) use `#pragma qumo ...` lines.
@@ -153,6 +153,6 @@ The method used is always reported in `method`.
 
 - Full signatures: [llms.txt](../llms.txt), the root of an `llms.txt` per area (`qumo/ir`, `qumo/sim`, `qumo/compiler`, `qumo/qec`, `qumo/algorithms`, `qumo/ai`, `python`, `plugins/hardware`, `examples`)
 - Writing QUMO code efficiently: [qumo/llms.txt](../qumo/llms.txt)
-- Commands and design: [AI_NATIVE.md](AI_NATIVE.md); Python: [PYTHON.md](PYTHON.md)
-- Error codes: [ERRORS.md](ERRORS.md); compiler passes: [PASSES.md](PASSES.md)
+- Commands and design: [AI-native interface](AI_NATIVE.md); Python: [QUMO from Python](PYTHON.md)
+- Error codes: [Error and warning codes](ERRORS.md); compiler passes: [Compiler passes](PASSES.md)
 - Runnable examples: [examples/CATALOG.md](../examples/CATALOG.md)

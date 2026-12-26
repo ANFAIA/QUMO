@@ -109,7 +109,7 @@ A gate that the simulators and the compiler treat as one operation (its own opco
 
 ## 2. A custom noise channel
 
-QUMO has Pauli channels built in (`x_error`, `depolarize1`, ...; the full list is in [SIMULATION.md](SIMULATION.md#noise-channels-and-the-pragma-syntax)). Any other channel on one or two qubits is a list of Kraus matrices K_k with sum_k K_k^dagger K_k = identity.
+QUMO has Pauli channels built in (`x_error`, `depolarize1`, ...; the full list is in [Simulation](SIMULATION.md#noise-channels-and-the-pragma-syntax)). Any other channel on one or two qubits is a list of Kraus matrices K_k with sum_k K_k^dagger K_k = identity.
 
 ### In Mojo
 
@@ -198,11 +198,11 @@ A channel that does not preserve the trace is refused: `error[QM-E414]: Kraus ch
 | `density_evolve` / `qumo_density` (density matrix, up to 15 qubits) | yes, exact, no sampling. For the file above the `qumo_density` tool returns probabilities 0.3 and 0.7 |
 | stabilizer tableau, Pauli frames | no (QM-E414): they only track Pauli errors |
 | `sample_ptsbe` (pattern grouping) | no |
-| GPU state vector | not verified for this page; see [GPU.md](GPU.md) |
+| GPU state vector | not verified for this page; see [GPU](GPU.md) |
 
 ## 3. A compiler pass
 
-The compiler runs a pipeline written as text: `"cancel,route(sabre,trials=8),basis,fuse1q,check"`. The names in that text are a closed table. `build/qumo describe passes` lists them, and [COMPILER.md](COMPILER.md) explains each one.
+The compiler runs a pipeline written as text: `"cancel,route(sabre,trials=8),basis,fuse1q,check"`. The names in that text are a closed table. `build/qumo describe passes` lists them, and [Compiler](COMPILER.md) explains each one.
 
 ### Your own pass, from your own code
 
@@ -284,13 +284,13 @@ To make `my_pass` usable in a pipeline string, from the CLI and from the MCP too
         return "changed " + String(my_pass(c, a.get_int("window"), a.get_text("mode") == "exact", a.get_flag("strict")))
 ```
 
-The declaration gives, with no further edit: the name and alias lookup of `parse_pipeline`, the description in `describe_passes()` and `qumo_describe`, the check of the arguments (QM-E602 for an unknown key or a bad value, with a hint that lists the arguments), the defaults, and the pass's rows in [PASSES.md](PASSES.md). The builders are `int_arg` (with `lo` / `hi`), `float_arg`, `flag_arg`, `choice_arg`, `text_arg` and `list_arg` (a gate list, angle bounds or a nested pipeline); the accessors are `get_int`, `get_float`, `get_flag`, `get_text`, `get_list`, `given` and `position`. An accessor raises if the argument is not declared or is declared with another kind, so the check and the pass cannot read an argument differently. Two fields of the declaration matter to other code: set `d.relabels = True` if the pass renames qubits for the passes after it (`program_compile.mojo` asks `pass_relabels`), and `d.block_kind` if it resynthesises collected blocks of a `BlockKind`.
+The declaration gives, with no further edit: the name and alias lookup of `parse_pipeline`, the description in `describe_passes()` and `qumo_describe`, the check of the arguments (QM-E602 for an unknown key or a bad value, with a hint that lists the arguments), the defaults, and the pass's rows in [Compiler passes](PASSES.md). The builders are `int_arg` (with `lo` / `hi`), `float_arg`, `flag_arg`, `choice_arg`, `text_arg` and `list_arg` (a gate list, angle bounds or a nested pipeline); the accessors are `get_int`, `get_float`, `get_flag`, `get_text`, `get_list`, `given` and `position`. An accessor raises if the argument is not declared or is declared with another kind, so the check and the pass cannot read an argument differently. Two fields of the declaration matter to other code: set `d.relabels = True` if the pass renames qubits for the passes after it (`program_compile.mojo` asks `pass_relabels`), and `d.block_kind` if it resynthesises collected blocks of a `BlockKind`.
 
 Then:
 
-- `QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo` regenerates `docs/PASSES.md` (the same run checks it).
+- `QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo` regenerates [`docs/PASSES.md`](PASSES.md) (the same run checks it).
 - `.venv/bin/mojo run -I . tests/test_pass_table.mojo` checks the table (`check_pass_table`: every id declared, no name taken twice, defaults valid), that every declared argument is accepted and read back, and that every id has a branch in `_apply` (it runs each pass once; `_apply` raises QM-E600 for an id without a branch). `tests/test_ai_transpiler.mojo` asserts the value of `PassId.NUM`, and the list of names in `test_pass_table.mojo` asserts that none was added or lost: update both.
-- Add a state-vector test in `tests/test_compiler.mojo`, a row in the table of [COMPILER.md](COMPILER.md), and the pass to `preset_pipeline` if levels 0 to 3 should use it.
+- Add a state-vector test in `tests/test_compiler.mojo`, a row in the table of [Compiler](COMPILER.md), and the pass to `preset_pipeline` if levels 0 to 3 should use it.
 
 The snippet above is not compiled by the docs tests.
 
@@ -333,7 +333,7 @@ Notes:
 - The loop copies your decoder once per worker thread (`dec.copy()`), so it must be `Copyable` and must not share mutable state between copies.
 - `decode` is called once per shot on the hot path. Allocate buffers in `__init__`, not in `decode`.
 - `fired` holds detector ids in ascending order. The result is a bit mask: bit k set means "observable k flipped".
-- The detector error model (`dem`) gives you the graph to decode on; `MatchingGraph(dem)` is the matching form. See [QEC.md](QEC.md).
+- The detector error model (`dem`) gives you the graph to decode on; `MatchingGraph(dem)` is the matching form. See [Error correction](QEC.md).
 
 ### A decoder with a name (core edit)
 
@@ -341,7 +341,7 @@ Notes:
 
 1. `canonical_decoder_name`: add the name and its aliases.
 2. `make_decoder_and_run`: add the branch that builds your decoder from the `DetectorErrorModel` and calls `sample_and_decode`. Update the hint of error QM-E707 in the same function.
-3. The text of QM-E707 in `qumo/ai/diagnostics.mojo` and the decoder list in the `qumo_qec_memory` tool description (`qumo/ai/exec_tools.mojo`), so that agents see the new name. Regenerate [ERRORS.md](ERRORS.md) afterwards (it is generated from the catalogue).
+3. The text of QM-E707 in `qumo/ai/diagnostics.mojo` and the decoder list in the `qumo_qec_memory` tool description (`qumo/ai/exec_tools.mojo`), so that agents see the new name. Regenerate [Error and warning codes](ERRORS.md) afterwards (it is generated from the catalogue).
 
 This procedure was read from the source, not exercised for this page.
 
@@ -385,7 +385,7 @@ layout: [1, 0, 3, 2]  estimated fidelity: 0.9596548199699999
 
 The edge between qubits 1 and 2 was given a 3% error, six times worse than the others. The compiler put the circuit on qubits 0, 1 and 3 and left qubit 2 unused. With different error rates per qubit or edge, the preset pipelines add a noise-aware placement pass; with uniform or no error data, placement only minimises SWAPs.
 
-More ways to set the data: `set_edge_error(a, b, e)` by qubit pair, T1 and T2 as the fourth and fifth arguments of `set_calibration`, `set_angle_bounds` for gates with a limited angle range, `with_basis("...")` to swap the gate set. Basis names and presets are in [COMPILER.md](COMPILER.md).
+More ways to set the data: `set_edge_error(a, b, e)` by qubit pair, T1 and T2 as the fourth and fifth arguments of `set_calibration`, `set_angle_bounds` for gates with a limited angle range, `with_basis("...")` to swap the gate set. Basis names and presets are in [Compiler](COMPILER.md).
 
 From the command line, `build/qumo transpile <file> --target SPEC` takes the one-line specs (`--target line:4/rz,sx,x,cz`, or `--basis` to name the gates separately). It has no options for an edge list or calibration data. For those, call the same compiler as a tool, where the target is JSON; this is also the form an MCP client sends. With the GHZ circuit saved as `ghz3.qasm` (step 6 of the [tutorial](TUTORIAL.md)):
 
@@ -401,11 +401,11 @@ From Python, `qumo.transpile(c, coupling_map=[(0, 1), (1, 2), (1, 3)], basis=["r
 
 `parse_target("grid:4x4/sc_cz")` understands a fixed list of topology words (`line`, `ring`, `grid`, `torus`, `tree`, `heavy_hex`, `all_to_all`, and the modality presets). To add a word, add a constructor to `struct Target` and a branch in `_parse_target`, both in `qumo/device/target.mojo`, and extend the QM-E611 hint. Keep presets named by modality or topology, not by vendor: QUMO has no vendor default by design.
 
-A real device from a provider (IBM Quantum, Quantinuum, IonQ) comes in through the hardware plugins, which build the target from the provider's data: [HARDWARE_PLUGINS.md](HARDWARE_PLUGINS.md), section "Adding a provider".
+A real device from a provider (IBM Quantum, Quantinuum, IonQ) comes in through the hardware plugins, which build the target from the provider's data: [Hardware plugins](HARDWARE_PLUGINS.md), section "Adding a provider".
 
 ## Related extension points
 
-- A new MCP tool or CLI command: [AI_NATIVE.md](AI_NATIVE.md), section 7 "Extending: register tools and commands".
-- A new hardware provider: [HARDWARE_PLUGINS.md](HARDWARE_PLUGINS.md), section 9.
+- A new MCP tool or CLI command: [AI-native interface](AI_NATIVE.md), section 7 "Extending: register tools and commands".
+- A new hardware provider: [Hardware plugins](HARDWARE_PLUGINS.md), section 9.
 - A new example with machine-checked results: [CONTRIBUTING.md](../CONTRIBUTING.md).
-- The Mojo dialect QUMO is written in: [MOJO_GUIDE.md](MOJO_GUIDE.md).
+- The Mojo dialect QUMO is written in: [Mojo guide](MOJO_GUIDE.md).

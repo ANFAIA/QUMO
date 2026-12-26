@@ -12,7 +12,7 @@
 
 # QUMO
 
-A hardware-neutral, AI-native Quantum software stack written in [Mojo](https://mojolang.org) (**QU**ANTUM+**MO**JO). One language, one binary: circuits, compiler, simulators, GPU Compute kernels, Error-Correction/Fault-Tolerance and an MCP server for AI Agents as interface. It takes the best ideas of Qiskit, TKET, CUDA-Q, PennyLane, Cirq, Q#, Amazon Braket and Qibo ([analysis](docs/ANALYSIS.md)).
+A hardware-neutral, AI-native Quantum software stack written in [Mojo](https://mojolang.org) (**QU**ANTUM+**MO**JO). One language, one binary: circuits, compiler, simulators, GPU Compute kernels, Error-Correction/Fault-Tolerance and an MCP server for AI Agents as interface. It takes the best ideas of Qiskit, TKET, CUDA-Q, PennyLane, Cirq, Q#, Amazon Braket and Qibo ([analysis](docs/REVIEW_FRAMEWORKS.md)).
 
 No vendor is a default: targets are data, and presets are named by modality (superconducting, trapped ion, neutral atom, abstract).
 
@@ -21,7 +21,7 @@ No vendor is a default: targets are data, and presets are named by modality (sup
 QUMO is a research project for people who want to learn, teach, experiment and build with Quantum + AI. Pick a route:
 
 - **Learn** (students, hobby developers, teachers): the [tutorial](docs/TUTORIAL.md) goes from a Bell pair to Grover and VQE in about an hour, with every command and its expected output. Then try the five "Start here" [examples](examples/README.md).
-- **Research**: the module reference in [docs/README.md](docs/README.md), [how to extend QUMO](docs/EXTENDING.md) (gates, noise channels, passes, decoders, targets, orchestrate), the benchmark reports with their disclosure sections, and [how to cite](#citing-and-contributing).
+- **Research**: the module reference in [Documentation map](docs/README.md), [how to extend QUMO](docs/EXTENDING.md) (gates, noise channels, passes, decoders, targets, orchestrate), the benchmark reports with their disclosure sections, and [how to cite](#citing-and-contributing).
 - **Work in Python**: `import qumo` gives a circuit builder, simulators, the compiler and the research drivers, with NumPy arrays out; the computation runs in the compiled Mojo core. [QUMO from Python](docs/PYTHON.md).
 - **Coming from another SDK**: [From Qiskit, Cirq or PennyLane](docs/FROM_QISKIT.md) maps the calls you know to QUMO and shows how to move circuits across with OpenQASM.
 
@@ -53,7 +53,7 @@ The last line writes the circuit as QIR (Base Profile, LLVM text) for QIR runtim
 
 `build/qumo --help` lists the commands and `build/qumo <command> --help` their options. An option a command does not know is an error, never ignored.
 
-**From Python** ([docs/PYTHON.md](docs/PYTHON.md)): install [`pyqumo`](https://pypi.org/project/pyqumo/) from PyPI and write circuits with gate methods. The import name is `qumo`.
+**From Python** ([QUMO from Python](docs/PYTHON.md)): install [`pyqumo`](https://pypi.org/project/pyqumo/) from PyPI and write circuits with gate methods. The import name is `qumo`.
 
 ```bash
 pip install pyqumo                # or: uv pip install pyqumo
@@ -90,7 +90,7 @@ def main() raises:
 
 **From an LLM client**: `claude mcp add qumo -- /abs/path/to/QUMO/build/qumo mcp`.
 
-Full install, update, GPU and hardware steps: [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
+Full install, update, GPU and hardware steps: [Getting started](docs/GETTING_STARTED.md).
 
 ## What is inside
 
@@ -98,7 +98,7 @@ Full install, update, GPU and hardware steps: [docs/GETTING_STARTED.md](docs/GET
 |---|---|
 | `qumo.ir` | Circuit IR, `Program` (`while`, classical variables), symbolic parameters, OpenQASM 2/3, QIR export (Base Profile) |
 | `qumo.device` | `Target`: coupling graph, native basis, errors and durations, one-line specs (`parse_target`) |
-| `qumo.compiler` | Compiles for any `Target`: text-spec pass pipelines ([docs/PASSES.md](docs/PASSES.md)), SABRE routing, KAK, AI transpiler |
+| `qumo.compiler` | Compiles for any `Target`: text-spec pass pipelines ([Compiler passes](docs/PASSES.md)), SABRE routing, KAK, AI transpiler |
 | `qumo.sim` | State vector (SIMD, threads), stabilizer tableau, Pauli-frame sampler, density matrix, matrix product states, Pauli propagation, adaptive shot stopping |
 | `qumo.noise` | `NoiseModel` from calibration data, randomized benchmarking, T1/Ramsey fits, readout mitigation (tensored and M3) |
 | `qumo.gpu` | One Mojo source for NVIDIA, AMD and Apple GPUs |
@@ -116,19 +116,19 @@ Full install, update, GPU and hardware steps: [docs/GETTING_STARTED.md](docs/GET
 |---|---|---|
 | Core | `qumo/` (the library), `cli/` (the `qumo` tool and MCP server), `python/` (the `qumo` Python package and the `qumo_py` extension under it), `tests/`, `docs/` | everything; this is all the tutorial uses |
 | Optional | `examples/` (runnable, checked examples), `plugins/` (hardware providers), `agents/` (AI agents), `bench/` (benchmark harnesses and results) | learning by example, real devices, reproducing the numbers below |
-| Research | `rl/` (native Mojo reinforcement-learning stack that trains the AI-transpiler models), `models/` (the trained models, loaded only by the AI transpiler) | the AI transpiler ([docs/AI_TRANSPILER.md](docs/AI_TRANSPILER.md)); nothing else depends on them |
+| Research | `rl/` (native Mojo reinforcement-learning stack that trains the AI-transpiler models), `models/` (the trained models, loaded only by the AI transpiler) | the [AI transpiler](docs/AI_TRANSPILER.md); nothing else depends on them |
 
 ### New in 0.7.0
 
 | Feature | Module | Doc | Example |
 |---|---|---|---|
-| `Circuit.to_qir()`: the QIR 1.0 Base Profile export from Python | `python/qumo` | [PYTHON](docs/PYTHON.md) | |
-| Numbers in OpenQASM and JSON output read back as the same double | `qumo.core.json` | [MOJO_GUIDE](docs/MOJO_GUIDE.md) | |
-| Error fields (code, hint, position, snippet) that input cannot set | `qumo.core.error_text` | [ERRORS](docs/ERRORS.md) | |
-| Stim and detector error model import refuse malformed text instead of stopping the process | `qumo.qec.stim_text` | [QEC](docs/QEC.md) | |
-| Faster simulators with the same results: density matrix, stabilizer measurement, Pauli propagation, stabilizer branching, matrix product states and SVD, Rydberg | `qumo.sim`, `qumo.core.svd` | [SIMULATION](docs/SIMULATION.md) | |
-| Faster layout and routing with the same output; routing options are validated | `qumo.compiler` | [COMPILER](docs/COMPILER.md) | |
-| CPU benchmark notebook for Google Colab | `examples/colab` | [BENCHMARKING_ON_CLOUD_GPUS](docs/BENCHMARKING_ON_CLOUD_GPUS.md) | [QUMO_CPU_Benchmark_Colab](examples/colab/QUMO_CPU_Benchmark_Colab.ipynb) |
+| `Circuit.to_qir()`: the QIR 1.0 Base Profile export from Python | `python/qumo` | [QUMO from Python](docs/PYTHON.md) | |
+| Numbers in OpenQASM and JSON output read back as the same double | `qumo.core.json` | [Mojo guide](docs/MOJO_GUIDE.md) | |
+| Error fields (code, hint, position, snippet) that input cannot set | `qumo.core.error_text` | [Error and warning codes](docs/ERRORS.md) | |
+| Stim and detector error model import refuse malformed text instead of stopping the process | `qumo.qec.stim_text` | [Error correction](docs/QEC.md) | |
+| Faster simulators with the same results: density matrix, stabilizer measurement, Pauli propagation, stabilizer branching, matrix product states and SVD, Rydberg | `qumo.sim`, `qumo.core.svd` | [Simulation](docs/SIMULATION.md) | |
+| Faster layout and routing with the same output; routing options are validated | `qumo.compiler` | [Compiler](docs/COMPILER.md) | |
+| CPU benchmark notebook for Google Colab | `examples/colab` | [Benchmark: cloud GPUs](docs/BENCHMARK_CLOUD_GPUS.md) | [QUMO_CPU_Benchmark_Colab](examples/colab/QUMO_CPU_Benchmark_Colab.ipynb) |
 
 The full list is in the [changelog](CHANGELOG.md).
 
@@ -155,8 +155,8 @@ Recent examples that check selected formulas or small instances from a research 
 
 | Area | Result |
 |---|---|
-| Qiskit Benchpress (1066 tests) | 1044 pass / 0 fail; 0.863x Qiskit's two-qubit gate count, 2.9x faster (2026-12-10). [Details](docs/BENCHPRESS_RESULTS.md) |
-| Neutral harness (11 topologies, 4 modalities) | 2Q ratio 0.885 vs Qiskit, 0.877 vs TKET, 0.762 vs Cirq; compiles 4-190x faster (2026-12-10). [Details](docs/NEUTRAL_BENCHMARK_REPORT.md) |
+| Qiskit Benchpress (1066 tests) | 1044 pass / 0 fail; 0.863x Qiskit's two-qubit gate count, 2.9x faster (2026-12-10). [Details](docs/BENCHMARK_BENCHPRESS.md) |
+| Neutral harness (11 topologies, 4 modalities) | 2Q ratio 0.885 vs Qiskit, 0.877 vs TKET, 0.762 vs Cirq; compiles 4-190x faster (2026-12-10). [Details](docs/BENCHMARK_NEUTRAL.md) |
 | State vector, CPU (fp64) | 2.4-6x faster than Qiskit Aer from 20 to 26 qubits on layered and QFT circuits (2026-12-13); at 16 and 18 qubits the result goes from 0.9x (Aer slightly faster) to 4x. [Details](docs/SIMULATION.md) |
 | State vector, GPU (fp32) | Apple M5: 26-qubit layered circuit in 0.42 s. NVIDIA/AMD not yet measured with the current engine. [Details](docs/GPU.md) |
 | QEC | Detector error model identical to Stim's; MWPM equal to PyMatching; frame sampling 3-4x Stim. [Details](docs/QEC.md) |
@@ -166,7 +166,7 @@ The compiler was tuned on part of these benchmarks and the neutral harness was w
 
 ### Benchmark by SDK
 
-The charts below do not come from Benchpress. They come from the neutral harness of this repository (`bench/neutral`: 704 circuit and target pairs at each of two optimization levels, QUMO, Qiskit, TKET and Cirq), mean of four sequential runs of 2026-12-10 on a machine that was not idle (load average 2 to 6), so absolute times are indicative and the ratios are what to read. At the default level QUMO compiles 5.6x faster than Qiskit, 72x faster than Cirq and 190x faster than TKET (geometric mean over the pairs both compiled; 2.8x, 37x and 152x at the max level). Cirq compiled 379 of the 704 pairs, so its figures cover those only. Peak memory includes memory the worker process kept from earlier jobs, so compare SDKs with each other rather than reading it as the cost of one compile. Every figure is on one page, [bench/results/web/index.html](bench/results/web/index.html) (open it in a browser). Read the disclosure section of [docs/NEUTRAL_BENCHMARK_REPORT.md](docs/NEUTRAL_BENCHMARK_REPORT.md): this harness was written by this project.
+The charts below do not come from Benchpress. They come from the neutral harness of this repository (`bench/neutral`: 704 circuit and target pairs at each of two optimization levels, QUMO, Qiskit, TKET and Cirq), mean of four sequential runs of 2026-12-10 on a machine that was not idle (load average 2 to 6), so absolute times are indicative and the ratios are what to read. At the default level QUMO compiles 5.6x faster than Qiskit, 72x faster than Cirq and 190x faster than TKET (geometric mean over the pairs both compiled; 2.8x, 37x and 152x at the max level). Cirq compiled 379 of the 704 pairs, so its figures cover those only. Peak memory includes memory the worker process kept from earlier jobs, so compare SDKs with each other rather than reading it as the cost of one compile. Every figure is on one page, [bench/results/web/index.html](bench/results/web/index.html) (open it in a browser). Read the disclosure section of [Benchmark: hardware-neutral compilers](docs/BENCHMARK_NEUTRAL.md): this harness was written by this project.
 
 ![Compile throughput per SDK](bench/results/readme/throughput.png)
 
@@ -186,7 +186,7 @@ Each SDK in its own container, built the way it would ship: a scratch image with
 | TKET | 801 (232 cut at 60 s, 33 without a result) | 0.003x | 0.69x |
 | Cirq | 10 (1054 not implemented, 2 fail) | no transpile tests | no transpile tests |
 
-TKET ran with a limit of 60 s per test ([bench/benchpress/run_per_test.py](bench/benchpress/run_per_test.py)); QUMO, Qiskit and Cirq ran without one. The tests TKET did not finish are not in its ratios. The headline numbers are also in [docs/BENCHPRESS_RESULTS.md](docs/BENCHPRESS_RESULTS.md).
+TKET ran with a limit of 60 s per test ([bench/benchpress/run_per_test.py](bench/benchpress/run_per_test.py)); QUMO, Qiskit and Cirq ran without one. The tests TKET did not finish are not in its ratios. The headline numbers are also in [Benchmark: Benchpress](docs/BENCHMARK_BENCHPRESS.md).
 
 ![Benchpress transpile time, QUMO against Qiskit](bench/results/charts/benchpress_time_ratio.png)
 
@@ -202,7 +202,7 @@ Benchpress' Cirq gym implements no transpilation test, so the only comparison wi
 
 ## Documentation
 
-The full map is [docs/README.md](docs/README.md). Common entry points:
+The full map is the [documentation map](docs/README.md). Common entry points:
 
 - Website: [qumostack.com](https://qumostack.com). All the documentation in the browser, with search: [qumostack.com/read](https://qumostack.com/read).
 - [Getting started](docs/GETTING_STARTED.md): install, CLI, MCP, Python, GPU, hardware.
@@ -211,7 +211,8 @@ The full map is [docs/README.md](docs/README.md). Common entry points:
 - [From Qiskit, Cirq or PennyLane](docs/FROM_QISKIT.md): mapping table and OpenQASM round trips.
 - [Extending QUMO](docs/EXTENDING.md): custom gates, noise channels, passes, decoders, targets.
 - [Examples](examples/CATALOG.md): every example by category, with its original source.
-- [Architecture](docs/ARCHITECTURE.md) and [framework analysis](docs/ANALYSIS.md).
+- [Architecture](docs/ARCHITECTURE.md).
+- [Benchmarks](docs/README.md#benchmarks) and [reviews](docs/README.md#reviews), including the [review of the reference frameworks](docs/REVIEW_FRAMEWORKS.md).
 - [Agent reference](docs/AGENT_REFERENCE.md) (one page for LLM agents), [AI-native interface](docs/AI_NATIVE.md), [error codes](docs/ERRORS.md), [llms.txt](llms.txt).
 - [Agents](docs/AGENTS.md).
 - [Contributing](CONTRIBUTING.md) and the [Mojo dialect guide](docs/MOJO_GUIDE.md); [changelog](CHANGELOG.md).

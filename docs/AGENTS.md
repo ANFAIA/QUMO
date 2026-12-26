@@ -328,7 +328,7 @@ make test-agents-mojo                    # offline tests
   [agents/mojo/tools/README.md](../agents/mojo/tools/README.md).
 * **Not ported:** the Claude Code and Codex back ends (OpenAI-compatible HTTP endpoints
   only), proxies, and the macOS Keychain trust store (set `SSL_CERT_FILE` for a corporate CA).
-  Linux is untested. Error codes: `QA-E1xx` in [ERRORS.md](ERRORS.md#qa-e1xx--agent-harness-agentsmojo).
+  Linux is untested. Error codes: `QA-E1xx` in [Error and warning codes](ERRORS.md#qa-e1xx--agent-harness-agentsmojo).
 
 Design, limits and the review gate: [agents/mojo/README.md](../agents/mojo/README.md) and
 [agents/mojo/DESIGN.md](../agents/mojo/DESIGN.md).
@@ -344,7 +344,7 @@ One scheduled job keeps QUMO current. Every Monday morning it:
 3. implements each in its own worktree and branch (`weekly/<date>-<slug>`), with the rule of
    [CONTRIBUTING](../CONTRIBUTING.md): a new capability ships with a runnable example, an
    improvement is recorded in the docs, both get a changelog entry and a row in
-   [FRAMEWORK_UPDATES](FRAMEWORK_UPDATES.md); runs the affected tests and `make test`; has the diff
+   [Review: framework updates](REVIEW_FRAMEWORK_UPDATES.md); runs the affected tests and `make test`; has the diff
    reviewed by an independent agent and fixes what is confirmed;
 4. opens a pull request for each change that passed, and writes
    `agents/reports/<date>-weekly-watch.md` with what it found, what it built and what it left.

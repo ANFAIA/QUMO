@@ -80,7 +80,7 @@
    ],
    "docs": [
     "docs/GPU.md",
-    "docs/BENCHMARKING_ON_CLOUD_GPUS.md"
+    "docs/BENCHMARK_CLOUD_GPUS.md"
    ],
    "tests": [
     "tests/test_gpu*.mojo"
@@ -112,7 +112,7 @@
    "docs": [
     "docs/COMPILER.md",
     "docs/AI_TRANSPILER.md",
-    "docs/NEUTRAL_BENCHMARK_REPORT.md"
+    "docs/BENCHMARK_NEUTRAL.md"
    ],
    "tests": [
     "tests/test_compiler*.mojo",

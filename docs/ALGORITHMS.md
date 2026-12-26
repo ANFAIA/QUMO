@@ -151,7 +151,7 @@ so noisy estimates sample instead.
 `qwc_estimate`): the terms of a qubit-wise-commuting group are read from the same shots, and
 the standard error is that of their per-shot weighted sum, covariance included.
 For unequal shots over the same settings, with every term read from every setting that measures it, see `allocate_shots` and `qwc_estimate_pooled`
-([SIMULATION](SIMULATION.md#12-shot-allocation-over-measurement-settings)); the functions above do not use them.
+([Simulation](SIMULATION.md#12-shot-allocation-over-measurement-settings)); the functions above do not use them.
 
 Measured (tests/examples): GHZ-6 <Z^6> with gate errors e1 = 1e-3, e2 = 1e-2
 (DEPOLARIZE1(1.5e-3), DEPOLARIZE2(1.25e-2)), scales [1, 3, 5], 20k shots:

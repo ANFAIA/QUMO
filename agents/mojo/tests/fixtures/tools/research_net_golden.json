@@ -519,11 +519,11 @@
   },
   {
    "module": "gpu",
-   "expected": "{\n \"module\": \"gpu\",\n \"summary\": \"Vendor-neutral GPU back ends on MAX (NVIDIA, AMD, Apple): state vector and Pauli frames.\",\n \"sdks\": [\n  \"qiskit-aer-gpu\",\n  \"cuda-quantum\",\n  \"pennylane-lightning-gpu\",\n  \"pennylane-lightning-kokkos\"\n ],\n \"arxiv_categories\": [\n  \"quant-ph\",\n  \"cs.DC\"\n ],\n \"arxiv_queries\": [\n  \"GPU quantum circuit simulation\",\n  \"distributed state vector simulation\"\n ],\n \"mcp_tools\": [\n  \"qumo_gpu_info\",\n  \"qumo_run_device\"\n ],\n \"docs\": [\n  \"docs/GPU.md\",\n  \"docs/BENCHMARKING_ON_CLOUD_GPUS.md\"\n ]\n}"
+   "expected": "{\n \"module\": \"gpu\",\n \"summary\": \"Vendor-neutral GPU back ends on MAX (NVIDIA, AMD, Apple): state vector and Pauli frames.\",\n \"sdks\": [\n  \"qiskit-aer-gpu\",\n  \"cuda-quantum\",\n  \"pennylane-lightning-gpu\",\n  \"pennylane-lightning-kokkos\"\n ],\n \"arxiv_categories\": [\n  \"quant-ph\",\n  \"cs.DC\"\n ],\n \"arxiv_queries\": [\n  \"GPU quantum circuit simulation\",\n  \"distributed state vector simulation\"\n ],\n \"mcp_tools\": [\n  \"qumo_gpu_info\",\n  \"qumo_run_device\"\n ],\n \"docs\": [\n  \"docs/GPU.md\",\n  \"docs/BENCHMARK_CLOUD_GPUS.md\"\n ]\n}"
   },
   {
    "module": "compiler",
-   "expected": "{\n \"module\": \"compiler\",\n \"summary\": \"Transpiler: targets, pass manager, layout, routing, synthesis, exact optimisation passes, AI passes.\",\n \"sdks\": [\n  \"qiskit\",\n  \"pytket\",\n  \"cirq-core\",\n  \"bqskit\",\n  \"qiskit-ibm-transpiler\"\n ],\n \"arxiv_categories\": [\n  \"quant-ph\",\n  \"cs.ET\"\n ],\n \"arxiv_queries\": [\n  \"qubit routing\",\n  \"quantum circuit optimization\",\n  \"unitary synthesis\",\n  \"qubit mapping\"\n ],\n \"mcp_tools\": [\n  \"qumo_transpile\",\n  \"qumo_estimate_resources\",\n  \"qumo_to_pbc\"\n ],\n \"docs\": [\n  \"docs/COMPILER.md\",\n  \"docs/AI_TRANSPILER.md\",\n  \"docs/NEUTRAL_BENCHMARK_REPORT.md\"\n ]\n}"
+   "expected": "{\n \"module\": \"compiler\",\n \"summary\": \"Transpiler: targets, pass manager, layout, routing, synthesis, exact optimisation passes, AI passes.\",\n \"sdks\": [\n  \"qiskit\",\n  \"pytket\",\n  \"cirq-core\",\n  \"bqskit\",\n  \"qiskit-ibm-transpiler\"\n ],\n \"arxiv_categories\": [\n  \"quant-ph\",\n  \"cs.ET\"\n ],\n \"arxiv_queries\": [\n  \"qubit routing\",\n  \"quantum circuit optimization\",\n  \"unitary synthesis\",\n  \"qubit mapping\"\n ],\n \"mcp_tools\": [\n  \"qumo_transpile\",\n  \"qumo_estimate_resources\",\n  \"qumo_to_pbc\"\n ],\n \"docs\": [\n  \"docs/COMPILER.md\",\n  \"docs/AI_TRANSPILER.md\",\n  \"docs/BENCHMARK_NEUTRAL.md\"\n ]\n}"
   },
   {
    "module": "algorithms",

@@ -1,6 +1,6 @@
 # Getting started
 
-Everything runs from the repository root. For the map of all documentation see [README.md](README.md) in this folder. Once QUMO is built, [TUTORIAL.md](TUTORIAL.md) is the guided first hour; if you come from Qiskit, Cirq or PennyLane, read [FROM_QISKIT.md](FROM_QISKIT.md).
+Everything runs from the repository root. For the map of all documentation see [Documentation map](README.md) in this folder. Once QUMO is built, [Tutorial](TUTORIAL.md) is the guided first hour; if you come from Qiskit, Cirq or PennyLane, read [Coming from Qiskit, Cirq or PennyLane](FROM_QISKIT.md).
 
 ## Requirements
 
@@ -19,7 +19,7 @@ The pinned toolchain (`mojo==1.2.0`, `max-core==26.7.0`) is published on PyPI fo
 | Platform | Status |
 |---|---|
 | macOS on Apple silicon (arm64) | Supported. The wheels are tagged macOS 13+; QUMO is developed and tested on macOS 15 and later. |
-| Linux x86-64 and aarch64, glibc 2.34 or newer (Ubuntu 22.04+, Debian 12+) | Toolchain available. QUMO's GPU benchmarks ran on Linux (Colab, see [BENCHMARKING_ON_CLOUD_GPUS.md](BENCHMARKING_ON_CLOUD_GPUS.md)). On x86-64, CI runs `make cli` and the full `make test` suite on Ubuntu every night and on each push to `main`, and builds and tests the Python extension on pull requests (examples and GPU checks run on macOS only). aarch64 is not tested. |
+| Linux x86-64 and aarch64, glibc 2.34 or newer (Ubuntu 22.04+, Debian 12+) | Toolchain available. QUMO's GPU benchmarks ran on Linux (Colab, see [Benchmark: cloud GPUs](BENCHMARK_CLOUD_GPUS.md)). On x86-64, CI runs `make cli` and the full `make test` suite on Ubuntu every night and on each push to `main`, and builds and tests the Python extension on pull requests (examples and GPU checks run on macOS only). aarch64 is not tested. |
 | Windows, through WSL2 | Works: a user has run QUMO on Windows with WSL. Use a recent Ubuntu in WSL2 and follow the Linux row above. There is no native Windows wheel, and the full `make test` suite has not been run under WSL by the project. |
 
 ### How long things take
@@ -49,7 +49,7 @@ pip install -e .  # optional: the Python package `qumo` (or: uv pip install -e .
 
 `make help` lists every target and marks the ones a new user needs. `make test-python` runs the tests of the Python package and `make test-py` every Python test (it needs `make setup-py`).
 
-Run one suite: `.venv/bin/mojo run -I . tests/test_sim.mojo`. Dialect notes for contributors: [MOJO_GUIDE.md](MOJO_GUIDE.md).
+Run one suite: `.venv/bin/mojo run -I . tests/test_sim.mojo`. Dialect notes for contributors: [Mojo guide](MOJO_GUIDE.md).
 
 ### Updating an existing clone
 
@@ -120,7 +120,7 @@ The `qumo_` prefix of a tool name is optional on the command line. A tool that t
 claude mcp add qumo -- /abs/path/to/QUMO/build/qumo mcp
 ```
 
-or `{"mcpServers":{"qumo":{"command":"/abs/path/to/QUMO/build/qumo","args":["mcp"]}}}`. Tools: run, statevector, expectation, validate, describe, circuit info, convert, transpile (any target), resource estimation, VQE, QAOA, QEC memory experiments, detector error models. See [AI_NATIVE.md](AI_NATIVE.md).
+or `{"mcpServers":{"qumo":{"command":"/abs/path/to/QUMO/build/qumo","args":["mcp"]}}}`. Tools: run, statevector, expectation, validate, describe, circuit info, convert, transpile (any target), resource estimation, VQE, QAOA, QEC memory experiments, detector error models. See [AI-native interface](AI_NATIVE.md).
 
 ### Mojo
 
@@ -167,11 +167,11 @@ compiled 'circuit' for grid_2x2 [rz,sx,x,cz]: gates 3 -> 15, 2q 2 -> 2, depth 3 
 
 These names are re-exports and cost nothing at run time or at compile time (`from qumo.prelude import *`, the earlier spelling, still works). Everything else (variational algorithms, QEC, noise models, GPU, hardware clients) stays one explicit import away, for example `from qumo.algorithms.variational import vqe`; the tutorial and the module references use those deep imports. Result types print readably and have `to_json()`: `SampleResult`, `VQEResult`, `CompileResult`.
 
-`-I .` is how Mojo finds the `qumo` package, so run from the root or pass the root's path. `mojo run` compiles before it runs (see the timings above); `.venv/bin/mojo build -I . -o my my.mojo` builds a binary you can run instantly. The first output line, `Failed to initialize Crashpad. Crash reporting will not be available. ...`, is harmless: the crash reporter is not found (`export MODULAR_CRASH_REPORTING_ENABLED=false` hides it; `make` targets already do). On macOS, `ld: warning: object file ... was built for newer 'macOS' version` means `SDKROOT` or the Command Line Tools point to an SDK older than your system; the binary still works. The Mojo dialect QUMO uses is described in [MOJO_GUIDE.md](MOJO_GUIDE.md).
+`-I .` is how Mojo finds the `qumo` package, so run from the root or pass the root's path. `mojo run` compiles before it runs (see the timings above); `.venv/bin/mojo build -I . -o my my.mojo` builds a binary you can run instantly. The first output line, `Failed to initialize Crashpad. Crash reporting will not be available. ...`, is harmless: the crash reporter is not found (`export MODULAR_CRASH_REPORTING_ENABLED=false` hides it; `make` targets already do). On macOS, `ld: warning: object file ... was built for newer 'macOS' version` means `SDKROOT` or the Command Line Tools point to an SDK older than your system; the binary still works. The Mojo dialect QUMO uses is described in [Mojo guide](MOJO_GUIDE.md).
 
 ### Python
 
-The `qumo` package is the Python way in: a circuit builder with gate methods, keyword arguments, NumPy arrays, errors with codes and hints. The reference is [PYTHON.md](PYTHON.md).
+The `qumo` package is the Python way in: a circuit builder with gate methods, keyword arguments, NumPy arrays, errors with codes and hints. The reference is [QUMO from Python](PYTHON.md).
 
 ```bash
 make py               # build/qumo_py.so
@@ -217,7 +217,7 @@ The install is editable because the package loads `build/qumo_py.so` from the ch
 
 ### Programs with `while` and classical variables
 
-They run and compile on the CPU; nothing of the kind reaches hardware yet, and `device="gpu"` falls back to the CPU with QM-W020. See [CONTROL_FLOW.md](CONTROL_FLOW.md).
+They run and compile on the CPU; nothing of the kind reaches hardware yet, and `device="gpu"` falls back to the CPU with QM-W020. See [Control flow](CONTROL_FLOW.md).
 
 ```python
 import qumo
@@ -229,7 +229,7 @@ print(q.sample_program(p, 1000, 7)["outputs"]["n"][:5])
 
 ## GPU setup
 
-Kernels are written once in Mojo and compiled by MAX for NVIDIA, AMD and Apple GPUs ([GPU.md](GPU.md)). GPU code is compiled only with `-D QUMO_GPU`, so default builds never need a GPU toolchain.
+Kernels are written once in Mojo and compiled by MAX for NVIDIA, AMD and Apple GPUs ([GPU](GPU.md)). GPU code is compiled only with `-D QUMO_GPU`, so default builds never need a GPU toolchain.
 
 ```bash
 make gpu-check    # cross-compile every kernel for NVIDIA sm_75/sm_80/sm_90, AMD gfx942 and Apple metal:4 (no GPU needed)
@@ -260,11 +260,11 @@ python -m qumo_hardware run examples/foundations/ghz.qasm -p quantinuum -b H2-1 
 python -m qumo_hardware run examples/foundations/ghz.qasm -p ibm -b ibm_fez --yes            # real QPU (QISKIT_IBM_TOKEN / saved account)
 ```
 
-Credentials, costs, safety model, error codes and how to add providers: [HARDWARE_PLUGINS.md](HARDWARE_PLUGINS.md).
+Credentials, costs, safety model, error codes and how to add providers: [Hardware plugins](HARDWARE_PLUGINS.md).
 
 ## Agents
 
-AI agents that keep QUMO up to date (research watch, code review, QEC and algorithm research and more) run through `bin/qumo-agents`, a Python package built on deepagents (`make setup-agents`). A native Mojo harness for the same agents is proposed in pull request #7 and is not merged. See [AGENTS.md](AGENTS.md).
+AI agents that keep QUMO up to date (research watch, code review, QEC and algorithm research and more) run through `bin/qumo-agents`, a Python package built on deepagents (`make setup-agents`). A native Mojo harness for the same agents is proposed in pull request #7 and is not merged. See [QUMO agents](AGENTS.md).
 
 ## Reproduce the benchmarks
 
@@ -275,4 +275,4 @@ bench/run_final.sh                                    # Benchpress (QUMO + Qiski
 bench/.venv/bin/python bench/neutral/report.py bench/results/neutral.jsonl
 ```
 
-The benchmark venv needs `qiskit qiskit-aer qiskit-ibm-runtime pytket pytket-qiskit cirq-core ply stim pymatching` and Benchpress' `pytest-benchmark` fork. For Colab and ROCm runs see [BENCHMARKING_ON_CLOUD_GPUS.md](BENCHMARKING_ON_CLOUD_GPUS.md).
+The benchmark venv needs `qiskit qiskit-aer qiskit-ibm-runtime pytket pytket-qiskit cirq-core ply stim pymatching` and Benchpress' `pytest-benchmark` fork. For Colab and ROCm runs see [Benchmark: cloud GPUs](BENCHMARK_CLOUD_GPUS.md).

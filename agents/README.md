@@ -5,7 +5,7 @@ moving: they watch new papers and SDK releases, review the code, improve modules
 sandbox, use QUMO through its MCP server, and orchestrate hybrid workflows. No agent
 merges or pushes to `main`. A person starts each run, or a schedule the owner set up does: the
 weekly job that researches the nine modules and opens pull requests for at most two small changes
-([docs/AGENTS.md](../docs/AGENTS.md), section 12).
+([QUMO agents](../docs/AGENTS.md), section 12).
 
 | Agent | Does | Delegates to |
 |---|---|---|
@@ -22,7 +22,7 @@ weekly job that researches the nine modules and opens pull requests for at most 
 Modules the agents know (`qumo_agents/modules.py`): ir, sim, gpu, compiler, algorithms,
 qec, ft, exec, ai. Each lists its code, docs, tests, alternative SDKs and paper queries.
 
-Full guide: [docs/AGENTS.md](../docs/AGENTS.md). Entry point: `bin/qumo-agents` (any directory).
+Full guide: [QUMO agents](../docs/AGENTS.md). Entry point: `bin/qumo-agents` (any directory).
 
 ## Setup
 
@@ -51,7 +51,7 @@ only inside an open sandbox. On the `claude-code` back end `convert` and `transp
 allowed (use the MCP tools). Checks on the API back ends and the Mojo harness do not see
 variables named like a token, key or secret; the Claude Code and Codex CLIs pass your whole
 environment unless `agents.local.json` sets `"claude_code": {"env": "scrub"}` or
-`"codex": {"env": "scrub"}` (see [docs/AGENTS.md](../docs/AGENTS.md), section 7).
+`"codex": {"env": "scrub"}` (see [QUMO agents](../docs/AGENTS.md), section 7).
 
 ## Use
 
@@ -74,7 +74,7 @@ for example Claude Code on your subscription.
 
 Pick the harness with `--backend` and the model with `--model`, per run; or per agent in
 `agents.json` (`"backends"`, and `"models"` inside each back end). `bin/qumo-agents list`
-shows what each agent would run on. Details: [docs/AGENTS.md](../docs/AGENTS.md), section 5.
+shows what each agent would run on. Details: [QUMO agents](../docs/AGENTS.md), section 5.
 
 * **openrouter** (default): a deepagents graph on an OpenRouter model. Per-agent models are in
   `agents.json`; `code-review` uses a different vendor than the others on purpose.

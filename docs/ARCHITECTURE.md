@@ -116,7 +116,7 @@ The IR is self-contained: `qumo/ir` imports nothing from the simulators, the com
   new, because every walker of `.ops` skips what it does not know. `cfg_of` derives
   the control-flow graph, used by the interpreter and by the verifier. It is a
   separate type so that a route that was not adapted does not compile
-  ([CONTROL_FLOW.md](CONTROL_FLOW.md)).
+  ([Control flow](CONTROL_FLOW.md)).
 * **Text formats**: OpenQASM 3 is canonical (`qasm.mojo` re-exports the lexer `qasm_lexer.mojo`,
   the parser `qasm_parser.mojo` and the emitter `qasm_emit.mojo`; round-trip exact,
   `#pragma qumo` for noise/detectors); OpenQASM 2 export (`qasm2.mojo`) for
@@ -151,7 +151,7 @@ The IR is self-contained: `qumo/ir` imports nothing from the simulators, the com
 * **Matrix product states** (`mps.mojo`): noiseless circuits beyond the state-vector limit when the
   entanglement is low; 2-qubit gates split by the SVD of `qumo.core.svd`, non-adjacent gates through
   swaps, an error bound reported for every truncation. Not chosen by automatic dispatch
-  ([SIMULATION.md](SIMULATION.md#9-matrix-product-states)).
+  ([Simulation](SIMULATION.md#9-matrix-product-states)).
 * **Automatic dispatch** (`qumo.sim.dispatch` for the CPU methods, `qumo.gpu.dispatch` for `sample_auto` /
   `sample_on`, which add the GPU): noisy Clifford circuits with
   many shots → Pauli frames; other Clifford circuits → tableau; everything else
@@ -262,7 +262,7 @@ Simulator selection, the device emulator and resource estimation are not here: s
 * **`qumo/noise`**: `NoiseModel` from calibration data, `apply_noise_model`, randomized benchmarking,
   T1/Ramsey, readout calibration and mitigation, M3, and `emulate` (a compiled circuit under its target's
   noise; `noise/emulate.mojo`). Used by `algorithms.mitigation`.
-  See [QEC.md](QEC.md) (Characterization).
+  See [Error correction](QEC.md) (Characterization).
 * **`qumo/ft`**: the fault-tolerant programming layer: `LogicalProgram`, stabilizer codes, Steane and
   Iceberg architectures, factories, Clifford+T `Rz` synthesis, verification on the tableau; its tools are
   in `qumo/ai/ft_tools.mojo`. Imports are listed in the docstring of `qumo/ft/__init__.mojo`.
@@ -294,7 +294,7 @@ Vendor code is in `plugins/hardware`:
   Cloud returns; it was in `qumo/ir/analog.mojo`) and `common` (the one loopback-host test they share).
   The package imports `qumo.core`, `qumo.ir` and `qumo.net`, never the other way round.
 * `plugins/hardware/qumo_hardware` (Python): the provider interface, the CLI `qumo-hardware` and the
-  optional vendor-SDK fallbacks ([HARDWARE_PLUGINS.md](HARDWARE_PLUGINS.md)).
+  optional vendor-SDK fallbacks ([Hardware plugins](HARDWARE_PLUGINS.md)).
 
 `qumo_hw` is not on the import path of the core: `make cli` and `make test` build with `-I .` alone, so
 a vendor import in `qumo/` does not compile there. Only the builds that bind or use the clients add
@@ -306,12 +306,12 @@ Python provider, and `examples/hardware/pasqal_mis.mojo` calls it from Mojo. Bui
 environment variables: [plugins/hardware/native/README.md](../plugins/hardware/native/README.md).
 
 What stays in the core is neutral: `qumo/ir/analog.mojo` is the program model of any analog Rydberg
-device (register, pulses, waveforms; `qumo.sim.rydberg` simulates it, [SIMULATION](SIMULATION.md#11-analog-rydberg-programs)) and imports nothing, `Target` is
+device (register, pulses, waveforms; `qumo.sim.rydberg` simulates it, [Simulation](SIMULATION.md#11-analog-rydberg-programs)) and imports nothing, `Target` is
 data with presets named by modality and topology, and `qumo/net` is a generic HTTP client.
 
 ## 5. Algorithms (`qumo/algorithms`) and QEC (`qumo/qec`)
 
-See [ALGORITHMS.md](ALGORITHMS.md) and [QEC.md](QEC.md). Algorithms are plain
+See [Algorithms](ALGORITHMS.md) and [Error correction](QEC.md). Algorithms are plain
 functions returning `Circuit`s (composable kernels), with adjoint differentiation
 as the default gradient. QEC follows the DEM narrow waist: circuit generators →
 detector error model → swappable decoders → Sinter-style statistics.
@@ -325,7 +325,7 @@ detector error model → swappable decoders → Sinter-style statistics.
   (`algorithm_tools.mojo`) and for fault tolerance (`ft_tools.mojo`) are added in `qumo/ai/registry.mojo`.
   The PUB primitives and the `Workflow` orchestrator of `exec` have no agent tool.
 * **Diagnostics**: every error is `QM-Exxx: message. Hint: …`; the registry
-  turns them into structured `Diagnostic` JSON (`docs/ERRORS.md`).
+  turns them into structured `Diagnostic` JSON ([`docs/ERRORS.md`](ERRORS.md)).
 * **Self-description**: `qumo describe gates|errors|capabilities`, `llms.txt`.
 * **Python**: `build/qumo_py.so` (Mojo-built CPython extension) exposes
   circuits, programs, QASM I/O, `transpile`, simulation and benchmark generators —
@@ -339,7 +339,7 @@ detector error model → swappable decoders → Sinter-style statistics.
 | Errors | `QM-E0xx` circuit · `E1xx` params · `E2xx` functors · `E3xx` Pauli · `E4xx` simulation/execution · `E5xx` QASM · `E6xx` compiler · `E7xx` QEC · `E8xx` algorithms · `E9xx` interface · `W0xx` lint |
 | Randomness | explicit `seed` everywhere; identical inputs → identical outputs |
 | Neutrality | no vendor default; modality presets; benchmarks weigh all modalities; nothing under `qumo/` imports a vendor module (`make check-neutrality`) |
-| Mojo dialect | pinned in [MOJO_GUIDE.md](MOJO_GUIDE.md) |
+| Mojo dialect | pinned in [Mojo guide](MOJO_GUIDE.md) |
 
 ## 8. Decisions on record
 
@@ -356,6 +356,6 @@ means: do not open a change to remove it without the owner asking.
 | `agents/mojo/qumo_agent/net` is generated from `qumo/net` by text substitution (`tests/test_net_mirror.mojo`) | Kept; looked at and not changed | The copy exists to raise QA-E104 / QA-E105 instead of QM-E959 / QM-E951 (about 3000 generated lines, checked by the test). Two replacements were weighed. A build define that switches the codes in `qumo/net` must reach every command line that compiles agent code: the Makefile, `app/testing.mojo`, the toolsmith's build of generated tools and the fixture builds; one missed line gives a binary whose exit codes and retry rules silently disagree with its errors. Translating at the agent boundary means wrapping every raising function and method of seven modules. Neither is clearly safer than a mirror a test keeps exact. Revisit if Mojo gains a way to parameterise a package at import |
 | `qumo/ai/exec_tools.mojo` does not use `qumo.exec` | Known, name kept | The name is historical (it was `qumo/exec/tools.mojo`). It holds the compile, emulate, QEC and VQE / QAOA tools. Renaming it is churn without a behaviour gain |
 | `Workflow` and the PUB primitives of `qumo.exec` have no agent tool | Open | Python has `schedule(jobs, devices)` (plan only). Nobody has asked for an MCP tool yet |
-| `Workflow.run()` runs QPU jobs on the local emulator (`JobResult.emulated`) | Deliberate | The core holds no vendor client (`make check-neutrality`), so it cannot submit. Real submission belongs to the hardware plugin (`plugins/hardware`, [HARDWARE_PLUGINS.md](HARDWARE_PLUGINS.md)), which has the confirmation and cost-cap gates. No executor callback is planned in `Workflow.run()` |
+| `Workflow.run()` runs QPU jobs on the local emulator (`JobResult.emulated`) | Deliberate | The core holds no vendor client (`make check-neutrality`), so it cannot submit. Real submission belongs to the hardware plugin (`plugins/hardware`, [Hardware plugins](HARDWARE_PLUGINS.md)), which has the confirmation and cost-cap gates. No executor callback is planned in `Workflow.run()` |
 | Old import paths (`qumo.sim.rng`, `qumo.compiler.target`, `qumo.exec.dispatch`, ...) | Removed | The one-release re-exports are gone; the paragraph under [Package layering](#package-layering) lists where each module lives |
-| `qumo run` and `qumo emulate` draw a new seed, the libraries default to 1234 | Deliberate | The command line behaves like other simulators; scripts and tests stay reproducible. See [GETTING_STARTED.md](GETTING_STARTED.md#cli) |
+| `qumo run` and `qumo emulate` draw a new seed, the libraries default to 1234 | Deliberate | The command line behaves like other simulators; scripts and tests stay reproducible. See [Getting started](GETTING_STARTED.md#cli) |

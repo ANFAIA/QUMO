@@ -92,7 +92,7 @@ One cost does not fail at all:
 
 Source text has size limits, in both parsers: a budget of items (QM-E506), wires
 that operations must use (QM-E507), and a tableau width (QM-E713). See
-[AI_NATIVE.md](AI_NATIVE.md#size-limits). A program pays for the expression nodes it
+[AI-native interface](AI_NATIVE.md#size-limits). A program pays for the expression nodes it
 keeps, so `x = x + x + ...` in an unrolled loop of a million passes is QM-E506.
 
 ## What a Program is
@@ -550,4 +550,4 @@ are in the table above. `expr.add` on `Uint(8)` and 300 is a `TypeError` in Qisk
 | QM-W054 | a `while` body cannot change its condition |
 | QM-W055 | integer division loses a remainder where an angle or an exponent is meant, or a literal-only argument keeps real arithmetic where the table would differ |
 
-Full text and fixes: [ERRORS.md](ERRORS.md).
+Full text and fixes: [Error and warning codes](ERRORS.md).

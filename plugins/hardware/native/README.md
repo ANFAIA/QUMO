@@ -1,7 +1,7 @@
 # Native vendor clients (`qumo_hw`)
 
 Mojo clients of hardware services. This is vendor code, so it is outside `qumo/`, and nothing under
-`qumo/` or `cli/` imports it (`make check-neutrality`; [docs/ARCHITECTURE.md](../../../docs/ARCHITECTURE.md#4c-vendor-code-outside-qumo)).
+`qumo/` or `cli/` imports it (`make check-neutrality`; [Architecture](../../../docs/ARCHITECTURE.md#4c-vendor-code-outside-qumo)).
 The package imports `qumo.core`, `qumo.ir` and `qumo.net`.
 
 | Module | Content | Environment variables it reads |
@@ -33,5 +33,5 @@ make py-hw     # build/qumo_hw_py.so: every client above except Pasqal, for the 
 In your own file: `from qumo_hw.ionq_api import ionq_submit`. Without the second `-I` the compiler
 reports `unable to locate module 'qumo_hw'`.
 
-The Python providers and their tests are described in [docs/HARDWARE_PLUGINS.md](../../../docs/HARDWARE_PLUGINS.md),
+The Python providers and their tests are described in [Hardware plugins](../../../docs/HARDWARE_PLUGINS.md),
 which also says how to add a client (section 9).
