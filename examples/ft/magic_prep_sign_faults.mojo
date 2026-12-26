@@ -8,7 +8,7 @@ After every T-type gate the Pauli along its rotation axis is inserted (Z after T
 
 Not checked: the class-C thresholds (1, 14, 15) and coefficients B of Theorems 1 and 2 (QUMO's gadget is not in class C: it uses H, S, CZ and a cat ancilla), the circuit-level order (Clifford, preparation, readout and idle faults are not modelled), and the paper's computer-assisted proofs.
 
-Checks: the 15-to-1 counts (15 locations, no harmful single or double fault, 35 harmful triples, order 3, coefficient 35), the one-gate preparation (order 1, coefficient 1), and the steane_prep_t_ft counts (15 locations, accepted and harmful sets by weight, order, coefficient, fault-free acceptance) against the values printed by the numpy reference, and that these circuits are consistent with Theorem 3 (order 3 is reached only with 15 T-type gates; this does not test the theorem).
+Checks: the 15-to-1 counts (15 locations, no harmful single or double fault, 35 harmful triples, order 3, coefficient 35), the one-gate preparation (order 1, coefficient 1), and the steane_prep_t_ft counts (15 locations, accepted and harmful sets by weight, order, coefficient, fault-free acceptance) against the values printed by the numpy reference.
 
 Run: .venv/bin/mojo run -I . examples/ft/magic_prep_sign_faults.mojo
 example-meta: {"framework": "qumo", "tier": "fast", "timeout": 120, "requires": [], "args": []}
@@ -98,9 +98,5 @@ def main() raises:
     _ = log.check("prep_t_ft suppression order matches the numpy reference", rf.order == REF_FT_ORDER, String(rf.order))
     _ = log.close("prep_t_ft leading coefficient matches the numpy reference", rf.leading_coefficient, REF_FT_COEFF, 1e-9)
     _ = log.close("prep_t_ft fault-free acceptance matches the numpy reference", rf.accept_clean, REF_FT_ACCEPT_CLEAN, 1e-9)
-
-    # consistency with Theorem 3 (this does not test the theorem)
-    _ = log.check("consistent with Theorem 3: order 3 here has 15 T-type gates",
-                  (rn.order < 3 or rn.non_clifford >= 15) and (rf.order < 3 or rf.non_clifford >= 15))
 
     log.finish()

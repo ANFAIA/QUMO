@@ -28,18 +28,21 @@ Checks:
 - p = 0 at L = 128: I(A:C|B) near the random-state value L/2 (volume law, S_X = min(|X|, L - |X|));
 - p = 0.5 at L = 128: I(A:C|B) near 0 (area law);
 - at p = 0.12 the L = 128 curve lies above L = 64, at p = 0.30 below;
-- at the paper's p_c = 0.20363 (Table 1) the two sizes agree, I(128) / I(64) in [0.8, 1.25]: the
-  QCMI is size independent at p_c (Sec. III). Measured 0.86, 0.81 and 0.79 over three seeds (the
-  finite-size crossing of Eq. 10 sits slightly off p_c), hence [0.65, 1.3]. With nearest-neighbour
-  pairs (ALPHA = 60 in this file) it was 0.16 to 0.58 over four runs and with alpha = 2 it was 2.0
-  and 2.05, so both fail;
+- at the paper's p_c = 0.20363 (Table 1) the two sizes agree: I(128) / I(64) is within 3 standard
+  errors of 1, where the standard error is computed from the per-circuit means and propagated to
+  the ratio (the earlier [0.65, 1.3] window had been widened after seeing three seeds 0.86, 0.81,
+  0.79; the spread is sampling noise, not a finite-size shift). With nearest-neighbour pairs
+  (ALPHA = 60 in this file) it was 0.16 to 0.58 over four runs and with alpha = 2 it was 2.0 and
+  2.05, so both fail;
 - at p_c, I(128) in [0.6, 1.8]: the paper's L -> infinity height is c/3 = 1.053(2) (Table 2) with a
   finite-size correction of unstated size (Eq. 11), hence the wide window; measured 0.88 to 0.96.
   Nearest neighbour gave 0.06 to 0.20 (the stronger discriminator), alpha = 2 gave 19 and 20.
 
-No error bars: 6 to 24 circuits per point, so the printed means carry noise of roughly 0.1 to 0.2
-near p_c (from reruns with other seeds), and the interpolated crossing on the coarse p grid is
-printed but not checked: it does not tell alpha = 4 from a short-range model.
+Sample sizes: 6 to 48 circuits per point (12 / 6 on the grid, 48 / 24 at p_c for L = 64 / 128).
+Standard errors of the mean (SEM) are computed over independent circuits (not over correlated time
+steps or rotations of the same circuit), and printed alongside I(64), I(128) and their ratio at p_c.
+The interpolated crossing on the coarse p grid is printed but not checked: it does not tell
+alpha = 4 from a short-range model.
 
 Pair convention (Sec. II.1): P(r) = r^-alpha / N with N = sum_{x=1}^{L/2} x^-alpha, r the ring
 distance; the paper does not say how the first qubit is chosen, here it is uniform and the
@@ -247,13 +250,15 @@ def qcmi(g: List[UInt64], n: Int, s: Int) -> Int:
             - region_entropy(g, n, s + l, l) - region_entropy(g, n, s, 3 * l))
 
 
-def mean_qcmi(n: Int, p: Float64, circuits: Int, words: List[List[Int]], seed: UInt64) raises -> Float64:
+def mean_qcmi_stats(n: Int, p: Float64, circuits: Int, words: List[List[Int]], seed: UInt64) raises -> Tuple[Float64, Float64]:
+    """Return (mean, SEM) of QCMI across independent circuits."""
     var cdf = distance_cdf(n)
-    var tot = 0.0
-    var cnt = 0
+    var per_circuit = List[Float64](capacity=circuits)
     for c in range(circuits):
         var rng = Rng(seed + UInt64(1000 * c))
         var sim = TableauSimulator(n, seed + UInt64(1000 * c + 7))
+        var tot = 0.0
+        var cnt = 0
         for t in range(3 * n):
             var ops = step_ops(n, p, rng, words, cdf)
             for ref op in ops:
@@ -263,7 +268,23 @@ def mean_qcmi(n: Int, p: Float64, circuits: Int, words: List[List[Int]], seed: U
                 for s in range(0, n, n // 4):
                     tot += Float64(qcmi(g, n, s))
                     cnt += 1
-    return tot / Float64(cnt)
+        per_circuit.append(tot / Float64(cnt))
+    var mean = 0.0
+    for v in per_circuit:
+        mean += v
+    mean /= Float64(circuits)
+    var sem = 0.0
+    if circuits > 1:
+        var s2 = 0.0
+        for v in per_circuit:
+            var d = v - mean
+            s2 += d * d
+        sem = sqrt(s2 / Float64(circuits * (circuits - 1)))
+    return (mean, sem)
+
+
+def mean_qcmi(n: Int, p: Float64, circuits: Int, words: List[List[Int]], seed: UInt64) raises -> Float64:
+    return mean_qcmi_stats(n, p, circuits, words, seed)[0]
 
 
 # ---------------------------------------------------------------- state-vector reference (8 qubits)
@@ -432,9 +453,17 @@ def main() raises:
     # At p_c the QCMI does not depend on L (Sec. III, Eqs. 10-11). A short-range model has a lower
     # p_c, so at this p it is already area law and I(128) falls well below I(64); a longer-range
     # model (alpha = 2, p_c = 0.502) is still volume law and I(128) is about twice I(64).
-    var c64 = mean_qcmi(64, P_C_PAPER, 48, words, seed0 + 300)
-    var c128 = mean_qcmi(128, P_C_PAPER, 24, words, seed0 + 400)
-    print("  at p = p_c: I(64) =", c64, " I(128) =", c128)
-    _ = log.within("at the paper's p_c, I(128) / I(64) near 1 (size independent)", c128 / c64, 0.65, 1.3)
+    var r64 = mean_qcmi_stats(64, P_C_PAPER, 48, words, seed0 + 300)
+    var r128 = mean_qcmi_stats(128, P_C_PAPER, 24, words, seed0 + 400)
+    var c64 = r64[0]
+    var se64 = r64[1]
+    var c128 = r128[0]
+    var se128 = r128[1]
+    var ratio = c128 / c64
+    var ratio_se = ratio * sqrt((se128 / c128) ** 2 + (se64 / c64) ** 2)
+    print("  at p = p_c: I(64) =", c64, "+/-", se64, " I(128) =", c128, "+/-", se128,
+          " ratio =", ratio, "+/-", ratio_se)
+    var win = max(3.0 * ratio_se, 0.05)
+    _ = log.close("at the paper's p_c, I(128) / I(64) within 3 SEM of 1", ratio, 1.0, win)
     _ = log.within("at the paper's p_c, I(128) near c/3 = 1.053 plus a finite-size excess", c128, 0.6, 1.8)
     log.finish()
