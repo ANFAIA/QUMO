@@ -763,21 +763,20 @@ def apply_kop_block(rp: FPtr, ip: FPtr, nb: Int, base: Int, op: KOp):
 def _apply_run(mut sv: StateVector, run: List[KOp], nb: Int):
     """One cache-blocked pass: every 2^nb block receives all ops of `run`
     (physical qubits) while it is resident in L2."""
-    var rp = sv.re.unsafe_ptr().as_unsafe_any_origin()
-    var ip = sv.im.unsafe_ptr().as_unsafe_any_origin()
-    var pp = run.unsafe_ptr().as_unsafe_any_origin()
+    var rp = sv.re.unsafe_ptr()
+    var ip = sv.im.unsafe_ptr()
+    var pp = run.unsafe_ptr()
     var cnt = len(run)
     var nblocks = 1 << (sv.num_qubits - nb)
 
     def task(blk: Int) {imm rp, imm ip, imm pp, imm cnt, imm nb}:
         var base = blk << nb
-        var brp = rp.unsafe_offset(base)
-        var bip = ip.unsafe_offset(base)
+        var brp = rp.unsafe_offset(base).as_unsafe_any_origin()
+        var bip = ip.unsafe_offset(base).as_unsafe_any_origin()
         for i in range(cnt):
             apply_kop_block(brp, bip, nb, base, pp[unsafe_offset=i])
 
     parallelize(task, nblocks)
-    _ = len(run)
 
 
 @fieldwise_init
@@ -1112,14 +1111,17 @@ def execute_plan_reordered_stats(mut sv: StateVector, plan: List[KOp], nb: Int) 
 def evolve_into(mut sv: StateVector, circuit: Circuit, params: List[Float64]) raises:
     """Apply all unitary instructions (fused, cache-blocked). Non-unitaries are
     skipped (callers decide measurement semantics)."""
+    var fuse = False
+    comptime if FUSE_2Q:
+        fuse = circuit.num_qubits < BLOCK_MIN_QUBITS
     if len(circuit.ops) <= PLAN_CHUNK_OPS:
-        var plan = build_plan(circuit, params, FUSE_2Q and circuit.num_qubits < BLOCK_MIN_QUBITS)
+        var plan = build_plan(circuit, params, fuse)
         execute_plan(sv, plan)
     else:
         # A long circuit: build and run the plan PLAN_CHUNK_OPS instructions at a time, so its size
         # (640 bytes per op) stays bounded instead of growing with the circuit. Same ops in the same
         # order (1q runs still fuse across the cut: PlanBuilder keeps them pending).
-        var pb = PlanBuilder(circuit.num_qubits, FUSE_2Q and circuit.num_qubits < BLOCK_MIN_QUBITS)
+        var pb = PlanBuilder(circuit.num_qubits, fuse)
         var plan = List[KOp](capacity=PLAN_CHUNK_OPS)
         var done = 0
         var total = len(circuit.ops)
@@ -1279,6 +1281,7 @@ struct TerminalMeasureMap(Copyable, Movable):
     def __init__(out self, var qubits: List[Int], var clbits: List[Int]):
         self.qubits = qubits^
         self.clbits = clbits^
+        self.mask = 0
         var m = 0
         for j in range(len(self.qubits)):
             if self.qubits[j] != self.clbits[j]:

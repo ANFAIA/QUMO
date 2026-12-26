@@ -298,7 +298,7 @@ def test_program_safety_regressions() raises:
     # for uint set literal >= 2^63 round-trips without negative signed text
     var p3 = parse_qasm_program("OPENQASM 3.0; output uint[64] r; r = 0; for uint[64] i in {18446744073709551615} { r = i; }")
     var q3 = to_qasm(p3)
-    assert_true(q3.find("{-1}") < 0 and q3.find("18446744073709551615") >= 0, q3)
+    assert_true(q3.find("{-1}").or_else(-1) < 0 and q3.find("18446744073709551615").or_else(-1) >= 0, q3)
     assert_equal(to_qasm(parse_qasm_program(q3)), q3)
     # ProgramBuilder.input does not duplicate user_params
     var b = ProgramBuilder(1, 0)

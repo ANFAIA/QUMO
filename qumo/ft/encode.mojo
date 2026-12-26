@@ -74,8 +74,6 @@ struct _Compiler(Movable):
         self.measured = List[Int](length=src.num_qubits, fill=-1)
         self.classical = List[Bool](length=src.num_qubits, fill=False)
         self.cval = List[XorExpr]()
-        for _ in range(src.num_qubits):
-            self.cval.append(XorExpr())
         self.src = src.copy()
         self.cur_cond = -1
         self.cur_val = 0
@@ -84,6 +82,8 @@ struct _Compiler(Movable):
         self.cur_kind = 0
         self.rz_notes = 0
         self.max_rz_err = 0.0
+        for _ in range(src.num_qubits):
+            self.cval.append(XorExpr())
 
     def _condition(mut self) raises:
         if self.cur_kind == 1:

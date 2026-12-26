@@ -107,21 +107,21 @@ struct BCWorkspace(Movable):
     var w1_t: List[Float32]  # [hidden, ROUTER_SLOTS] pre-transposed W1 for gemm_nn
 
     def __init__(out self, hidden: Int, params: Int, max_rows: Int):
+        var nch = (max_rows + BC_CHUNK_ROWS - 1) // BC_CHUNK_ROWS + 1
         self.hidden = hidden
         self.params = params
         self.caches = List[RouterCache]()
-        for _ in range(BC_VW):
-            self.caches.append(RouterCache(BC_CHUNK_ROWS, hidden))
         self.vw_grad = List[Float32](length=BC_VW * params, fill=0.0)
         self.grad = List[Float32](length=params, fill=0.0)
         self.p_sign = List[Int8](length=BC_VW * BC_CHUNK_ROWS * ROUTER_OBS, fill=0)
         self.p_q = List[Float32](length=BC_VW * BC_CHUNK_ROWS * ROUTER_SLOTS, fill=0.0)
         self.p_valid = List[Int8](length=BC_VW * BC_CHUNK_ROWS * ROUTER_SLOTS, fill=0)
-        var nch = (max_rows + BC_CHUNK_ROWS - 1) // BC_CHUNK_ROWS + 1
         self.chunk_loss = List[Float64](length=nch, fill=0.0)
         self.chunk_a = List[Float64](length=nch, fill=0.0)
         self.chunk_b = List[Float64](length=nch, fill=0.0)
         self.w1_t = List[Float32](length=hidden * ROUTER_SLOTS, fill=0.0)
+        for _ in range(BC_VW):
+            self.caches.append(RouterCache(BC_CHUNK_ROWS, hidden))
 
     def ensure_chunks(mut self, rows: Int):
         var nch = (rows + BC_CHUNK_ROWS - 1) // BC_CHUNK_ROWS + 1

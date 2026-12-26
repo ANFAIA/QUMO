@@ -197,7 +197,21 @@ struct SparseGraph(Movable):
         var wi = discretize_weights(g, num_distinct_weights)
         self.bw = _UVec[Int](n, -1)
         self.bobs = _UVec[UInt64](n, 0)
+        self.off = _UVec[Int](n + 1, 0)
         var deg = List[Int](length=n + 1, fill=0)
+        for e in range(g.num_edges()):
+            var u = g.eu[e]
+            var v = g.ev[e]
+            if v == g.boundary or u == g.boundary:
+                pass
+            else:
+                deg[u] += 1
+                deg[v] += 1
+        for v in range(n):
+            self.off[v + 1] = self.off[v] + deg[v]
+        var m = self.off[n]
+        self.adj = _UVec[Int](m, 0)
+        self.aobs = _UVec[UInt64](m, 0)
         for e in range(g.num_edges()):
             var u = g.eu[e]
             var v = g.ev[e]
@@ -205,15 +219,6 @@ struct SparseGraph(Movable):
                 var x = u if v == g.boundary else v
                 self.bw[x] = wi[e]
                 self.bobs[x] = g.eobs[e]
-            else:
-                deg[u] += 1
-                deg[v] += 1
-        self.off = _UVec[Int](n + 1, 0)
-        for v in range(n):
-            self.off[v + 1] = self.off[v] + deg[v]
-        var m = self.off[n]
-        self.adj = _UVec[Int](m, 0)
-        self.aobs = _UVec[UInt64](m, 0)
         var fill = List[Int](length=n + 1, fill=0)
         for v in range(n + 1):
             fill[v] = self.off[v]

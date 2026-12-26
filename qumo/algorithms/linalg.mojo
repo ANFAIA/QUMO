@@ -44,10 +44,10 @@ def sv_zero(mut a: StateVector):
 
 def sv_assign(mut dst: StateVector, src: StateVector):
     """dst <- src (same size, no reallocation)."""
-    var dr = dst.re.unsafe_ptr().as_unsafe_any_origin()
-    var di = dst.im.unsafe_ptr().as_unsafe_any_origin()
-    var sr = src.re.unsafe_ptr().as_unsafe_any_origin()
-    var si = src.im.unsafe_ptr().as_unsafe_any_origin()
+    var dr = dst.re.unsafe_ptr()
+    var di = dst.im.unsafe_ptr()
+    var sr = src.re.unsafe_ptr()
+    var si = src.im.unsafe_ptr()
 
     def body(lo: Int, hi: Int) {imm dr, imm di, imm sr, imm si}:
         for i in range(lo, hi):
@@ -58,8 +58,8 @@ def sv_assign(mut dst: StateVector, src: StateVector):
 
 
 def sv_scale(mut a: StateVector, s: Float64):
-    var rp = a.re.unsafe_ptr().as_unsafe_any_origin()
-    var ip = a.im.unsafe_ptr().as_unsafe_any_origin()
+    var rp = a.re.unsafe_ptr()
+    var ip = a.im.unsafe_ptr()
 
     def body(lo: Int, hi: Int) {imm rp, imm ip, imm s}:
         for i in range(lo, hi):
@@ -71,10 +71,10 @@ def sv_scale(mut a: StateVector, s: Float64):
 
 def sv_axpy(mut y: StateVector, ar: Float64, ai: Float64, x: StateVector):
     """y <- y + (ar + i ai) x."""
-    var yr = y.re.unsafe_ptr().as_unsafe_any_origin()
-    var yi = y.im.unsafe_ptr().as_unsafe_any_origin()
-    var xr = x.re.unsafe_ptr().as_unsafe_any_origin()
-    var xi = x.im.unsafe_ptr().as_unsafe_any_origin()
+    var yr = y.re.unsafe_ptr()
+    var yi = y.im.unsafe_ptr()
+    var xr = x.re.unsafe_ptr()
+    var xi = x.im.unsafe_ptr()
 
     def body(lo: Int, hi: Int) {imm yr, imm yi, imm xr, imm xi, imm ar, imm ai}:
         for i in range(lo, hi):
@@ -276,10 +276,10 @@ def vec_norm(ar: List[Float64], ai: List[Float64]) -> Float64:
 def vec_axpy(mut yr: List[Float64], mut yi: List[Float64], ar: Float64, ai: Float64, xr: List[Float64], xi: List[Float64]):
     """y <- y + (ar + i ai) x, element-wise (parallel above PAR_MIN_ITEMS; the
     result does not depend on the thread count)."""
-    var yrp = yr.unsafe_ptr().as_unsafe_any_origin()
-    var yip = yi.unsafe_ptr().as_unsafe_any_origin()
-    var xrp = xr.unsafe_ptr().as_unsafe_any_origin()
-    var xip = xi.unsafe_ptr().as_unsafe_any_origin()
+    var yrp = yr.unsafe_ptr()
+    var yip = yi.unsafe_ptr()
+    var xrp = xr.unsafe_ptr()
+    var xip = xi.unsafe_ptr()
 
     def body(lo: Int, hi: Int) {imm yrp, imm yip, imm xrp, imm xip, imm ar, imm ai}:
         for i in range(lo, hi):

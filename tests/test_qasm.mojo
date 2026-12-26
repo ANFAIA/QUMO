@@ -977,7 +977,7 @@ def test_safety_regressions() raises:
     ch.name = "bad\"\nx q[0];//"
     kc.apply_channel(ch, 0)
     var kt = to_qasm(kc)
-    assert_true(kt.find("\nx q[0];") < 0, "Kraus name must not inject QASM lines:\n" + kt)
+    assert_true(kt.find("\nx q[0];").or_else(-1) < 0, "Kraus name must not inject QASM lines:\n" + kt)
     # 3-bit sparse switch with default verified across all 8 values 0..7 (iterative cover oracle)
     for v in range(8):
         var s3 = String("OPENQASM 3.0; include \"stdgates.inc\"; bit[3] c; bit[1] r; qubit[4] q;\n")
@@ -1001,7 +1001,7 @@ def test_safety_regressions() raises:
     var pp = rc.parameter("popcount")
     rc.rx(pp, 0)
     var rt = to_qasm(rc)
-    assert_true(rt.find("input float[64] popcount_1;") >= 0, rt)
+    assert_true(rt.find("input float[64] popcount_1;").or_else(-1) >= 0, rt)
     print("  safety regressions ok")
 
 

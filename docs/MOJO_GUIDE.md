@@ -30,7 +30,7 @@ Ignore the `Failed to initialize Crashpad` line — harmless.
 | Unused results | Returning `ref[self] Self` for chaining triggers "value is unused" warnings → QUMO builders return `None`. |
 | Closures | Capture lists: `def body(i: Int) {imm a, mut total}:`. `{}` = no captures, bare name = `imm`. Function-type params: `def f[F: def(Int) -> None](g: F)`. |
 | Parallel | `from max.algorithm import parallelize` then `parallelize(closure, n)` (needs `max-core` runtime). Prefer `qumo.sim.statevector.run_chunks(body, total)` with `body(lo, hi)`. `from std.runtime import parallelism_level`. |
-| Pointers | `Pointer` (the `UnsafePointer` alias is gone); origins are `MutAnyOrigin` / `ImmAnyOrigin`. A `Pointer` is never null: `Pointer(unsafe_from_address=0)` stops the process. Use `Optional[Pointer[...]]` for "maybe absent", `Pointer[T, O].unsafe_dangling()` for a placeholder that is never read, and see [C calls](#c-calls) for C `NULL`. Raw buffer from a list: `var p = lst.unsafe_ptr().as_unsafe_any_origin()` (type `MutPointer[Float64, MutAnyOrigin]`). Index: `p[unsafe_offset=i]`. SIMD: `p.unsafe_load[width=8](i)`, `p.unsafe_store(i, vec)`. |
+| Pointers | `Pointer` (the `UnsafePointer` alias is gone); origins are `MutAnyOrigin` / `ImmAnyOrigin` and `MutUnsafeUntrackedOrigin` (was `MutUntrackedOrigin`). A `Pointer` is never null: `Pointer(unsafe_from_address=0)` stops the process in every build mode. Use `Optional[Pointer[...]]` for "maybe absent", `Pointer[T, O].unsafe_dangling()` for a placeholder that is never read, and see [C calls](#c-calls) for C `NULL`. Raw buffer from a list: `var p = lst.unsafe_ptr()` carries an **interior origin** tied to `lst` — capture `p` directly in parallel closures so Mojo tracks `lst`'s lifetime (zero warnings, no ASAP use-after-free). Convert inside the closure with `p.as_unsafe_any_origin()` only when calling a helper typed `FPtr = MutPointer[Float64, MutAnyOrigin]`. Index: `p[unsafe_offset=i]`. SIMD: `p.unsafe_load[width=8](i)`, `p.unsafe_store(i, vec)`. |
 | SIMD | `SIMD[DType.float64, 4](1, 2, 3, 4)`; `.length` not `.size`. `Int` is `Scalar[DType.int]`. |
 | Arrays | `[1, 2, 3]` literal is `Array[Int, 3]`; write `var xs: List[Int] = [1, 2, 3]` for a List. `List[Int](length=n, fill=0)`, `List[T](capacity=n)`. |
 | Slicing | Out-of-range / negative slices **abort**. No negative indexing. |
@@ -39,10 +39,11 @@ Ignore the `Failed to initialize Crashpad` line — harmless.
 | Optional | `Optional[Int]`, `if o: o.value()`, `o.or_else(default)`, `return None`. |
 | Tuples | `-> Tuple[Float64, Float64]`, `return (a, b)`, `t[0]`. |
 | Sorting | `sort(lst)` for Comparable; `sort(span, cmp_fn)` custom. |
-| Errors | `raise Error("QM-E123: message. Hint: ...")`; `try: ... except e: String(e)`. |
-| **Lifetimes (ASAP destruction)** | A value is destroyed right after its *last syntactic use*. A raw pointer taken with `lst.unsafe_ptr()` does **not** keep `lst` alive: if a closure (e.g. inside `parallelize`) reads through the pointer after the last use of `lst`, it reads freed memory. Add `_ = len(lst)` after the parallel call. |
+| Errors | `raise Error("QM-E123: message. Hint: ...")`; `try: ... except IOError as e: ... except as e: String(e)` (multiple typed `except` clauses supported in 1.3; `std.io.IOError` exposes `.kind()`). |
+| **Lifetimes (ASAP destruction)** | A value is destroyed right after its *last syntactic use*. Prefer tracked interior-origin pointers (`var p = lst.unsafe_ptr()`) in parallel closures so the compiler keeps `lst` alive automatically. An `AnyOrigin` pointer (`as_unsafe_any_origin()`) does **not** extend `lst`'s lifetime — if you must pass one across `parallelize`, keep `lst` alive with `_ = len(lst)` afterward. |
 | Reserved words | `fn` is still reserved (cannot be a variable name), as are `class`, `del`, `match`, `yield` for free functions. New in 1.3: `guard`, `enum`, `union` are keywords and cannot name a variable, a field or a module (`qumo/net/guard.mojo` became `qumo/net/url_guard.mojo`). `async` / `await` warn: they are `__async` / `__await` now. |
-| Pattern matching | `match x:` + `case 0:`, `case 1 \| 2:`, `case (a, b):`, `case n if n > 3:`, `case _:`; `if case .Some(v) = opt:`, `while case`, `var [first, *rest] = xs`. QUMO's opcode ladders stay `if` chains: `Op.X` are `comptime` ints in hot paths, and a rewrite would not simplify them. |
+| Pattern matching & `guard` | `enum` / `union` declarations + `match x:` (`case .some(v):`, `case 0:`, `case 1 \| 2:`, `case (a, b):`, `case n if n > 3:`, `case _:`); `if case .some(v) = opt:`, `guard cond else: return` (and `comptime guard`). Note: `Optional` cases are `.some` / `.none` in 1.3 (lowercase). QUMO's opcode ladders stay `if` chains: `Op.X` are `comptime` ints in hot paths. |
+| Lambdas | Contextual type inference in 1.3: `sort(xs, lambda (a, b): a > b)` or `lambda x, y: x + y`. |
 | Empty tuple | `()` is a value; the type is `Tuple[]`. |
 | Walrus | `:=` only assigns to an existing variable: declare first (`var id: Optional[Int]`, then `if id := m.get(k):`). |
 | Opting out of a trait | `struct H(not Movable): ...`, with `else "reason"`. `where cond else "message"` on signatures. |
@@ -78,10 +79,19 @@ Full notes: [v1.3.0 release notes](https://mojolang.org/releases/v1.3.0/). There
   `tests/test_qir_export.mojo`); `qumo.core.json.float_text(v)` stays as the one place that formats numbers for
   OpenQASM and JSON.
 * A closure that captures a pointer made with `as_unsafe_any_origin()` gets a warning (the compiler cannot see
-  what it points at). It still compiles; the hot kernels keep that form for now. In new code capture the
-  tracked pointer, `var p = xs.unsafe_ptr()`.
-* The Apple GPU path needs Apple's Metal toolchain to compile shaders. Without it, set
-  `MODULAR_METAL_INTREE_METALLIB=1` to run `make test-gpu` with the bundled library.
+  what it points at). Capture the tracked interior-origin pointer `var p = xs.unsafe_ptr()` instead (and only
+  call `p.as_unsafe_any_origin()` inside the closure if forwarding to an `FPtr` helper). Use
+  `@__allow_legacy_any_origin_fields` only when a function receives `AnyOrigin` pointers from a caller that
+  manages their lifetimes (e.g., `qumo/gpu/emulate.mojo`).
+* Apple GPU (Metal) builds now package the metallib in-tree automatically when `xcrun metal` is unavailable
+  (set `MODULAR_METAL_INTREE_METALLIB=1` to force the in-tree path even when Xcode's Metal toolchain is present).
+  Apple M6 targets (`apple-m6`, `apple-m6-metal4`) are auto-detected.
+* New 1.3 tooling & diagnostics: `mojo build --sanitize thread` works cleanly without false positives in the
+  Mojo runtime; `--elaboration-stats` and `--parser-stats` profile slow compile times; `mojo` shares
+  compilation caches safely across installed versions.
+* Renames also include `MutUntrackedOrigin` → `MutUnsafeUntrackedOrigin`, `Layout(count=)` → `Layout(length=)`,
+  `Optional.Some`/`.None` → `.some`/`.none`, and `__del__is_trivial` → `__unsafe_is_trivially_deinitable`
+  (old trivial flags are silently ignored).
 
 Earlier moves (1.1 to 1.2), still true: the `has_*_gpu_accelerator()` functions are gone from `std.sys`;
 `std.math` functions are Mojo code and can differ from libm by one ulp; `FileDescriptor` is

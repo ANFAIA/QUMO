@@ -1115,13 +1115,14 @@ struct _State(Movable):
     def __init__(out self, n: Int, seed: Int):
         self.exact = False
         self.init = List[Int](length=n, fill=0)
-        for i in range(n):
-            self.init[i] = i
-        self.final = self.init.copy()
+        self.final = List[Int](length=n, fill=0)
         self.dropped = False
         self.seed = seed
         self.routed = False
         self.synth_totals = List[Int](length=BlockKind.NUM * 6, fill=0)
+        for i in range(n):
+            self.init[i] = i
+            self.final[i] = i
 
 
 def _compose(prev: List[Int], route: List[Int]) -> List[Int]:

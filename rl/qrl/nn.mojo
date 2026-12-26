@@ -413,6 +413,15 @@ struct ChunkCache(Movable):
         self.values = List[Float32](length=capacity, fill=0.0)
         self.act_off = List[Int]()
         self.act_w = List[Int]()
+        self.acts = List[Float32]()
+        self.raw = List[Float32](length=capacity * A, fill=0.0)
+        self.rawv = List[Float32](length=capacity, fill=0.0)
+        self.draw = List[Float32](length=capacity * A, fill=0.0)
+        self.gw = capacity * spec.max_width()
+        self.gbuf = List[Float32](length=3 * self.gw, fill=0.0)
+        self.n_common = len(spec.common)
+        self.n_ph = len(spec.policy_hidden)
+        self.n_vh = len(spec.value_hidden)
         var total = 0
         self.act_off.append(total)
         self.act_w.append(spec.emb)
@@ -430,14 +439,6 @@ struct ChunkCache(Movable):
             self.act_w.append(spec.value_hidden[i])
             total += capacity * spec.value_hidden[i]
         self.acts = List[Float32](length=total, fill=0.0)
-        self.raw = List[Float32](length=capacity * A, fill=0.0)
-        self.rawv = List[Float32](length=capacity, fill=0.0)
-        self.draw = List[Float32](length=capacity * A, fill=0.0)
-        self.gw = capacity * spec.max_width()
-        self.gbuf = List[Float32](length=3 * self.gw, fill=0.0)
-        self.n_common = len(spec.common)
-        self.n_ph = len(spec.policy_hidden)
-        self.n_vh = len(spec.value_hidden)
 
 
 struct ActorScratch(Movable):

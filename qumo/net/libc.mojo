@@ -251,8 +251,8 @@ def buf_addr(mut buf: List[UInt8]) -> Int:
     return Int(buf.unsafe_ptr())
 
 
-def _bytes_at(addr: Int) -> Pointer[UInt8, MutUntrackedOrigin]:
-    return Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr)
+def _bytes_at(addr: Int) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]:
+    return Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
 
 
 def load_u8(addr: Int) -> Int:

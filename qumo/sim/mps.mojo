@@ -145,15 +145,15 @@ struct MPS(Copyable):
         self.max_bond = max_bond
         self.cutoff = cutoff
         self.sites = List[MPSSite](capacity=num_qubits)
-        for _ in range(num_qubits):
-            var s = MPSSite(1, 1)
-            s.re[0] = 1.0
-            self.sites.append(s^)
         self.center = 0
         self.discarded_weight = 0.0
         self.error_bound = 0.0
         self.truncations = 0
         self.max_bond_seen = 1
+        for _ in range(num_qubits):
+            var s = MPSSite(1, 1)
+            s.re[0] = 1.0
+            self.sites.append(s^)
 
     # ------------------------------------------------------------------ checks
     def _check_qubit(self, q: Int) raises:

@@ -136,17 +136,17 @@ struct _Ell(Movable, HermitianOperator):
         self.col = List[Int](length=m * wdt, fill=-1)
         self.vre = List[Float64](length=m * wdt, fill=0.0)
         self.vim = List[Float64](length=m * wdt, fill=0.0)
-        var cp = self.col.unsafe_ptr().as_unsafe_any_origin()
-        var rp = self.vre.unsafe_ptr().as_unsafe_any_origin()
-        var ip = self.vim.unsafe_ptr().as_unsafe_any_origin()
-        var sp = states.unsafe_ptr().as_unsafe_any_origin()
-        var kp = keys.unsafe_ptr().as_unsafe_any_origin()
-        var pp = pos.unsafe_ptr().as_unsafe_any_origin()
-        var gxp = gx.unsafe_ptr().as_unsafe_any_origin()
-        var gsp = gstart.unsafe_ptr().as_unsafe_any_origin()
-        var tzp = tz.unsafe_ptr().as_unsafe_any_origin()
-        var tcp = tc.unsafe_ptr().as_unsafe_any_origin()
-        var txp = tx.unsafe_ptr().as_unsafe_any_origin()
+        var cp = self.col.unsafe_ptr()
+        var rp = self.vre.unsafe_ptr()
+        var ip = self.vim.unsafe_ptr()
+        var sp = states.unsafe_ptr()
+        var kp = keys.unsafe_ptr()
+        var pp = pos.unsafe_ptr()
+        var gxp = gx.unsafe_ptr()
+        var gsp = gstart.unsafe_ptr()
+        var tzp = tz.unsafe_ptr()
+        var tcp = tc.unsafe_ptr()
+        var txp = tx.unsafe_ptr()
 
         def body(lo: Int, hi: Int) {imm cp, imm rp, imm ip, imm sp, imm kp, imm pp, imm gxp, imm gsp, imm tzp,
                                     imm tcp, imm txp, imm wdt, imm m}:
@@ -212,13 +212,13 @@ struct _Ell(Movable, HermitianOperator):
 
     def apply_vec(self, xr: List[Float64], xi: List[Float64], mut yr: List[Float64], mut yi: List[Float64]):
         """y <- H x (rows in parallel)."""
-        var cp = self.col.unsafe_ptr().as_unsafe_any_origin()
-        var rp = self.vre.unsafe_ptr().as_unsafe_any_origin()
-        var ip = self.vim.unsafe_ptr().as_unsafe_any_origin()
-        var xrp = xr.unsafe_ptr().as_unsafe_any_origin()
-        var xip = xi.unsafe_ptr().as_unsafe_any_origin()
-        var yrp = yr.unsafe_ptr().as_unsafe_any_origin()
-        var yip = yi.unsafe_ptr().as_unsafe_any_origin()
+        var cp = self.col.unsafe_ptr()
+        var rp = self.vre.unsafe_ptr()
+        var ip = self.vim.unsafe_ptr()
+        var xrp = xr.unsafe_ptr()
+        var xip = xi.unsafe_ptr()
+        var yrp = yr.unsafe_ptr()
+        var yip = yi.unsafe_ptr()
         var wdt = self.width
 
         def body(lo: Int, hi: Int) {imm cp, imm rp, imm ip, imm xrp, imm xip, imm yrp, imm yip, imm wdt}:

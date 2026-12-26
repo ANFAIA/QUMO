@@ -886,12 +886,12 @@ def gk_tile[dt: DType, FULL: Bool, HEAVY: Bool](
     var kk = Int(k)
     var lo = Int(low)
     var nseg = Int(s1) - Int(s0)
-    var sr: Pointer[Scalar[dt], MutUntrackedOrigin, address_space=AddressSpace.shared]
-    var si: Pointer[Scalar[dt], MutUntrackedOrigin, address_space=AddressSpace.shared]
-    var smats: Pointer[Scalar[dt], MutUntrackedOrigin, address_space=AddressSpace.shared]
-    var sops: Pointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.shared]
-    var ssegs: Pointer[Int32, MutUntrackedOrigin, address_space=AddressSpace.shared]
-    var offs: Pointer[UInt32, MutUntrackedOrigin, address_space=AddressSpace.shared]
+    var sr: Pointer[Scalar[dt], MutUnsafeUntrackedOrigin, address_space=AddressSpace.shared]
+    var si: Pointer[Scalar[dt], MutUnsafeUntrackedOrigin, address_space=AddressSpace.shared]
+    var smats: Pointer[Scalar[dt], MutUnsafeUntrackedOrigin, address_space=AddressSpace.shared]
+    var sops: Pointer[Int32, MutUnsafeUntrackedOrigin, address_space=AddressSpace.shared]
+    var ssegs: Pointer[Int32, MutUnsafeUntrackedOrigin, address_space=AddressSpace.shared]
+    var offs: Pointer[UInt32, MutUnsafeUntrackedOrigin, address_space=AddressSpace.shared]
     comptime if TILE_SMEM_DYNAMIC:
         var ts = 1 << kk
         var dyn = external_memory[Scalar[dt], address_space=AddressSpace.shared, alignment=16]()

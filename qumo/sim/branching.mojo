@@ -641,8 +641,8 @@ def sample_branching(c: Circuit, shots: Int, seed: UInt64 = 1234) raises -> Samp
     var res = SampleResult(c.num_clbits, shots, "stabilizer:branching")
     var cregs = List[Int](length=shots, fill=0)
     var errors = List[String](length=shots, fill=String(""))
-    var cp = cregs.unsafe_ptr().as_unsafe_any_origin()
-    var ep = errors.unsafe_ptr().as_unsafe_any_origin()
+    var cp = cregs.unsafe_ptr()
+    var ep = errors.unsafe_ptr()
     var base = Rng(seed)
     # Evolve any deterministic unconditioned unitary prefix once and share across shots.
     var prefix_end = 0

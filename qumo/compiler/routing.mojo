@@ -320,14 +320,14 @@ struct _GroupDag(Movable):
 
     def __init__(out self, nq: Int, cap: Int):
         self.seq = List[List[Int]]()
-        for _ in range(nq):
-            self.seq.append(List[Int]())
         self.cur_lo = List[Int](length=nq, fill=0)
         self.prev_lo = List[Int](length=nq, fill=0)
         self.cur_ax = List[Int](length=nq, fill=AX_OTHER)
         self.src = List[Int](capacity=cap)
         self.dst = List[Int](capacity=cap)
         self.joins = 0
+        for _ in range(nq):
+            self.seq.append(List[Int]())
 
     def add(mut self, v: Int, w: Int, ax: Int):
         if ax == AX_ANY:
@@ -1753,8 +1753,8 @@ def relaxed_vf2_seed(ops: List[Instruction], n: Int, target: Target, maxdeg: Int
     var nd = len(dropped) // 2
     var scores = List[Int](length=tries, fill=-1)
     var layouts = List[Int](length=tries * N, fill=0)
-    var scp = scores.unsafe_ptr().as_unsafe_any_origin()
-    var lyp = layouts.unsafe_ptr().as_unsafe_any_origin()
+    var scp = scores.unsafe_ptr()
+    var lyp = layouts.unsafe_ptr()
 
     # Run in waves of parallelism_level() starts so early hits (score <= nd) or
     # fast-fail (fails > 24 with no hit) stop between waves without wasting work
@@ -2395,8 +2395,8 @@ def plan_route(c: Circuit, target: Target, opts: RouteOptions) raises -> RoutePl
             var T = TB * nv
             var sws = List[Int](length=T, fill=0)
             var lays = List[Int](length=T * N, fill=0)
-            var swp = sws.unsafe_ptr().as_unsafe_any_origin()
-            var lyp = lays.unsafe_ptr().as_unsafe_any_origin()
+            var swp = sws.unsafe_ptr()
+            var lyp = lays.unsafe_ptr()
             var random_only = lay == "random"
             var ig = InteractionGraph(ops, n, 0.5)
             var starts = _start_qubits(target, TB)
@@ -2510,7 +2510,7 @@ def finish_route(mut c: Circuit, target: Target, opts: RouteOptions, plan: Route
     if ST > 1 and not plan.vf2:
         var sfwd = RDag(c.ops, units, n, False, True)
         var sres = List[Int](length=ST, fill=0)
-        var srp = sres.unsafe_ptr().as_unsafe_any_origin()
+        var srp = sres.unsafe_ptr()
         var seed0 = UInt64(opts.seed) + 17
 
         var nworkers = max(1, min(ST, parallelism_level()))

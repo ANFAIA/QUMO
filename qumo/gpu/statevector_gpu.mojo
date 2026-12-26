@@ -367,6 +367,7 @@ struct GpuStateVector[dtype: DType = GPU_DEFAULT_DTYPE](Movable):
             var re = self._re()
             var im = self._im()
 
+            @__allow_legacy_any_origin_fields
             def f(g: Int) {imm re, imm im, imm work, imm index}:
                 if g < work:
                     re[unsafe_offset=g] = Scalar[Self.dtype](1) if g == index else Scalar[Self.dtype](0)

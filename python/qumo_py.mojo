@@ -1587,11 +1587,12 @@ def _fill_amplitudes(mut sv: StateVector, addr: Int, squared: Bool):
     `sv` is borrowed for the whole call, so its buffers outlive the worker tasks."""
     var total = sv.size()
     var dst = Pointer[Float64, MutAnyOrigin](unsafe_from_address=addr)
-    var rp = sv._rp()
-    var ip = sv._ip()
+    var rp = sv.re.unsafe_ptr()
+    var ip = sv.im.unsafe_ptr()
     var nw = max(1, parallelism_level()) if total >= (1 << 16) else 1
     var chunk = (total + nw - 1) // nw
 
+    @__allow_legacy_any_origin_fields
     def task(k: Int) {imm rp, imm ip, imm dst, imm chunk, imm total, imm squared}:
         var lo = k * chunk
         var hi = min(lo + chunk, total)

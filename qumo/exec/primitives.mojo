@@ -67,12 +67,12 @@ struct EstimatorResult(Copyable, Writable):
     def __init__(out self, nsets: Int, nobs: Int, method: String):
         self.evs = List[List[Float64]]()
         self.stds = List[List[Float64]]()
-        for _ in range(nsets):
-            self.evs.append(List[Float64](length=nobs, fill=0.0))
-            self.stds.append(List[Float64](length=nobs, fill=0.0))
         self.method = method
         self.shots_per_set = 0
         self.seconds = 0.0
+        for _ in range(nsets):
+            self.evs.append(List[Float64](length=nobs, fill=0.0))
+            self.stds.append(List[Float64](length=nobs, fill=0.0))
 
     def write_to(self, mut w: Some[Writer]):
         w.write("EstimatorResult(method=", self.method, ", seconds=", self.seconds, ", evs=[")

@@ -196,13 +196,13 @@ struct PolicyEnv(Copyable):
         self.act_k = List[Int]()
         self.act_a = List[Int]()
         self.act_b = List[Int]()
+        self.R = 0
+        self.max_rot = m.max_rotations
+        self.anti = List[Bool]()
         for i in range(m.num_actions()):
             self.act_k.append(m.actions[3 * i])
             self.act_a.append(m.actions[3 * i + 1])
             self.act_b.append(m.actions[3 * i + 2])
-        self.R = 0
-        self.max_rot = m.max_rotations
-        self.anti = List[Bool]()
 
     def num_actions(self) -> Int:
         return len(self.act_k)

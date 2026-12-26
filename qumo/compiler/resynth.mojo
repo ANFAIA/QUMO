@@ -1081,9 +1081,9 @@ def _sweep(mut c: Circuit, target: Target, physical: Bool, opts: SynthOptions, f
     # phase 1 (parallel, cheap): blocks already at their lower bound need no
     # search, so they also need no model matching
     var bound = List[Bool](length=max(nt, 1), fill=False)
-    var bp = bound.unsafe_ptr().as_unsafe_any_origin()
+    var bp = bound.unsafe_ptr()
     var lbcs = List[Int](length=max(nt, 1), fill=0)
-    var lp = lbcs.unsafe_ptr().as_unsafe_any_origin()
+    var lp = lbcs.unsafe_ptr()
     var cost_only = opts.metric == "cost"
     var nch1 = 1 if nt < 64 else min(nt // 16, 64)
 
@@ -1137,8 +1137,8 @@ def _sweep(mut c: Circuit, target: Target, physical: Bool, opts: SynthOptions, f
         seeds[t] = Int(r.next_u64() >> 34)
     var slots = List[Instruction](length=max(slot_start[nt], 1), fill=Instruction.make(Op.I, 0))
     var results = List[_BlockResult](length=max(nt, 1), fill=_BlockResult(False, 0, 0, 0.0, 0, -1, 0, 0, 0, False, False))
-    var sp = slots.unsafe_ptr().as_unsafe_any_origin()
-    var rp = results.unsafe_ptr().as_unsafe_any_origin()
+    var sp = slots.unsafe_ptr()
+    var rp = results.unsafe_ptr()
     var nchunks = 1 if nt < 4 else min(nt, 64)
     var up = use_policy
 

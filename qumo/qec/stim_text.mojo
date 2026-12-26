@@ -41,7 +41,7 @@ def _stim_error(line: Int, msg: String) -> Error:
     return Error("QM-E734: Stim circuit line " + String(line) + ": " + msg + ".")
 
 
-def _digits(s: StringSlice) -> Int:
+def _digits(s: StringSpan) -> Int:
     """`s` as a number of ASCII digits, at most `_MAX_DIGITS` after leading zeros (Stim reads
     `H 0001`); -1 for anything else. Stim writes indices and counts without a sign, '_' or
     spaces, which `Int(String)` would take, and `Int(String)` raises an uncoded error

@@ -1120,10 +1120,10 @@ def consolidate_2q(mut c: Circuit, gs: GateSet, mut blocks_out: Int, threads: Bo
     var res_len = List[Int](length=ncand, fill=0)
     var res_ph = List[Float64](length=ncand, fill=0.0)
     var res_ops = List[Instruction](length=ncand * _SLOT, fill=Instruction.make(Op.I, 0))
-    var rkp = res_k.unsafe_ptr().as_unsafe_any_origin()
-    var rlp = res_len.unsafe_ptr().as_unsafe_any_origin()
-    var rpp = res_ph.unsafe_ptr().as_unsafe_any_origin()
-    var rop = res_ops.unsafe_ptr().as_unsafe_any_origin()
+    var rkp = res_k.unsafe_ptr()
+    var rlp = res_len.unsafe_ptr()
+    var rpp = res_ph.unsafe_ptr()
+    var rop = res_ops.unsafe_ptr()
 
     def work(t: Int) {imm c, imm cand_list, imm ostart, imm oidx, imm b_lo, imm b_hi, imm b_cost, imm unit, imm native, imm iswap_mode, imm cx_family, imm ncand, imm nchunks, imm rkp, imm rlp, imm rpp, imm rop, imm verify_tol}:
         var lo_j = t * ncand // nchunks

@@ -391,6 +391,7 @@ struct PauliOperator(Copyable, HermitianOperator):
         self.num_qubits = num_qubits
         self.off = List[PauliTerm]()
         self.has_diag = False
+        self.diag = List[Float64]()
         var n = 1 << num_qubits
         var zs = List[PauliTerm]()
         for t in h.terms:
@@ -401,8 +402,8 @@ struct PauliOperator(Copyable, HermitianOperator):
         self.has_diag = len(zs) > 0
         self.diag = List[Float64](length=n if self.has_diag else 0, fill=0.0)
         if self.has_diag:
-            var dp = self.diag.unsafe_ptr().as_unsafe_any_origin()
-            var zp = zs.unsafe_ptr().as_unsafe_any_origin()
+            var dp = self.diag.unsafe_ptr()
+            var zp = zs.unsafe_ptr()
             var nz = len(zs)
 
             def body(lo: Int, hi: Int) {imm dp, imm zp, imm nz}:
@@ -426,12 +427,12 @@ struct PauliOperator(Copyable, HermitianOperator):
     def apply_vec(self, xr: List[Float64], xi: List[Float64], mut yr: List[Float64], mut yi: List[Float64]):
         """The same on split (re, im) lists of 2^n amplitudes (`HermitianOperator`, used by Lanczos)."""
         var n = len(xr)
-        var sr = xr.unsafe_ptr().as_unsafe_any_origin()
-        var si = xi.unsafe_ptr().as_unsafe_any_origin()
-        var dr = yr.unsafe_ptr().as_unsafe_any_origin()
-        var di = yi.unsafe_ptr().as_unsafe_any_origin()
+        var sr = xr.unsafe_ptr()
+        var si = xi.unsafe_ptr()
+        var dr = yr.unsafe_ptr()
+        var di = yi.unsafe_ptr()
         if self.has_diag:
-            var dp = self.diag.unsafe_ptr().as_unsafe_any_origin()
+            var dp = self.diag.unsafe_ptr()
 
             def dbody(lo: Int, hi: Int) {imm sr, imm si, imm dr, imm di, imm dp}:
                 for i in range(lo, hi):
@@ -483,14 +484,14 @@ struct PauliOperator(Copyable, HermitianOperator):
         """<psi|H|psi> without allocating a second state."""
         var total = 0.0
         if self.has_diag:
-            var rp = psi.re.unsafe_ptr().as_unsafe_any_origin()
-            var ip = psi.im.unsafe_ptr().as_unsafe_any_origin()
-            var dp = self.diag.unsafe_ptr().as_unsafe_any_origin()
+            var rp = psi.re.unsafe_ptr()
+            var ip = psi.im.unsafe_ptr()
+            var dp = self.diag.unsafe_ptr()
             var n = psi.size()
             var nchunks = 1 if n < PAR_MIN_ITEMS else parallelism_level() * 2
             var chunk = (n + nchunks - 1) // nchunks
             var partial = List[Float64](length=nchunks, fill=0.0)
-            var pp = partial.unsafe_ptr().as_unsafe_any_origin()
+            var pp = partial.unsafe_ptr()
 
             def task(c: Int) {imm rp, imm ip, imm dp, imm chunk, imm n, imm pp}:
                 var lo = c * chunk

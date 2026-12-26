@@ -409,21 +409,30 @@ struct GpuFrameSampler(Movable):
             var recs = List[UInt64](length=M * cw, fill=0)
             var dets = List[UInt64](length=Dp * cw, fill=0)
             var obs = List[UInt64](length=Kp * cw, fill=0)
-            var pxs = _ptr[DType.uint64](xs)
-            var pzs = _ptr[DType.uint64](zs)
-            var precs = _ptr[DType.uint64](recs)
-            var pdets = _ptr[DType.uint64](dets)
-            var pobs = _ptr[DType.uint64](obs)
-            var popi = _ptr[DType.int32](self.opi)
-            var pthr = _ptr[DType.uint32](self.thr)
-            var precl = _ptr[DType.int32](self.recl)
+            var pxs = xs.unsafe_ptr()
+            var pzs = zs.unsafe_ptr()
+            var precs = recs.unsafe_ptr()
+            var pdets = dets.unsafe_ptr()
+            var pobs = obs.unsafe_ptr()
+            var popi = self.opi.unsafe_ptr()
+            var pthr = self.thr.unsafe_ptr()
+            var precl = self.recl.unsafe_ptr()
             var word0 = 0
             while word0 < total:
                 var nw = min(cw, total - word0)
 
                 def f(g: Int) {imm nw, imm word0, imm seed, imm popi, imm nops, imm pthr, imm precl, imm nq, imm K,
                                imm pxs, imm pzs, imm precs, imm pdets, imm pobs}:
-                    th_frame_word(g, nw, word0, seed, popi, nops, pthr, precl, nq, K, pxs, pzs, precs, pdets, pobs)
+                    th_frame_word(
+                        g, nw, word0, seed,
+                        popi.unsafe_mut_cast[True]().as_unsafe_any_origin(), nops,
+                        pthr.unsafe_mut_cast[True]().as_unsafe_any_origin(),
+                        precl.unsafe_mut_cast[True]().as_unsafe_any_origin(),
+                        nq, K,
+                        pxs.as_unsafe_any_origin(), pzs.as_unsafe_any_origin(),
+                        precs.as_unsafe_any_origin(), pdets.as_unsafe_any_origin(),
+                        pobs.as_unsafe_any_origin(),
+                    )
 
                 emu_launch(f, nw)
                 if want_meas:

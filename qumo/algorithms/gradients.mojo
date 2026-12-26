@@ -133,16 +133,16 @@ def pauli_inner(lam: StateVector, psi: StateVector, x: Int, z: Int, cmask: Int) 
     """<lam| Pi_c P |psi> where P = i^{|x&z|} X^x Z^z and Pi_c projects onto
     basis states with all `cmask` bits set (cmask = 0: no projector)."""
     var n = psi.size()
-    var lr = lam.re.unsafe_ptr().as_unsafe_any_origin()
-    var li = lam.im.unsafe_ptr().as_unsafe_any_origin()
-    var pr = psi.re.unsafe_ptr().as_unsafe_any_origin()
-    var pi_ = psi.im.unsafe_ptr().as_unsafe_any_origin()
+    var lr = lam.re.unsafe_ptr()
+    var li = lam.im.unsafe_ptr()
+    var pr = psi.re.unsafe_ptr()
+    var pi_ = psi.im.unsafe_ptr()
     var nchunks = 1 if n < PAR_MIN_ITEMS else parallelism_level() * 2
     var chunk = (n + nchunks - 1) // nchunks
     var partial_r = List[Float64](length=nchunks, fill=0.0)
     var partial_i = List[Float64](length=nchunks, fill=0.0)
-    var prp = partial_r.unsafe_ptr().as_unsafe_any_origin()
-    var pip = partial_i.unsafe_ptr().as_unsafe_any_origin()
+    var prp = partial_r.unsafe_ptr()
+    var pip = partial_i.unsafe_ptr()
 
     def task(c: Int) {imm lr, imm li, imm pr, imm pi_, imm x, imm z, imm cmask, imm chunk, imm n, imm prp, imm pip}:
         var lo = c * chunk
@@ -534,10 +534,10 @@ def batch_value_and_gradient(circuit: Circuit, h: PauliSum, param_sets: List[Lis
     else:
         var per = (nb + nw - 1) // nw
         nw = (nb + per - 1) // per
-        var vp = values.unsafe_ptr().as_unsafe_any_origin()
-        var gp = flat.unsafe_ptr().as_unsafe_any_origin()
+        var vp = values.unsafe_ptr()
+        var gp = flat.unsafe_ptr()
         var failed = List[Int](length=nw, fill=0)
-        var fp = failed.unsafe_ptr().as_unsafe_any_origin()
+        var fp = failed.unsafe_ptr()
 
         def task(w: Int) {imm circuit, imm h, imm param_sets, imm initial_states, imm has_init, imm per, imm nb, imm np_, imm method, imm vp, imm gp, imm fp}:
             var lo = w * per

@@ -267,6 +267,7 @@ struct _F64Net(Movable):
         self.w1 = List[Float64](capacity=ROUTER_SLOTS * h)
         self.b1 = List[Float64](capacity=ROUTER_SLOTS)
         self.wv = List[Float64](capacity=h)
+        self.bv = Float64(net.params[net.off_bv()])
         for i in range(ROUTER_OBS * h):
             self.emb.append(Float64(net.params[net.off_emb() + i]))
         for i in range(h):
@@ -277,7 +278,6 @@ struct _F64Net(Movable):
             self.b1.append(Float64(net.params[net.off_b1() + i]))
         for i in range(h):
             self.wv.append(Float64(net.params[net.off_wv() + i]))
-        self.bv = Float64(net.params[net.off_bv()])
 
     def forward(self, sg: List[Int8], A: Int, mut hid: List[Float64], mut p: List[Float64]) -> Float64:
         """Fills `hid` (post-ReLU hidden vector) and `p` (softmax over the first `A` slots); returns the value."""
@@ -587,11 +587,11 @@ struct RoutePPOWorkspace(Movable):
     var part_ent: List[Float64]
 
     def __init__(out self, hidden: Int, params: Int, max_rows: Int):
+        var cap = max(max_rows, 1)
+        var nch = (cap + RPPO_CHUNK_ROWS - 1) // RPPO_CHUNK_ROWS + 1
         self.hidden = hidden
         self.params = params
         self.caches = List[RouterCache]()
-        for _ in range(RPPO_VW):
-            self.caches.append(RouterCache(RPPO_CHUNK_ROWS, hidden))
         self.vw_grad = List[Float32](length=RPPO_VW * params, fill=0.0)
         self.grad = List[Float32](length=params, fill=0.0)
         self.g_sign = List[Int8](length=RPPO_VW * RPPO_CHUNK_ROWS * ROUTER_OBS, fill=0)
@@ -600,12 +600,12 @@ struct RoutePPOWorkspace(Movable):
         self.g_old = List[Float32](length=RPPO_VW * RPPO_CHUNK_ROWS, fill=0.0)
         self.g_adv = List[Float32](length=RPPO_VW * RPPO_CHUNK_ROWS, fill=0.0)
         self.g_ret = List[Float32](length=RPPO_VW * RPPO_CHUNK_ROWS, fill=0.0)
-        var cap = max(max_rows, 1)
         self.last_ratio = List[Float32](length=cap, fill=0.0)
-        var nch = (cap + RPPO_CHUNK_ROWS - 1) // RPPO_CHUNK_ROWS + 1
         self.part_pol = List[Float64](length=nch, fill=0.0)
         self.part_val = List[Float64](length=nch, fill=0.0)
         self.part_ent = List[Float64](length=nch, fill=0.0)
+        for _ in range(RPPO_VW):
+            self.caches.append(RouterCache(RPPO_CHUNK_ROWS, hidden))
 
     def ensure(mut self, rows: Int):
         if rows > len(self.last_ratio):

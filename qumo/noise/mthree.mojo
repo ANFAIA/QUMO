@@ -147,9 +147,9 @@ def mitigate_counts_m3(counts: Dict[String, Int], cal: ReadoutCalibration,
     for _ in range(m):
         col_rows.append(List[Int]())
         col_vals.append(List[Float64]())
-    var bp = bits.unsafe_ptr().as_unsafe_any_origin()
-    var rp = col_rows.unsafe_ptr().as_unsafe_any_origin()
-    var vp = col_vals.unsafe_ptr().as_unsafe_any_origin()
+    var bp = bits.unsafe_ptr()
+    var rp = col_rows.unsafe_ptr()
+    var vp = col_vals.unsafe_ptr()
 
     def body(lo: Int, hi: Int) {imm bp, imm rp, imm vp, imm stay, imm flip, imm m, imm n, imm words, imm d}:
         for j in range(lo, hi):
