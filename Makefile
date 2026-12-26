@@ -12,6 +12,8 @@ TESTS := $(filter-out tests/test_gpu%,$(wildcard tests/test_*.mojo))
 # CI splits the Mojo tests into SHARDS jobs; shard SHARD (1-based) runs every SHARDS-th file of FILES
 SHARDS ?= 1
 SHARD ?= 1
+# test files test-shard runs at once: each one compiles on about one core, with up to 2.5 GB of memory
+JOBS ?= 1
 FILES ?= $(TESTS)
 
 .PHONY: provider-watch all help setup setup-py setup-py-locked test test-shard test-gpu-fallback cli py py-hw bench-sv bench-neutral bench-polypus bench-charts clean examples examples-all examples-gpu test-py test-python install-py docker-test wheel wheel-linux
@@ -54,15 +56,13 @@ test:  ## run every Mojo test file (tests/ and, once, the fast RL tests of rl/ t
 		rm -f $$log; \
 	done; $(MAKE) --no-print-directory test-rl || fail=1; exit $$fail
 
-test-shard:  ## the Mojo test files of shard SHARD of SHARDS (round robin over FILES); the CI test jobs use this
-	@fail=0; i=0; for t in $(FILES); do \
-		if [ $$((i % $(SHARDS))) -eq $$(($(SHARD) - 1)) ]; then \
-			log=$$(mktemp); $(MOJO) run -I . $$t > $$log 2>&1; \
-			out=$$(grep -v Crashpad $$log | tail -1); \
-			case "$$out" in *OK*) echo "PASS $$t";; *) echo "FAIL $$t: $$out"; grep -v Crashpad $$log | tail -25; fail=1;; esac; \
-			rm -f $$log; \
-		fi; i=$$((i + 1)); \
-	done; exit $$fail
+test-shard:  ## the Mojo test files of shard SHARD of SHARDS (round robin over FILES), JOBS at a time; the CI test jobs use this
+	@i=0; for t in $(FILES); do \
+		[ $$((i % $(SHARDS))) -ne $$(($(SHARD) - 1)) ] || echo $$t; i=$$((i + 1)); \
+	done | xargs -n 1 -P $(JOBS) sh -c ' \
+		log=$$($(MOJO) run -I . $$0 2>&1 | grep -v Crashpad); \
+		out=$$(printf "%s\n" "$$log" | tail -1); \
+		case "$$out" in *OK*) echo "PASS $$0";; *) echo "FAIL $$0: $$out"; printf "%s\n" "$$log" | tail -25; exit 1;; esac'
 
 test-gpu-fallback:  ## the GPU test files on the CPU (no device needed); the nightly CI job runs them
 	@$(MAKE) --no-print-directory test-shard FILES="$(GPU_TESTS)"

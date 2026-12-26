@@ -515,11 +515,14 @@ def run(argv=None, runner=None) -> dict:
         stages.add(H.StageRecord("reconstruction", "cpu (NumPy)", "quasi-probability tensor contraction "
                                  f"(4^{k} terms per observable term)", tm.seconds, "einsum",
                                  notes=["QUMO has no GPU tensor-contraction kernel; trivial at k=1"]))
-        allow = 5 * sigma + a.band * float(np.sum(np.abs(coeffs)))
+        bias_allow = a.band * float(np.sum(np.abs(coeffs)))
+        allow = 5 * sigma + bias_allow
         log.close(f"noisy reconstruction within 5 sigma + {a.band:g} x sum|c| of exact", v_noisy, v_cpu, allow)
         results.update({"noisy_reconstruction": v_noisy, "sigma": sigma, "error": v_noisy - v_cpu,
+                        "allowance": allow, "bias_allowance": bias_allow,
                         "sampling_overhead_terms": 4 ** k})
-        say(f"[result] exact {v_cpu:.6f}  noiseless cut {v_rec_exact:.6f}  noisy cut {v_noisy:.6f} +- {sigma:.4f}")
+        say(f"[result] exact {v_cpu:.6f}  noiseless cut {v_rec_exact:.6f}  "
+            f"noisy cut {v_noisy:.6f} +- {sigma:.4f} (allow {allow:.4f} = 5*{sigma:.4f} + {bias_allow:.4f})")
     wall = time.perf_counter() - t_start
     print(f"[time] wall {wall:.1f} s")
     report = {"schema": "qumo.hetero_cutting.v1", "args": vars(a), "environment": H.environment(q), "gpu_info": gpu,

@@ -313,20 +313,32 @@ def main() raises:
                    hierarchy_level(n4, pu, 2) == 3 and hierarchy_level(n4, pv, 2) == 4)
     var worst_low = 0.0
     var probes = 0
+    # Canonical affine subspaces in F_2^4:
+    #   line a + {0, v1}: unique representative has a < (a ^ v1)
+    #   plane a + span(v1, v2): unique representative has a as the smallest of its 4 points
+    #     and v1, v2 ordered with v1 < v2 < (v1 ^ v2)
+    # This gives exactly 120 distinct lines + 140 distinct planes = 260 distinct subspaces per unitary.
     for which in range(2):
         var ph = pu.copy() if which == 0 else pv.copy()
         for a in range(16):
             for v1 in range(1, 16):
+                var a1 = a ^ v1
+                if a >= a1:
+                    continue
                 # line a + {0, v1}
                 var lsv = _affine(n4, ph, a, v1, 0)
                 worst_low = max(worst_low, abs(f2_moment(lsv) - 16.0))
                 probes += 1
                 for v2 in range(v1 + 1, 16):  # distinct nonzero v1, v2 are independent over GF(2)
-                    var psv = _affine(n4, ph, a, v1, v2)
-                    worst_low = max(worst_low, abs(f2_moment(psv) - 16.0))
-                    probes += 1
-    _ = log_.check("U, V: F2 = 2^n on every affine line and plane probe", worst_low < 1e-9,
-                   String(probes) + " probes, max |F2-16| = " + String(worst_low))
+                    var a2 = a ^ v2
+                    var a3 = a ^ v1 ^ v2
+                    if a < a2 and a < a3 and v2 < (v1 ^ v2):
+                        var psv = _affine(n4, ph, a, v1, v2)
+                        worst_low = max(worst_low, abs(f2_moment(psv) - 16.0))
+                        probes += 1
+    _ = log_.check("U, V: F2 = 2^n on every distinct affine line and plane probe",
+                   probes == 520 and worst_low < 1e-9,
+                   String(probes) + " distinct probes (260 x 2 unitaries), max |F2-16| = " + String(worst_low))
     # cube B = {(b1,b2,b3,0)}: U via QUMO's CCZ gate, V by its phase table
     var cu = Circuit(4)
     cu.h(0)

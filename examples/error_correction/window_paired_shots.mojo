@@ -66,7 +66,7 @@ def main() raises:
     # PyMatching 2.4.0 failures on the same shots (window_paired_shots_ref.py), index = position in ps
     var pm3: List[Int] = [830, 3216, 7059, 17381]
     var pm5: List[Int] = [162, 1298, 4052, 16437]
-    # observed buffer-d Delta-b on these shots (index = position in ps); the bound is twice these
+    # regression guard: buffer-d Delta-b recorded from an earlier QUMO run (not an independent oracle)
     var obs_b1_d3: List[Int] = [2, 7, 22, 65]
     var obs_b1_d5: List[Int] = [0, 3, 9, 84]
     var shots = 200000
@@ -97,11 +97,11 @@ def main() raises:
             var order_detail = "buffer 0 / d / 2d = " + String(b0) + " / " + String(b1) + " / " + String(b2)
             _ = log.check(tag + " Delta-b does not grow with the buffer", b0 >= b1 and b1 >= b2, order_detail)
             var gap_detail = "window " + String(fw) + " full " + String(full) + " Delta-b " + String(b1)
-            _ = log.check(tag + " failure difference at most Delta-b", abs(fw - full) <= b1, gap_detail)
+            _ = log.check(tag + " sanity invariant: |window - full| <= Delta-b", abs(fw - full) <= b1, gap_detail)
             _ = log.check(tag + " window failures within 1% of full matching", abs(fw - full) * 100 <= full, gap_detail)
             var obs_b1 = obs_b1_d3[i] if d == 3 else obs_b1_d5[i]
             _ = log.check(tag + " buffer 2d Delta-b is zero", b2 == 0, "Delta-b 2d = " + String(b2))
-            _ = log.check(tag + " buffer d Delta-b at most twice the observed value", b1 <= 2 * obs_b1, "Delta-b d = " + String(b1) + " bound " + String(2 * obs_b1))
+            _ = log.check(tag + " regression guard: buffer d Delta-b <= 2x recorded baseline", b1 <= 2 * obs_b1, "Delta-b d = " + String(b1) + " bound " + String(2 * obs_b1))
             _ = log.check(tag + " buffer d Delta-b at most 0.1 % of shots", b1 * 1000 <= shots, "Delta-b d = " + String(b1))
             if i == 0:
                 low = b1
