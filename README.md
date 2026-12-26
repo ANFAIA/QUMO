@@ -118,17 +118,16 @@ Full install, update, GPU and hardware steps: [docs/GETTING_STARTED.md](docs/GET
 | Optional | `examples/` (runnable, checked examples), `plugins/` (hardware providers), `agents/` (AI agents), `bench/` (benchmark harnesses and results) | learning by example, real devices, reproducing the numbers below |
 | Research | `rl/` (native Mojo reinforcement-learning stack that trains the AI-transpiler models), `models/` (the trained models, loaded only by the AI transpiler) | the AI transpiler ([docs/AI_TRANSPILER.md](docs/AI_TRANSPILER.md)); nothing else depends on them |
 
-### New in 0.7.0
+### New in 0.8.0
 
 | Feature | Module | Doc | Example |
 |---|---|---|---|
-| `Circuit.to_qir()`: the QIR 1.0 Base Profile export from Python | `python/qumo` | [PYTHON](docs/PYTHON.md) | |
-| Numbers in OpenQASM and JSON output read back as the same double | `qumo.core.json` | [MOJO_GUIDE](docs/MOJO_GUIDE.md) | |
-| Error fields (code, hint, position, snippet) that input cannot set | `qumo.core.error_text` | [ERRORS](docs/ERRORS.md) | |
-| Stim and detector error model import refuse malformed text instead of stopping the process | `qumo.qec.stim_text` | [QEC](docs/QEC.md) | |
-| Faster simulators with the same results: density matrix, stabilizer measurement, Pauli propagation, stabilizer branching, matrix product states and SVD, Rydberg | `qumo.sim`, `qumo.core.svd` | [SIMULATION](docs/SIMULATION.md) | |
-| Faster layout and routing with the same output; routing options are validated | `qumo.compiler` | [COMPILER](docs/COMPILER.md) | |
-| CPU benchmark notebook for Google Colab | `examples/colab` | [BENCHMARKING_ON_CLOUD_GPUS](docs/BENCHMARKING_ON_CLOUD_GPUS.md) | [QUMO_CPU_Benchmark_Colab](examples/colab/QUMO_CPU_Benchmark_Colab.ipynb) |
+| Mojo 1.3.0 & MAX 26.8.0 migration: tracked pointer origins in parallel closures, `Optional`-based string search, shortest round-trip `Float64` formatting, updated GPU host APIs | `qumo/`, `cli/`, `rl/`, `agents/` | [MOJO_GUIDE](docs/MOJO_GUIDE.md) | |
+| PyPI package (`pyqumo`) with macOS Apple silicon and Linux (`x86_64` AVX2, `aarch64`) wheels | `python/qumo` | [PYTHON](docs/PYTHON.md) | |
+| Complementary-gap calibration: logistic MLE slope fit (`fit_gap_slope`), `residual_risk`, risk-budget `gate_threshold`, and asymptotic limits | `qumo.qec.gap_calibration` | [QEC](docs/QEC.md) | [gap_calibration](examples/error_correction/gap_calibration.mojo) |
+| Hot-path optimizations across compiler/routing (VF2++, `post_layout`, SABRE), OpenQASM 2/3 & QIR, QEC/stabilizer/frame paths, and RL GEMM/PPO (bit-exact where noted) | `qumo.compiler`, `qumo.ir`, `qumo.qec`, `qumo.sim`, `rl/qrl` | [COMPILER](docs/COMPILER.md) | |
+| Safety, bounds, NaN/overflow, and spec-compliance hardening across OpenQASM 2/3, QIR, Program IR, QEC/Stim/DEM, and routing | `qumo.ir`, `qumo.qec`, `qumo.compiler` | [ERRORS](docs/ERRORS.md) | |
+| Hardened paper-to-code example checks (SEM reporting, tightened tolerances) and parallelized PR test shards (`JOBS=4`) | `examples/`, `Makefile` | [CATALOG](examples/CATALOG.md) | [mipt_long_range_qcmi](examples/simulation/mipt_long_range_qcmi.mojo) |
 
 The full list is in the [changelog](CHANGELOG.md).
 
@@ -140,6 +139,7 @@ Recent examples that check selected formulas or small instances from a research 
 
 | Paper | Authors | Example |
 |---|---|---|
+| [Nishimori-Calibrated Decoding Cascades for Topological Quantum Codes](https://arxiv.org/abs/2612.20553) | Chen, Deng, Chen | [gap_calibration](examples/error_correction/gap_calibration.mojo) |
 | [Quantum computational advantage in random-circuit sampling on IBM superconducting quantum computers](https://arxiv.org/abs/2609.28657) | Sedrakyan et al. | [rcs_patch_xeb](examples/simulation/rcs_patch_xeb.mojo) |
 | [Benchmarking the computational power of quantum computers](https://arxiv.org/abs/2609.12146) | Proctor et al. | [quops_polarization_score](examples/noise_and_mitigation/quops_polarization_score.mojo) |
 | [Practical Streaming Decoding of Surface Codes on a Single CPU](https://arxiv.org/abs/2612.16049) | Riling Li | [window_paired_shots](examples/error_correction/window_paired_shots.mojo) |
@@ -218,7 +218,7 @@ The full map is [docs/README.md](docs/README.md). Common entry points:
 
 ## Status
 
-Research prototype (version string 0.7.12, no tagged release yet). APIs are small and documented but may change, and Mojo itself moves quickly. In progress: measuring the GPU engine on NVIDIA/AMD, parity with Qiskit on the densest 100+ qubit circuits, and real-hardware submission (the plugins are tested offline only).
+Research prototype (version string 0.8.0, no tagged release yet). APIs are small and documented but may change, and Mojo itself moves quickly. In progress: measuring the GPU engine on NVIDIA/AMD, parity with Qiskit on the densest 100+ qubit circuits, and real-hardware submission (the plugins are tested offline only).
 
 ## Citing and contributing
 
