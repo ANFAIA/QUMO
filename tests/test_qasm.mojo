@@ -9,7 +9,7 @@ from qumo.ir.gates import Op, op_name, op_num_params, op_arity
 from qumo.ir.param import Param
 from qumo.ir.kraus import amplitude_damping
 from qumo.ir.qasm2 import qasm2_gate_definition, qasm2_gate_name
-from qumo.ir.qasm import parse_qasm, parse_qasm_with_warnings, to_qasm, format_angle, tokenize_qasm
+from qumo.ir.qasm import parse_qasm, parse_qasm_program, parse_qasm_with_warnings, to_qasm, format_angle, tokenize_qasm
 from qumo.sim.statevector import StateVector
 from qumo.sim.runner import evolve, sample
 
@@ -931,6 +931,80 @@ def test_box_and_annotations() raises:
     print("  box, box[dur], annotations")
 
 
+def test_safety_regressions() raises:
+    # prescan OOB on leading ']' followed by assignment
+    try:
+        _ = parse_qasm_program("] x = 1;")
+        raise Error("expected QM-E500")
+    except e:
+        assert_true(String(e).startswith("QM-E500"), String(e))
+    # wide switch default: iterative + budgeted (must hit QM-E506, not stack overflow / OOM)
+    var sw = String("OPENQASM 3.0; qubit q; bit[4096] c; switch (c) { ")
+    for k in range(300):
+        sw += "case " + String(k) + " { h q; } "
+    sw += "default { x q; } }"
+    expect_error(sw, "QM-E506")
+    # slice step Int64 overflow must not wrap negative into another register
+    var sl = parse_qasm("OPENQASM 3.0; qubit[1] a; qubit[3] b; h b[1:9223372036854775807:2];")
+    assert_equal(len(sl.ops), 1)
+    assert_equal(sl.ops[0].q0, 2, "only b[1] (qubit 2), never a[0]")
+    # huge integer literal in q[INT] fast path -> QM-E580
+    expect_error("OPENQASM 3.0; qubit[4] q; h q[99999999999999999999999999999];", "QM-E580")
+    # non-finite float -> int cast and version -> QM-E533 / QM-E503
+    expect_error("OPENQASM 3.0; qubit q; rz(int(arcsin(2))) q;", "QM-E533")
+    expect_error("OPENQASM 1e309; qubit q; h q;", "QM-E503")
+    # non-finite offset or coeff in symbolic Param and pragma constants -> QM-E533
+    expect_error("OPENQASM 3.0; input float theta; qubit q; rz(theta + arcsin(2)) q;", "QM-E533")
+    expect_error("OPENQASM 3.0; input float theta; qubit q; rz(theta * exp(1000)) q;", "QM-E533")
+    expect_error("OPENQASM 3.0; qubit q; #pragma qumo depolarize1(exp(1000)) q;", "QM-E533")
+    # multi-line gate modifier '@' is not lexed as an annotation
+    var ml = parse_qasm("OPENQASM 3.0; include \"stdgates.inc\"; qubit q; inv\n@ s q;")
+    assert_equal(len(ml.ops), 1)
+    assert_equal(ml.ops[0].kind, Op.SDG)
+    # switch parenthesis matching
+    expect_error("OPENQASM 3.0; qubit q; bit[1] c; switch (c { case 0 { h q; } }", "QM-E500")
+    expect_error("OPENQASM 3.0; qubit q; bit[1] c; switch (c))) { case 0 { h q; } }", "QM-E500")
+    # duplicate parameter or qubit names in gate definitions
+    expect_error("OPENQASM 3.0; gate f(a, a) q { rz(a) q; } qubit q; f(0.1, 0.2) q;", "QM-E522")
+    expect_error("OPENQASM 3.0; gate g a, a { x a; } qubit[2] q; g q[0], q[1];", "QM-E522")
+    # pragma operand validation with line info
+    expect_error("qubit[1] q; bit[1] c; c[0] = measure q[0];\n#pragma qumo observable(-1) 0\n", "QM-E560", "(line 2")
+    expect_error("qubit[2] q;\n#pragma qumo pauli_channel_2(0.01,0,0,0,0,0,0,0,0,0,0,0,0,0,0) q[0], q[0];\n", "QM-E560", "(line 2")
+    expect_error("qubit[2] q;\n#pragma qumo correlated_error(0.1) x q[0], z q[0];\n", "QM-E560", "(line 2")
+    # Kraus channel name and param name pragma injection prevention
+    var kc = Circuit(1)
+    var ch = amplitude_damping(0.2)
+    ch.name = "bad\"\nx q[0];//"
+    kc.apply_channel(ch, 0)
+    var kt = to_qasm(kc)
+    assert_true(kt.find("\nx q[0];") < 0, "Kraus name must not inject QASM lines:\n" + kt)
+    # 3-bit sparse switch with default verified across all 8 values 0..7 (iterative cover oracle)
+    for v in range(8):
+        var s3 = String("OPENQASM 3.0; include \"stdgates.inc\"; bit[3] c; bit[1] r; qubit[4] q;\n")
+        if (v & 1) != 0:
+            s3 += "x q[0];\n"
+        if (v & 2) != 0:
+            s3 += "x q[1];\n"
+        if (v & 4) != 0:
+            s3 += "x q[2];\n"
+        s3 += "c[0] = measure q[0]; c[1] = measure q[1]; c[2] = measure q[2];\n"
+        s3 += "switch (c) { case 1, 5 { } case 6 { } default { x q[3]; } }\n"
+        s3 += "r[0] = measure q[3];\n"
+        var bits3 = run_bits(s3)
+        var expect_def = "0" if (v == 1 or v == 5 or v == 6) else "1"
+        assert_equal(String(bits3[byte=0:1]), expect_def, "3-bit switch default for v=" + String(v))
+    # int(1e17) is within 64-bit signed range and must be accepted
+    var big_i = parse_qasm("OPENQASM 3.0; include \"stdgates.inc\"; qubit q; rz(int(1e17)) q;")
+    assert_equal(len(big_i.ops), 1)
+    # new reserved words (popcount, rotl, rotr, sizeof, durationof) are sanitized on emit
+    var rc = Circuit(1)
+    var pp = rc.parameter("popcount")
+    rc.rx(pp, 0)
+    var rt = to_qasm(rc)
+    assert_true(rt.find("input float[64] popcount_1;") >= 0, rt)
+    print("  safety regressions ok")
+
+
 def main() raises:
     test_bell_qasm2_qasm3()
     test_registers_and_broadcast()
@@ -950,5 +1024,6 @@ def main() raises:
     test_box_and_annotations()
     test_side_table_noise_roundtrip()
     test_errors()
+    test_safety_regressions()
     test_speed()
     print("test_qasm OK")

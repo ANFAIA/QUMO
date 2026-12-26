@@ -315,7 +315,6 @@ def tokenize_qasm(src: String) raises -> List[Token]:
     var toks = List[Token](capacity=min(n, 1 << 26) + 8)
     var i = 0
     var line = 1
-    var line_has_tok = False
     var in_pragma = False
     while i < n:
         var c = Int(bs[i])
@@ -325,7 +324,6 @@ def tokenize_qasm(src: String) raises -> List[Token]:
                 in_pragma = False
             line += 1
             i += 1
-            line_has_tok = False
             continue
         if c == 0x20 or c == 0x09 or c == 0x0D or c == 0x0C:
             i += 1
@@ -360,14 +358,13 @@ def tokenize_qasm(src: String) raises -> List[Token]:
                 if j + 4 <= n and _span_eq(bs, j, j + 4, "qumo") and (j + 4 == n or not _is_ident_char(Int(bs[j + 4]))):
                     _push(toks, TokenKind.PRAGMA, 0, i, j + 4, line)
                     in_pragma = True
-                    line_has_tok = True
                     i = j + 4
                     continue
                 while i < n and Int(bs[i]) != 0x0A:
                     i += 1
                 continue
             raise _lex_error(src, "QM-E501", "unexpected character '#'", i, line, "only '#pragma' directives are supported; use // for comments")
-        if c == 0x40 and (not line_has_tok or (_is_ident_start(Int(bs[i + 1]) if i + 1 < n else 0) and _at_statement_start(toks))):
+        if c == 0x40 and _at_statement_start(toks):
             # annotation: its payload is free-form text up to the end of the line
             var j = i
             while j < n and Int(bs[j]) != 0x0A:
@@ -375,7 +372,6 @@ def tokenize_qasm(src: String) raises -> List[Token]:
             _push(toks, TokenKind.ANNOTATION, 0, i, j, line)
             i = j
             continue
-        line_has_tok = True
         if _is_ident_start(c):
             var j = i + 1
             while j < n and _is_ident_char(Int(bs[j])):

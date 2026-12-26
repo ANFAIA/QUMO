@@ -4,6 +4,8 @@ from std.math import pi
 from std.os import listdir
 from std.testing import assert_equal, assert_true, assert_raises
 
+from qumo.ir.program import ProgramBuilder
+from qumo.ir.classical import CExpr, int_type, uint_type
 from qumo.ir.qasm import parse_qasm, parse_qasm_program, load_any, to_qasm
 from qumo.ir.program import Program, StmtKind
 from qumo.sim.runner import sample
@@ -287,6 +289,80 @@ def test_outputs_in_counts() raises:
     assert_equal(r.out_names[0], "rounds")
 
 
+def test_program_safety_regressions() raises:
+    # unsigned 64-bit literal >= 2^63 in bit[64](...) cast and angle[64] / lit
+    var p1 = parse_qasm_program("OPENQASM 3.0; output bit[64] b; b = bit[64](18446744073709551615);")
+    _ = to_qasm(p1)
+    var p2 = parse_qasm_program("OPENQASM 3.0; angle[64] a; a = 0.0; a = a / 9223372036854775808;")
+    _ = to_qasm(p2)
+    # for uint set literal >= 2^63 round-trips without negative signed text
+    var p3 = parse_qasm_program("OPENQASM 3.0; output uint[64] r; r = 0; for uint[64] i in {18446744073709551615} { r = i; }")
+    var q3 = to_qasm(p3)
+    assert_true(q3.find("{-1}") < 0 and q3.find("18446744073709551615") >= 0, q3)
+    assert_equal(to_qasm(parse_qasm_program(q3)), q3)
+    # ProgramBuilder.input does not duplicate user_params
+    var b = ProgramBuilder(1, 0)
+    var t1 = b.input("theta")
+    var t2 = b.input("theta")
+    assert_equal(t1.index, t2.index)
+    b.body.rx(t1, 0)
+    var bp = b.finish()
+    assert_equal(len(bp.user_params), 1)
+    # ProgramBuilder switch rejects ops before first case_ and duplicate default_()
+    var sw1 = ProgramBuilder(1, 0)
+    var k = sw1.declare("k", int_type(64))
+    sw1.assign(k, CExpr.literal_int(0))
+    sw1.begin_switch(sw1.read(k))
+    sw1.body.x(0)
+    var msg = String()
+    try:
+        sw1.case_([0])
+    except e:
+        msg = String(e)
+    assert_true(msg.startswith("QM-E583"), msg)
+    var sw2 = ProgramBuilder(1, 0)
+    var k2 = sw2.declare("k", int_type(64))
+    sw2.assign(k2, CExpr.literal_int(0))
+    sw2.begin_switch(sw2.read(k2))
+    sw2.default_()
+    msg = String()
+    try:
+        sw2.default_()
+    except e:
+        msg = String(e)
+    assert_true(msg.startswith("QM-E583"), msg)
+    # ProgramBuilder.begin_for rejects constant uint[64] step >= 2^63
+    var fb = ProgramBuilder(1, 0)
+    var iv = fb.declare("i", uint_type(64))
+    msg = String()
+    try:
+        fb.begin_for(iv, CExpr.literal_int(0), CExpr.typed_const(uint_type(64), -1), CExpr.literal_int(10))
+    except e:
+        msg = String(e)
+    assert_true(msg.startswith("QM-E580"), msg)
+    # ProgramBuilder.begin_for with non-constant uint[64] step sets STEP_UINT flag
+    var fb2 = ProgramBuilder(1, 0)
+    var stv = fb2.declare("st", uint_type(64))
+    var iv2 = fb2.declare("i", uint_type(64))
+    fb2.assign(stv, CExpr.typed_const(uint_type(64), 1))
+    fb2.begin_for(iv2, CExpr.literal_int(0), fb2.read(stv), CExpr.literal_int(3))
+    fb2.body.x(0)
+    fb2.end()
+    var fp2 = fb2.finish()
+    assert_true((fp2.for_ranges[5] & 2) != 0, "STEP_UINT must be set for non-const uint[64] step")
+    # check_program rejects BITS out of clbit range
+    var bb = ProgramBuilder(1, 1)
+    bb.begin_if(bb.bit(5))
+    bb.body.x(0)
+    bb.end()
+    msg = String()
+    try:
+        _ = bb.finish()
+    except e:
+        msg = String(e)
+    assert_true(msg.startswith("QM-E583"), msg)
+
+
 def main() raises:
     test_load_any_routing()
     test_values_and_precedence()
@@ -297,4 +373,5 @@ def main() raises:
     test_fixed_points()
     test_outputs_in_counts()
     test_qiskit_fixtures()
+    test_program_safety_regressions()
     print("test_program_qasm OK")

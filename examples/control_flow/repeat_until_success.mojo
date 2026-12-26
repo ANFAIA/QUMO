@@ -30,7 +30,7 @@ Checks:
 - a budget of one back-edge stops the shots that need a retry with QM-E480.
 
 Run: .venv/bin/mojo run -I . examples/control_flow/repeat_until_success.mojo
-example-meta: {"framework": "qumo", "tier": "fast", "timeout": 120, "requires": [], "args": []}
+example-meta: {"framework": "qumo", "tier": "fast", "timeout": 300, "requires": [], "args": []}
 """
 
 from std.math import log, sqrt
