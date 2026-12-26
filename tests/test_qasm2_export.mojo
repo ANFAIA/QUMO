@@ -231,6 +231,25 @@ def test_non_unitary_and_errors() raises:
     except e:
         code = String(e)
     assert_true(code.startswith("QM-E552:") and code.find("Hint:") > 0, code)
+    # non-finite angle -> QM-E552
+    var nf = Circuit(1)
+    nf.rx(Float64(1e308) * 10.0, 0)
+    code = String()
+    try:
+        _ = to_qasm2(nf)
+    except e:
+        code = String(e)
+    assert_true(code.startswith("QM-E552:") and code.find("Hint:") > 0, code)
+    # measure into missing clbits -> QM-E552
+    var bad = Circuit(1, 0)
+    bad.measure(0, 0)
+    bad.num_clbits = 0
+    code = String()
+    try:
+        _ = to_qasm2(bad)
+    except e:
+        code = String(e)
+    assert_true(code.startswith("QM-E552:") and code.find("Hint:") > 0, code)
 
 
 def main() raises:

@@ -640,7 +640,12 @@ struct QasmParser(Movable):
         if nm == "abs": return Param(abs(x))
         if nm == "floor": return Param(floor(x))
         if nm == "ceil": return Param(ceil(x))
-        if nm == "int" or nm == "uint": return Param(Float64(Int(x)))
+        if nm == "int" or nm == "uint":
+            if isnan(x) or isinf(x):
+                raise self.err("QM-E533", "cannot convert non-finite number to integer", f, "check the argument")
+            if x < -9223372036854775808.0 or x >= 9223372036854775808.0:
+                raise self.err("QM-E580", "value is too large to convert to integer", f, "use a smaller value")
+            return Param(Float64(Int(x)))
         var cands: List[String] = ["sin", "cos", "tan", "arcsin", "arccos", "arctan", "exp", "ln", "log", "sqrt", "abs", "floor", "ceil", "int", "float", "pow", "mod"]
         var sug = suggest_names(nm, cands)
         var hint = String("supported functions: sin cos tan arcsin arccos arctan exp ln sqrt abs floor ceil pow mod")
@@ -742,6 +747,8 @@ struct QasmParser(Movable):
             var stop = self.norm_index(b, size, reg_t, t)
             while (step > 0 and i <= stop) or (step < 0 and i >= stop):
                 out.append(i)
+                if _last_step(i, step, stop):
+                    break
                 i += step
             return False
         _ = self.expect_punct(Punct.RBRACK, "']'")
@@ -823,7 +830,7 @@ struct QasmParser(Movable):
         if self.is_punct(self.peek(), Punct.LBRACK):
             # fast path: q[INT]
             var it = self.peek(1)
-            if it.kind == TokenKind.INT and self.is_punct(self.peek(2), Punct.RBRACK):
+            if it.kind == TokenKind.INT and it.num < 9007199254740992.0 and self.is_punct(self.peek(2), Punct.RBRACK):
                 self.pos += 3
                 out.append(offset + self.norm_index(Int(it.num), size, t, it))
                 return 1
@@ -1078,6 +1085,8 @@ struct QasmParser(Movable):
         if v.kind != TokenKind.INT and v.kind != TokenKind.FLOAT:
             raise self.err("QM-E503", "expected a version number after OPENQASM", v, "write 'OPENQASM 3.0;' or 'OPENQASM 2.0;'")
         _ = self.next()
+        if isnan(v.num) or isinf(v.num) or v.num < 0.0 or v.num >= 1000.0:
+            raise self.err("QM-E503", "unsupported OpenQASM version " + self.text(v), v, "QUMO reads OpenQASM 2.0 and 3.x")
         var major = Int(floor(v.num))
         if major != 2 and major != 3:
             raise self.err("QM-E503", "unsupported OpenQASM version " + self.text(v), v, "QUMO reads OpenQASM 2.0 and 3.x")
@@ -1268,12 +1277,15 @@ struct QasmParser(Movable):
             self.pos = start  # depends on an input: an affine Param, below
         var v = self.parse_expr()
         _ = self.expect_punct(Punct.SEMI, "';'")
+        self.check_finite_param(v, eq)
         if self.is_word(tt, "int") or self.is_word(tt, "uint"):
             if not v.is_symbolic():
+                if isnan(v.offset) or isinf(v.offset):
+                    raise self.err("QM-E533", "this constant is not a finite number", eq, "check the expression")
+                if v.offset < -9223372036854775808.0 or v.offset >= 9223372036854775808.0:
+                    raise self.err("QM-E580", "constant is too large to convert to integer", eq, "use a smaller value")
                 v = Param(Float64(Int(v.offset)))
         _ = is_const
-        if not v.is_symbolic():
-            self.check_finite_constant(v.offset, eq)
         self.consts[nm] = v
 
     def parse_gate_def(mut self) raises:
@@ -1294,12 +1306,22 @@ struct QasmParser(Movable):
                     _ = self.next()
                     pt = self.expect_ident("parameter name")
                     self.check_not_constant(pt)
-                    pnames.append(self.text(pt))
+                    var pnm = self.text(pt)
+                    for prev_p in pnames:
+                        if prev_p == pnm:
+                            raise self.err("QM-E522", "duplicate parameter name '" + pnm + "' in gate '" + nm + "'", pt, "use distinct parameter names")
+                    pnames.append(pnm^)
             _ = self.expect_punct(Punct.RPAREN, "')'")
-        qnames.append(self.text(self.expect_ident("qubit argument name")))
+        var qt = self.expect_ident("qubit argument name")
+        qnames.append(self.text(qt))
         while self.is_punct(self.peek(), Punct.COMMA):
             _ = self.next()
-            qnames.append(self.text(self.expect_ident("qubit argument name")))
+            qt = self.expect_ident("qubit argument name")
+            var qnm = self.text(qt)
+            for prev_q in qnames:
+                if prev_q == qnm:
+                    raise self.err("QM-E522", "duplicate qubit name '" + qnm + "' in gate '" + nm + "'", qt, "use distinct qubit names")
+            qnames.append(qnm^)
         var lb = self.expect_punct(Punct.LBRACE, "'{' to start the gate body")
         var body_start = self.pos
         var depth = 1
@@ -1647,10 +1669,12 @@ struct QasmParser(Movable):
         if self.cond_bit >= 0:
             raise self.err("QM-E541", "nested conditions are not supported", st, "QUMO instructions carry one condition")
         _ = self.expect_punct(Punct.LPAREN, "'(' after switch")
+        var parens = 1
         var t = self.peek()
         if (self.is_word(t, "int") or self.is_word(t, "uint")) and not (self.text(t) in self.consts):
             _ = self.skip_type()
             _ = self.expect_punct(Punct.LPAREN, "'(' after the cast")
+            parens = 2
             t = self.peek()
         var bits = List[Int]()
         var is_const = False
@@ -1675,8 +1699,8 @@ struct QasmParser(Movable):
         else:
             cval = self.parse_const_int("switch target")
             is_const = True
-        while self.is_punct(self.peek(), Punct.RPAREN):
-            _ = self.next()
+        for _ in range(parens):
+            _ = self.expect_punct(Punct.RPAREN, "')'")
         var lb = self.expect_punct(Punct.LBRACE, "'{' to open the switch")
         var values = List[List[Int]]()  # values of each case
         var bodies = List[Int]()
@@ -1745,8 +1769,53 @@ struct QasmParser(Movable):
         if default_body >= 0:
             # the complement of the cases as a few partial-bit conditions
             var cubes = List[List[Int]]()
-            var cube = List[Int](length=len(bits), fill=-1)
-            _switch_cover(covered, len(bits) - 1, cube, cubes)
+            var nbits = len(bits)
+            if nbits > 0:
+                var all_idx = List[Int](capacity=len(covered))
+                for idx in range(len(covered)):
+                    all_idx.append(idx)
+                var stk_bit = List[Int]()
+                var stk_idx = List[List[Int]]()
+                var stk_fixed_b = List[Int]()
+                var stk_fixed_v = List[Int]()
+                stk_bit.append(nbits - 1)
+                stk_idx.append(all_idx^)
+                stk_fixed_b.append(-1)
+                stk_fixed_v.append(-1)
+                var cube = List[Int](length=nbits, fill=-1)
+                var path_bits = List[Int]()
+                while len(stk_bit) > 0:
+                    var bit = stk_bit.pop()
+                    var idxs = stk_idx.pop()
+                    var fb = stk_fixed_b.pop()
+                    var fv = stk_fixed_v.pop()
+                    if fb >= 0:
+                        while len(path_bits) > 0 and path_bits[len(path_bits) - 1] <= fb:
+                            cube[path_bits.pop()] = -1
+                        cube[fb] = fv
+                        path_bits.append(fb)
+                    if len(idxs) == 0:
+                        self.charge(nbits, st)
+                        cubes.append(cube.copy())
+                        continue
+                    if bit < 0:
+                        continue
+                    var side0 = List[Int]()
+                    var side1 = List[Int]()
+                    for idx in idxs:
+                        if covered[idx][bit] == 0:
+                            side0.append(idx)
+                        else:
+                            side1.append(idx)
+                    # push 1 then 0 so 0 is processed first (matching recursive order)
+                    stk_bit.append(bit - 1)
+                    stk_idx.append(side1^)
+                    stk_fixed_b.append(bit)
+                    stk_fixed_v.append(1)
+                    stk_bit.append(bit - 1)
+                    stk_idx.append(side0^)
+                    stk_fixed_b.append(bit)
+                    stk_fixed_v.append(0)
             for ref q in cubes:
                 var bs = List[Int]()
                 var vs = List[Int]()
@@ -1946,7 +2015,10 @@ struct QasmParser(Movable):
         while True:
             var vt = self.peek()
             var p = self.parse_expr()
-            out.append(self.need_const(p, vt, what + " value"))
+            var val = self.need_const(p, vt, what + " value")
+            if isnan(val) or isinf(val):
+                raise self.err("QM-E533", what + " value is not a finite number", vt, "use a finite numeric constant")
+            out.append(val)
             if self.is_punct(self.peek(), Punct.COMMA):
                 _ = self.next()
                 continue
@@ -1972,7 +2044,10 @@ struct QasmParser(Movable):
             var is_obs = self.is_word(t, "observable")
             if is_obs:
                 _ = self.expect_punct(Punct.LPAREN, "'(' after observable", "write '#pragma qumo observable(0) 3, 5'")
+                var idx_t = self.peek()
                 index = self.parse_const_int("observable index")
+                if index < 0:
+                    raise self.err("QM-E560", "observable index must be non-negative, got " + String(index), idx_t, "write '#pragma qumo observable(0) ...'")
                 _ = self.expect_punct(Punct.RPAREN, "')'")
             var recs = List[Int]()
             if not self.is_punct(self.peek(), Punct.SEMI):
@@ -2027,6 +2102,8 @@ struct QasmParser(Movable):
             _ = self.expect_punct(Punct.SEMI, "end of pragma line")
             if len(pa) != 1 or len(pb) != 1:
                 raise self.err("QM-E560", "pauli_channel_2 takes two single qubits", t, "write q[0], q[1]")
+            if pa[0] == pb[0]:
+                raise self.err("QM-E560", "pauli_channel_2 qubits must be distinct (both are q[" + String(pa[0]) + "])", t, "pass two distinct qubits")
             self.circs[self.top()].pauli_channel_2(probs, pa[0], pb[0])
             self.condition_last()
             return
@@ -2048,6 +2125,9 @@ struct QasmParser(Movable):
                 var ot = self.parse_qubit_operand()
                 if len(ot) != 1:
                     raise self.err("QM-E560", "each Pauli takes one qubit", lt, "write 'x q[0]', not a whole register")
+                for prev_q in eq:
+                    if prev_q == ot[0]:
+                        raise self.err("QM-E560", "duplicate qubit q[" + String(ot[0]) + "] in correlated_error", lt, "list each qubit at most once")
                 eq.append(ot[0])
                 el.append(letter)
                 if self.is_punct(self.peek(), Punct.COMMA):
@@ -2095,6 +2175,8 @@ struct QasmParser(Movable):
             _ = self.expect_punct(Punct.SEMI, "end of pragma line")
             if len(ka) != 1 or len(kb) != knq - 1:
                 raise self.err("QM-E560", "kraus takes single qubits", t, "write q[0] or q[0], q[1]")
+            if knq == 2 and ka[0] == kb[0]:
+                raise self.err("QM-E560", "kraus2 qubits must be distinct (both are q[" + String(ka[0]) + "])", t, "pass two distinct qubits")
             self.circs[self.top()].apply_channel(ch, ka[0], kb[0] if knq == 2 else -1)
             self.condition_last()
             return
@@ -2444,7 +2526,9 @@ struct QasmParser(Movable):
             return
         var m = self.scope_marks.pop()
         while len(self.names) > m:
-            _ = self.names.pop()
+            var old = self.names.pop()
+            if old.kind == NameKind.CONST and old.index == len(self.const_vals) - 1:
+                _ = self.const_vals.pop()
 
     def find_name(self, nm: String) -> Int:
         """Index in `names` of the innermost declaration of `nm`, or -1."""
@@ -2505,7 +2589,7 @@ struct QasmParser(Movable):
                     elif self.is_punct(self.toks[k], Punct.LBRACK):
                         open -= 1
                     k -= 1
-                declared = not self.is_word(self.toks[k], "in")
+                declared = k >= 0 and not self.is_word(self.toks[k], "in")
             if not declared:
                 self.reassigned[self.text(t)] = True
 
@@ -2603,6 +2687,11 @@ struct QasmParser(Movable):
         A program checks its angles when it runs (QM-E482)."""
         if not self.program_mode and (isnan(v) or isinf(v)):
             raise self.err("QM-E533", "this constant is not a finite number", t, "check the expression: the square root of a negative, the logarithm of 0, or an overflow")
+
+    def check_finite_param(self, p: Param, t: Token) raises:
+        self.check_finite_constant(p.offset, t)
+        if p.is_symbolic():
+            self.check_finite_constant(p.coeff, t)
 
     def parse_cexpr(mut self) raises -> CExpr:
         """An expression evaluated at run time, in OpenQASM precedence; typing and
@@ -3493,8 +3582,7 @@ struct QasmParser(Movable):
             if self.reads_typed():  # a sized cast
                 return self.parse_gate_arg()
             raise e^
-        if not plain.is_symbolic():
-            self.check_finite_constant(plain.offset, t)
+        self.check_finite_param(plain, t)
         if self.saw_division:
             self.note_real_division(begin, t, plain)
         return plain
@@ -3512,8 +3600,7 @@ struct QasmParser(Movable):
         if not self.reads_typed():
             if not self.program_mode or in_body:
                 var plain = self.parse_expr()
-                if not plain.is_symbolic():
-                    self.check_finite_constant(plain.offset, t)
+                self.check_finite_param(plain, t)
                 self.note_real_division(begin, t, plain)
                 return plain
             var save = self.pos
@@ -3635,23 +3722,6 @@ def _last_step(i: Int, step: Int, stop: Int) -> Bool:
     var stride = UInt64(step) if step > 0 else UInt64(0) - UInt64(step)
     return stride > room
 
-
-def _switch_cover(values: List[List[Int]], bit: Int, mut cube: List[Int], mut out: List[List[Int]]):
-    """Partial assignments covering exactly what is not in `values` (bits above
-    `bit` already fixed by `cube`, -1 = free): one per empty subtree of the bit trie."""
-    if len(values) == 0:
-        out.append(cube.copy())
-        return
-    if bit < 0:
-        return
-    for b in range(2):
-        var side = List[List[Int]]()
-        for v in values:
-            if v[bit] == b:
-                side.append(v.copy())
-        cube[bit] = b
-        _switch_cover(side, bit - 1, cube, out)
-    cube[bit] = -1
 
 # ===========================================================================
 # Public parsing API

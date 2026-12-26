@@ -40,6 +40,7 @@ def _reserved_words() -> List[String]:
         "tan", "arcsin", "arccos", "arctan", "exp", "ln", "log", "sqrt", "mod", "abs",
         "floor", "ceil", "pragma", "end", "break", "continue", "switch", "case", "default",
         "cal", "defcal", "defcalgrammar", "readonly", "mutable", "dt", "ns", "us", "ms", "s",
+        "popcount", "rotl", "rotr", "sizeof", "durationof",
     ]
     var t = builtin_gate_table()
     for k in t.keys():
@@ -139,11 +140,15 @@ def format_angle_literal(v: Float64) -> String:
     return s^
 
 
+def _safe_pragma_str(s: String) -> String:
+    return s.replace("\"", "'").replace("\n", " ").replace("\r", " ")
+
+
 def format_param(p: Param, names: List[String]) -> String:
     """OpenQASM text of an affine parameter, e.g. `2*theta + pi/2` (exact round trip)."""
     if not p.is_symbolic():
         return format_angle(p.offset)
-    var nm = names[p.index]
+    var nm = names[p.index] if p.index >= 0 and p.index < len(names) else ("p_" + String(p.index))
     var s: String
     if p.coeff == 1.0:
         s = nm
@@ -197,8 +202,6 @@ def _gate_defs_text(circuit: Circuit) -> String:
     for g in circuit.ops:
         if g.kind >= 0 and g.kind < Op.NUM_OPS:
             used[g.kind] = True
-    if used[Op.ISWAPDG]:
-        used[Op.ISWAP] = True
     for k in defs:
         if used[k]:
             out += _gate_definition(k) + "\n"
@@ -220,7 +223,7 @@ def to_qasm(circuit: Circuit) -> String:
         out += "input float[64] " + names[i] + ";\n"
     for i in range(len(names)):
         if names[i] != circuit.param_names[i]:
-            out += "#pragma qumo param " + names[i] + " \"" + circuit.param_names[i].replace("\"", "'") + "\"\n"
+            out += "#pragma qumo param " + names[i] + " \"" + _safe_pragma_str(circuit.param_names[i]) + "\"\n"
     if circuit.num_qubits > 0:
         out += "qubit[" + String(circuit.num_qubits) + "] q;\n"
     if circuit.num_clbits > 0:
@@ -280,7 +283,7 @@ def _ops_text(circuit: Circuit, lo: Int, hi: Int, names: List[String], mut out: 
             continue
         if k == Op.KRAUS1 or k == Op.KRAUS2:
             ref ch = circuit.kraus[Int(g.p0.offset)]
-            var kr = "#pragma qumo " + cond + op_name(k) + " \"" + ch.name + "\" ("
+            var kr = "#pragma qumo " + cond + op_name(k) + " \"" + _safe_pragma_str(ch.name) + "\" ("
             var first = True
             for m in range(ch.count()):
                 for j in range(len(ch.re[m])):
@@ -523,8 +526,10 @@ def _node_text(p: Program, n: Int, names: _PNames, plain: Bool = False) raises -
             parts.append(_Piece.lit(String(")")))
         elif op == CNodeOp.SC_END:
             var m = cur - 1
-            while not ((p.nodes[m].op == CNodeOp.SC_AND or p.nodes[m].op == CNodeOp.SC_OR) and p.nodes[m].y == cur):
+            while m >= 0 and not ((p.nodes[m].op == CNodeOp.SC_AND or p.nodes[m].op == CNodeOp.SC_OR) and p.nodes[m].y == cur):
                 m -= 1
+            if m < 0:
+                raise Error("QM-E583: malformed short-circuit expression in program IR. Hint: rebuild the expression with ce_logical.")
             var is_and = p.nodes[m].op == CNodeOp.SC_AND
             prec = _PR_AND if is_and else _PR_OR
             parts.append(_Piece.expr(p.nodes[m].x, False, prec))
@@ -602,7 +607,7 @@ def to_qasm(p: Program) raises -> String:
         out += "input float[64] " + s + ";\n"
     for i in p.user_params:
         if names.params[i] != c.param_names[i]:
-            out += "#pragma qumo param " + names.params[i] + " \"" + c.param_names[i].replace("\"", "'") + "\"\n"
+            out += "#pragma qumo param " + names.params[i] + " \"" + _safe_pragma_str(c.param_names[i]) + "\"\n"
     if c.num_qubits > 0:
         out += "qubit[" + String(c.num_qubits) + "] q;\n"
     if c.num_clbits > 0:
@@ -694,9 +699,11 @@ def _for_head(p: Program, s: Stmt, name: String, names: _PNames) raises -> Strin
     var head = "for " + type_name(p.vars[s.a].ty) + " " + name + " in "
     var set_off = p.for_ranges[s.b + ForRangeField.SET]
     if set_off >= 0:
+        var unsigned_set = not p.vars[s.a].ty.is_signed()
         head += "{"
         for j in range(p.case_vals[set_off]):
-            head += (", " if j > 0 else "") + String(p.case_vals[set_off + 1 + j])
+            var v = p.case_vals[set_off + 1 + j]
+            head += (", " if j > 0 else "") + (String(UInt64(v)) if unsigned_set else String(v))
         return head + "}"
     var i64 = int_type(64)
     var a = _bound_text(p, s.b, ForRangeField.START, names)
