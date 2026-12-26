@@ -299,14 +299,18 @@ struct TapeBuilder(Movable):
         self.flush(ops_end, line)
         if len(self.open) == 0 or self.tape[self.open[len(self.open) - 1]].kind != StmtKind.SWITCH:
             raise Error("QM-E583: case without an open switch. Hint: open the region with begin_switch.")
-        var at = self._push(StmtKind.CASE, lo, hi, -1, -1, line)
         var i = self.open[len(self.open) - 1]
+        if self.tape[i].alt < 0 and len(self.tape) > i + 1:
+            raise Error("QM-E583: statements inside a switch must appear inside a case or default block. Hint: call case_() or default_() before adding operations.")
         var last = i
         while True:
             var nx = self.tape[last].alt
             if nx < 0:
                 break
+            if lo < 0 and self.tape[nx].a < 0:
+                raise Error("QM-E583: a switch takes at most one default block. Hint: merge the two default bodies.")
             last = nx
+        var at = self._push(StmtKind.CASE, lo, hi, -1, -1, line)
         self.tape[last].alt = at
 
     def jump(mut self, kind: Int, ops_end: Int, line: Int) raises:
@@ -548,18 +552,6 @@ def _check_assigned(p: Program, cfg: Cfg) raises:
     var ns = p.num_store
     if ns == 0:
         return
-    var preds = List[List[Int]]()
-    for _ in range(nb):
-        preds.append(List[Int]())
-    for b in range(nb):
-        ref bb = cfg.blocks[b]
-        if bb.term == TermKind.JMP or bb.term == TermKind.BR:
-            preds[bb.t0].append(b)
-        if bb.term == TermKind.BR:
-            preds[bb.t1].append(b)
-        if bb.term == TermKind.SWITCH:
-            for j in range(bb.t0, bb.t1 + 1):
-                preds[cfg.sw_bb[j]].append(b)
     # IN sets start full, the entry empty, and shrink to the greatest fixed point
     var inn = List[List[Bool]]()
     for b in range(nb):
@@ -567,16 +559,19 @@ def _check_assigned(p: Program, cfg: Cfg) raises:
     var reachable = List[Bool](length=nb, fill=False)
     reachable[0] = True
     var slots = slot_stores(p)
+    var cur = List[Bool](length=ns, fill=False)
+    var succs = List[Int](capacity=4)
     var changed = True
     while changed:
         changed = False
         for b in range(nb):
             if not reachable[b]:
                 continue
-            var cur = inn[b].copy()
+            for v in range(ns):
+                cur[v] = inn[b][v]
             _apply_defs(p, cfg.blocks[b], cur)
             ref bb = cfg.blocks[b]
-            var succs = List[Int]()
+            succs.clear()
             if bb.term == TermKind.JMP or bb.term == TermKind.BR:
                 succs.append(bb.t0)
             if bb.term == TermKind.BR:
@@ -596,13 +591,15 @@ def _check_assigned(p: Program, cfg: Cfg) raises:
                     if inn[t][v] and not cur[v] and v != into_body:
                         inn[t][v] = False
                         changed = True
+    var reads = List[Int](capacity=8)
     for b in range(nb):
         if not reachable[b]:
             continue
         ref bb = cfg.blocks[b]
-        var cur = inn[b].copy()
+        for v in range(ns):
+            cur[v] = inn[b][v]
         for i in range(bb.lo, bb.hi + 1):
-            var reads = List[Int]()
+            reads.clear()
             _block_reads(p, bb, i, slots, reads)
             for r in reads:
                 if not cur[r]:
@@ -693,9 +690,19 @@ def check_program(p: Program) raises -> Cfg:
     """Everything a run or a compilation needs to hold; returns the graph."""
     p.body.validate()
     var runtime = p.has_runtime_region()
+    for n in p.nodes:
+        if n.op == CNodeOp.BITS:
+            if n.y < 1 or n.y > 64 or n.x < 0 or n.x + n.y > p.body.num_clbits:
+                raise Error("QM-E583: classical bit slice width " + String(n.y) + " or range c[" + String(n.x) + ".." + String(n.x + n.y - 1) + "] is invalid for " + String(p.body.num_clbits) + " clbit(s). Hint: check clbit indices and width (1..64).")
     for s in p.tape:
+        if s.kind == StmtKind.ASSIGN:
+            if s.a < 0 or s.a >= len(p.vars) or s.b < 0 or s.b >= len(p.expr_root):
+                raise Error("QM-E583: assignment references out-of-range variable or expression (line " + String(s.line) + "). Hint: declare the variable and expression before assigning.")
+            continue
         if s.kind != StmtKind.OPS:
             continue
+        if s.a < 0 or s.b < s.a or s.b > len(p.body.ops):
+            raise Error("QM-E583: operation slice [" + String(s.a) + ", " + String(s.b) + ") is out of bounds for " + String(len(p.body.ops)) + " ops. Hint: check the program tape.")
         for i in range(s.a, s.b):
             ref g = p.body.ops[i]
             var k = g.kind
@@ -777,7 +784,13 @@ struct ProgramBuilder(Movable):
     def input(mut self, name: String) -> Param:
         """A parameter bound when the program runs."""
         var q = self.body.parameter(name)
-        self.p.user_params.append(q.index)
+        var seen = False
+        for u in self.p.user_params:
+            if u == q.index:
+                seen = True
+                break
+        if not seen:
+            self.p.user_params.append(q.index)
         return q
 
     def begin_if(mut self, cond: CExpr) raises:
@@ -795,13 +808,30 @@ struct ProgramBuilder(Movable):
         if tag != CTypeKind.INT and tag != CTypeKind.UINT:
             raise Error("QM-E580: a for loop counts in int or uint. Hint: declare the loop variable with one of them.")
         var off = len(self.p.for_ranges)
+        var unsigned_ = ForRangeField.BOUNDS_UNSIGNED if never_negative(start) and never_negative(stop) else 0
+        if step.ty().tag == CTypeKind.UINT and step.ty().width >= 64:
+            if step.is_const() and step.const_int() < 0:
+                raise Error("QM-E580: range step does not fit a 64-bit int. Hint: use a smaller step.")
+            if not step.is_const():
+                unsigned_ |= ForRangeField.STEP_UINT
+        if (unsigned_ & ForRangeField.BOUNDS_UNSIGNED) == 0:
+            if start.ty().tag == CTypeKind.UINT and start.ty().width >= 64:
+                if start.is_const() and start.const_int() < 0:
+                    raise Error("QM-E580: range start does not fit a 64-bit int. Hint: use a smaller value, or make both bounds uint.")
+                if not start.is_const():
+                    unsigned_ |= ForRangeField.START_UINT
+            if stop.ty().tag == CTypeKind.UINT and stop.ty().width >= 64:
+                if stop.is_const() and stop.const_int() < 0:
+                    raise Error("QM-E580: range stop does not fit a 64-bit int. Hint: use a smaller value, or make both bounds uint.")
+                if not stop.is_const():
+                    unsigned_ |= ForRangeField.STOP_UINT
         self.p.for_ranges.append(self.p.add_expr(ce_cast(start, int_type(64))))
         self.p.for_ranges.append(self.p.add_expr(ce_cast(step, int_type(64))))
         self.p.for_ranges.append(self.p.add_expr(ce_cast(stop, int_type(64))))
         self.p.for_ranges.append(self.p.num_store)
         self.p.num_store += 3
         self.p.for_ranges.append(-1)
-        self.p.for_ranges.append(1 if never_negative(start) and never_negative(stop) else 0)
+        self.p.for_ranges.append(unsigned_)
         self.tb.begin(StmtKind.FOR, var_id, off, self._end(), 0)
 
     def begin_switch(mut self, e: CExpr) raises:

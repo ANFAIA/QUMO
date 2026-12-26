@@ -202,7 +202,13 @@ def test_circuit_json_equals_qiskit_ionq(qumo_hw, src, monkeypatch):
 
     from qumo_hardware.qasm_bridge import to_qiskit
 
-    monkeypatch.setattr(ib, "get_n_qubits", lambda backend, fallback=4: SIMULATOR_QUBITS)
+    import qiskit_ionq.ionq_provider as ip
+
+    # No network: qiskit-ionq < 1.2 asks the API for the qubit count when the backend is built
+    # (helpers.get_n_qubits); from 1.2.0 the provider reads the GET /backends catalog instead.
+    monkeypatch.setattr(ib, "get_n_qubits", lambda backend, fallback=4: SIMULATOR_QUBITS, raising=False)
+    monkeypatch.setattr(ip, "get_backends", lambda token=None, url=None: {
+        "simulator": {"backend": "simulator", "qubits": SIMULATOR_QUBITS}}, raising=False)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         backend = qiskit_ionq.IonQProvider(token=KEY).get_backend("ionq_simulator", gateset="qis")
@@ -351,6 +357,35 @@ def test_failed_job_reports_the_failure_reason(ionq, compiled_bell):
     with pytest.raises(HardwareError) as exc:
         IonQProvider().result(job)
     assert "ERROR" in str(exc.value) and "too many gates" in str(exc.value)
+
+
+@pytest.mark.skipif(not have("qiskit_ionq"), reason="qiskit-ionq not installed (Python fallback only)")
+def test_python_fallback_through_the_installed_sdk(ionq, compiled_bell, qumo_hw):
+    """`--client python` with qiskit-ionq itself (not a stand-in) against the fake API:
+    backend catalog, submit, status and counts. It fails when a release changes what the SDK
+    sends or needs back."""
+    prov = get_provider("ionq", client="python")
+    job = prov.submit(compiled_bell, 100, ARIA1, seed=5, confirm=True)
+    assert job.job_id == JOB_ID and job.meta["client"] == "python (qiskit-ionq)"
+    posts = [r for r in ionq.requests() if r["method"] == "POST"]
+    assert [r["path"] for r in posts] == ["/v0.4/jobs"]
+    sent = json.loads(posts[0]["body"])
+    assert sent["backend"] == "simulator" and sent["type"] == "ionq.circuit.v1"
+    assert sent["noise"] == {"model": "aria-1", "seed": 5} and sent["input"]["gateset"] == "qis"
+    assert sent["input"]["circuit"] == json.loads(
+        qumo_hw.ionq_request(compiled_bell.qasm, 100, "aria-1", 5, "x")[0])["input"]["circuit"]
+    # the key travels only in the Authorization header, never in a path or a body
+    for r in ionq.requests():
+        assert KEY not in r["path"] and KEY not in r["body"]
+        assert r["headers"].get("authorization", f"apiKey {KEY}") == f"apiKey {KEY}"
+    # the API echoes the job's metadata; the SDK needs it, and the results link, to build counts
+    ionq.set(job_extra={"backend": "simulator", "type": sent["type"], "noise": sent["noise"],
+                        "metadata": sent["metadata"], "stats": {"qubits": 2},
+                        "results": {"probabilities": {"url": f"/v0.4/jobs/{JOB_ID}/results/probabilities"}}})
+    assert prov.status(job) == DONE
+    counts = prov.result(job)
+    assert set(counts) == {"00", "11"} and sum(counts.values()) == 100
+    assert KEY not in json.dumps(job.to_dict(), default=str)
 
 
 def test_noise_seed_and_identity_width_match_qiskit_ionq(qumo_hw):
