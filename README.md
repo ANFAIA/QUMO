@@ -24,7 +24,7 @@ QUMO is a research project for people who want to learn, teach, experiment and b
 - **Learn** (students, hobby developers, teachers): the [tutorial](docs/guides/tutorial.md) goes from a Bell pair to Grover and VQE in about an hour, with every command and its expected output. Then try the five "Start here" [examples](examples/README.md).
 - **Research**: the module reference in [docs/README.md](docs/README.md), [how to extend QUMO](docs/guides/extending.md) (gates, noise channels, passes, decoders, targets, orchestrate), the benchmark reports with their disclosure sections, and [how to cite](#citing-and-contributing).
 - **Work in Python**: `import qumo` gives a circuit builder, simulators, the compiler and the research drivers, with NumPy arrays out; the computation runs in the compiled Mojo core. [QUMO from Python](docs/guides/python.md).
-- **Coming from another SDK**: [From Qiskit, Cirq or PennyLane](docs/guides/from-qiskit.md) and [From Cirq](docs/guides/from-cirq.md) map the calls you know to QUMO and show how to move circuits across with OpenQASM.
+- **Coming from another SDK**: [From Qiskit, Cirq or PennyLane](docs/guides/from-qiskit.md), [From Cirq](docs/guides/from-cirq.md), and [From Amazon Braket](docs/guides/from-braket.md) map the calls you know to QUMO and show how to move circuits across with OpenQASM.
 
 ## Quick start
 
@@ -209,7 +209,7 @@ The full map is [docs/README.md](docs/README.md), and every page is readable wit
 - [Getting started](docs/guides/getting-started.md) ([web](https://qumostack.com/read#d-docs-guides-getting-started)): install, CLI, MCP, Python, GPU, hardware.
 - [Tutorial](docs/guides/tutorial.md) ([web](https://qumostack.com/read#d-docs-guides-tutorial)): the first hour, step by step, in the CLI, Python and Mojo.
 - [QUMO from Python](docs/guides/python.md) ([web](https://qumostack.com/read#d-docs-guides-python)): the `qumo` package: circuits, simulation, compilation, research drivers.
-- [From Qiskit, Cirq or PennyLane](docs/guides/from-qiskit.md) ([web](https://qumostack.com/read#d-docs-guides-from-qiskit)) and [From Cirq](docs/guides/from-cirq.md) ([web](https://qumostack.com/read#d-docs-guides-from-cirq)): mapping tables and OpenQASM round trips.
+- [From Qiskit, Cirq or PennyLane](docs/guides/from-qiskit.md) ([web](https://qumostack.com/read#d-docs-guides-from-qiskit)), [From Cirq](docs/guides/from-cirq.md) ([web](https://qumostack.com/read#d-docs-guides-from-cirq)), and [From Amazon Braket](docs/guides/from-braket.md) ([web](https://qumostack.com/read#d-docs-guides-from-braket)): mapping tables and OpenQASM round trips.
 - [Extending QUMO](docs/guides/extending.md) ([web](https://qumostack.com/read#d-docs-guides-extending)): custom gates, noise channels, passes, decoders, targets.
 - [Examples](examples/CATALOG.md) ([web](https://qumostack.com/read#d-examples-catalog)): every example by category, with its original source.
 - [Architecture](docs/reference/architecture.md) ([web](https://qumostack.com/read#d-docs-reference-architecture)) and [framework analysis](docs/research/frameworks.md) ([web](https://qumostack.com/read#d-docs-research-frameworks)).

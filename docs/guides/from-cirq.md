@@ -6,7 +6,7 @@ status: guide
 
 # Coming from Cirq
 
-This page maps common [Cirq](https://quantumai.google/cirq) workflows to QUMO (Python, Mojo, and CLI) and shows how to move circuits back and forth via OpenQASM 2. For a step-by-step introduction read [Tutorial: your first hour](tutorial.md); for Qiskit and PennyLane comparisons see [From Qiskit, Cirq or PennyLane](from-qiskit.md).
+This page maps common [Cirq](https://quantumai.google/cirq) workflows to QUMO (Python, Mojo, and CLI) and shows how to move circuits back and forth via OpenQASM 2. For a step-by-step introduction read [Tutorial: your first hour](tutorial.md); for other SDK comparisons see [From Qiskit, Cirq or PennyLane](from-qiskit.md) and [From Amazon Braket](from-braket.md).
 
 What was checked: the Cirq round-trip snippet was verified against `cirq-core 1.7.0` and QUMO (Mojo 1.2.0).
 

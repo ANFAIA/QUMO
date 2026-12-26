@@ -7,7 +7,7 @@ Start with [Getting started](guides/getting-started.md). Then pick by what you w
 1. [Getting started](guides/getting-started.md): install and build (about 850 MB and a few minutes).
 2. [Tutorial: your first hour](guides/tutorial.md): eight steps with the CLI, Mojo and Python (the `qumo` package, [QUMO from Python](guides/python.md)): Bell pair, drawing, state vector, parameters and expectation values, noise, compiling for a device, Grover and VQE. Every snippet is complete and shows its output.
 3. The five "Start here" examples in [examples/README.md](../examples/README.md).
-4. Already know Qiskit, Cirq or PennyLane? [From Qiskit, Cirq or PennyLane](guides/from-qiskit.md) and [From Cirq](guides/from-cirq.md) map the calls and move circuits with OpenQASM.
+4. Already know Qiskit, Cirq, Braket or PennyLane? [From Qiskit, Cirq or PennyLane](guides/from-qiskit.md), [From Cirq](guides/from-cirq.md), and [From Amazon Braket](guides/from-braket.md) map the calls and move circuits with OpenQASM.
 
 For research use: the reference by module below, [Extending QUMO](guides/extending.md), the benchmark reports, and [CITATION.cff](../CITATION.cff).
 
@@ -20,7 +20,7 @@ Read all of it in the browser, with search: `make docs`, then open http://127.0.
 | Install, build, run the CLI / MCP server / Python | [Getting started](guides/getting-started.md) |
 | Learn step by step | [Tutorial: your first hour](guides/tutorial.md) |
 | Use QUMO from Python: circuits, NumPy results, Jupyter | [QUMO from Python](guides/python.md) |
-| Translate from Qiskit, Cirq or PennyLane | [From Qiskit, Cirq or PennyLane](guides/from-qiskit.md), [From Cirq](guides/from-cirq.md) |
+| Translate from Qiskit, Cirq, Braket or PennyLane | [From Qiskit, Cirq or PennyLane](guides/from-qiskit.md), [From Cirq](guides/from-cirq.md), [From Amazon Braket](guides/from-braket.md) |
 | Add a gate, noise channel, compiler pass, decoder or target | [Extending QUMO](guides/extending.md) |
 | Browse runnable examples by topic | [examples/CATALOG.md](../examples/CATALOG.md), [examples/README.md](../examples/README.md) |
 | Drive QUMO from an LLM agent (MCP, JSON, error codes) | [Agent reference](reference/agent-reference.md), [AI-native interface](reference/ai-native.md), [Error and warning codes](reference/errors.md), [llms.txt](../llms.txt) |
