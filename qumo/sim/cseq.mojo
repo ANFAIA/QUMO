@@ -1,7 +1,7 @@
 """Anytime-valid confidence sequences and adaptive stopping for shot estimates.
 
-Source: O. Hart, C. Cirstoiu, "Adaptive stopping for quantum estimation with confidence
-sequences", arXiv:2612.06471 (https://arxiv.org/abs/2612.06471), Theorem 4 / Eq. (9) (the
+Source: O. Hart, C. Cirstoiu, "Efficient estimation and verification of quantum properties by
+stopping early", arXiv:2612.06471 (https://arxiv.org/abs/2612.06471), Theorem 4 / Eq. (9) (the
 empirical-Bernstein confidence sequence, which the paper takes from Waudby-Smith et al.,
 Theorem 2), Eq. (20) (the accuracy-targeted plug-in), Sec. III.2 (the stopping rule) and
 Eq. (4) (the fixed-shot Hoeffding count it is compared with).

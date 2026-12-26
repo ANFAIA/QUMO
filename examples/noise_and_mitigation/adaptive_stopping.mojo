@@ -1,6 +1,6 @@
 """Adaptive stopping of a shot estimate with an empirical-Bernstein confidence sequence.
 
-Reproduces: Hart, Cirstoiu - Adaptive stopping for quantum estimation with confidence sequences (Eq. 9, Eq. 20, Sec. III.2)
+Reproduces: Hart, Cirstoiu - Efficient estimation and verification of quantum properties by stopping early (Eq. 9, Eq. 20, Sec. III.2)
 Source: https://arxiv.org/abs/2612.06471
 Framework: QUMO - https://github.com/ANFAIA/QUMO
 

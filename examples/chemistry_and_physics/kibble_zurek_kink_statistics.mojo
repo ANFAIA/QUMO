@@ -28,7 +28,7 @@ The 2^24-amplitude state vector and this 12-mode computation share no code.
 
 Checks:
 - state vector and free fermions agree on P(n) for every n (total variation < 1e-9) and on the first
-  three cumulants (1e-8): the 24-qubit run is exact, not just plausible;
+  three cumulants (1e-8): the 24-qubit run is exact for the Trotterised circuit (not continuous time);
 - the kink number is always even on a ring (probability on odd n < 1e-12);
 - free fermions at L = 2000 and slow ramps: kappa2/kappa1 and kappa3/kappa1 match the paper's
   0.586 and 0.134 (Eq. 35) to 0.002, and the slope of log kappa1 against log tau_Q is -1/2 to 0.005 (Sec. III);
@@ -36,9 +36,12 @@ Checks:
   For the pair law used here they reduce to identities, so they only guard the cumulant code.
 
 Not reproduced: the fractional long-range couplings (q < 2), TDVP at L = 150, open boundaries. The
-L = 24 ramp (tau_Q = 4, dt = 0.1) is far from the slow-ramp scaling regime, so its ratios (0.572,
-0.113) differ from the universal values; the same ramp gives the same ratios at L = 2000, so this is
-not a finite-size effect. The universal values are checked on the free-fermion side at tau_Q = 128.
+L = 24 ramp (tau_Q = 4, dt = 0.1) is far from the slow-ramp scaling regime, and the first-order
+Trotter step dt = 0.1 also shifts its cumulant ratios (at L = 24, tau_Q = 4: kappa2/kappa1 is
+0.5716 at dt = 0.1 vs 0.5747 at dt = 0.001, and kappa3/kappa1 is 0.1134 vs 0.1204, ~6% low due to
+Trotter error); the same ramp gives the same ratios at L = 2000, so the gap to (0.586, 0.134) is
+ramp speed and Trotter step, not finite size. The universal values are checked on the free-fermion
+side at tau_Q = 128, dt = 0.02.
 Cost (Apple silicon, 64 GB, CPU only; varies between runs): the 24-qubit ramp takes about 8 to 11 s,
 the whole run about 10 to 13 s with compilation; peak memory 0.6 to 0.8 GB resident (/usr/bin/time -l:
 2^24 amplitudes x 16 bytes = 0.27 GB, plus the probability vector and the toolchain).

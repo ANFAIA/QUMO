@@ -983,6 +983,11 @@ Fix: Pass nonempty lists of valid detector ids, or let circuit_distance_reduced 
 **Complementary gap: the observable is not in the model or no matching-graph edge flips it, an edge between two detectors flips it, or the model has conflicting parallel edges, or postselection_curve got no shots, lists of unequal length, a NaN score, a failure value outside [0, 1] or an acceptance fraction outside (0, 1].**  
 Fix: Build the model with decompose=True so the observable is flipped only by boundary edges; pass one failure value in [0, 1] per score and 0 < alpha <= 1.
 
+### QM-E744
+
+**Gap calibration (qumo.qec.gap_calibration) got invalid input: no shots or lists of unequal length, a NaN or negative gap, a failure value outside [0, 1], g_max NaN or <= 0, every shot in the overflow bin (gap >= g_max), no failure or no success at a positive gap below g_max (the slope is unbounded), a threshold tau, slope a, tolerance eta or error rate that is NaN, infinite or out of range, a ratio p_fast / (eta p_slow) that overflows, or a slope fit that did not converge.**  
+Fix: Pass one failure value in [0, 1] per gap and gaps >= 0 (+inf allowed); a slope fit needs both failures and successes at positive gaps below g_max; use finite tau >= 0, a > 0, eta > 0 and error rates in (0, 1].
+
 ### QM-E730
 
 **A computational circuit given to encode() contains noise channels, QEC annotations or unbound symbolic parameters.**  

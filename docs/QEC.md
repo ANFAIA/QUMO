@@ -45,6 +45,7 @@ bench/.venv/bin/python bench/bench_qec.py --part B --tp-shots 30000 --reps 5   #
 | Union-Find decoder with weighted growth + peeling | Delfosse–Nickerson; Huang–Newman–Brown | `UnionFindDecoder` |
 | Exact MWPM on the detector graph: graph fill regions, integer event queue, alternating trees, blossoms, compressed edges | Sparse blossom (Higgott & Gidney 2023, PyMatching 2) | `qumo/qec/sparse_blossom.mojo` |
 | Complementary gap of class-restricted matching (extra detector on the observable's edges) | Extra-detector construction as cited by Pandey arXiv:2611.35323 (Sec. 2; Gidney et al. arXiv:2312.04522, Meister et al. arXiv:2405.07433); the per-observable gap that rule B of Pandey is built from | `qumo/qec/gap.mojo` |
+| Calibration slope of the gap, residual-risk estimate, fixed-threshold limits, risk-budget gate threshold | Chen, Deng and Chen arXiv:2612.20553 (Eq. 1, 4, 5; Supplemental Material Eq. S3, S7, S8, S11) | `qumo/qec/gap_calibration.mojo` |
 | Dense exact MWPM (APSP table, Edmonds blossom) | PyMatching v0, van Rantwijk's mwmatching | `MwpmDecoder`, `BlossomMatcher` |
 | Decoder plug-in interface, batch decode | CUDA-Q QEC `decoder` API | `trait Decoder` |
 | Fused sample+decode, `max_errors` early stop, Wilson intervals, CSV/JSON tables | Sinter | `qumo/qec/experiments.mojo` |
@@ -696,6 +697,73 @@ on a d = 3 X-noise model, where the two agree on every alpha it prints.
 Not implemented: a code-capacity depolarizing model and exact class posteriors (the paper's rule
 A), the correlated gap (rule B'), a joint gap over several observables.
 
+## Gap calibration (`qumo.qec.gap_calibration`)
+
+```mojo
+from qumo.qec.gap_calibration import fit_gap_slope, residual_risk, gate_threshold, deferred_fraction_limit, residual_limit
+
+var fit = fit_gap_slope(gaps, fail)              # GapSlope(a, se, n_used, n_excluded, iterations)
+var risk = residual_risk(gaps, 4.0, fit.a)       # estimated Pr(accepted and wrong) at tau = 4
+var gt = gate_threshold(p_fast, p_slow, 0.25)    # GateThreshold(tau, deferred, ratio, needs_gate)
+```
+
+Pure functions on the gaps of decoded shots (for example `GapResult.gap` from `GapDecoder`) and
+their failure outcomes; they run no decoder. They follow T. Chen, Y. Deng and F. Chen,
+"Nishimori-Calibrated Decoding Cascades for Topological Quantum Codes", arXiv:2612.20553 (v1,
+not peer reviewed). The gap is calibrated when Pr(fail | g) = 1 / (1 + e^(a g)) with a = 1, the
+Nishimori value (Eq. 1, S3): then the gap behaves like the exact posterior log-odds of the two
+classes. a < 1 means the gap overstates confidence, a > 1 that it understates it. For a matching
+gap the law is empirical; the paper measures a = 0.81 to 0.90 for plain matching (the gap
+`GapDecoder` computes) and 0.94 to 1.03 for its shared-graph correlated gap on surface codes at d <= 9 (up to 1.145 at d = 13)
+(Table S1). QUMO has not measured a on its own decoders.
+
+* `fit_gap_slope(gaps, fail, g_max = 12.0)`: maximum-likelihood a (safeguarded Newton on the
+  score, which is decreasing in a). Shots with `gap >= g_max` are the overflow bin and are left
+  out, as in the paper's fits (Table S1); a `+inf` gap is always in that bin. Zero gaps (ties)
+  are kept but carry no information. `fail` holds 0/1 outcomes or failure probabilities in
+  [0, 1]. `se` is the Wald standard error 1/sqrt(Fisher information) for independent 0/1
+  outcomes; the paper gives profile-likelihood intervals instead. A negative a is returned.
+  Data with no failure, or no success, at a positive gap below `g_max` have an infinite
+  maximum-likelihood a and are refused.
+* `residual_risk(gaps, tau, a = 1.0)` (Eq. S8): (1/N) sum over shots with `gap >= tau` of
+  1 / (1 + e^(a gap)), with N = all shots. Under the calibration law its mean is the probability
+  that a shot is committed (gap >= tau) and wrong.
+* `deferred_fraction_limit(tau, a = 1.0)` = 2 sinh(a tau / 2) and `residual_limit(tau, a = 1.0)` =
+  e^(-a tau / 2) (Eq. 4, S7): the limits of U(tau) / P_c and E_res(tau) / P_c at fixed tau when
+  the variance of the gap distribution grows with d (7.25 and 0.135 at a = 1, tau = 4). They are
+  asymptotic: the paper measures E_res(4) / P_c = 0.094 to 0.156 on surface codes, and the d = 7
+  repetition model of the example gives U(4) / P_c = 7.25 but E_res(4) / P_c = 0.080.
+* `gate_threshold(p_fast, p_slow, eta, a = 1.0)` (Eq. 5, S11): the threshold that makes the
+  committed fast-decoder error eta * p_slow in that limit, tau* = (2/a) ln(r) with
+  r = p_fast / (eta p_slow), and the deferred fraction U(tau*) = p_fast (r - 1/r). For r <= 1 no
+  gate is needed (`tau = 0`, `deferred = 0`, `needs_gate = False`). U(tau*) is not clamped: the
+  formula holds only where it is small.
+
+The paper's Eq. 4 and Eq. 5 use the local boundary slope near g = 0 (a_loc, SM S1.2). QUMO fits only
+the global slope (`fit_gap_slope`) and does not measure a_loc: `gate_threshold`,
+`deferred_fraction_limit` and `residual_limit` take the a you pass as a stand-in for a_loc, as the
+paper's Table S1 "lin." column does. `residual_risk` takes the global a, for calibration over the
+full gap range (SM S1.2). `U(tau*)` from `gate_threshold` is the small-P formula value: it is not
+clamped and can exceed 1, and it is meaningful only when it is much less than 1.
+
+There is no default tau: the paper's tau = 4 comes from its own decoder pair (P_c / P_s of 1.5 to
+2, eta about 0.25). Gaps are compared with tau in floating point (nats). Invalid input raises
+QM-E744.
+
+Verification: `tests/test_qec_gap_calibration.mojo` checks the fit against hand-solved
+likelihoods (a = ln 2 and its standard error sqrt(15/58) on two gap values, a = ln(3)/2 on one,
+a = -ln 3), the overflow bin (keeping a failure at g = 12 changes a to -0.062), fractional
+outcomes drawn from the law (a recovered to 1e-9), 20000 sampled shots (within 5 standard errors),
+a gap of 2000 nats, and every refusal; the other functions against closed forms and the paper's
+quoted values. `examples/error_correction/gap_calibration.mojo` uses the d = 7 repetition code
+under capacity noise, where the gap is the exact log-likelihood ratio and a = 1 exactly: a fitted
+on exact failure probabilities is 1 to 1e-9, `residual_risk` equals the sum of the exact
+posteriors of the committed shots, and both agree with enumeration over all 2^7 errors.
+
+Not implemented (they need decisions first): the boundary cap tau_cap on the gap, a gap-gated
+cascade wrapper, the shared-graph correlated gap, a slow hypergraph decoder. None of the paper's
+accuracy, threshold or timing numbers is reproduced.
+
 ## Sliding-window decoding (`qumo.qec.window`)
 
 `plan_windows(dem, rounds_of, window, step)` cuts a model into overlapping windows
@@ -832,6 +900,7 @@ struct NeuralDecoder(Decoder):
 | QM-E737 | `missing_detectors` needs a Clifford circuit with at most 20000 measurements | bind parameters and remove non-Clifford gates |
 | QM-E740 | `circuit_distance`: `max_weight < 1`, `node_limit < 1`, more than 64 observables, a negative detector id, or `^` pieces that do not XOR to the symptom | use `max_weight >= 1` and `node_limit >= 1`; a spent budget is not an error (status `budget`) |
 | QM-E742 | Complementary gap: observable not in the model or flipped by no edge, an edge between two detectors that flips it, conflicting parallel edges (different observable masks), or bad `postselection_curve` input (empty, unequal lengths, NaN score, failure outside [0, 1], alpha outside (0, 1]) | build the DEM with `decompose=True`; `0 < alpha <= 1` |
+| QM-E744 | Gap calibration (`fit_gap_slope`, `residual_risk`, `gate_threshold`, `deferred_fraction_limit`, `residual_limit`): empty or unequal lists, NaN or negative gap, failure outside [0, 1], `g_max` NaN or <= 0, every shot in the overflow bin, no failure or no success at a positive gap below `g_max` (unbounded slope), tau or a or eta NaN, infinite or out of range, error rate outside (0, 1], ratio overflow, no convergence | a slope fit needs failures and successes at positive gaps below `g_max`; `tau >= 0`, `a > 0`, `eta > 0`, rates in (0, 1] |
 
 ## Benchmarks
 

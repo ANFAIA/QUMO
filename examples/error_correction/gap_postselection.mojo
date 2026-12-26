@@ -1,6 +1,6 @@
 """Complementary-gap soft output of matching and a post-selection curve, checked by enumeration.
 
-Reproduces: Pandey - complementary-gap post-selection; the per-observable gap that rule B is built from (class-restricted matching, extra-detector construction as cited by Pandey)
+Reproduces: Pandey - per-observable complementary-gap construction cited by Pandey (checks the building block only; rule B and the paper's depolarizing code-capacity numbers are not reproduced)
 Source: https://arxiv.org/abs/2611.35323
 Source: https://arxiv.org/abs/2312.04522
 See also: https://arxiv.org/abs/2405.07433

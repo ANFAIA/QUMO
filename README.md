@@ -134,17 +134,22 @@ The full list is in the [changelog](CHANGELOG.md).
 
 ## From paper to code
 
-Recent examples that reproduce a research paper, newest first. All the examples are in the
+Recent examples that check selected formulas or small instances from a research paper, newest first
+(see each file's header for what is not reproduced). All the examples are in the
 [catalogue](examples/CATALOG.md); [open an issue](https://github.com/ANFAIA/QUMO/issues) to suggest a paper.
 
 | Paper | Authors | Example |
 |---|---|---|
-| [Stabilizer 2-Renyi entropy (magic) by the 4^n Pauli sum, and diagonal Clifford-hierarchy levels](https://arxiv.org/abs/2612.10212) | Lu, Kuo | [stabilizer_renyi_magic](examples/simulation/stabilizer_renyi_magic.mojo) |
-| [Late-time OTOCs of U(1) charge-conserving random circuits against their closed form](https://arxiv.org/abs/2612.10163) | Gharibyan et al. | [otoc_charge_conserving](examples/chemistry_and_physics/otoc_charge_conserving.mojo) |
-| [Measurement-induced transition at 128 qubits: conditional mutual information on the tableau](https://arxiv.org/abs/2504.03472) | Otsuka, Seki, Yunoki | [mipt_long_range_qcmi](examples/simulation/mipt_long_range_qcmi.mojo) |
-| [Kibble-Zurek kink statistics of a 24-qubit Ising ramp: full counting statistics against free fermions](https://arxiv.org/abs/2611.05273) | Grabarits, Carr, del Campo | [kibble_zurek_kink_statistics](examples/chemistry_and_physics/kibble_zurek_kink_statistics.mojo) |
-| [Verifying graph and GHZ states with nonadaptive Pauli measurements: test operators, spectral gaps, passing rates](https://arxiv.org/abs/2612.17315) | C. Li, Y. Wu, Z. Li, H. Zhu | [graph_state_verification](examples/algorithms/graph_state_verification.mojo) |
-| [Exact sign-fault enumeration of magic-state preparations: suppression order and harmful sets](https://arxiv.org/abs/2612.10263) | Gao, Yuan, Yao | [magic_prep_sign_faults](examples/ft/magic_prep_sign_faults.mojo) |
+| [Quantum computational advantage in random-circuit sampling on IBM superconducting quantum computers](https://arxiv.org/abs/2609.28657) | Sedrakyan et al. | [rcs_patch_xeb](examples/simulation/rcs_patch_xeb.mojo) |
+| [Benchmarking the computational power of quantum computers](https://arxiv.org/abs/2609.12146) | Proctor et al. | [quops_polarization_score](examples/noise_and_mitigation/quops_polarization_score.mojo) |
+| [Practical Streaming Decoding of Surface Codes on a Single CPU](https://arxiv.org/abs/2612.16049) | Riling Li | [window_paired_shots](examples/error_correction/window_paired_shots.mojo) |
+| [Joint Optimization of Shallow Clifford Measurements for Molecular Energy Estimation](https://arxiv.org/abs/2612.17178) | Lu, Liu, Zhu | [shot_allocation](examples/chemistry_and_physics/shot_allocation.mojo) |
+| [Quantum conditional mutual information as a probe of measurement-induced entanglement phase transitions](https://arxiv.org/abs/2504.03472) | Otsuka, Seki, Yunoki | [mipt_long_range_qcmi](examples/simulation/mipt_long_range_qcmi.mojo) |
+| [Universal dynamics of quantum phase transitions with fractional long-range interactions](https://arxiv.org/abs/2611.05273) | Grabarits, Carr, del Campo | [kibble_zurek_kink_statistics](examples/chemistry_and_physics/kibble_zurek_kink_statistics.mojo) |
+| [Identifying Diagonal Clifford-Hierarchy Levels from Stabilizer Rényi Entropy](https://arxiv.org/abs/2612.10212) | Lu, Kuo | [stabilizer_renyi_magic](examples/simulation/stabilizer_renyi_magic.mojo) |
+| [Optimal Verification of Graph States with Minimal Measurement Settings](https://arxiv.org/abs/2612.17315) | C. Li, Y. Wu, Z. Li, H. Zhu | [graph_state_verification](examples/algorithms/graph_state_verification.mojo) |
+| [Heuristic Quantum Advantage from the Butterfly Effect: OTOCs of Charge-Conserving Circuits on a Trapped-Ion Processor](https://arxiv.org/abs/2612.10163) | Gharibyan et al. | [otoc_charge_conserving](examples/chemistry_and_physics/otoc_charge_conserving.mojo) |
+| [Tight Bounds for Magic T-State Preparation](https://arxiv.org/abs/2612.10263) | Gao, Yuan, Yao | [magic_prep_sign_faults](examples/ft/magic_prep_sign_faults.mojo) |
 
 ## Results (Apple M5 unless noted)
 
@@ -213,7 +218,7 @@ The full map is [docs/README.md](docs/README.md). Common entry points:
 
 ## Status
 
-Research prototype (version string 0.7.7, no tagged release yet). APIs are small and documented but may change, and Mojo itself moves quickly. In progress: measuring the GPU engine on NVIDIA/AMD, parity with Qiskit on the densest 100+ qubit circuits, and real-hardware submission (the plugins are tested offline only).
+Research prototype (version string 0.7.11, no tagged release yet). APIs are small and documented but may change, and Mojo itself moves quickly. In progress: measuring the GPU engine on NVIDIA/AMD, parity with Qiskit on the densest 100+ qubit circuits, and real-hardware submission (the plugins are tested offline only).
 
 ## Citing and contributing
 

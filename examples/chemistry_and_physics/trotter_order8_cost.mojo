@@ -20,8 +20,9 @@ Checks:
 - at loose targets (1e-1, 1e-2) Suzuki order 4 needs fewer rotations than mo8_q21;
 - at 1e-4, 1e-6 and 1e-8 mo8_q21 needs the fewest rotations of Strang and Suzuki 4, 6, 8,
   at 1e-6 at least 1.5 times fewer than the best of them and 3 times fewer than Suzuki 8.
-Noiseless only: the paper finds Strang the best choice at today's two-qubit error rates
-(its Table 5), and nothing here measures noise.
+Not reproduced: the paper's order-8 comparison against Morales et al. (only Strang and Suzuki 4,
+6, 8 are run here), random field draws (one fixed field vector is used), and noisy circuits (the
+paper finds Strang the best choice at today's two-qubit error rates, its Table 5).
 
 Run: .venv/bin/mojo run -I . examples/chemistry_and_physics/trotter_order8_cost.mojo
 example-meta: {"framework": "qumo", "tier": "fast", "timeout": 120, "requires": [], "args": []}

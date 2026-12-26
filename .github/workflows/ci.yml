@@ -4,7 +4,7 @@
 # pull requests faster; the jobs are:
 #   checks    (pull requests, blocking, macos-15): build, smoke test, independence, neutrality, example index,
 #             Python static check (ruff, error rules only), Python package tests
-#   tests     (pull requests, blocking, ubuntu-latest): the Mojo test files, split over 6 parallel shards
+#   tests     (pull requests, blocking, ubuntu-latest): the Mojo test files, split over 6 parallel shards, 4 files at a time
 #   rl        (pull requests, blocking, ubuntu-latest): the fast RL tests (make test-rl)
 #   nightly   (nightly, push to main, manual): the full Mojo suite, the GPU test files on the CPU, the slow RL
 #             tests, GPU cross-compilation, the examples, every Python test (make test-py: package, examples
@@ -79,6 +79,9 @@ jobs:
       - name: Example headers and generated indexes are current
         run: python3 examples/run_examples.py --check-index
 
+      - name: Benchmark lockfile resolves (bench/requirements.lock)
+        run: uv pip compile bench/requirements.lock --python-version 3.12 --quiet > /dev/null
+
       # Errors only (syntax errors, undefined names, invalid comparisons): no style rules.
       - name: Python static check (ruff, error rules)
         run: uvx ruff@0.17.6 check --select E9,F63,F7,F82 python plugins/hardware agents/qumo_agents agents/tests examples bench
@@ -126,7 +129,7 @@ jobs:
         run: make cli
 
       - name: make test-shard (shard ${{ matrix.shard }} of 6)
-        run: make test-shard SHARDS=6 SHARD=${{ matrix.shard }}
+        run: make test-shard SHARDS=6 SHARD=${{ matrix.shard }} JOBS=4
 
   rl:
     name: rl (pull request gate)
