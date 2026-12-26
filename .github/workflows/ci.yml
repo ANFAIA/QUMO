@@ -2,7 +2,7 @@
 #
 # STATUS: the workflow has run on GitHub since 2026-11-13 (see the Actions tab). It was reshaped to make
 # pull requests faster; the jobs are:
-#   checks    (pull requests, blocking, macos-15): build, smoke test, independence, neutrality, documentation links, example index,
+#   checks    (pull requests, blocking, macos-15 and ubuntu-latest): build, smoke test, independence, neutrality, documentation links, example index,
 #             Python static check (ruff, error rules only), Python package tests
 #   tests     (pull requests, blocking, ubuntu-latest): the Mojo test files, split over 6 parallel shards, 4 files at a time
 #   rl        (pull requests, blocking, ubuntu-latest): the fast RL tests (make test-rl)
@@ -13,8 +13,8 @@
 #             ubuntu-latest (x86-64). A failure fails the run. It does not run make py, make test-py,
 #             the GPU checks or the examples, which run on macOS only.
 #
-# Platforms: macos-15 (Apple silicon) is what QUMO is developed on. On a pull request only the checks job
-# runs there. The tests and rl jobs run on ubuntu-latest (x86-64): a pull request asked for six macOS
+# Platforms: macos-15 (Apple silicon) is what QUMO is developed on. On a pull request the checks
+# job runs there and on ubuntu-latest (x86-64). The tests and rl jobs run on ubuntu-latest only: a pull request asked for six macOS
 # runners, GitHub gives few of them at a time, and with several pull requests open the jobs were cancelled
 # before a runner took them. The Mojo tests therefore run on macOS when the change reaches main (nightly).
 # The GPU test files (tests/test_gpu*.mojo) are not run on pull requests: they need a device for the real
@@ -39,10 +39,14 @@ permissions:
 
 jobs:
   checks:
-    name: checks (pull request gate)
+    name: checks (${{ matrix.os }})
     if: github.event_name == 'pull_request'
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-latest]
     steps:
       - uses: actions/checkout@v4
 

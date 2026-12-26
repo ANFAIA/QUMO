@@ -29,6 +29,7 @@ QUMO is a research prototype. Its version string is `0.8.0` (`build/qumo version
   | `HARDWARE_LAYER_PLAN.md` | `PLAN_HARDWARE_LAYER.md` |
   | `TSIM_BLOQADE_PLAN.md` | `PLAN_TSIM_BLOQADE.md` |
 
+- CI: on a pull request the `checks` job (build, smoke test, layering, example index, Python package tests, editable install) runs on `ubuntu-latest` as well as `macos-15`. The Mojo tests and the `rl` job stay on Linux only.
 - CI: on a pull request the Mojo tests run on `ubuntu-latest` in six shards (were four on `macos-15`), and so does the `rl` job. Only the `checks` job stays on macOS. A pull request asked for six macOS runners, GitHub gives few at a time, and with several pull requests open the jobs were cancelled before a runner took them. The Mojo tests run on macOS when a change reaches `main` (the nightly job), no longer before. `CONTRIBUTING.md` follows.
 - `make test-shard` takes `JOBS`, the number of test files it runs at once (1 by default), and the pull-request shards use 4. Each file compiles on about one core and the Linux runners have four.
 - The `[ibm]` extra of `qumo-hardware` accepts [qiskit-ibm-runtime 0.53.0](https://github.com/Qiskit/qiskit-ibm-runtime/releases/tag/0.53.0) (`>=0.50.1,<0.54`, was `<0.53`): the plugin tests pass on it, and its REST client modules and IBM's published API spec are unchanged, so the native Mojo client is not affected. Weekly provider watch, 2026-12-21.
