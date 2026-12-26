@@ -730,7 +730,7 @@ struct StateVector(Copyable, Writable):
             return out^
         var rp = self.re.unsafe_ptr()
         var ip = self.im.unsafe_ptr()
-        var op = out.unsafe_ptr().as_unsafe_any_origin()
+        var op = out.unsafe_ptr()
 
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm op}:
             for g in range(lo, hi):

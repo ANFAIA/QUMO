@@ -138,13 +138,13 @@ def run_estimator(pub: EstimatorPub) raises -> EstimatorResult:
     var t0 = perf_counter_ns()
     var ev_ptr = List[Float64](length=nsets * nobs, fill=0.0)
     var sd_ptr = List[Float64](length=nsets * nobs, fill=0.0)
-    var evp = ev_ptr.unsafe_ptr().as_unsafe_any_origin()
-    var sdp = sd_ptr.unsafe_ptr().as_unsafe_any_origin()
+    var evp = ev_ptr.unsafe_ptr()
+    var sdp = sd_ptr.unsafe_ptr()
     var failed = List[String](length=nsets, fill=String(""))
-    var fp = failed.unsafe_ptr().as_unsafe_any_origin()
-    var circ_ptr = Pointer(to=pub.circuit).as_unsafe_any_origin()
-    var obs_ptr = Pointer(to=pub.observables).as_unsafe_any_origin()
-    var sets_ptr = Pointer(to=pub.parameter_sets).as_unsafe_any_origin()
+    var fp = failed.unsafe_ptr()
+    var circ_ptr = Pointer(to=pub.circuit)
+    var obs_ptr = Pointer(to=pub.observables)
+    var sets_ptr = Pointer(to=pub.parameter_sets)
     var seed = pub.seed
 
     def one(s: Int) {imm evp, imm sdp, imm fp, imm circ_ptr, imm obs_ptr, imm sets_ptr, imm nobs, imm exact, imm shots, imm seed}:

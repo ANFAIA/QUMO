@@ -146,14 +146,14 @@ def iqp_expval(model: IqpModel, weights: List[Float64], ops: List[List[Int]], sa
         var squares = List[Float64](length=nchunks, fill=0.0)
         var ngroups = model.num_groups
         var gsum = List[Float64](length=nchunks * ngroups, fill=0.0)
-        var sp = sums.unsafe_ptr().as_unsafe_any_origin()
-        var qp = squares.unsafe_ptr().as_unsafe_any_origin()
-        var gp = gsum.unsafe_ptr().as_unsafe_any_origin()
-        var zp = zs.unsafe_ptr().as_unsafe_any_origin()
-        var mp = model.generators.unsafe_ptr().as_unsafe_any_origin()
-        var ap = active.unsafe_ptr().as_unsafe_any_origin()
-        var tp = angles.unsafe_ptr().as_unsafe_any_origin()
-        var cp = model.group_of.unsafe_ptr().as_unsafe_any_origin()
+        var sp = sums.unsafe_ptr()
+        var qp = squares.unsafe_ptr()
+        var gp = gsum.unsafe_ptr()
+        var zp = zs.unsafe_ptr()
+        var mp = model.generators.unsafe_ptr()
+        var ap = active.unsafe_ptr()
+        var tp = angles.unsafe_ptr()
+        var cp = model.group_of.unsafe_ptr()
         var na = len(active)
 
         def body(slot: Int) {imm sp, imm qp, imm gp, imm zp, imm mp, imm ap, imm tp, imm cp, imm na, imm words, imm gradient, imm ngroups, imm nchunks, imm samples}:

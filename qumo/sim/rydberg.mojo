@@ -110,8 +110,8 @@ def _popcounts(n: Int) -> List[UInt8]:
 
 def _diag_phase_direct(mut st: RydbergState, vdiag: List[Float64], pop: List[UInt8], delta: Float64, dt_us: Float64):
     var dim = len(st.re)
-    var rp = st.re.unsafe_ptr().as_unsafe_any_origin()
-    var ip = st.im.unsafe_ptr().as_unsafe_any_origin()
+    var rp = st.re.unsafe_ptr()
+    var ip = st.im.unsafe_ptr()
     var vp = vdiag.unsafe_ptr()
     var pp = pop.unsafe_ptr()
     if st.n >= _PAR_HIGH_MIN_ATOMS:
@@ -165,8 +165,8 @@ def _fill_det_table(det_dt: Float64, n: Int, mut det_re: List[Float64], mut det_
 
 @always_inline
 def _diag_block(
-    rp: _FPtr,
-    ip: _FPtr,
+    rp: MutPointer[Float64, _],
+    ip: MutPointer[Float64, _],
     vrp: Pointer[Float64, _],
     vip: Pointer[Float64, _],
     pp: Pointer[UInt8, _],
@@ -232,8 +232,8 @@ def _diag_block(
 
 @always_inline
 def _drive_block_low(
-    rp: _FPtr,
-    ip: _FPtr,
+    rp: MutPointer[Float64, _],
+    ip: MutPointer[Float64, _],
     base: Int,
     blk_len: Int,
     q_count: Int,
@@ -293,8 +293,8 @@ def _drive_block_low(
 
 
 def _drive_high(
-    rp: _FPtr,
-    ip: _FPtr,
+    rp: MutPointer[Float64, _],
+    ip: MutPointer[Float64, _],
     n: Int,
     q_start: Int,
     c: Float64,
@@ -367,8 +367,8 @@ def _drive(mut st: RydbergState, omega: Float64, phi: Float64, dt_us: Float64):
     var b_im = -s * cos(phi)
     var n = st.n
     var dim = len(st.re)
-    var rp = st.re.unsafe_ptr().as_unsafe_any_origin()
-    var ip = st.im.unsafe_ptr().as_unsafe_any_origin()
+    var rp = st.re.unsafe_ptr()
+    var ip = st.im.unsafe_ptr()
     var q_low = min(n, _BLOCK_BITS)
     var blk_len = 1 << q_low
     var nblocks = dim >> q_low
@@ -426,8 +426,8 @@ def _fused_diag_and_drive(
         a_im = -s * cos(phi)
         b_re = -s * sin(phi)
         b_im = -s * cos(phi)
-    var rp = st.re.unsafe_ptr().as_unsafe_any_origin()
-    var ip = st.im.unsafe_ptr().as_unsafe_any_origin()
+    var rp = st.re.unsafe_ptr()
+    var ip = st.im.unsafe_ptr()
     var vrp = vd_re.unsafe_ptr()
     var vip = vd_im.unsafe_ptr()
     var pp = pop.unsafe_ptr()
@@ -474,8 +474,8 @@ def _precompute_vdiag_phases(
 ):
     var dim = len(vdiag)
     var vp = vdiag.unsafe_ptr()
-    var vrp = vd_re.unsafe_ptr().as_unsafe_any_origin()
-    var vip = vd_im.unsafe_ptr().as_unsafe_any_origin()
+    var vrp = vd_re.unsafe_ptr()
+    var vip = vd_im.unsafe_ptr()
     if n >= _PAR_HIGH_MIN_ATOMS:
         var nchunks = min(dim, max(1, parallelism_level()))
         var chunk = (dim + nchunks - 1) // nchunks

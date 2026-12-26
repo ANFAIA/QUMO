@@ -66,9 +66,9 @@ def embedding_states(embed: Circuit, X: List[List[Float64]], weights: List[Float
         for i in range(nx):
             evolve_into(states[i], embed, sets[i])
         return states^
-    var sp = states.unsafe_ptr().as_unsafe_any_origin()
+    var sp = states.unsafe_ptr()
     var failed = List[Int](length=nx, fill=0)
-    var fp = failed.unsafe_ptr().as_unsafe_any_origin()
+    var fp = failed.unsafe_ptr()
 
     def task(i: Int) {imm embed, imm sets, imm sp, imm fp}:
         try:
@@ -89,7 +89,7 @@ def _overlaps(A: List[StateVector], B: List[StateVector], symmetric: Bool) -> Li
     var na = len(A)
     var nb = len(B)
     var out = List[Float64](length=na * nb, fill=0.0)
-    var op = out.unsafe_ptr().as_unsafe_any_origin()
+    var op = out.unsafe_ptr()
 
     def row(i: Int) {imm A, imm B, imm op, imm nb, imm symmetric}:
         var j0 = i + 1 if symmetric else 0
