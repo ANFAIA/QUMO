@@ -11,8 +11,8 @@ decision-ready research brief, not a speculative implementation.
 
 ## Establish the baseline first
 
-Read the relevant section of `docs/FRAMEWORK_UPDATES.md`, the module document in `docs/`, and the
-nearest code/tests. Use `docs/ANALYSIS.md` to understand the original design choice. Distinguish:
+Read the relevant section of `docs/REVIEW_FRAMEWORK_UPDATES.md`, the module document in `docs/`, and the
+nearest code/tests. Use `docs/REVIEW_FRAMEWORKS.md` to understand the original design choice. Distinguish:
 
 - capabilities QUMO already has;
 - deferred ideas with a stated reason;
@@ -42,5 +42,5 @@ Produce a concise brief with:
 5. explicit unknowns and non-goals.
 
 When the finding is accepted by a maintainer, add or update its row in
-`docs/FRAMEWORK_UPDATES.md`, including source, status, destination, and rationale. Do not mark a
+`docs/REVIEW_FRAMEWORK_UPDATES.md`, including source, status, destination, and rationale. Do not mark a
 feature `done` until code, tests, user documentation, and independent validation exist.

@@ -63,7 +63,7 @@ Raw numbers: `bench/results/benchpress_published_qiskit_vs_tket.txt` (regenerabl
 
 ## 2b. Cross-check: the same two compilers under neutral conditions
 
-The neutral harness (§3) re-ran Qiskit 2.5.2 and TKET 2.18.5 on 64 community circuits × 11 targets covering superconducting, trapped-ion, neutral-atom and abstract topologies, with identical QASM inputs, TKET configured with its best generic pipeline (not the IBM adapter), and every output verified for correctness (results in [NEUTRAL_BENCHMARK_REPORT.md](NEUTRAL_BENCHMARK_REPORT.md) §3):
+The neutral harness (§3) re-ran Qiskit 2.5.2 and TKET 2.18.5 on 64 community circuits × 11 targets covering superconducting, trapped-ion, neutral-atom and abstract topologies, with identical QASM inputs, TKET configured with its best generic pipeline (not the IBM adapter), and every output verified for correctness (results in [Benchmark: hardware-neutral compilers](BENCHMARK_NEUTRAL.md) §3):
 
 | Metric | Benchpress (published) | Neutral harness |
 |---|---:|---:|
@@ -85,7 +85,7 @@ Interpretation: the **quality** gap Benchpress reports between Qiskit and TKET m
 6. **Honest aggregation**: geometric means per modality, win/tie/loss counts, no single headline number.
 7. **SKIPPED only when the SDK really lacks the capability** (documented), never because the harness did not implement it.
 
-Results of this methodology (QUMO, Qiskit, TKET, Cirq) are in [`NEUTRAL_BENCHMARK_REPORT.md`](NEUTRAL_BENCHMARK_REPORT.md); QUMO inside Benchpress (original configuration) is in [`BENCHPRESS_RESULTS.md`](BENCHPRESS_RESULTS.md).
+Results of this methodology (QUMO, Qiskit, TKET, Cirq) are in [Benchmark: hardware-neutral compilers](BENCHMARK_NEUTRAL.md); QUMO inside Benchpress (original configuration) is in [Benchmark: Benchpress](BENCHMARK_BENCHPRESS.md).
 
 ## 4. Recommendations to the Benchpress maintainers
 

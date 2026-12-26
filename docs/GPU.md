@@ -593,7 +593,7 @@ with `-D QUMO_GPU_MIN_QUBITS=<n>`. Automatic dispatch never uses GPU Pauli
 frames: on the M5 the CPU frame simulator is faster (see below).
 
 The CPU row above predates `PAR_MIN_QUBITS = 17` (the CPU kernels now run on one thread below 17
-qubits, 1.3 to 4 times faster at 14 to 16 qubits; `docs/SIMULATION.md`). `GPU_MIN_QUBITS` has not
+qubits, 1.3 to 4 times faster at 14 to 16 qubits; [`docs/SIMULATION.md`](SIMULATION.md)). `GPU_MIN_QUBITS` has not
 been measured again against that CPU, so 16 may now be low for Apple GPUs.
 
 ## Benchmarks (Apple M5, measured)

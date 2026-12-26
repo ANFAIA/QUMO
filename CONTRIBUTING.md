@@ -14,7 +14,7 @@ QUMO is a research prototype (v0.8.0, Apache-2.0). Bug reports, examples, benchm
 
 ## Setup
 
-You need macOS on Apple silicon or Linux (x86-64 or aarch64), and [uv](https://docs.astral.sh/uv/). Details and platform limits: [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
+You need macOS on Apple silicon or Linux (x86-64 or aarch64), and [uv](https://docs.astral.sh/uv/). Details and platform limits: [Getting started](docs/GETTING_STARTED.md).
 
 ```bash
 git clone https://github.com/ANFAIA/QUMO.git && cd QUMO
@@ -28,7 +28,7 @@ make help         # every documented target
 
 ## Mojo dialect
 
-QUMO pins one Mojo version (see `MOJO_VERSION` in the `Makefile`) because the language changes between releases. Read [docs/MOJO_GUIDE.md](docs/MOJO_GUIDE.md) before writing Mojo for this repository: it lists the constructs that compile on the pinned toolchain and the common traps. One trap you will meet on day one: `Circuit` is not implicitly copyable, so write `var out = r.circuit.copy()`.
+QUMO pins one Mojo version (see `MOJO_VERSION` in the `Makefile`) because the language changes between releases. Read [Mojo guide](docs/MOJO_GUIDE.md) before writing Mojo for this repository: it lists the constructs that compile on the pinned toolchain and the common traps. One trap you will meet on day one: `Circuit` is not implicitly copyable, so write `var out = r.circuit.copy()`.
 
 ### Naming
 
@@ -57,7 +57,7 @@ make test-py                                    # every Python test: the package
 - A test file is a Mojo program whose last printed line contains `OK` (for example `test_sim OK`). `make test` looks at that last line. A new module gets a new `tests/test_<module>.mojo`.
 - Tests of numerical code compare against an independent reference (state vectors, an analytic value, another simulator), not against QUMO's own earlier output.
 - Mojo prints `Failed to initialize Crashpad...` first; ignore it.
-- If you add or change an error code, or a compiler pass, its aliases or its arguments, regenerate [docs/ERRORS.md](docs/ERRORS.md) and [docs/PASSES.md](docs/PASSES.md): `QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo`. Do not edit those files by hand; the same test fails when one of them is stale.
+- If you add or change an error code, or a compiler pass, its aliases or its arguments, regenerate [Error and warning codes](docs/ERRORS.md) and [Compiler passes](docs/PASSES.md): `QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo`. Do not edit those files by hand; the same test fails when one of them is stale.
 - The network stack is `qumo/net` only: the Mojo agent harness imports it and keeps no copy. `qumo/net` raises `QM-E959` / `QM-E951`; code in `agents/mojo` that catches a network error passes its text through `net_text` or `from_net` (`agents/mojo/qumo_agent/core/errors.mojo`) so it is reported as `QA-E104` / `QA-E105`. `tests/test_net_single_source.mojo` fails if a copy comes back.
 - GPU code is compiled only with `-D QUMO_GPU`. `make gpu-check` cross-compiles the kernels without a GPU; `make test-gpu` needs one.
 
@@ -115,9 +115,9 @@ Do not copy text or code from another project's tutorial beyond what its licence
 ## Changing the library
 
 - Keep QUMO vendor-neutral. No vendor is a default; presets are named by modality or topology. Vendor-specific code belongs in `plugins/hardware`: the Python providers in `qumo_hardware`, the native Mojo clients in `native/qumo_hw`. Nothing under `qumo/` imports a vendor module (`make check-neutrality`, part of `make test`).
-- Compiler passes must keep the unitary exact (global phase tracked) and are tested by state vector. A pass is declared once, in `pass_decl` (`qumo/compiler/pass_manager.mojo`): name, aliases, description and arguments; the steps are in [docs/EXTENDING.md](docs/EXTENDING.md), section 3, with the other extension points and which of them need core edits.
-- Put a type in the package its role belongs to, and import only from lower rows of the table in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#package-layering) (`core`, `ir`, `device`, `sim`, `noise` import nothing from the compiler, QEC, the algorithms, the execution layer or the AI layer). New code imports `Rng` from `qumo.core.rng`, `Target` from `qumo.device.target`, the noise model from `qumo.noise` and circuit JSON from `qumo.ir.json`.
-- Every change shows up where a user looks. A new capability comes with a runnable example under `examples/` (with `CHECK` lines, see "Adding an example") and a section in the module's doc. An improvement to something that exists is recorded in that module's doc and in `CHANGELOG.md`. A capability taken from a paper or another SDK also gets its row in [docs/FRAMEWORK_UPDATES.md](docs/FRAMEWORK_UPDATES.md), with the source. This holds for changes written by the agents too.
+- Compiler passes must keep the unitary exact (global phase tracked) and are tested by state vector. A pass is declared once, in `pass_decl` (`qumo/compiler/pass_manager.mojo`): name, aliases, description and arguments; the steps are in [Extending QUMO](docs/EXTENDING.md), section 3, with the other extension points and which of them need core edits.
+- Put a type in the package its role belongs to, and import only from lower rows of the table in [Architecture](docs/ARCHITECTURE.md#package-layering) (`core`, `ir`, `device`, `sim`, `noise` import nothing from the compiler, QEC, the algorithms, the execution layer or the AI layer). New code imports `Rng` from `qumo.core.rng`, `Target` from `qumo.device.target`, the noise model from `qumo.noise` and circuit JSON from `qumo.ir.json`.
+- Every change shows up where a user looks. A new capability comes with a runnable example under `examples/` (with `CHECK` lines, see "Adding an example") and a section in the module's doc. An improvement to something that exists is recorded in that module's doc and in `CHANGELOG.md`. A capability taken from a paper or another SDK also gets its row in [Review: framework updates](docs/REVIEW_FRAMEWORK_UPDATES.md), with the source. This holds for changes written by the agents too.
 - Errors carry a stable `QM-Exxx` code and a hint that says how to fix the input. Add new codes to the catalogue in `qumo/ai/diagnostics.mojo`.
 - Performance claims need a measurement (next section). If a change makes something slower, say so in the pull request.
 - Update the docs your change makes wrong. Code snippets in docs must be runnable; say so if you could not run one.
@@ -132,14 +132,14 @@ Numbers are only useful if someone else can get them again. This applies to resu
 4. **Conditions.** Thread count if you set one, what else was running (load average), number of repetitions, and whether you report the median, the mean or the best. Prefer medians of at least 3 runs. For A/B comparisons alternate the two binaries.
 5. **Equal work.** Say how you know both sides did the same thing: same circuits, same basis and coupling map, same precision, same shots; and how correctness was checked (state-vector equivalence, counts within statistical error).
 6. **Raw output.** Attach the result file (`bench/results/*.jsonl`) or the full log, not only a summary table.
-7. **Everything, not the best.** Include the cases where QUMO loses or fails. If the code was tuned on the benchmark being reported, say so; the existing reports do ([docs/BENCHPRESS_BIAS_REPORT.md](docs/BENCHPRESS_BIAS_REPORT.md), [docs/NEUTRAL_BENCHMARK_REPORT.md](docs/NEUTRAL_BENCHMARK_REPORT.md)).
+7. **Everything, not the best.** Include the cases where QUMO loses or fails. If the code was tuned on the benchmark being reported, say so; the existing reports do ([Benchmark: Benchpress bias audit](docs/BENCHMARK_BENCHPRESS_BIAS.md), [Benchmark: hardware-neutral compilers](docs/BENCHMARK_NEUTRAL.md)).
 
-How to run the existing harnesses: "Reproduce the benchmarks" in [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) and [docs/BENCHMARKING_ON_CLOUD_GPUS.md](docs/BENCHMARKING_ON_CLOUD_GPUS.md).
+How to run the existing harnesses: "Reproduce the benchmarks" in [Getting started](docs/GETTING_STARTED.md) and [Benchmark: cloud GPUs](docs/BENCHMARK_CLOUD_GPUS.md).
 
 ## Pull requests
 
 - One topic per pull request, with a description of what changed and how you checked it (which tests, which examples, which measurements).
-- `make test` and `make examples` pass. The pull-request checks in `.github/workflows/ci.yml` run the Mojo tests in six shards plus the RL tests, on Linux; the nightly job runs the whole suite, the GPU files on the CPU (`make test-gpu-fallback`), the slow RL tests and the examples. Run `make test` locally before you open a pull request.
+- `make test` and `make examples` pass. The pull-request checks in `.github/workflows/ci.yml` run the Mojo tests in six shards plus the RL tests, on Linux, and the build, layering and Python package checks on macOS and Linux; the nightly job runs the whole suite, the GPU files on the CPU (`make test-gpu-fallback`), the slow RL tests and the examples. Run `make test` locally before you open a pull request.
 - Add a line to [CHANGELOG.md](CHANGELOG.md) under "Unreleased".
 - By contributing you agree that your contribution is licensed under the [Apache License 2.0](LICENSE).
 

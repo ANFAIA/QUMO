@@ -4,11 +4,11 @@ This tutorial goes from a two-qubit circuit to a small algorithm in eight steps.
 
 Every command and script on this page was run on this repository (Apple M5, macOS, Mojo 1.2.0). The outputs shown are the real outputs; with the same seed you get the same counts (the millisecond timings vary from run to run).
 
-If you already use Qiskit, Cirq or PennyLane, read [FROM_QISKIT.md](FROM_QISKIT.md) next to this page.
+If you already use Qiskit, Cirq or PennyLane, read [Coming from Qiskit, Cirq or PennyLane](FROM_QISKIT.md) next to this page.
 
 ## Before you start
 
-Install and build once ([GETTING_STARTED.md](GETTING_STARTED.md) has the details):
+Install and build once ([Getting started](GETTING_STARTED.md) has the details):
 
 ```bash
 git clone https://github.com/ANFAIA/QUMO.git && cd QUMO
@@ -32,9 +32,9 @@ Run everything from the repository root.
 - To skip that wait, build once and run the binary: `.venv/bin/mojo build -I . -o my my.mojo` (2.5 s for the step 1 script), then `./my` (0.16 s).
 - Mojo prints `Failed to initialize Crashpad. Crash reporting will not be available. ...` as the first line. It is harmless: it only means the crash reporter is not installed. The outputs below leave that line out.
 
-**Running the Python snippets.** They use the `qumo` package ([PYTHON.md](PYTHON.md)) with Python 3.12 and NumPy. After `make py` and `pip install -e .` a plain `import qumo` works from any directory and in Jupyter; type the snippets into `python`, a notebook, or a file. Without installing, `import qumo` still works in a `python` started at the repository root and in a script saved there.
+**Running the Python snippets.** They use the `qumo` package ([QUMO from Python](PYTHON.md)) with Python 3.12 and NumPy. After `make py` and `pip install -e .` a plain `import qumo` works from any directory and in Jupyter; type the snippets into `python`, a notebook, or a file. Without installing, `import qumo` still works in a `python` started at the repository root and in a script saved there.
 
-**About the imports.** The scripts on this page use `from qumo import ...` for the common names (`Circuit`, `sample`, `sample_auto`, `statevector`, `expectation`, `parse_pauli_sum`, `parse_target`, `transpile`, ...); `from qumo import *` brings them all. Algorithms, error correction and the other larger pieces stay one explicit import away (`qumo.algorithms`, `qumo.qec`, ...). The root only redirects: `Circuit` is defined in `qumo.ir.circuit` and `sample` in `qumo.sim.runner`, and those full paths work too. If you work on the circuit representation itself, see the [IR section](ARCHITECTURE.md#1-ir-qumoir) and [`examples/foundations/ir_only.mojo`](../examples/foundations/ir_only.mojo), which use the full paths. More in [GETTING_STARTED.md](GETTING_STARTED.md#mojo).
+**About the imports.** The scripts on this page use `from qumo import ...` for the common names (`Circuit`, `sample`, `sample_auto`, `statevector`, `expectation`, `parse_pauli_sum`, `parse_target`, `transpile`, ...); `from qumo import *` brings them all. Algorithms, error correction and the other larger pieces stay one explicit import away (`qumo.algorithms`, `qumo.qec`, ...). The root only redirects: `Circuit` is defined in `qumo.ir.circuit` and `sample` in `qumo.sim.runner`, and those full paths work too. If you work on the circuit representation itself, see the [IR section](ARCHITECTURE.md#1-ir-qumoir) and [`examples/foundations/ir_only.mojo`](../examples/foundations/ir_only.mojo), which use the full paths. More in [Getting started](GETTING_STARTED.md#mojo).
 
 **Conventions.** Qubit 0 is the least significant bit. In a result such as `01`, the leftmost character is the highest classical bit, as in Qiskit. Angles are in radians. Every random process takes a seed; when you give none, sampling uses 1234 and the compiler and VQE use 7.
 
@@ -303,7 +303,7 @@ theta = 3.141592653589793  <Z> = -1.0
 {'1': 228, '0': 772}
 ```
 
-Gradients (parameter shift and adjoint) are in [ALGORITHMS.md](ALGORITHMS.md).
+Gradients (parameter shift and adjoint) are in [Algorithms](ALGORITHMS.md).
 
 ## 5. Add noise
 
@@ -364,7 +364,7 @@ def main() raises:
 
 The counts differ from the CLI run because `sample` always uses the state vector (one noisy trajectory per shot), and the CLI picks the simulator for you. Both are correct samples of the same distribution. To let Mojo choose as the CLI does, use `sample_auto` from `qumo.gpu.dispatch` with the same arguments.
 
-The second circuit uses a channel that is not a Pauli error (amplitude damping, the T1 decay of a qubit). Every noise instruction and the pragma syntax are listed in [SIMULATION.md](SIMULATION.md#noise-channels-and-the-pragma-syntax); how to define a channel of your own is in [EXTENDING.md](EXTENDING.md#2-a-custom-noise-channel).
+The second circuit uses a channel that is not a Pauli error (amplitude damping, the T1 decay of a qubit). Every noise instruction and the pragma syntax are listed in [Simulation](SIMULATION.md#noise-channels-and-the-pragma-syntax); how to define a channel of your own is in [Extending QUMO](EXTENDING.md#2-a-custom-noise-channel).
 
 **Python.**
 
@@ -400,7 +400,7 @@ A device has a fixed set of gates and only some pairs of qubits are connected. C
 | `neutral_atom:3x3` | 3 x 3 atom array |
 | `superconducting_grid:2x2` | 2 x 2 lattice with typical error rates filled in |
 
-No vendor is a default. The full list is in [COMPILER.md](COMPILER.md).
+No vendor is a default. The full list is in [Compiler](COMPILER.md).
 
 The circuit below is a 3-qubit GHZ state. It has a CX between qubits 0 and 2, which are not neighbours on a line.
 
@@ -552,11 +552,11 @@ ghz3.qasm on superconducting_grid_2x2: 4 qubits, 1000 shots, seed 7, stabilizer:
 
 The counts are those of the Mojo script. The first line also gives the estimated fidelity of the compiled circuit on this device, 0.956: the product of the success probabilities of its gates and readouts. `emulate` compiles for you when the circuit does not fit the target and says so; `--no-compile` turns that into an error. The Python package has no `emulate` function yet; from Python, write the noise in the circuit as in step 5.
 
-To run on real hardware (IBM Quantum, Quantinuum), see [HARDWARE_PLUGINS.md](HARDWARE_PLUGINS.md). Submission is a dry run unless you pass `--yes`.
+To run on real hardware (IBM Quantum, Quantinuum), see [Hardware plugins](HARDWARE_PLUGINS.md). Submission is a dry run unless you pass `--yes`.
 
 ## 7. An algorithm: Grover search, then VQE
 
-QUMO ships the textbook algorithms as functions that return circuits ([ALGORITHMS.md](ALGORITHMS.md)).
+QUMO ships the textbook algorithms as functions that return circuits ([Algorithms](ALGORITHMS.md)).
 
 ### Grover search
 
@@ -649,15 +649,15 @@ A chemistry example with the UCCSD ansatz and four optimisers is [examples/chemi
 | You want to | Go to |
 |---|---|
 | Run more examples, by topic | [examples/README.md](../examples/README.md) ("Start here" lists five in order of difficulty) and [examples/CATALOG.md](../examples/CATALOG.md) |
-| Use QUMO from Python: every function, NumPy, Jupyter, performance | [PYTHON.md](PYTHON.md) |
-| Move code from Qiskit, Cirq or PennyLane | [FROM_QISKIT.md](FROM_QISKIT.md) |
-| Loops, `while`, classical variables, mid-circuit measurement | [CONTROL_FLOW.md](CONTROL_FLOW.md) |
-| Understand the simulators and their limits | [SIMULATION.md](SIMULATION.md), [GPU.md](GPU.md) |
-| Control the compiler pass by pass | [COMPILER.md](COMPILER.md) |
-| Error correction: surface codes, decoders | [QEC.md](QEC.md), [FT.md](FT.md) |
-| Quantum machine learning | [QML.md](QML.md) |
-| Add your own gate, noise channel, pass, decoder or target | [EXTENDING.md](EXTENDING.md) |
-| Let an LLM agent drive QUMO | [AI_NATIVE.md](AI_NATIVE.md) |
-| Look up an error code such as `QM-E101` | [ERRORS.md](ERRORS.md), or `build/qumo describe error QM-E101` |
-| Write Mojo that compiles on the pinned toolchain | [MOJO_GUIDE.md](MOJO_GUIDE.md) |
+| Use QUMO from Python: every function, NumPy, Jupyter, performance | [QUMO from Python](PYTHON.md) |
+| Move code from Qiskit, Cirq or PennyLane | [Coming from Qiskit, Cirq or PennyLane](FROM_QISKIT.md) |
+| Loops, `while`, classical variables, mid-circuit measurement | [Control flow](CONTROL_FLOW.md) |
+| Understand the simulators and their limits | [Simulation](SIMULATION.md), [GPU](GPU.md) |
+| Control the compiler pass by pass | [Compiler](COMPILER.md) |
+| Error correction: surface codes, decoders | [Error correction](QEC.md), [Fault-tolerant programming](FT.md) |
+| Quantum machine learning | [Quantum machine learning](QML.md) |
+| Add your own gate, noise channel, pass, decoder or target | [Extending QUMO](EXTENDING.md) |
+| Let an LLM agent drive QUMO | [AI-native interface](AI_NATIVE.md) |
+| Look up an error code such as `QM-E101` | [Error and warning codes](ERRORS.md), or `build/qumo describe error QM-E101` |
+| Write Mojo that compiles on the pinned toolchain | [Mojo guide](MOJO_GUIDE.md) |
 | Cite QUMO or report a benchmark | [CITATION.cff](../CITATION.cff), [CONTRIBUTING.md](../CONTRIBUTING.md) |

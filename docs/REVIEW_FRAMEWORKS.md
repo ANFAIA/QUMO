@@ -2,9 +2,9 @@
 
 > Goal: extract the best of **Qiskit, TKET, CUDA-Q, PennyLane, Cirq, Q#/QDK, Amazon Braket SDK and Qibo**, decide how to combine it, and rebuild it in **Mojo** as one stack that is efficient (speed and resource use) and **AI-native**.
 >
-> Versions reviewed (2026-11-26): Qiskit 2.6.2, qiskit-ibm-runtime 0.52.1, Aer 0.18.4 · pytket 2.18.5, guppylang 1.2.2, guppyft 0.7.0, hugr (Rust) 0.31.1 / hugr-py 0.18.8, tket (Rust) 0.23.1 / tket-py 0.15.16 · CUDA-Q 0.17.0, CUDA-Q QEC 0.9.1, cuQuantum SDK 26.11.0 (CUDA-Q 0.17 ships 26.09.0), `cudaq-logical` 0.2.0, CUDA-Q Algorithms 0.2.0 · PennyLane 0.45.1 and Catalyst 0.15.0 (0.46 in beta) · Cirq 1.7.0, qsim 0.22.1 · QDK 1.34.0 (`microsoft/qdk`, package `qdk`; `qsharp` is retired) · Braket SDK 1.128.2 · Qibo 0.3.7, Qibolab 0.2.18, Qibocal 0.2.6 · Stim/Sinter 1.16.0, PyMatching 2.4.0. Additional references (§14): `bloqade-tsim` 1.1.0, `bloqade-analog` 0.16.9. What QUMO took from them: [FRAMEWORK_UPDATES.md](FRAMEWORK_UPDATES.md).
+> Versions reviewed (2026-11-26): Qiskit 2.6.2, qiskit-ibm-runtime 0.52.1, Aer 0.18.4 · pytket 2.18.5, guppylang 1.2.2, guppyft 0.7.0, hugr (Rust) 0.31.1 / hugr-py 0.18.8, tket (Rust) 0.23.1 / tket-py 0.15.16 · CUDA-Q 0.17.0, CUDA-Q QEC 0.9.1, cuQuantum SDK 26.11.0 (CUDA-Q 0.17 ships 26.09.0), `cudaq-logical` 0.2.0, CUDA-Q Algorithms 0.2.0 · PennyLane 0.45.1 and Catalyst 0.15.0 (0.46 in beta) · Cirq 1.7.0, qsim 0.22.1 · QDK 1.34.0 (`microsoft/qdk`, package `qdk`; `qsharp` is retired) · Braket SDK 1.128.2 · Qibo 0.3.7, Qibolab 0.2.18, Qibocal 0.2.6 · Stim/Sinter 1.16.0, PyMatching 2.4.0. Additional references (§14): `bloqade-tsim` 1.1.0, `bloqade-analog` 0.16.9. What QUMO took from them: [Review: framework updates](REVIEW_FRAMEWORK_UPDATES.md).
 >
-> Performance figures quoted are vendor-reported unless stated otherwise (e.g. Benchpress is authored by IBM — see [BENCHPRESS_BIAS_REPORT.md](BENCHPRESS_BIAS_REPORT.md)).
+> Performance figures quoted are vendor-reported unless stated otherwise (e.g. Benchpress is authored by IBM — see [Benchmark: Benchpress bias audit](BENCHMARK_BENCHPRESS_BIAS.md)).
 
 ---
 
@@ -307,21 +307,21 @@ One more row belongs to execution on analog neutral atoms: the program model `qu
 | Slow Python facade + C++/Rust core (two languages, FFI, builds) | One language: Python-like syntax, compiled natively, no internal FFI |
 | Per-gate/per-object overhead | POD structs in contiguous lists; no GIL, no boxing |
 | SIMD/threads need C++/OpenMP | Native `SIMD[DType.float64, 8]`, `vectorize`, `parallelize` |
-| GPUs need separate CUDA/HIP/wgpu code | GPU kernels in Mojo via MAX (NVIDIA/AMD/Apple) — same code base (Apple measured in fp32 only, [GPU.md](GPU.md)) |
+| GPUs need separate CUDA/HIP/wgpu code | GPU kernels in Mojo via MAX (NVIDIA/AMD/Apple) — same code base (Apple measured in fp32 only, [GPU](GPU.md)) |
 | Compile-time specialisation (quake-synth, Catalyst) | Native `comptime` / compile-time parameters |
 | Lowering to MLIR/QIR | Mojo compiles through MLIR (we have not verified a supported way to add custom dialects) |
 | LLMs and Python | Familiar syntax for models; QUMO additionally speaks OpenQASM 3 and JSON |
 
 **Toolchain status:** Mojo 1.3.0 and MAX 26.8.0 (2026-12-17), QUMO's pins, are the latest stable releases. The Mojo compiler and tools have been open source (Apache 2.0 with LLVM exceptions) since [2026-08-18](https://www.modular.com/blog/mojo-open-source). Since MAX 26.7 the MAX source is available under Modular's own [MAX License](https://www.modular.com/blog/26-7), which is not Apache 2.0. Qualcomm [completed its acquisition of Modular](https://www.modular.com/blog/qualcomm-completes-acquisition-of-modular) (announced 2026-07-29); the announcement says Mojo and MAX continue as products and brands.
 
-**Mojo risks** (measured during this project, except the last two): the language still changes quickly (1.0→1.1 removed `fn`, `alias`, `@parameter for`, renamed `UnsafePointer`; `parallelize` and GPU moved to `max.*`); no convenient dynamic trait objects (the [roadmap](https://mojolang.org/docs/roadmap/) lists existentials as not started; QUMO dispatches passes and backends by ID); small ecosystem. The unreleased [1.3 nightly](https://mojolang.org/releases/nightly/) removes APIs deprecated up to 1.1, including the `UnsafePointer` alias, and makes `String.find()`/`rfind()` return `Optional[Int]` instead of -1; QUMO has not been built against it. The toolchain's owner now also sells chips, which a hardware-neutral project should watch (QUMO's judgement; no change in neutrality has been observed). Mitigation: `docs/MOJO_GUIDE.md` pins the exact dialect and per-module tests guard it.
+**Mojo risks** (measured during this project, except the last two): the language still changes quickly (1.0→1.1 removed `fn`, `alias`, `@parameter for`, renamed `UnsafePointer`; `parallelize` and GPU moved to `max.*`); no convenient dynamic trait objects (the [roadmap](https://mojolang.org/docs/roadmap/) lists existentials as not started; QUMO dispatches passes and backends by ID); small ecosystem. The unreleased [1.3 nightly](https://mojolang.org/releases/nightly/) removes APIs deprecated up to 1.1, including the `UnsafePointer` alias, and makes `String.find()`/`rfind()` return `Optional[Int]` instead of -1; QUMO has not been built against it. The toolchain's owner now also sells chips, which a hardware-neutral project should watch (QUMO's judgement; no change in neutrality has been observed). Mitigation: [`docs/MOJO_GUIDE.md`](MOJO_GUIDE.md) pins the exact dialect and per-module tests guard it.
 
 ---
 
 ## 13. QUMO AI-native principles
 
 1. **Formats models already know**: OpenQASM 3 in/out; Paulis as `"0.5*Z0 Z1 + 0.2*X0"` or `"ZZI"`; pipelines as text.
-2. **Stable diagnostics**: every error carries `QM-Exxx`, a message, a location and an actionable `Hint:` (catalogue in `docs/ERRORS.md`).
+2. **Stable diagnostics**: every error carries `QM-Exxx`, a message, a location and an actionable `Hint:` (catalogue in [`docs/ERRORS.md`](ERRORS.md)).
 3. **Determinism**: all randomness hangs off an explicit seed → bit-identical, cacheable, verifiable reruns.
 4. **Self-description**: gates, errors, capabilities, passes and backends as JSON (`qumo describe`, `llms.txt`).
 5. **Executable verifier in the loop**: `qumo validate`, resource estimation and local simulation before spending on hardware.
@@ -334,7 +334,7 @@ One more row belongs to execution on analog neutral atoms: the program model `qu
 
 ## 14. Additional references: tsim and bloqade-analog
 
-Two QuEra repositories, reviewed as research input. They are not part of the eight frameworks and have no column in §9. Everything proposed here is **not implemented**. Details, options and the validation plan are in [TSIM_BLOQADE_PLAN.md](TSIM_BLOQADE_PLAN.md).
+Two QuEra repositories, reviewed as research input. They are not part of the eight frameworks and have no column in §9. Everything proposed here is **not implemented**. Details, options and the validation plan are in [Plan: tsim and bloqade-analog](PLAN_TSIM_BLOQADE.md).
 
 **[tsim](https://github.com/QuEraComputing/tsim)** (`bloqade-tsim` 1.1.0, 2026-11-12; Apache-2.0, with parts under other licences) samples noisy Clifford + non-Clifford circuits for QEC. It mirrors Stim's API and extends Stim's text format with `T`, rotations and Pauli-product rotations. It turns a circuit into a ZX diagram with noise as boolean parameters and reduces it once. Since 1.0.0 (2026-11-04) the default, `active_statevector`, runs each remaining component on a dense state vector over its *active* qubits (following Clifft and SymFT): cost grows as 2^w in the active width w, with w ≤ 30 (≤ 11 on its Apple GPU backend, in float32). The older stabilizer-rank strategies, the main subject of the [April paper](https://arxiv.org/abs/2604.01059), are now provisional and may be removed. Its `detector_error_model()` comes from Stim on a Clifford stand-in and is only guaranteed for Clifford circuits. Its speed figures are vendor-reported and we did not run it.
 

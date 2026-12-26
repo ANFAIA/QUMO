@@ -2,7 +2,7 @@
 
 > Run date: 2026-10-12, one machine (Apple Silicon, 10 cores, 32 GB), runs sequential per SDK.
 > SDKs: QUMO 0.1.0 · Qiskit 2.5.2 · pytket 2.18.5 · Cirq 1.7.0.
-> Harness: `bench/neutral/` (methodology from [BENCHPRESS_BIAS_REPORT.md](BENCHPRESS_BIAS_REPORT.md) §3). Raw records: `bench/results/neutral.jsonl` (5632 records); aggregates: `bench/results/neutral_{default,max,pairwise,third_party}.md`.
+> Harness: `bench/neutral/` (methodology from [Benchmark: Benchpress bias audit](BENCHMARK_BENCHPRESS_BIAS.md) §3). Raw records: `bench/results/neutral.jsonl` (5632 records); aggregates: `bench/results/neutral_{default,max,pairwise,third_party}.md`.
 > Reproduce: `make py && bench/.venv/bin/python bench/neutral/run_neutral.py --circuits bench/neutral/circuits --out results.jsonl && bench/.venv/bin/python bench/neutral/report.py results.jsonl`.
 
 ## Re-run of 2026-12-10
@@ -94,6 +94,6 @@ QUMO has the highest estimated success probability on every target at both level
 1. **Conflict of interest.** This harness and QUMO were written by the same project. The methodology is designed to be neutral and is fully open, but it has not been reviewed by the other SDKs' authors.
 2. **Tuning on the benchmark.** QUMO's compiler was improved during the project using `qb_small` circuits on three of these targets (linear, heavy-hex, ion all-to-all) and Benchpress' HamLib set as development cases. Its advantage on these exact circuits likely overstates its advantage on unseen workloads.
 3. **Third-party configurations are ours.** TKET and Cirq pipelines were configured from their documentation to be strong and fair (and two harness bugs that penalised TKET were found and fixed: implicit wire permutations and an invalid post-routing pass). Experts in those SDKs may obtain better results.
-4. **Scale.** Verification limits this report to ≤ 14 logical qubits; 100+-qubit behaviour is covered by Benchpress ([BENCHPRESS_RESULTS.md](BENCHPRESS_RESULTS.md)), where Qiskit remains faster than QUMO on the largest dense circuits.
+4. **Scale.** Verification limits this report to ≤ 14 logical qubits; 100+-qubit behaviour is covered by Benchpress ([Benchmark: Benchpress](BENCHMARK_BENCHPRESS.md)), where Qiskit remains faster than QUMO on the largest dense circuits.
 5. **Timing.** QUMO is called in-process through a CPython extension; Qiskit uses its default Rust parallelism; TKET and Cirq timings were re-measured while unrelated unit tests ran on the machine (their gaps of 10–300× dwarf that noise). QUMO and Qiskit timings come from quiet runs.
 6. **ESP model** is a simple, uniform per-modality model (no crosstalk, no calibration variance).

@@ -97,13 +97,13 @@ bench-sv:  ## state-vector throughput vs Qiskit Aer
 bench-polypus: py  ## against Polypus: CPU state-vector simulation, shots over QPUs, QAOA training (setup in bench/polypus/run_polypus.py)
 	@test -x bench/polypus/.venv/bin/python || { $(PY) -m venv bench/polypus/.venv && bench/polypus/.venv/bin/pip install -q polypus-quantum numpy; }
 	$(PY) bench/polypus/run_polypus.py --out bench/results/polypus/polypus.jsonl
-	$(PY) bench/polypus/report.py bench/results/polypus/polypus.jsonl > docs/POLYPUS_BENCHMARK_REPORT.md
+	$(PY) bench/polypus/report.py bench/results/polypus/polypus.jsonl > docs/BENCHMARK_POLYPUS.md
 	$(PY) bench/polypus/run_distributed.py --out bench/results/polypus/distributed.jsonl
-	$(PY) bench/polypus/report_distributed.py bench/results/polypus/distributed.jsonl > docs/POLYPUS_DISTRIBUTED_REPORT.md
+	$(PY) bench/polypus/report_distributed.py bench/results/polypus/distributed.jsonl > docs/BENCHMARK_POLYPUS_DISTRIBUTED.md
 
 bench-neutral: py  ## hardware-neutral compiler benchmark (QUMO, Qiskit, TKET, Cirq)
 	$(PY) bench/neutral/run_neutral.py --circuits bench/neutral/circuits --out bench/results/neutral.jsonl
-	$(PY) bench/neutral/report.py bench/results/neutral.jsonl > docs/NEUTRAL_BENCHMARK_REPORT.md
+	$(PY) bench/neutral/report.py bench/results/neutral.jsonl > docs/BENCHMARK_NEUTRAL.md
 
 bench-charts:  ## charts and summary of compile time and memory per SDK (bench/results/neutral_rss.jsonl)
 	$(PY) bench/charts/make_charts.py --data bench/results/neutral_rss.jsonl --out bench/results/charts
@@ -230,6 +230,9 @@ check-neutrality:  ## fails if anything under qumo/ or cli/ imports a vendor mod
 
 check-layering:  ## fails if any qumo/ package violates the layering DAG of docs/ARCHITECTURE.md (tests/check_layering.sh)
 	@sh tests/check_layering.sh
+
+check-docs:  ## fails if a relative link in a tracked Markdown file or llms.txt points to a file or heading that does not exist (tools/check_doc_links.py)
+	@python3 tools/check_doc_links.py
 
 check-independence:  ## fails if anything under rl/qrl, rl/drivers or rl/tests imports qumo.* (rl/check_independence.sh)
 	@$(MAKE) $(RL_ARGS) check-independence

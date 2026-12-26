@@ -14,5 +14,5 @@
 
 ## Docs and examples
 
-- [Algorithms](../../docs/ALGORITHMS.md), [QML](../../docs/QML.md)
+- [Algorithms](../../docs/ALGORITHMS.md), [Quantum machine learning](../../docs/QML.md)
 - [examples/algorithms/](../../examples/algorithms/), [examples/chemistry_and_physics/](../../examples/chemistry_and_physics/) ([trotter_error_bound.mojo](../../examples/chemistry_and_physics/trotter_error_bound.mojo), [complex_ucc_excitations.mojo](../../examples/chemistry_and_physics/complex_ucc_excitations.mojo), [vqe_ansatz.qasm](../../examples/chemistry_and_physics/vqe_ansatz.qasm)), [examples/optimization/](../../examples/optimization/), [examples/qml/](../../examples/qml/)

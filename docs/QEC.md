@@ -838,7 +838,7 @@ matrix restricted to observed strings within a Hamming distance, renormalised, s
 by preconditioned BiCGSTAB. It has no 2^n allocation; 40 qubits and 1116 strings run
 in a test, and quasi-probabilities match `mthree` 3.0 to 5e-9 at 12 and 30 qubits.
 At full Hamming range on all strings it equals `mitigate_counts`. T-REX, which
-targets expectation values, is in [ALGORITHMS.md](ALGORITHMS.md).
+targets expectation values, is in [Algorithms](ALGORITHMS.md).
 
 ## Plugging in an AI decoder (AlphaQubit-style)
 

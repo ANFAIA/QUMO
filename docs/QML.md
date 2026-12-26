@@ -232,7 +232,7 @@ finite-difference derivative states in the tests).
 | QM-E833 | optimizer state or settings (length change between steps, lr < 0, beta outside [0, 1)) |
 | QM-E834 | dataset file missing or malformed |
 
-See [ERRORS.md](ERRORS.md).
+See [Error and warning codes](ERRORS.md).
 
 ## Verification
 

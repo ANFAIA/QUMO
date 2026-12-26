@@ -186,7 +186,7 @@ QIR form:
 `qumo.native.load_program(text).to_circuit()` raises QM-E585 for it, and a
 straight-line program exports as
 `qumo.Circuit.from_native(prog.to_circuit()).to_qir()`. The contract is in the
-docstring of `qumo/ir/qir.mojo`; [AI_NATIVE](AI_NATIVE.md) says which QIR tools
+docstring of `qumo/ir/qir.mojo`; [AI-native interface](AI_NATIVE.md) says which QIR tools
 checked it.
 
 **Low level.** `c.native` is the `qumo_py.Circuit` behind a circuit and
@@ -313,7 +313,7 @@ except qumo.QumoError as e:
 ```
 
 * `.code` is the QUMO code (`QM-Exxx`), the same one the CLI and the Mojo API
-  report; [ERRORS.md](ERRORS.md) has an entry per code. `.hint` is written
+  report; [Error and warning codes](ERRORS.md) has an entry per code. `.hint` is written
   for Python: it names `qumo` functions and `Circuit` methods.
 * A wrong argument type raises `qumo.QumoTypeError`, which is both a
   `QumoError` (QM-E911) and a `TypeError`: `qumo.sample(c, shots="100")` and

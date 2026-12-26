@@ -42,5 +42,5 @@ Conventions an agent must know:
 - [From Qiskit, Cirq or PennyLane](docs/FROM_QISKIT.md): call-by-call mapping and OpenQASM round trips
 - [Extending QUMO](docs/EXTENDING.md): custom gates, noise channels, compiler passes, decoders, targets
 - [Mojo 1.3 contributor guide](docs/MOJO_GUIDE.md): the exact Mojo dialect QUMO uses
-- [Benchmarking on cloud GPUs](docs/BENCHMARKING_ON_CLOUD_GPUS.md): `bench/run_benchmarks.py` and the Colab notebooks
-- [Framework updates](docs/FRAMEWORK_UPDATES.md) and [framework analysis](docs/ANALYSIS.md)
+- [Benchmarking on cloud GPUs](docs/BENCHMARK_CLOUD_GPUS.md): `bench/run_benchmarks.py` and the Colab notebooks
+- [Framework updates](docs/REVIEW_FRAMEWORK_UPDATES.md) and [framework analysis](docs/REVIEW_FRAMEWORKS.md)
