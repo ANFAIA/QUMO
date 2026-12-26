@@ -22,6 +22,7 @@ QUMO is a research prototype. Its version string is `0.7.8` (`build/qumo version
 
 ### Added
 
+- Integer adders in `qumo/algorithms/arithmetic.mojo`: `cuccaro_adder` (1 ancilla, 2(n-1) Toffolis) and `gidney_adder` (n-1 ancillas, 4(n-1) T with measured uncomputation, or a unitary form), with optional carry out. `conjugate` and `controlled_conjugate` in `qumo/ir/mc.mojo` build compute-act-uncompute circuits and control the action alone. Example `examples/algorithms/integer_adders.mojo`; tests in `tests/test_arithmetic.mojo`.
 - README: a "From paper to code" table lists the six newest examples that reproduce a paper (paper, authors, example), with a link to suggest one.
 - Linux wheels of [`pyqumo`](https://pypi.org/project/pyqumo/) for x86_64 (AVX2) and aarch64, glibc 2.34+ (`make wheel-linux`). x86_64 is cross-compiled, because the Mojo compile did not finish under emulation on Apple silicon. Every wheel now names a baseline CPU instead of the build machine's. Version string `0.7.2`.
 - The Python package is on PyPI as [`pyqumo`](https://pypi.org/project/pyqumo/) (`import qumo`; the name `qumo` there belongs to another project), for macOS 13 or later on Apple silicon. `make wheel` builds it: the wheel carries `qumo_py.so` and no Modular library, and depends on the pinned `max-core` and `mojo-compiler`. Version string `0.7.1`.

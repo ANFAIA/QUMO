@@ -612,7 +612,7 @@ def controlled_by(sub: Circuit, controls: List[Int], ancillas: List[Int] = List[
 
     Ancillas must be outside `sub` and `controls`; see `append_mcx` for `clean`.
     Gates are controlled one by one. A compute-uncompute shape in `sub` is not
-    detected, so hand-written `V (ctrl U) V^dag` can be much cheaper.
+    detected: for V U V^dag, `controlled_conjugate` controls U alone.
     """
     if len(controls) == 0:
         return sub.copy()
@@ -639,4 +639,49 @@ def controlled_by(sub: Circuit, controls: List[Int], ancillas: List[Int] = List[
             if g.acts_on(q):
                 raise Error("QM-E203: ancilla qubit " + String(q) + " is already used by the circuit.")
         _controlled_gate(out, m, g.kind, g.q0, g.q1, g.q2, g.p0, g.p1, g.p2)
+    return out^
+
+
+# ---------------------------------------------------------------------------
+# Compute, act, uncompute
+# ---------------------------------------------------------------------------
+def conjugate(compute: Circuit, action: Circuit) raises -> Circuit:
+    """Compute, act, uncompute: `compute`, then `action`, then `compute.inverse()`.
+
+    Q# `within ... apply`, CUDA-Q `compute_action`. Both circuits address the same
+    qubits. `compute` must be unitary; `action` may measure. Symbolic parameters
+    are allowed in `action` only.
+    """
+    return controlled_conjugate(compute, action, List[Int]())
+
+
+def controlled_conjugate(compute: Circuit, action: Circuit, controls: List[Int],
+                         ancillas: List[Int] = List[Int](), clean: Bool = False) raises -> Circuit:
+    """`conjugate(compute, action)` under `controls`, controlling `action` alone.
+
+    With the controls off, `compute` and its inverse cancel, so this equals
+    `controlled_by(conjugate(compute, action), controls)` with no control on
+    `compute`. `ancillas` and `clean` are those of `controlled_by`.
+    """
+    if compute.num_params() > 0:
+        raise Error("QM-E202: conjugate() needs a compute part without symbolic parameters, found " + compute.param_names_str() + ". Hint: bind() it first; the action may keep its parameters.")
+    var undo = compute.inverse()
+    for g in compute.ops:
+        if op_is_annotation(g.kind):
+            continue
+        if g.cond >= 0:
+            raise Error("QM-E202: conjugate() needs a compute part without classical conditions, found one on '" + op_name(g.kind) + "'. Hint: move it to the action.")
+        for q in controls:
+            if g.acts_on(q):
+                raise Error("QM-E203: control qubit " + String(q) + " is already used by the circuit.")
+        if clean:
+            for q in ancillas:
+                if g.acts_on(q):
+                    raise Error("QM-E203: ancilla qubit " + String(q) + " is already used by the circuit.")
+    var middle = controlled_by(action, controls, ancillas, clean)
+    var out = Circuit(max(middle.num_qubits, compute.num_qubits), middle.num_clbits, middle.name)
+    out.param_names = middle.param_names.copy()
+    out.compose(compute)
+    out.compose(middle)
+    out.compose(undo)
     return out^

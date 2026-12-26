@@ -85,6 +85,23 @@ Run the tests and examples from the repo root:
 | `order_finding(a, N, n_eval, measure=False)` | eval 0..n_eval-1, work register (L = bits of N) prepared in \|1>, then num_mcz_ancillas(L+1) ancillas | none | Shor order finding: eval qubit j controls x a^(2^j) mod N (classically precomputed), then `iqft` |
 | `continued_fraction_convergents(num, den)`, `order_from_phase(measured, num_bits, a, N, max_multiple=4)` | - | - | classical post-processing: convergents p/q with 2 <= q <= N and small multiples of q, the first r with a^r = 1 mod N reduced to the true order; 0 on failure (e.g. measured 0) |
 
+## Integer adders (`arithmetic.mojo`)
+
+b := a + b mod 2^n on little-endian registers; `a` is unchanged and every ancilla returns to |0>.
+
+| Builder | Qubit layout | Cost (no carry out) | Origin |
+|---|---|---|---|
+| `cuccaro_adder(n, carry_out=False)` | a 0..n-1, b n..2n-1, carry in 2n, carry out 2n+1 | 1 ancilla, 2(n-1) Toffolis | Cuccaro et al. quant-ph/0410184, simple MAJ / UMA form |
+| `append_cuccaro_adder(mut c, a, b, carry_in, carry_out=-1)` | any disjoint qubits | as above; 2n Toffolis with carry out | `carry_in` is added too; `carry_out` is XORed |
+| `gidney_adder(n, measured=True, carry_out=False)` | a 0..n-1, b n..2n-1, ancillas 2n..3n-2, carry out 3n-1 | n-1 ancillas, 4(n-1) T, n-1 measurements | Gidney arXiv:1709.06648 |
+| `append_gidney_adder(mut c, a, b, ancillas, clbit=-1, carry_out=-1)` | any disjoint qubits; `ancillas` and `carry_out` start in \|0> | `clbit >= 0`: as above, reusing that bit; `clbit = -1`: unitary, 8(n-1) T | |
+
+Subtraction is `cuccaro_adder(n).inverse()`. The measured Gidney adder is dynamic, so it has no
+`inverse()` or `controlled()`; use `measured=False` for those. `order_finding` does not use these
+adders yet. Tests: every input up to n = 4 (Cuccaro) and n = 3 (Gidney) with exact amplitudes, and
+300 random 32-bit sums through a separate bit simulator (`tests/test_arithmetic.mojo`). Example:
+[integer_adders.mojo](../examples/algorithms/integer_adders.mojo).
+
 ## Hamiltonians and exact references (`hamiltonians.mojo`)
 
 | API | Meaning |
@@ -288,8 +305,12 @@ Without ancillas it ties v24 at 3 controls and beats it above (a Gray-code phase
 polynomial up to 5 controls), and Qiskit's hp24 wins from 7 controls on; hp24 and the `sp22` of
 Qiskit 2.6 are not ported. At 3 controls Qiskit's i15 falls back to its 14-CX gate,
 as `auto` does here through the no-ancilla path. The 1-clean construction follows Khattar and Gidney's conditionally clean
-ancillas. Multi-gate `sub` circuits are controlled gate by gate, so a hand-written
-`V (ctrl U) V^dag` can be much cheaper.
+ancillas. Multi-gate `sub` circuits are controlled gate by gate.
+
+`conjugate(compute, action)` builds V U V^dag (Q# `within ... apply`), and
+`controlled_conjugate(compute, action, controls)` controls the action alone, since V and
+V^dag cancel when the controls are off. For a controlled +5 on 4 bits (QFT, phases, inverse
+QFT) that is 20 two-qubit gates, against 92 plus 4 three-qubit gates when every gate is controlled.
 
 ## Time evolution: Suzuki and multi-product formulas
 
@@ -478,8 +499,8 @@ Every error starts with a stable code and ends with a `Hint:` where a fix is kno
 * `ground_state` stores the full Krylov basis (n <= 20); `exact_spectrum` n <= 7.
 * `append_pauli_rotation` with a symbolic angle drops identity terms (global phase).
 * Permutation oracles cost O(transpositions x Hamming distance) multi-controlled X
-  gates; they are exact but not optimised modular arithmetic (no adders, no
-  windowing): keep the work register <= ~6 bits for simulation.
+  gates; they are exact but not optimised modular arithmetic (not built on the adders of
+  `arithmetic.mojo`, no windowing): keep the work register <= ~6 bits for simulation.
 * ZNE uses Pauli-channel noise models (trajectories); readout error is not folded
   (mitigate it separately with `ReadoutCalibration` / `mitigate_counts`).
 * `dicke_state` keeps the CNOT that Bärtschi and Eidenbenz cancel in each doubly controlled
