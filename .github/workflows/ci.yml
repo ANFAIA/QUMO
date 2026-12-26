@@ -2,10 +2,10 @@
 #
 # STATUS: the workflow has run on GitHub since 2026-11-13 (see the Actions tab). It was reshaped to make
 # pull requests faster; the jobs are:
-#   checks    (pull requests, blocking): build, smoke test, independence, neutrality, example index, Python static check
-#             (ruff, error rules only), Python package tests
-#   tests     (pull requests, blocking): the Mojo test files, split over 4 parallel shards (about 10 min of wall time)
-#   rl        (pull requests, blocking): the fast RL tests (make test-rl)
+#   checks    (pull requests, blocking, macos-15): build, smoke test, independence, neutrality, example index,
+#             Python static check (ruff, error rules only), Python package tests
+#   tests     (pull requests, blocking, ubuntu-latest): the Mojo test files, split over 6 parallel shards
+#   rl        (pull requests, blocking, ubuntu-latest): the fast RL tests (make test-rl)
 #   nightly   (nightly, push to main, manual): the full Mojo suite, the GPU test files on the CPU, the slow RL
 #             tests, GPU cross-compilation, the examples, every Python test (make test-py: package, examples
 #             runner, hardware plugins) and the agent layer tests (make test-agents). Runs only when the change is merged or on schedule.
@@ -13,7 +13,10 @@
 #             ubuntu-latest (x86-64). A failure fails the run. It does not run make py, make test-py,
 #             the GPU checks or the examples, which run on macOS only.
 #
-# Platforms: macos-15 (Apple silicon) is what QUMO is developed on. The pull-request jobs run only there.
+# Platforms: macos-15 (Apple silicon) is what QUMO is developed on. On a pull request only the checks job
+# runs there. The tests and rl jobs run on ubuntu-latest (x86-64): a pull request asked for six macOS
+# runners, GitHub gives few of them at a time, and with several pull requests open the jobs were cancelled
+# before a runner took them. The Mojo tests therefore run on macOS when the change reaches main (nightly).
 # The GPU test files (tests/test_gpu*.mojo) are not run on pull requests: they need a device for the real
 # GPU suites, and their CPU fallback runs in the nightly job.
 
@@ -99,14 +102,14 @@ jobs:
           cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/build/ci-venv/bin/python" -c "import qumo; print(qumo.sample(qumo.ghz(3, measure=True), shots=100))"
 
   tests:
-    name: tests (shard ${{ matrix.shard }} of 4)
+    name: tests (shard ${{ matrix.shard }} of 6)
     if: github.event_name == 'pull_request'
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
 
@@ -125,13 +128,13 @@ jobs:
       - name: make cli (some tests run build/qumo)
         run: make cli
 
-      - name: make test-shard (shard ${{ matrix.shard }} of 4)
-        run: make test-shard SHARDS=4 SHARD=${{ matrix.shard }}
+      - name: make test-shard (shard ${{ matrix.shard }} of 6)
+        run: make test-shard SHARDS=6 SHARD=${{ matrix.shard }}
 
   rl:
     name: rl (pull request gate)
     if: github.event_name == 'pull_request'
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
