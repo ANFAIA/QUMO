@@ -46,6 +46,41 @@ Read the matching skill before undertaking a substantial task:
 | Optimising correctness-preserving code, compilation output, or runtime behaviour | `skills/qumo-optimize/SKILL.md` |
 | Reviewing, validating or merging a pull request | `skills/qumo-pr-review/SKILL.md` |
 
+## Work lanes
+
+Several sessions work on this repository at once. Each one takes a lane, so that they do not
+share a checkout, a stash or a branch.
+
+| Lane | Work | Branch prefix | Skill |
+|---|---|---|---|
+| prs | Review, validate and merge pull requests. The only lane that merges | none (detached) | `skills/qumo-pr-review/SKILL.md` |
+| issues | Triage issues and fix them | `fix/` | `skills/qumo-mojo-development/SKILL.md` |
+| sota | Scan papers and SDKs, keep the ranked backlog | `weekly/` | `skills/qumo-sota-scout/SKILL.md` |
+| research | Implement an approved direction | `research/` | `skills/qumo-research/SKILL.md`, `skills/qumo-optimize/SKILL.md` |
+| examples | Add runnable examples | `examples/` | `skills/qumo-examples-docs/SKILL.md` |
+| docs | README, `docs/`, catalogues | `docs/` | `skills/qumo-examples-docs/SKILL.md` |
+| benchmarks | Measure and publish numbers | `bench/` | `skills/qumo-benchmarking/SKILL.md` |
+| web | `qumostack.com` and its deployment | `web/` | none yet |
+
+Rules:
+
+1. Start with `tools/lane.sh <lane> <slug>`. It creates `.worktrees/<lane>-<slug>` from a freshly
+   fetched `origin/main` and links the pinned `.venv`. Do not work in the main checkout: it stays
+   on `main` and is used only to deploy the site.
+2. Deploy the site only from the web lane, with
+   `git switch main && git pull --ff-only && python3 tools/build_site.py && npx -y wrangler@4 deploy`
+   run in the main checkout. A deploy from any other branch publishes that branch.
+3. Do not use `git stash` across sessions: the stash list is shared by every worktree. Park work
+   as a WIP commit on its own branch.
+4. Only the prs lane merges. Other lanes open the pull request and stop.
+5. The prs lane moves the version (see `CONTRIBUTING.md`) and resolves `CHANGELOG.md` in merge
+   order. If `examples/README.md` conflicts, regenerate it with `examples/run_examples.py
+   --write-index`; do not edit it by hand.
+6. Use the Mojo version the `Makefile` pins. Test another version (for example 1.3) in a separate
+   venv, never in the shared `.venv`.
+7. A session ends with its pull request: remove its worktree (`git worktree remove`) once the
+   branch is merged.
+
 ## Validation map
 
 - Core Mojo: focused `tests/test_*.mojo`; use `make test` for broad core changes.
