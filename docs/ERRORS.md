@@ -370,7 +370,7 @@ Fix: Pin it to a larger / general device, or unpin it so HEFT places it.
 
 ## QM-E47x — GPU acceleration
 
-See [GPU.md](GPU.md). Only GPU entry points raise these codes. The MCP tool `qumo_run_device` and `qumo.gpu.dispatch.sample_on(..., "gpu")` never fail because the GPU is missing: they run on the CPU and report warning QM-W020. They do fail with QM-E472 when precision 'fp64' is requested on an Apple GPU, which has no fp64.
+See [GPU](GPU.md). Only GPU entry points raise these codes. The MCP tool `qumo_run_device` and `qumo.gpu.dispatch.sample_on(..., "gpu")` never fail because the GPU is missing: they run on the CPU and report warning QM-W020. They do fail with QM-E472 when precision 'fp64' is requested on an Apple GPU, which has no fp64.
 
 ### QM-E470
 
@@ -757,7 +757,7 @@ Fix: Use a gate without bounds, or drop the bounds.
 
 ## QM-E64x — AI-transpiler training
 
-Raised by the training tools (`train_synth`, `train_all`, `train_route`, `export_synth`, `export_route`, `eval_synth`, `route_tool`, `models_verify`) and by the `qrl` library (rl/). They never occur while compiling or running a model. See [AI_TRANSPILER.md](AI_TRANSPILER.md) and rl/docs/TRAINING.md.
+Raised by the training tools (`train_synth`, `train_all`, `train_route`, `export_synth`, `export_route`, `eval_synth`, `route_tool`, `models_verify`) and by the `qrl` library (rl/). They never occur while compiling or running a model. See [AI transpiler](AI_TRANSPILER.md) and rl/docs/TRAINING.md.
 
 ### QM-E640
 
@@ -811,7 +811,7 @@ Fix: Train longer or from a better start; the model was not published.
 
 ## QM-E7xx — Stabilizer simulation and QEC
 
-See [QEC.md](QEC.md).
+See [Error correction](QEC.md).
 
 ### QM-E701
 
@@ -1209,7 +1209,7 @@ Fix: Report it with the input that triggered it.
 
 ## QM-E95x — Hardware plugins
 
-Raised by the Python package `qumo_hardware`, not by the Mojo core. This block mirrors `CATALOG` in plugins/hardware/qumo_hardware/errors.py (tests/test_mcp.mojo checks that every code used there is listed here). See [HARDWARE_PLUGINS.md](HARDWARE_PLUGINS.md#error-codes); `python -m qumo_hardware errors --json` prints the plugin's own catalogue. Messages never contain credentials.
+Raised by the Python package `qumo_hardware`, not by the Mojo core. This block mirrors `CATALOG` in plugins/hardware/qumo_hardware/errors.py (tests/test_mcp.mojo checks that every code used there is listed here). See [Hardware plugins](HARDWARE_PLUGINS.md#error-codes); `python -m qumo_hardware errors --json` prints the plugin's own catalogue. Messages never contain credentials.
 
 ### QM-E950
 
@@ -1263,7 +1263,7 @@ Fix: Check `python -m qumo_hardware status <job>`; results exist only for comple
 
 ## QM-E96x — Benchmark harness
 
-Raised by the Python benchmark harness, not by the Mojo core. Reported in the result JSON (`suites.<name>.reason`) and on stderr; a suite failure never aborts the run. See [BENCHMARKING_ON_CLOUD_GPUS.md](BENCHMARKING_ON_CLOUD_GPUS.md).
+Raised by the Python benchmark harness, not by the Mojo core. Reported in the result JSON (`suites.<name>.reason`) and on stderr; a suite failure never aborts the run. See [Benchmark: cloud GPUs](BENCHMARK_CLOUD_GPUS.md).
 
 ### QM-E960
 

@@ -19,7 +19,7 @@ var out = r.circuit.copy()                            # physical-qubit circuit (
 var r2 = compile_spec(circuit, t, "remove_identities,cancel,route(sabre,trials=20),kak,basis,fuse1q,check")
 ```
 
-The lines above go inside a `def main() raises:` with a `Circuit` named `circuit`; a complete script is step 6 of [TUTORIAL.md](TUTORIAL.md). `from qumo import *` brings `Circuit`, `Target`, `parse_target`, `transpile` and `CompileResult` in one import.
+The lines above go inside a `def main() raises:` with a `Circuit` named `circuit`; a complete script is step 6 of [Tutorial](TUTORIAL.md). `from qumo import *` brings `Circuit`, `Target`, `parse_target`, `transpile` and `CompileResult` in one import.
 
 From the command line and from Python, with the same target specs:
 
@@ -29,7 +29,7 @@ build/qumo transpile examples/foundations/bell.qasm --target line:5/rz,sx,x,cz -
 build/qumo transpile examples/foundations/bell.qasm --pipeline 'cancel,fuse1q,route(sabre),basis' --target line:3/sc_cz --qasm
 ```
 
-`qumo transpile` takes `--target`, `--level` (default 2), `--seed` (default 7, as `transpile()`), `--basis`, `--pipeline`, `--ai` / `--ai-level`, `-o FILE`, `--qasm` and `--json` (the per-pass report; exactly the result of the MCP tool `qumo_transpile`). Explicit edge lists and calibration data go through the tool: `build/qumo tool transpile --help`. In Python, `qumo.transpile(circuit, "grid:2x2/sc_cz", level=2)` returns the circuit, the layouts and the metrics ([PYTHON.md](PYTHON.md#compilation)). To add a pass or a target of your own see [EXTENDING.md](EXTENDING.md).
+`qumo transpile` takes `--target`, `--level` (default 2), `--seed` (default 7, as `transpile()`), `--basis`, `--pipeline`, `--ai` / `--ai-level`, `-o FILE`, `--qasm` and `--json` (the per-pass report; exactly the result of the MCP tool `qumo_transpile`). Explicit edge lists and calibration data go through the tool: `build/qumo tool transpile --help`. In Python, `qumo.transpile(circuit, "grid:2x2/sc_cz", level=2)` returns the circuit, the layouts and the metrics ([QUMO from Python](PYTHON.md#compilation)). To add a pass or a target of your own see [Extending QUMO](EXTENDING.md).
 
 Run `.venv/bin/mojo run -I . examples/compilation/compile_demo.mojo` for a tour and
 `.venv/bin/mojo run -I . tests/test_compiler.mojo` for the statevector-verified tests.
@@ -82,7 +82,7 @@ lists the pass's arguments.
 is a JSON catalog. Every pass is declared once, in `pass_decl` (its name,
 aliases, description and arguments); the argument check, the hints of QM-E602
 and the values a pass reads all come from that table, and so does
-[PASSES.md](PASSES.md), the generated reference of every name, alias and
+[Compiler passes](PASSES.md), the generated reference of every name, alias and
 argument with its values and default. Each pass yields a `PassReport` (gates / 2q / depth / 2q depth before
 and after, wall time in µs, note); `CompileResult.to_json()` is the
 machine-readable summary.
@@ -117,7 +117,7 @@ machine-readable summary.
 `absorb` / `absorb_alt` (score factor for absorbable swaps; 1.0 / 0.9),
 `mirror=on|off|free|auto` and `mirror_gain` (mirror-gate routing),
 `commute=on|off|auto` (commutation-aware routing DAG). The complete list with
-defaults is in [PASSES.md](PASSES.md#route).
+defaults is in [Compiler passes](PASSES.md#route).
 AI routing keys (docs/AI_TRANSPILER.md): `policy=off|auto|<model id>` (off by
 default; otherwise the learned-policy layout + routing runs after SABRE on the
 same circuit, seeded with SABRE's layout, and replaces it only when its
@@ -285,7 +285,7 @@ seed)` compile a `Program` block by block on one layout, in
 * `ProgramMetrics` gives base gates plus a cost per loop iteration. There is no global
   depth, which would be a misleading number.
 
-The rules, the numbers and what stays out are in [CONTROL_FLOW.md](CONTROL_FLOW.md).
+The rules, the numbers and what stays out are in [Control flow](CONTROL_FLOW.md).
 
 ## Error codes
 

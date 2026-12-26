@@ -4,7 +4,7 @@
      qumo/compiler/pass_manager.mojo. Regenerate with
      QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo -->
 
-What each pass does and where it comes from is in [COMPILER.md](COMPILER.md). This page is the reference of
+What each pass does and where it comes from is in [Compiler](COMPILER.md). This page is the reference of
 what a pipeline string may hold. An alias is another name for the same pass; `canonical()` prints the
 canonical one. An argument is written `key=value`; where the table says so the value alone is enough.
 When an argument is written twice the last one counts. A flag takes `0|1|true|false|on|off`.

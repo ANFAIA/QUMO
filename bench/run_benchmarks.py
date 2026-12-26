@@ -106,7 +106,7 @@ HINTS = {
     E_TIMEOUT: "raise `timeout_s` in the config or shrink the qubit range (--quick)",
     E_TOOL: "run `make setup` (Mojo toolchain) or install the missing tool",
     E_PARSE: "the benchmark binary output changed; check the raw `output_tail` in the JSON",
-    E_BASELINE: "install the baseline in the interpreter given by the config (see docs/BENCHMARKING_ON_CLOUD_GPUS.md)",
+    E_BASELINE: "install the baseline in the interpreter given by the config (see docs/BENCHMARK_CLOUD_GPUS.md)",
     E_MEMORY: "use a larger GPU / high-RAM runtime or lower `qubits` in the config",
     E_GPU: "check `nvidia-smi` / `amd-smi` / `rocm-smi`; unsupported GPUs fall back to CPU + baselines",
     E_WORKER: "rerun the command recorded in `commands` to see the full error (MODULAR_DEBUG=device-sync-mode for GPU errors)",

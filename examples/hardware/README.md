@@ -1,7 +1,7 @@
 # Hardware examples
 
 Run QUMO-compiled circuits on quantum hardware with the
-`qumo_hardware` plugins ([docs/HARDWARE_PLUGINS.md](../../docs/HARDWARE_PLUGINS.md)).
+`qumo_hardware` plugins ([Hardware plugins](../../docs/HARDWARE_PLUGINS.md)).
 Every script is **dry-run by default**: without flags it either runs on a local
 emulator or only prints the compiled plan and cost estimate. Submitting to a
 remote device needs `--submit` and an interactive `yes` (or `--yes`).

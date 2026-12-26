@@ -327,7 +327,7 @@ pairs are not fault tolerant, so a single 2-qubit fault can be a logical error.
   emulation next to the unencoded reference), `qumo_ft_verify`.
 * JSON: `StabilizerCode.to_json()`, `Architecture.to_json()`,
   `EncodedProgram.to_json()`, `LogicalProgram.summary_json()`.
-* Errors `QM-E720`..`QM-E730`, `QM-E738` and `QM-E743` with hints ([ERRORS.md](ERRORS.md)).
+* Errors `QM-E720`..`QM-E730`, `QM-E738` and `QM-E743` with hints ([Error and warning codes](ERRORS.md)).
 
 ## Mapping to Guppy FT source files
 

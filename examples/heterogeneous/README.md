@@ -223,7 +223,7 @@ through `llm_client.redact()`.
 | `ibm:ibm_fez`, `quantinuum:H2-1`, any `qumo_hardware` entry-point provider | real hardware or cloud emulators | billable: needs `--allow-remote` to plan, dry run by default |
 
 The modality noise model is vendor-neutral and documented in
-[docs/HARDWARE_PLUGINS.md](../../docs/HARDWARE_PLUGINS.md#vendor-neutral-noisy-emulator-noisemodality).
+[Hardware plugins](../../docs/HARDWARE_PLUGINS.md#vendor-neutral-noisy-emulator-noisemodality).
 Real submission needs all of `--allow-remote --submit --yes --max-cost X`,
 and `qumo_hardware.runner.run` re-checks the cost cap and the confirmation
 (QM-E956 / QM-E957) whatever this script does. Without `--submit` a remote

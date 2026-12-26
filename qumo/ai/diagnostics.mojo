@@ -259,21 +259,21 @@ def error_ranges() -> List[ErrorRange]:
     _r(r, "QM-E3xx", "pauli", "Pauli observables", "Pauli strings / observables (qumo.ir.pauli)", 300, 399)
     _r(r, "QM-E4xx", "simulation", "Simulation and execution", "CPU state-vector simulation, sampling and execution (qumo.sim, qumo.exec)", 400, 499)
     _r(r, "QM-E47x", "gpu", "GPU acceleration", "GPU state vector and GPU Pauli frames (qumo.gpu; builds made with -D QUMO_GPU)", 470, 479,
-       "See [GPU.md](GPU.md). Only GPU entry points raise these codes. The MCP tool `qumo_run_device` and `qumo.gpu.dispatch.sample_on(..., \"gpu\")` never fail because the GPU is missing: they run on the CPU and report warning QM-W020. They do fail with QM-E472 when precision 'fp64' is requested on an Apple GPU, which has no fp64.")
+       "See [GPU](GPU.md). Only GPU entry points raise these codes. The MCP tool `qumo_run_device` and `qumo.gpu.dispatch.sample_on(..., \"gpu\")` never fail because the GPU is missing: they run on the CPU and report warning QM-W020. They do fail with QM-E472 when precision 'fp64' is requested on an Apple GPU, which has no fp64.")
     _r(r, "QM-E5xx", "qasm", "OpenQASM", "OpenQASM 2/3 parsing and export (qumo.ir.qasm, qumo.ir.qasm2)", 500, 599)
     _r(r, "QM-E59x", "qir", "QIR export", "QIR export, Base Profile (qumo.ir.qir)", 590, 599,
        "Raised by `qumo.ir.qir.to_qir` (CLI `qumo convert --to qir`, MCP `qumo_convert` with `to: \"qir\"`). The checks run before any text is written, in this order: `Circuit.validate()` (QM-E001 to QM-E003), unbound parameters (QM-E102), register sizes (QM-E592), a non-finite global phase (QM-E591), then the first offending instruction in program order, then clbits that no measurement writes, then the global phase comment against the line limit. QM-E593 is an internal error. The contract is in the docstring of qumo/ir/qir.mojo.")
     _r(r, "QM-E6xx", "compiler", "Compiler", "Compiler passes, pass pipelines and targets (qumo.compiler)", 600, 699)
     _r(r, "QM-E64x", "training", "AI-transpiler training", "Native training stack of the AI-transpiler models (rl/: qrl and qumo_bridge)", 640, 649,
-       "Raised by the training tools (`train_synth`, `train_all`, `train_route`, `export_synth`, `export_route`, `eval_synth`, `route_tool`, `models_verify`) and by the `qrl` library (rl/). They never occur while compiling or running a model. See [AI_TRANSPILER.md](AI_TRANSPILER.md) and rl/docs/TRAINING.md.")
+       "Raised by the training tools (`train_synth`, `train_all`, `train_route`, `export_synth`, `export_route`, `eval_synth`, `route_tool`, `models_verify`) and by the `qrl` library (rl/). They never occur while compiling or running a model. See [AI transpiler](AI_TRANSPILER.md) and rl/docs/TRAINING.md.")
     _r(r, "QM-E7xx", "stabilizer", "Stabilizer simulation and QEC", "Stabilizer / Pauli-frame simulation and QEC (qumo.sim.stabilizer, qumo.sim.frame, qumo.qec)", 700, 799,
-       "See [QEC.md](QEC.md).")
+       "See [Error correction](QEC.md).")
     _r(r, "QM-E8xx", "algorithms", "Algorithms", "Algorithms library (qumo.algorithms)", 800, 899)
     _r(r, "QM-E9xx", "interface", "Interface", "JSON, MCP tools, CLI and device selection (qumo.ai, cli); QM-E999 = uncategorized", 900, 999)
     _r(r, "QM-E95x", "hardware", "Hardware plugins", "Hardware plugins (Python package plugins/hardware: IBM Quantum via Qiskit Runtime, Quantinuum via pytket/qnexus)", 950, 959,
-       "Raised by the Python package `qumo_hardware`, not by the Mojo core. This block mirrors `CATALOG` in plugins/hardware/qumo_hardware/errors.py (tests/test_mcp.mojo checks that every code used there is listed here). See [HARDWARE_PLUGINS.md](HARDWARE_PLUGINS.md#error-codes); `python -m qumo_hardware errors --json` prints the plugin's own catalogue. Messages never contain credentials.")
+       "Raised by the Python package `qumo_hardware`, not by the Mojo core. This block mirrors `CATALOG` in plugins/hardware/qumo_hardware/errors.py (tests/test_mcp.mojo checks that every code used there is listed here). See [Hardware plugins](HARDWARE_PLUGINS.md#error-codes); `python -m qumo_hardware errors --json` prints the plugin's own catalogue. Messages never contain credentials.")
     _r(r, "QM-E96x", "benchmark", "Benchmark harness", "Benchmark harness (bench/run_benchmarks.py, Python)", 960, 969,
-       "Raised by the Python benchmark harness, not by the Mojo core. Reported in the result JSON (`suites.<name>.reason`) and on stderr; a suite failure never aborts the run. See [BENCHMARKING_ON_CLOUD_GPUS.md](BENCHMARKING_ON_CLOUD_GPUS.md).")
+       "Raised by the Python benchmark harness, not by the Mojo core. Reported in the result JSON (`suites.<name>.reason`) and on stderr; a suite failure never aborts the run. See [Benchmark: cloud GPUs](BENCHMARK_CLOUD_GPUS.md).")
     _r(r, "QM-W0xx", "warning", "Warnings", "Warnings: lint findings QM-W001..W019 (qumo.ai.diagnostics.lint), execution notes QM-W020..W049, OpenQASM parser warnings QM-W050..W053, QM-W055 and QM-W056, Program lint QM-W054", 0, 99)
     return r^
 

@@ -504,7 +504,7 @@ def describe_passes_markdown() -> String:
     s += "<!-- GENERATED FILE, do not edit by hand. Source of truth: pass_decl() in\n"
     s += "     qumo/compiler/pass_manager.mojo. Regenerate with\n"
     s += "     QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo -->\n\n"
-    s += "What each pass does and where it comes from is in [COMPILER.md](COMPILER.md). This page is the reference of\n"
+    s += "What each pass does and where it comes from is in [Compiler](COMPILER.md). This page is the reference of\n"
     s += "what a pipeline string may hold. An alias is another name for the same pass; `canonical()` prints the\n"
     s += "canonical one. An argument is written `key=value`; where the table says so the value alone is enough.\n"
     s += "When an argument is written twice the last one counts. A flag takes `0|1|true|false|on|off`.\n\n"

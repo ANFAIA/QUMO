@@ -1,6 +1,6 @@
 # Hardware layer: one canonical implementation
 
-Status: analysis and plan for section 6, item 3 of `docs/PROJECT_REVIEW.md` (finding A4). No provider
+Status: analysis and plan for section 6, item 3 of [`docs/REVIEW_PROJECT.md`](REVIEW_PROJECT.md) (finding A4). No provider
 behaviour changed. The first step was judged not clearly safe and was not implemented (section 6).
 
 ## 1. Why there are two layers

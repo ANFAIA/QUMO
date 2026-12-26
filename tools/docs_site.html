@@ -181,11 +181,13 @@ const NAV = [
     ['docs/MOJO_GUIDE.md', 'Mojo 1.2 guide'], ['CHANGELOG.md', 'Changelog'],
   ]],
   ['Benchmarks', [
-    ['docs/NEUTRAL_BENCHMARK_REPORT.md', 'Hardware-neutral compiler benchmark'],
-    ['docs/BENCHPRESS_RESULTS.md', 'Qiskit Benchpress results'],
-    ['docs/BENCHPRESS_BIAS_REPORT.md', 'Is Benchpress biased? An audit'],
+    ['docs/BENCHMARK_NEUTRAL.md', 'Hardware-neutral compiler benchmark'],
+    ['docs/BENCHMARK_BENCHPRESS.md', 'Qiskit Benchpress results'],
+    ['docs/BENCHMARK_BENCHPRESS_BIAS.md', 'Is Benchpress biased? An audit'],
+    ['docs/BENCHMARK_POLYPUS.md', 'Polypus: CPU state vector'],
+    ['docs/BENCHMARK_POLYPUS_DISTRIBUTED.md', 'Polypus: shots over QPUs and training'],
     ['bench/ai_vs_ibm/README.md', 'AI transpiler vs IBM AI transpiler'],
-    ['docs/BENCHMARKING_ON_CLOUD_GPUS.md', 'Benchmarking on cloud GPUs'],
+    ['docs/BENCHMARK_CLOUD_GPUS.md', 'Benchmarking on cloud GPUs'],
     ['examples/colab/README.md', 'Colab GPU notebooks'],
   ]],
   ['Benchmark result tables', [
@@ -215,10 +217,13 @@ const NAV = [
     ['plugins/hardware/README.md', 'Hardware plugin package'],
     ['plugins/hardware/native/README.md', 'Native vendor clients'],
   ]],
+  ['Reviews', [
+    ['docs/REVIEW_PROJECT.md', 'QUMO project review'], ['docs/REVIEW_FRAMEWORKS.md', 'Review of 8 quantum frameworks'],
+    ['docs/REVIEW_FRAMEWORK_UPDATES.md', 'Framework updates'], ['docs/REVIEW_QUERA.md', 'QuEra on GitHub'],
+  ]],
   ['Research and plans', [
-    ['docs/ANALYSIS.md', 'Analysis of 8 quantum frameworks'], ['docs/FRAMEWORK_UPDATES.md', 'Framework updates'],
-    ['docs/PROJECT_REVIEW.md', 'Project review'], ['docs/HARDWARE_LAYER_PLAN.md', 'Plan: hardware layer'],
-    ['docs/TSIM_BLOQADE_PLAN.md', 'Plan: tsim and bloqade-analog'], ['docs/QILISDK_MAPPING.md', 'qilisdk to QUMO mapping'],
+    ['docs/PLAN_HARDWARE_LAYER.md', 'Plan: hardware layer'], ['docs/PLAN_TSIM_BLOQADE.md', 'Plan: tsim and bloqade-analog'],
+    ['docs/QILISDK_MAPPING.md', 'qilisdk to QUMO mapping'],
     ['rl/README.md', 'qrl: RL for synthesis and routing'], ['rl/docs/TRAINING.md', 'Training the AI transpiler'],
   ]],
   ['Contributing', [
@@ -232,6 +237,18 @@ const NAV = [
     ['skills/qumo-sota-scout/SKILL.md', 'Skill: SOTA scouting'],
   ]],
 ];
+// Documents renamed on 2026-12-26: a saved link to the old name opens the new one.
+const RENAMED = {
+  'd-docs-benchmarking-on-cloud-gpus': 'd-docs-benchmark-cloud-gpus',
+  'd-docs-benchpress-results': 'd-docs-benchmark-benchpress',
+  'd-docs-benchpress-bias-report': 'd-docs-benchmark-benchpress-bias',
+  'd-docs-neutral-benchmark-report': 'd-docs-benchmark-neutral',
+  'd-docs-polypus-benchmark-report': 'd-docs-benchmark-polypus',
+  'd-docs-polypus-distributed-report': 'd-docs-benchmark-polypus-distributed',
+  'd-docs-project-review': 'd-docs-review-project', 'd-docs-quera-review': 'd-docs-review-quera',
+  'd-docs-analysis': 'd-docs-review-frameworks', 'd-docs-framework-updates': 'd-docs-review-framework-updates',
+  'd-docs-tsim-bloqade-plan': 'd-docs-plan-tsim-bloqade', 'd-docs-hardware-layer-plan': 'd-docs-plan-hardware-layer',
+};
 const NAV_INDEX = new Map();
 NAV.forEach(([, items], g) => items.forEach((it, i) => {
   const [path, title] = Array.isArray(it) ? it : [it, null];
@@ -249,7 +266,7 @@ let current = null;
 const LOOK = {
   'Start here': 'qubit', 'Guides': 'circuit', 'For AI agents': 'agent', 'Reference': 'docs',
   'Benchmarks': 'benchmark', 'Benchmark result tables': 'simulator', 'Example guides': 'terminal',
-  'Research and plans': 'compiler', 'Contributing': 'python', 'All other files': 'search',
+  'Reviews': 'search', 'Research and plans': 'compiler', 'Contributing': 'python', 'All other files': 'search',
 };
 const openState = new Map();
 
@@ -403,7 +420,7 @@ function jump(frag) {
 }
 
 function show(id, frag) {
-  const doc = byId.get(id) || D.docs[0];
+  const doc = byId.get(RENAMED[id] || id) || D.docs[0];
   if (doc !== current) {
     current = doc;
     const root = $('doc');

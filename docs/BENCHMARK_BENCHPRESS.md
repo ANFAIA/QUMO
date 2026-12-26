@@ -70,7 +70,7 @@ Ratios are QUMO/Qiskit (< 1 ⇒ QUMO better). "2Q" = `output_gate_count_2q` of t
 
 ## What is *not* comparable in these numbers
 
-Benchpress hands each SDK a different input in some tests (see [BENCHPRESS_BIAS_REPORT.md](BENCHPRESS_BIAS_REPORT.md), finding 7):
+Benchpress hands each SDK a different input in some tests (see [Benchmark: Benchpress bias audit](BENCHMARK_BENCHPRESS_BIAS.md), finding 7):
 - **Hamiltonians**: Qiskit receives an abstract `PauliEvolutionGate` and synthesises it inside the timed transpile; QUMO builds its own Trotter circuit (`qumo_py.hamiltonian_circuit`) outside the timed region and resynthesises it with its `pauli_simp` pass inside. Both are "the SDK's best path from a Hamiltonian to a device circuit", which is what the test measures, but the split between untimed and timed work differs.
 - **QV_100**: Qiskit compiles `QuantumVolume(100, 100, seed)` with unsynthesised `UnitaryGate`s; QUMO compiles the same instance from Benchpress' pre-synthesised `qv_N100_12345.qasm`.
 - **Construction**: Qiskit's `quantum_volume` and `.control()` build lazy objects; QUMO synthesises eagerly (more work, still faster).

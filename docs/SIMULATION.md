@@ -77,7 +77,7 @@ allocated once per worker, and a shot past `max_iterations` back-edges raises QM
   so the counts do not depend on the number of workers. Above that, shots run in series
   and the kernels in parallel.
 
-The classical rules are in [CONTROL_FLOW.md](CONTROL_FLOW.md).
+The classical rules are in [Control flow](CONTROL_FLOW.md).
 
 ## 2. Cache blocking with qubit reordering
 
@@ -371,10 +371,10 @@ Rules of the pragma lines: the trailing `;` is optional, `pragma qumo ...` witho
 the `#` is accepted, and arguments may be constant expressions (`sqrt(0.7)`, `pi/4`). Kraus values are (real, imaginary) pairs, row-major, one matrix after the
 other: 8 numbers per matrix for `kraus1`, 32 for `kraus2`; the channel must preserve
 the trace (QM-E414). A malformed pragma is QM-E560. Related, non-noise pragmas
-(`detector`, `observable`, `tick`, `param`) are in [AI_NATIVE.md](AI_NATIVE.md#qumo-pragmas)
-and [QEC.md](QEC.md). Worked examples: step 5 of [TUTORIAL.md](TUTORIAL.md),
+(`detector`, `observable`, `tick`, `param`) are in [AI-native interface](AI_NATIVE.md#qumo-pragmas)
+and [Error correction](QEC.md). Worked examples: step 5 of [Tutorial](TUTORIAL.md),
 [`examples/noise_and_mitigation/noisy_bell.qasm`](../examples/noise_and_mitigation/noisy_bell.qasm),
-and a custom Kraus channel in [EXTENDING.md](EXTENDING.md#2-a-custom-noise-channel).
+and a custom Kraus channel in [Extending QUMO](EXTENDING.md#2-a-custom-noise-channel).
 
 Which sampler runs a noisy circuit: `sample()` always uses state-vector trajectories
 (one error pattern per shot) and accepts every channel above. `sample_auto`

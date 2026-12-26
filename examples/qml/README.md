@@ -1,7 +1,7 @@
 # Quantum machine learning examples (PennyLane demos, reproduced with QUMO)
 
 Eleven PennyLane QML demos, rebuilt on QUMO's QML layer
-([docs/QML.md](../../docs/QML.md): templates, embeddings, adjoint and batched
+([Quantum machine learning](../../docs/QML.md): templates, embeddings, adjoint and batched
 gradients, step optimizers, quantum kernels, the metric tensor). PennyLane is
 not used at run time. Every example compares its numbers with a committed
 PennyLane 0.45.1 fixture and prints machine-readable `CHECK` lines. Each file's

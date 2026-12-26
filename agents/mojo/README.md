@@ -142,4 +142,4 @@ tests/                  offline tests (+ golden data from Python); tests/test_li
 ```
 
 Errors the harness raises have stable codes, `QA-E101` to `QA-E170`:
-[docs/ERRORS.md](../../docs/ERRORS.md#qa-e1xx--agent-harness-agentsmojo).
+[Error and warning codes](../../docs/ERRORS.md#qa-e1xx--agent-harness-agentsmojo).

@@ -52,7 +52,7 @@ Rules every provider follows:
   comparison with QUMO.
 * **Bit order.** Results are counts keyed by bitstrings over the user's
   classical bits, leftmost character = highest clbit (QUMO/Qiskit convention,
-  [ARCHITECTURE.md](ARCHITECTURE.md#7-conventions)). Registers are flattened
+  [Architecture](ARCHITECTURE.md#7-conventions)). Registers are flattened
   in declaration order. QUMO's compiled circuit measures the physical qubit that
   holds logical qubit *l* into the user's original clbit, so payloads already
   carry the user's classical layout; provider result formats (Qiskit
@@ -692,7 +692,7 @@ New range **QM-E950–QM-E959** (inside QUMO's `QM-E9xx` interface range;
 | QM-E959 | job failed, cancelled or not finished | `status JOB`, `result JOB --wait` |
 
 These codes live in `qumo_hardware/errors.py`; they are not (yet) part of the
-Mojo `error_catalog()` that generates [ERRORS.md](ERRORS.md).
+Mojo `error_catalog()` that generates [Error and warning codes](ERRORS.md).
 
 ## 8. Installation and tests
 
@@ -791,7 +791,7 @@ What it does not see: behaviour behind authentication (job submission, result fo
 5. Add tests with mocked SDK calls (see `tests/test_quantinuum.py`).
 
 Vendor code goes in `plugins/hardware`, never under `qumo/` (`make check-neutrality`;
-[ARCHITECTURE.md](ARCHITECTURE.md#4c-vendor-code-outside-qumo)). A provider that only
+[Architecture](ARCHITECTURE.md#4c-vendor-code-outside-qumo)). A provider that only
 calls a vendor SDK needs the steps above and no Mojo. For a built-in provider with a
 native Mojo client:
 
@@ -835,13 +835,13 @@ Notes for the next ones:
   Acceptance of QUMO's YAML payload by the live service is unverified: the
   provider was tested only against a local fake server. Results that carry YAML tags
   are refused with QM-E955 and an `UnsafeFormatWarning` at the moment they are read,
-  and nothing in them is loaded. See `docs/QILISDK_MAPPING.md`.
+  and nothing in them is loaded. See [`docs/QILISDK_MAPPING.md`](QILISDK_MAPPING.md).
 
 * Programs: a `while`, classical variables or any other runtime region cannot run on
   hardware yet. The payload here is OpenQASM 2, which has no loops, so text, a file or
   a `qumo_py.Program` with runtime regions is QM-E954 before anything reaches a
   provider. A program without runtime regions is a circuit and compiles
-  ([CONTROL_FLOW.md](CONTROL_FLOW.md)).
+  ([Control flow](CONTROL_FLOW.md)).
 * Single circuit per job (no PUB broadcasting / parameter sweeps / sessions or
   batches yet); parameters are bound once before submission.
 * Dynamic circuits: mid-circuit measurements and conditions on whole classical

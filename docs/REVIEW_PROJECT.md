@@ -49,7 +49,7 @@ So there was room to make the API easier with no cost to the hot paths.
 
 Strengths:
 
-- The layers in `docs/ARCHITECTURE.md` match the code. `qumo/ir` and `qumo/net` import nothing from
+- The layers in [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) match the code. `qumo/ir` and `qumo/net` import nothing from
   other packages.
 - One tool registry serves both the CLI and the MCP server (24 tools), with stable `QM-Exxx` codes.
 - Runtime dependencies are three libraries; the CLI binary is 5.5 MB.
@@ -136,8 +136,8 @@ call.
 
 ### 4.4 Documentation and repository
 
-- New: `docs/TUTORIAL.md` (first hour, in CLI, Python and Mojo), `docs/FROM_QISKIT.md`,
-  `docs/EXTENDING.md`, `docs/PYTHON.md`.
+- New: [`docs/TUTORIAL.md`](TUTORIAL.md) (first hour, in CLI, Python and Mojo), [`docs/FROM_QISKIT.md`](FROM_QISKIT.md),
+  [`docs/EXTENDING.md`](EXTENDING.md), [`docs/PYTHON.md`](PYTHON.md).
 - New: `CITATION.cff`, `CHANGELOG.md`, `CONTRIBUTING.md`, `.github/workflows/ci.yml`, issue templates.
 - README: three routes by audience, a core / optional / research directory table, corrected claims
   (A7), platform limits (U10).
@@ -174,7 +174,7 @@ decoder) were read from source, not exercised.
 | A1 front door | Done (prelude, Python package) |
 | A2 surface consistency | Mostly done; default seeds not unified (item 7, owner decision) |
 | A3 dependency cycles | Mostly done (item 2): json moved to `qumo/core`, `sim` no longer imports `compiler`. The last cycle (`exec/tools` and `ft/tools` imported `qumo.ai`) is closed: both files moved to `qumo/ai` (`exec_tools.mojo`, `ft_tools.mojo`) |
-| A4 duplicated hardware layer | Plan written (`docs/HARDWARE_LAYER_PLAN.md`); not implemented (item 3, owner decision). Since then the Mojo clients have moved out of the core, to `plugins/hardware/native/qumo_hw`; both layers still exist |
+| A4 duplicated hardware layer | Plan written ([`docs/PLAN_HARDWARE_LAYER.md`](PLAN_HARDWARE_LAYER.md)); not implemented (item 3, owner decision). Since then the Mojo clients have moved out of the core, to `plugins/hardware/native/qumo_hw`; both layers still exist |
 | A5 top-level layout | Done in the docs (item 4); directories not moved |
 | A6 distribution | Editable install done. Relocatable binary spiked and works; wheel not built: the licence needs confirmation (item 1) |
 | A7 stale claims | Text corrected. Re-measuring not done: machine was under load (item 5) |
@@ -220,9 +220,9 @@ Ordered by value for the target audience.
 |---|---|
 | 1 relocatable binary, wheel | Licence reviewed (from a summarised page: confirm the text verbatim). Spike: binary with `@loader_path/lib` runs from a directory outside the repo with the libraries loaded from the bundled folder. No wheel built. Licence term to check before any wheel: MAX may not be used as training data or input to any AI system (s1.4(4)) |
 | 2 move json to `qumo/core`, GateSet to `ir` | Done. `sim` no longer imports `compiler`. The remaining cycle is closed: `exec/tools` and `ft/tools` moved to `qumo/ai` |
-| 3 one hardware layer | Plan in `docs/HARDWARE_LAYER_PLAN.md`. No code changed: a parity test needs a definition of equivalence per provider |
+| 3 one hardware layer | Plan in [`docs/PLAN_HARDWARE_LAYER.md`](PLAN_HARDWARE_LAYER.md). No code changed: a parity test needs a definition of equivalence per provider |
 | 4 group research directories | Docs grouped; `training/` removed (held only a pointer README); `rl/` and `models/` not moved, because `rl/` must not be edited and many paths would change |
-| 5 re-measure benchmarks | Not run: machine load stayed above the idle threshold. Note: README says 2.5 to 4.7x against Aer; `docs/SIMULATION.md` table says 1.4 to 4.05x at 24 to 26 qubits. Reconcile when re-measuring |
+| 5 re-measure benchmarks | Not run: machine load stayed above the idle threshold. Note: README says 2.5 to 4.7x against Aer; [`docs/SIMULATION.md`](SIMULATION.md) table says 1.4 to 4.05x at 24 to 26 qubits. Reconcile when re-measuring |
 | 6 pass and decoder registry | Not done: needs a function-pointer table and edits in about ten places (`pass_manager.mojo`, `experiments.mojo`, diagnostics, tool enum, `qec.py`, `qumo_py.mojo`) |
 | 7 one default seed | Not done: nine seeds in use (1234, 7, 1, 2024, 12345, 0 and others). Changing one changes 144 golden hashes in `tests/fixtures/golden/manifest.txt` and routed circuits. Owner must pick a value and approve regenerating goldens |
 | 8 Python gaps | Done: `qumo.emulate`, complex coefficients accepted when the imaginary part is zero, `kraus1`/`kraus2` on the builder. Not done: zero-copy `statevector` (lifetime not proven safe), `qumo.grover`, detectors in the builder, CLI `transpile --edges/--calibration` |

@@ -45,7 +45,7 @@ MODULES: dict[str, Module] = {m.name: m for m in [
     Module(
         "gpu",
         "Vendor-neutral GPU back ends on MAX (NVIDIA, AMD, Apple): state vector and Pauli frames.",
-        ("qumo/gpu",), ("docs/GPU.md", "docs/BENCHMARKING_ON_CLOUD_GPUS.md"), ("tests/test_gpu*.mojo",),
+        ("qumo/gpu",), ("docs/GPU.md", "docs/BENCHMARK_CLOUD_GPUS.md"), ("tests/test_gpu*.mojo",),
         sdks=("qiskit-aer-gpu", "cuda-quantum", "pennylane-lightning-gpu", "pennylane-lightning-kokkos"),
         arxiv_categories=("quant-ph", "cs.DC"),
         arxiv_queries=("GPU quantum circuit simulation", "distributed state vector simulation"),
@@ -54,7 +54,7 @@ MODULES: dict[str, Module] = {m.name: m for m in [
     Module(
         "compiler",
         "Transpiler: targets, pass manager, layout, routing, synthesis, exact optimisation passes, AI passes.",
-        ("qumo/compiler",), ("docs/COMPILER.md", "docs/AI_TRANSPILER.md", "docs/NEUTRAL_BENCHMARK_REPORT.md"),
+        ("qumo/compiler",), ("docs/COMPILER.md", "docs/AI_TRANSPILER.md", "docs/BENCHMARK_NEUTRAL.md"),
         ("tests/test_compiler*.mojo", "tests/test_ai_*.mojo", "tests/test_program_compile*.mojo"),
         sdks=("qiskit", "pytket", "cirq-core", "bqskit", "qiskit-ibm-transpiler"),
         arxiv_categories=("quant-ph", "cs.ET"),

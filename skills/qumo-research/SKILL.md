@@ -18,7 +18,7 @@ an implied general implementation. Preserve QUMO's hardware-neutral core; provid
 belongs in `plugins/hardware`.
 
 Read the source material, relevant module docs, nearby tests, and the corresponding row in
-`docs/FRAMEWORK_UPDATES.md`. If the proposal contradicts an existing deliberate constraint, surface
+`docs/REVIEW_FRAMEWORK_UPDATES.md`. If the proposal contradicts an existing deliberate constraint, surface
 the trade-off instead of silently bypassing it.
 
 ## Evidence-driven implementation
@@ -36,5 +36,5 @@ the trade-off instead of silently bypassing it.
 
 The work is ready for review when it has a focused test, a runnable example or reproducible driver
 when user-facing, module documentation that states scope and limits, and a concise entry in
-`docs/FRAMEWORK_UPDATES.md` with status and source. Record deferred generalisations separately;
+`docs/REVIEW_FRAMEWORK_UPDATES.md` with status and source. Record deferred generalisations separately;
 do not label a narrow prototype as a complete adoption.

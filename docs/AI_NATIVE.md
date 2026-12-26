@@ -154,7 +154,7 @@ Beyond what a `Circuit` holds, `load_any` and `parse_qasm_program` read a `Progr
 `while`, `break`, `continue`, `for` and `switch` decided during the shot, classical
 variables (`bit`, `bool`, `int[n]`, `uint[n]`, `float`, `angle[n]`), assignment,
 conditions on any value and gate angles computed at run time. Every tool below that
-says "program" goes through them; [CONTROL_FLOW.md](CONTROL_FLOW.md) has the rules.
+says "program" goes through them; [Control flow](CONTROL_FLOW.md) has the rules.
 `parse_qasm` itself stays straight-line and answers QM-E504 with a hint to them.
 An integer constant with no width is exact and does not wrap at 64 bits, and QM-W055
 warns where integer division is a trap for an angle.
@@ -179,7 +179,7 @@ The trailing `;` is optional on pragma lines. `pragma qumo ...` without the
 
 The full table of noise channels, including `pauli_channel_2`, `correlated_error`
 and Kraus channels (`kraus1`, `kraus2`), with the matching `Circuit` methods, is in
-[SIMULATION.md](SIMULATION.md#noise-channels-and-the-pragma-syntax).
+[Simulation](SIMULATION.md#noise-channels-and-the-pragma-syntax).
 
 ### Size limits
 
@@ -241,9 +241,9 @@ QM-E510: unknown gate 'cnto' (line 6, col 1). Hint: did you mean 'cnot'?
   parsing and export, E6 compiler, E7 stabilizer and QEC, E8 algorithms,
   E9 interface (JSON, MCP, CLI, device selection; E95x hardware plugins and
   E96x benchmark harness, both Python), W0 warnings (lint, execution notes
-  such as QM-W020 GPU fallback, parser warnings). See [ERRORS.md](ERRORS.md).
+  such as QM-W020 GPU fallback, parser warnings). See [Error and warning codes](ERRORS.md).
 * **One catalogue, generated docs.** `error_catalog()` in
-  `qumo/ai/diagnostics.mojo` is the single source of truth. `docs/ERRORS.md`
+  `qumo/ai/diagnostics.mojo` is the single source of truth. [`docs/ERRORS.md`](ERRORS.md)
   is generated from it (`describe_errors_markdown()`), and
   `tests/test_mcp.mojo` fails when the file is stale. It also fails when a code
   that appears anywhere in `qumo/`, `cli/`, `python/`,
@@ -279,7 +279,7 @@ cannot drift from the implementation:
   2-qubit gate (with the stated little-endian convention).
 * **errors**: the full code catalog, including codes from other modules and
   from the Python hardware plugins and benchmark harness. `format: "markdown"`
-  returns the generated text of `docs/ERRORS.md`.
+  returns the generated text of [`docs/ERRORS.md`](ERRORS.md).
 * **capabilities**: conventions (qubit order, bitstring order, angle
   convention, seeding), simulator methods and memory model, the supported and
   unsupported QASM subset, error ranges, and the live list of MCP tools.
@@ -400,7 +400,7 @@ Module tools (`qumo/ai/exec_tools.mojo`, registered by `full_registry()`):
 | `qumo_density` | `qasm` \| `circuit`, `observable` | exact `probabilities`, `trace`, `purity`, `expectation`; up to 15 qubits |
 | `qumo_to_pbc` | `qasm` \| `circuit`, `fix_clifford` | Pauli-product rotations and measurements in the input frame, with `counts` |
 | `qumo_stim_import` | `stim`, `include_dem`, `include_qasm` | sizes, `missing_detectors`, optionally the DEM and OpenQASM |
-| `qumo_ft_codes` (`qumo/ai/ft_tools.mojo`) | `code` (optional), `check_distance`, `architecture`: steane \| iceberg_<k>, `verify_gadgets` | code definitions, verified distance, architecture description, verification status of every gadget ([FT.md](FT.md)) |
+| `qumo_ft_codes` (`qumo/ai/ft_tools.mojo`) | `code` (optional), `check_distance`, `architecture`: steane \| iceberg_<k>, `verify_gadgets` | code definitions, verified distance, architecture description, verification status of every gadget ([Fault-tolerant programming](FT.md)) |
 | `qumo_ft_encode` | `qasm` \| `circuit`, `architecture`, `n_blocks`, QEC policy (`qec_style`, `qec_threshold`, `qec_costs`), factories, `feed_forward`, `magic_prep`, `rz_mode`, `shots`, `noise_p`, `include_logical`, `include_qasm` | logical program summary, resource report, outputs / post-selection bits, optional emulation next to the unencoded reference |
 | `qumo_ft_verify` | `code`, `kind`: clifford \| state, `semantic_qasm`, `impl_qasm`, `num_blocks`, `num_ancillas` | valid + the first failing operator |
 | `qumo_gpu_info` | none | whether the build has GPU support (`-D QUMO_GPU`), device name, API (CUDA, ROCm/HIP, Metal), `precision` (what `auto` runs: fp32 by default on every GPU), `precision_build_default`, `precision_env` (`QUMO_GPU_PRECISION`), `precisions` (selectable), `precision_note`, `fp64_supported`, auto-dispatch threshold, device profile |
@@ -414,7 +414,7 @@ blossom, the algorithm of PyMatching 2; aliases `matching`, `pymatching`),
 slower), `mwpm_dense` (exact MWPM by all-pairs
 shortest paths plus a dense blossom; small codes and reference), `uf`
 (union-find; fast, slightly lower threshold) and `lookup` (lookup table;
-tiny codes with at most 64 detectors). See [QEC.md](QEC.md).
+tiny codes with at most 64 detectors). See [Error correction](QEC.md).
 
 `qumo_run_device` selects the simulator as follows (`qumo.gpu.dispatch.sample_on`):
 
@@ -433,7 +433,7 @@ tiny codes with at most 64 detectors). See [QEC.md](QEC.md).
   the reason: dynamic or noisy non-Clifford circuits, builds without
   `-D QUMO_GPU`, and machines without a usable device. The GPU path is the
   same code for every vendor (MAX kernels for CUDA, ROCm and Metal). See
-  [GPU.md](GPU.md).
+  [GPU](GPU.md).
 
 `precision` selects the GPU state vector's floating-point precision:
 
@@ -463,8 +463,8 @@ Running on quantum hardware is outside the Mojo core and the MCP server.
 submits it after explicit confirmation. The providers are IBM Quantum, Quantinuum,
 IonQ, qBraid, SpeQtrum and a `local` emulator. Its errors
 use the same text and JSON shape, in range QM-E950..QM-E959 (listed in
-[ERRORS.md](ERRORS.md)). Submitting to a billable backend without
-confirmation is QM-E957. See [HARDWARE_PLUGINS.md](HARDWARE_PLUGINS.md).
+[Error and warning codes](ERRORS.md)). Submitting to a billable backend without
+confirmation is QM-E957. See [Hardware plugins](HARDWARE_PLUGINS.md).
 
 ### Client configuration
 
@@ -573,7 +573,7 @@ A key in the JSON that the tool's schema does not declare is QM-E801 with exit
 code 1, the same refusal as over MCP.
 
 **Seeds.** Defaults are stated once in
-[GETTING_STARTED.md](GETTING_STARTED.md#cli): 1234 for sampling and `emulate`
+[Getting started](GETTING_STARTED.md#cli): 1234 for sampling and `emulate`
 in the tools and libraries (the CLI draws a new one),
 7 for `transpile` and `vqe`, 1 for QEC experiments.
 
@@ -655,7 +655,7 @@ qumo tool qumo_transpile --help
 ```
 
 **New error codes:** add an `_e(c, "QM-E6xx", ...)` line to `error_catalog()`
-in `qumo/ai/diagnostics.mojo`, then regenerate `docs/ERRORS.md`:
+in `qumo/ai/diagnostics.mojo`, then regenerate [`docs/ERRORS.md`](ERRORS.md):
 
 ```bash
 QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo
@@ -673,7 +673,7 @@ file is stale.
   always uses a single `q` and a single `c`. Barriers are global.
 * In a `Circuit`, conditions test one bit, a whole register or an `&&` chain of bits.
   Anything else is QM-E541 in `parse_qasm`, and a `Program` takes it.
-* Programs do not run on hardware or on the GPU yet ([CONTROL_FLOW.md](CONTROL_FLOW.md#limits)).
+* Programs do not run on hardware or on the GPU yet ([Control flow](CONTROL_FLOW.md#limits)).
 * `ctrl @` covers the gates that the IR's `controlled()` functor supports
   (everything needed for QPE and Hadamard tests). `ctrl @ ccx` and
   `ctrl @ U` with symbolic angles raise QM-E202, located at the QASM line.

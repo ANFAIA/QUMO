@@ -1,6 +1,6 @@
 # tsim and bloqade-analog: research and integration plan
 
-Reviewed on 2026-11-26. **This is a proposal. Nothing here is implemented.** The summary is in [ANALYSIS.md §14](ANALYSIS.md#14-additional-references-tsim-and-bloqade-analog); candidate status is tracked in [FRAMEWORK_UPDATES.md](FRAMEWORK_UPDATES.md).
+Reviewed on 2026-11-26. **This is a proposal. Nothing here is implemented.** The summary is in [Review: reference frameworks §14](REVIEW_FRAMEWORKS.md#14-additional-references-tsim-and-bloqade-analog); candidate status is tracked in [Review: framework updates](REVIEW_FRAMEWORK_UPDATES.md).
 
 Method: repositories, release notes, PyPI metadata, the tsim 1.0 blog and paper abstract, and QUMO's source. Neither package was installed or run. All QuEra performance figures are vendor-reported. Statements about QUMO come from reading the code, except the Stim-import behaviour in §1.3, which was run.
 
@@ -54,8 +54,8 @@ Apache-2.0, "Copyright 2026 QuEra Computing Inc."; compatible with QUMO. A port 
 
 | | Option | Effort | Files | New dependencies | Validation | Main risks |
 |---|---|---|---|---|---|---|
-| A | Import (and explicitly export) the non-Clifford dialect, starting with `T`, `T_DAG`, `S[T]`, `S_DAG[T]` | S | `qumo/qec/stim_text.mojo`, `qumo/qec/codes.mojo`, `tests/test_stim_interop.mojo`, `docs/QEC.md` | none | Gate unitaries against QUMO's state vector; round trip | It is tsim's dialect, not Stim's: Stim reads a stand-in, so export must be opt-in |
-| B | Raw detector and observable sampling for non-Clifford circuits on the branching simulator, with early abort on post-selected detectors | S-M | `qumo/sim/branching.mojo` or a new module in `qumo/qec/`, example, `docs/SIMULATION.md` | none | Exact distribution from the state vector or density matrix on small circuits | Slow per shot; branch limit |
+| A | Import (and explicitly export) the non-Clifford dialect, starting with `T`, `T_DAG`, `S[T]`, `S_DAG[T]` | S | `qumo/qec/stim_text.mojo`, `qumo/qec/codes.mojo`, `tests/test_stim_interop.mojo`, [`docs/QEC.md`](QEC.md) | none | Gate unitaries against QUMO's state vector; round trip | It is tsim's dialect, not Stim's: Stim reads a stand-in, so export must be opt-in |
+| B | Raw detector and observable sampling for non-Clifford circuits on the branching simulator, with early abort on post-selected detectors | S-M | `qumo/sim/branching.mojo` or a new module in `qumo/qec/`, example, [`docs/SIMULATION.md`](SIMULATION.md) | none | Exact distribution from the state vector or density matrix on small circuits | Slow per shot; branch limit |
 | C | Compile-once active-state-vector sampler in Mojo | L | `qumo/compiler/pbc.mojo` (noise, detectors, reset, feed-forward), new `qumo/sim/active.mojo`, dispatch, benchmarks | none | B and dense simulation; tsim or Clifft as optional comparison | Without ZX reduction QUMO's active width may be larger than tsim's |
 | D | Parametric ZX engine in Mojo | L, the largest | new compiler subpackage | none | Tensor contraction on small graphs | Large surface; only justified if C shows the width gap comes from missing ZX reduction |
 | E | Stabilizer-rank sampling | L | new | none | Dense simulation | Provisional upstream |
@@ -111,7 +111,7 @@ bloqade-analog uses `RB_C6 = 2π × 862690 = 5420441.13` rad um^6/us for the 70S
 
 | | Option | Effort | Files | New dependencies | Validation | Main risks |
 |---|---|---|---|---|---|---|
-| A | AHS JSON export (`braket.ir.ahs.program`, version 1) with a limits check | S | new `plugins/hardware/native/qumo_hw/ahs.mojo`, tests, example, `docs/HARDWARE_PLUGINS.md` | none | Golden file; optional, user-run load with Amazon's schema classes and local AHS simulator | AHS gives each field a time series, so a jump between pulses may not be expressible; phase and slew rules must come from the current device schema (not checked) |
+| A | AHS JSON export (`braket.ir.ahs.program`, version 1) with a limits check | S | new `plugins/hardware/native/qumo_hw/ahs.mojo`, tests, example, [`docs/HARDWARE_PLUGINS.md`](HARDWARE_PLUGINS.md) | none | Golden file; optional, user-run load with Amazon's schema classes and local AHS simulator | AHS gives each field a time series, so a jump between pulses may not be expressible; phase and slew rules must come from the current device schema (not checked) |
 | B | AHS JSON import | S after A | same | none | Round trip | Local detuning, vacant sites and unsupported breakpoints must be refused or modelled |
 | C | Local detuning in the neutral model: per-site weights times one waveform | M | `qumo/ir/analog.mojo`, `qumo/sim/rydberg.mojo`, `pasqal_pulser.mojo` (refuse or map; Pulser's mapping not studied), docs, example | none | `evolve_schedule` (a separate integrator) and analytic non-interacting atoms | The core model must not copy one device's sign or range limits |
 | D | Blockade-subspace emulator | M | `qumo/sim/` | none | Full space at large C6, reporting the truncation error | An approximation that must be labelled; the current drive kernel does not carry over |

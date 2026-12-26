@@ -1,6 +1,6 @@
 # QuEra on GitHub: what QUMO can use, and how to support QuEra hardware
 
-Reviewed on 2026-12-10. **This is a proposal. Nothing here is implemented.** Sources: the GitHub API (metadata, READMEs, LICENSE files, release lists), PyPI, and QuEra, AWS and bloqade documentation pages. No package was installed or run. Statements about QUMO come from reading its source. "Not verified" marks what could not be confirmed. Complements [TSIM_BLOQADE_PLAN.md](TSIM_BLOQADE_PLAN.md), which covers `tsim` and `bloqade-analog` and is not repeated here.
+Reviewed on 2026-12-10. **This is a proposal. Nothing here is implemented.** Sources: the GitHub API (metadata, READMEs, LICENSE files, release lists), PyPI, and QuEra, AWS and bloqade documentation pages. No package was installed or run. Statements about QUMO come from reading its source. "Not verified" marks what could not be confirmed. Complements [Plan: tsim and bloqade-analog](PLAN_TSIM_BLOQADE.md), which covers `tsim` and `bloqade-analog` and is not repeated here.
 
 ## 1. The organisation at a glance
 
@@ -8,8 +8,8 @@ Organisation: <https://github.com/QuEraComputing> (the URL with `QueraComputing`
 
 | Repo | What it is | Licence | State | Verdict for QUMO |
 |---|---|---|---|---|
-| bloqade-analog | Analog (Aquila) SDK | Apache-2.0 | 0.16.9, maintenance | planned, see TSIM_BLOQADE_PLAN |
-| tsim | Non-Clifford QEC sampler | Apache-2.0 | 1.1.0 | planned, see TSIM_BLOQADE_PLAN |
+| bloqade-analog | Analog (Aquila) SDK | Apache-2.0 | 0.16.9, maintenance | planned, see [Plan: tsim and bloqade-analog](PLAN_TSIM_BLOQADE.md) |
+| tsim | Non-Clifford QEC sampler | Apache-2.0 | 1.1.0 | planned, see [Plan: tsim and bloqade-analog](PLAN_TSIM_BLOQADE.md) |
 | bloqade-circuit | Circuit eDSLs on Kirin (squin, native, qasm2/3, stim, cirq, qbraid, jeff) | Apache-2.0 with LLVM exception (GitHub shows NOASSERTION; the LICENSE text was read) | 0.15.9, alpha | test oracle for lowering and QASM |
 | bloqade-core | Grid geometry dialect, `Device` and `Task` framework, QLAM submission | Apache-2.0 | 0.7.0 | integration reference |
 | bloqade | The Gemini SDK: ArchSpec builders (`gemini_full`), logical devices, Steane kernels | same as bloqade-circuit | 0.38.0 | architecture data, QEC regression cases |
@@ -37,7 +37,7 @@ Check each repo's own LICENSE before copying anything. A port that follows their
 ## 3. What to use or integrate, ranked
 
 1. **Native gate set R / Rz / CZ with virtual-Z elimination** (small, core, vendor-neutral). Gemini-class hardware runs `R(axis, angle)` and `CZ`; subset-addressed Rz is not executable, so Rz folds into the axis of the next R (bloqade-lanes, Rz-elimination spec). Add a basis preset named for the modality (for example `atom_r_cz`) and a pass that folds Rz. Validate against `bloqade-circuit`'s `squin2native` output as an independent oracle.
-2. **AHS JSON export and result import for analog programs** (plugin side, already ranked "adopt now" in TSIM_BLOQADE_PLAN). Details in §4.
+2. **AHS JSON export and result import for analog programs** (plugin side, already ranked "adopt now" in [Plan: tsim and bloqade-analog](PLAN_TSIM_BLOQADE.md)). Details in §4.
 3. **Zoned architecture model** (medium to large). Add to `Target` a data model of zones (gate and storage), site, word and zone buses, `entangling_pairs`, `blockade_radius`, taken from the ArchSpec v2 JSON of bloqade-lanes as an input format, and reimplement placement and lane scheduling in Mojo as a pass. Reasons not to start here: lanes is early stage (75 open issues), its move-policy DSL is still being designed, and its JSON Schema file was referenced but not found in the tree.
 4. **Local detuning** in `qumo.ir.analog` and `qumo.sim.rydberg` (medium). Needed by the AHS export (experimental on Aquila, on request via Braket Direct) and by reservoir-computing examples.
 5. **Decoder interface**: take the shape of bloqade-decoders (DEM in, boolean arrays out) for QUMO's decoder API, plus a DEM text importer, if QUMO does not already offer it.
