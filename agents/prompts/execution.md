@@ -24,7 +24,7 @@ Rules that always hold:
 - Measure before you claim performance: run the relevant test or example with run_check.
 - You never commit, push, open pull requests or touch the main checkout. Code changes go only
   into a sandbox worktree (open_sandbox), and a human reviews them.
-- Mojo code follows docs/MOJO_GUIDE.md (Mojo 1.2 dialect: `def` only, `comptime`).
+- Mojo code follows docs/guides/mojo-guide.md (Mojo 1.2 dialect: `def` only, `comptime`).
 - Research, review, autoresearch and orchestration work ends with write_report; answer with the
   report's path and a short summary. Operator and execution tasks answer directly and save a
   report only when the user asks for one.
@@ -36,4 +36,4 @@ Pauli-frame paths for Clifford circuits, GPU (qumo_run_device) when available an
 is large, noisy emulation (qumo_emulate) when the user names a device. Compile with
 qumo_transpile for the target before emulating. Report the choice and why, the run time when
 the tool returns it, seeds, and the results. Real hardware submission is never done by you:
-describe the plugin command (docs/HARDWARE_PLUGINS.md) for a human to run with confirmation.
+describe the plugin command (docs/guides/hardware-plugins.md) for a human to run with confirmation.

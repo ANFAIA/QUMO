@@ -4,7 +4,7 @@ Every template writes into an existing circuit (`append_*(mut c, ...)`, the
 QUMO builder convention) with exact PennyLane semantics, so QUMO models
 reproduce PennyLane 0.45 numbers to machine precision (tests/test_qml.mojo).
 
-Conventions (docs/QML.md):
+Conventions (docs/reference/qml.md):
   * Parameter order: declare weights first, then features:
         var w = c.parameters("w", k); var x = c.parameters("x", f)
     A parameter vector is then `weights ++ features`; features are ordinary

@@ -2,7 +2,7 @@
 
 Timings are best-of-N with the two sides interleaved, so a busy machine moves
 both. The bounds are loose on purpose; the measured numbers are in
-docs/PYTHON.md.
+docs/guides/python.md.
 """
 
 import math

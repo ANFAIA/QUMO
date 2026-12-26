@@ -17,6 +17,6 @@
 
 ## Docs and examples
 
-- [QEC](../../docs/QEC.md) (benchmarks against Stim and PyMatching), [Fault-tolerant programming](../../docs/FT.md)
-- [examples/error_correction/](../../examples/error_correction/): [qec_memory_experiment.mojo](../../examples/error_correction/qec_memory_experiment.mojo), [circuit_distance_exact.mojo](../../examples/error_correction/circuit_distance_exact.mojo), [gap_postselection.mojo](../../examples/error_correction/gap_postselection.mojo), [gap_calibration.mojo](../../examples/error_correction/gap_calibration.mojo), [stim_interop_decoding.mojo](../../examples/error_correction/stim_interop_decoding.mojo), [window_paired_shots.mojo](../../examples/error_correction/window_paired_shots.mojo)
-- [examples/ft/](../../examples/ft/), [examples/noise_and_mitigation/](../../examples/noise_and_mitigation/)
+- [Error correction](../../docs/reference/qec.md) (benchmarks against Stim and PyMatching), [Fault-tolerant programming](../../docs/reference/ft.md)
+- [examples/error_correction/](../../examples/error_correction): [qec_memory_experiment.mojo](../../examples/error_correction/qec_memory_experiment.mojo), [circuit_distance_exact.mojo](../../examples/error_correction/circuit_distance_exact.mojo), [gap_postselection.mojo](../../examples/error_correction/gap_postselection.mojo), [gap_calibration.mojo](../../examples/error_correction/gap_calibration.mojo), [stim_interop_decoding.mojo](../../examples/error_correction/stim_interop_decoding.mojo), [window_paired_shots.mojo](../../examples/error_correction/window_paired_shots.mojo)
+- [examples/ft/](../../examples/ft), [examples/noise_and_mitigation/](../../examples/noise_and_mitigation)

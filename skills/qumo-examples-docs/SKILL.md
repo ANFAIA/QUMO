@@ -40,5 +40,5 @@ Error codes and pass definitions have one source of truth in Mojo. If they chang
 QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo
 ```
 
-Never repair `docs/ERRORS.md` or `docs/PASSES.md` by hand. Finish with the narrow example or doc
+Never repair `docs/reference/errors.md` or `docs/reference/passes.md` by hand. Finish with the narrow example or doc
 check plus `git diff --check`.

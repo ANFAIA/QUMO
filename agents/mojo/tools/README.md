@@ -49,7 +49,7 @@ def main() raises:
 - Only `std`, `qumo.core.json` and `qumo_agent.tool_sdk` are available. Put everything
   in `tool.mojo`: it is compiled alone, against the main checkout's `qumo/` and
   `qumo_agent/`, so other files you change in the sandbox are not part of the build.
-- The dialect is Mojo 1.2 (`docs/MOJO_GUIDE.md`). One trap found while writing the
+- The dialect is Mojo 1.2 (`docs/guides/mojo-guide.md`). One trap found while writing the
   reference tool: `std.math.log2` is off by about 1e-10 for float64 in Mojo 1.2; use
   `log(x) / log(2.0)`.
 

@@ -62,7 +62,7 @@ The runner itself is stdlib-only (psutil used when present). Baselines run in
 worker subprocesses (`--worker <name>`) with the interpreter named in the config
 or in QUMO_BENCH_PYTHON / QUMO_AER_GPU_PYTHON / QUMO_CUDAQ_PYTHON /
 QUMO_LIGHTNING_PYTHON / QUMO_POLYPUS_PYTHON, so e.g. qiskit-aer-gpu (pins cuquantum-cu12) and CUDA-Q live
-in their own virtual environments. Error codes QM-E960..QM-E969 (docs/ERRORS.md).
+in their own virtual environments. Error codes QM-E960..QM-E969 (docs/reference/errors.md).
 """
 
 import argparse
@@ -102,11 +102,11 @@ E_FAIL = "QM-E969"       # a test or check reported FAIL
 
 HINTS = {
     E_CONFIG: "run `python bench/run_benchmarks.py --list` for suites and presets",
-    E_BUILD: "run the printed build command by hand; see docs/GPU.md for GPU toolchains",
+    E_BUILD: "run the printed build command by hand; see docs/guides/gpu.md for GPU toolchains",
     E_TIMEOUT: "raise `timeout_s` in the config or shrink the qubit range (--quick)",
     E_TOOL: "run `make setup` (Mojo toolchain) or install the missing tool",
     E_PARSE: "the benchmark binary output changed; check the raw `output_tail` in the JSON",
-    E_BASELINE: "install the baseline in the interpreter given by the config (see docs/BENCHMARKING_ON_CLOUD_GPUS.md)",
+    E_BASELINE: "install the baseline in the interpreter given by the config (see docs/benchmarks/cloud-gpus.md)",
     E_MEMORY: "use a larger GPU / high-RAM runtime or lower `qubits` in the config",
     E_GPU: "check `nvidia-smi` / `amd-smi` / `rocm-smi`; unsupported GPUs fall back to CPU + baselines",
     E_WORKER: "rerun the command recorded in `commands` to see the full error (MODULAR_DEBUG=device-sync-mode for GPU errors)",
@@ -557,7 +557,7 @@ def host_power_state():
     """macOS power state: Low Power Mode, power source, thermal / performance warnings.
 
     Low Power Mode lowers the clocks of an Apple GPU, and every M5 profile number
-    in docs/GPU.md so far was taken with lowpowermode=1, so a run must say which
+    in docs/guides/gpu.md so far was taken with lowpowermode=1, so a run must say which
     mode it ran in. None on other systems (cloud GPUs report clocks through
     gpu_state instead)."""
     if sys.platform != "darwin" or not which("pmset"):

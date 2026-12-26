@@ -18,10 +18,10 @@ Conventions an agent must know:
 
 ## Start
 
-- [Agent reference](docs/AGENT_REFERENCE.md): one page: setup, rules, every MCP tool with its key arguments, recipes, which simulator to use
+- [Agent reference](docs/reference/agent-reference.md): one page: setup, rules, every MCP tool with its key arguments, recipes, which simulator to use
 - [Writing QUMO code](qumo/llms.txt): Mojo 1.2 dialect, efficient patterns, Mojo and Python templates, correctness rules
-- [Getting started](docs/GETTING_STARTED.md): install, CLI, MCP, Python, GPU, hardware
-- [Error and warning codes](docs/ERRORS.md): every QM-Exxx and QM-Wxxx code with its meaning and fix
+- [Getting started](docs/guides/getting-started.md): install, CLI, MCP, Python, GPU, hardware
+- [Error and warning codes](docs/reference/errors.md): every QM-Exxx and QM-Wxxx code with its meaning and fix
 
 ## Areas
 
@@ -38,9 +38,9 @@ Conventions an agent must know:
 ## Optional
 
 - [Documentation map](docs/README.md): every doc grouped by goal
-- [Tutorial](docs/TUTORIAL.md): eight steps (Bell pair to Grover and VQE) in the CLI, Python and Mojo, with real outputs
-- [From Qiskit, Cirq or PennyLane](docs/FROM_QISKIT.md): call-by-call mapping and OpenQASM round trips
-- [Extending QUMO](docs/EXTENDING.md): custom gates, noise channels, compiler passes, decoders, targets
-- [Mojo 1.2 contributor guide](docs/MOJO_GUIDE.md): the exact Mojo dialect QUMO uses
-- [Benchmarking on cloud GPUs](docs/BENCHMARKING_ON_CLOUD_GPUS.md): `bench/run_benchmarks.py` and the Colab notebooks
-- [Framework updates](docs/FRAMEWORK_UPDATES.md) and [framework analysis](docs/ANALYSIS.md)
+- [Tutorial](docs/guides/tutorial.md): eight steps (Bell pair to Grover and VQE) in the CLI, Python and Mojo, with real outputs
+- [From Qiskit, Cirq or PennyLane](docs/guides/from-qiskit.md): call-by-call mapping and OpenQASM round trips
+- [Extending QUMO](docs/guides/extending.md): custom gates, noise channels, compiler passes, decoders, targets
+- [Mojo 1.2 contributor guide](docs/guides/mojo-guide.md): the exact Mojo dialect QUMO uses
+- [Benchmarking on cloud GPUs](docs/benchmarks/cloud-gpus.md): `bench/run_benchmarks.py` and the Colab notebooks
+- [Framework updates](docs/research/framework-updates.md) and [framework analysis](docs/research/frameworks.md)

@@ -7,8 +7,8 @@
     "qumo/ir"
    ],
    "docs": [
-    "docs/ARCHITECTURE.md",
-    "docs/CONTROL_FLOW.md"
+    "docs/reference/architecture.md",
+    "docs/reference/control-flow.md"
    ],
    "tests": [
     "tests/test_qasm*.mojo",
@@ -43,7 +43,7 @@
     "qumo/sim"
    ],
    "docs": [
-    "docs/SIMULATION.md"
+    "docs/reference/simulation.md"
    ],
    "tests": [
     "tests/test_sim*.mojo",
@@ -79,8 +79,8 @@
     "qumo/gpu"
    ],
    "docs": [
-    "docs/GPU.md",
-    "docs/BENCHMARKING_ON_CLOUD_GPUS.md"
+    "docs/guides/gpu.md",
+    "docs/benchmarks/cloud-gpus.md"
    ],
    "tests": [
     "tests/test_gpu*.mojo"
@@ -110,9 +110,9 @@
     "qumo/compiler"
    ],
    "docs": [
-    "docs/COMPILER.md",
-    "docs/AI_TRANSPILER.md",
-    "docs/NEUTRAL_BENCHMARK_REPORT.md"
+    "docs/reference/compiler.md",
+    "docs/reference/ai-transpiler.md",
+    "docs/benchmarks/neutral.md"
    ],
    "tests": [
     "tests/test_compiler*.mojo",
@@ -148,8 +148,8 @@
     "qumo/algorithms"
    ],
    "docs": [
-    "docs/ALGORITHMS.md",
-    "docs/QML.md"
+    "docs/reference/algorithms.md",
+    "docs/reference/qml.md"
    ],
    "tests": [
     "tests/test_algorithm*.mojo"
@@ -183,7 +183,7 @@
     "qumo/qec"
    ],
    "docs": [
-    "docs/QEC.md"
+    "docs/reference/qec.md"
    ],
    "tests": [
     "tests/test_qec*.mojo"
@@ -217,7 +217,7 @@
     "qumo/ft"
    ],
    "docs": [
-    "docs/FT.md"
+    "docs/reference/ft.md"
    ],
    "tests": [
     "tests/test_ft*.mojo"
@@ -248,7 +248,7 @@
     "plugins/hardware"
    ],
    "docs": [
-    "docs/HARDWARE_PLUGINS.md"
+    "docs/guides/hardware-plugins.md"
    ],
    "tests": [
     "tests/test_exec*.mojo",
@@ -283,8 +283,8 @@
     "cli"
    ],
    "docs": [
-    "docs/AI_NATIVE.md",
-    "docs/ERRORS.md",
+    "docs/reference/ai-native.md",
+    "docs/reference/errors.md",
     "llms.txt"
    ],
    "tests": [

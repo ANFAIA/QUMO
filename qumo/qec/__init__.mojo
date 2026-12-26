@@ -11,5 +11,5 @@
     qumo.qec.experiments      Sinter-style memory experiments and threshold sweeps
 
 The noise model, RB and readout mitigation live in qumo.noise. Simulation back-ends live in qumo.sim.stabilizer (tableau) and qumo.sim.frame
-(bit-packed Pauli frames). See docs/QEC.md.
+(bit-packed Pauli frames). See docs/reference/qec.md.
 """

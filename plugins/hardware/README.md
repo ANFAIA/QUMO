@@ -21,4 +21,4 @@ Nothing is submitted to a remote backend without `--yes` (CLI) or
 extensions are loaded only from `QUMO_PY_PATH` or from `build/` of the
 checkout that contains this package (never from the current directory), so a
 non-editable install needs `QUMO_PY_PATH=/path/to/the/directory` holding `qumo_py.so` and `qumo_hw_py.so`. Full documentation:
-[docs/HARDWARE_PLUGINS.md](../../docs/HARDWARE_PLUGINS.md).
+[Hardware plugins](../../docs/guides/hardware-plugins.md).

@@ -14,7 +14,7 @@ machines compare at a glance): colour = engine (QUMO, Aer, CUDA-Q, Lightning),
 line style = device (solid GPU, dashed CPU), marker = precision (circle fp64,
 square fp32). Seconds on a log axis; the timing table carries the exact values.
 
-Comparability rules the reports apply (docs/BENCHMARKING_ON_CLOUD_GPUS.md):
+Comparability rules the reports apply (docs/benchmarks/cloud-gpus.md):
 * QUMO GPU rows of runs whose GPU engine differs (or cannot be identified: no
   `sources.gpu_engine_sha256` and a dirty tree) are never put in one table or
   one plot line; the report says so.

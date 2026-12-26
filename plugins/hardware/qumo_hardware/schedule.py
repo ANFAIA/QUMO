@@ -73,7 +73,7 @@ _TOP_KEYS = {"format", "devices", "jobs", "cost_weight"}
 MAX_JOBS = 256
 
 
-def _bad(message: str, hint: str = "see docs/HARDWARE_PLUGINS.md#schedules for the manifest format") -> HardwareError:
+def _bad(message: str, hint: str = "see docs/guides/hardware-plugins.md#schedules for the manifest format") -> HardwareError:
     return HardwareError(E_COMPILE, f"schedule manifest: {message}", hint)
 
 

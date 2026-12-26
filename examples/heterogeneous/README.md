@@ -80,10 +80,10 @@ fixed rules).
 
 | Folder | Pipeline | QPU | CPU | GPU | Emulated roles |
 |---|---|---|---|---|---|
-| [`sqd/`](sqd/) | Sample-based Krylov quantum diagonalisation of a Hubbard chain (qiskit-addon-sqd / IBM + RIKEN pattern) | Krylov-state sampling (superconducting grid) | configuration recovery; multi-core subspace diagonalisation (`subspace_ground_state`) | ideal twin of the QPU circuits | QPU |
-| [`cutting/`](cutting/) | Circuit cutting across two modalities (qiskit-addon-cutting / CutQC) | dense fragment on an ion trap, wide fragment on a grid | cut finder (QUMO compiles each fragment per target); contraction | 18-qubit uncut reference, batched fragment tensors | both QPUs |
-| [`realtime_qec/`](realtime_qec/) | Decoding while sampling (CUDA-Q QEC / NVQLink / Riverlane) | syndrome stream (Pauli-frame stand-in, CPU or GPU frames by measurement) | sparse-blossom decoder pool, PyMatching reference | stand-in frames when faster | QPU, FPGA budget |
-| [`qaoa_escalation/`](qaoa_escalation/) | Warm-started QAOA with escalation (Egger et al. 2021) | many superconducting shots, few ion shots | Goemans-Williamson warm start, local search | exact adjoint training (`value_and_gradient(device="gpu")`) | both QPUs |
+| [`sqd/`](sqd) | Sample-based Krylov quantum diagonalisation of a Hubbard chain (qiskit-addon-sqd / IBM + RIKEN pattern) | Krylov-state sampling (superconducting grid) | configuration recovery; multi-core subspace diagonalisation (`subspace_ground_state`) | ideal twin of the QPU circuits | QPU |
+| [`cutting/`](cutting) | Circuit cutting across two modalities (qiskit-addon-cutting / CutQC) | dense fragment on an ion trap, wide fragment on a grid | cut finder (QUMO compiles each fragment per target); contraction | 18-qubit uncut reference, batched fragment tensors | both QPUs |
+| [`realtime_qec/`](realtime_qec) | Decoding while sampling (CUDA-Q QEC / NVQLink / Riverlane) | syndrome stream (Pauli-frame stand-in, CPU or GPU frames by measurement) | sparse-blossom decoder pool, PyMatching reference | stand-in frames when faster | QPU, FPGA budget |
+| [`qaoa_escalation/`](qaoa_escalation) | Warm-started QAOA with escalation (Egger et al. 2021) | many superconducting shots, few ion shots | Goemans-Williamson warm start, local search | exact adjoint training (`value_and_gradient(device="gpu")`) | both QPUs |
 
 ```bash
 make py                     # or make py-gpu (then PYTHONPATH=build/gpu:plugins/hardware)
@@ -107,7 +107,7 @@ are placed over CPU and GPU. Shared helpers live in `hetero_common.py`
 
 ## Verified discovery loop
 
-[`discovery_loop/`](discovery_loop/) is a different split: teams (a REINFORCE policy, and offline rules or a
+[`discovery_loop/`](discovery_loop) is a different split: teams (a REINFORCE policy, and offline rules or a
 model) propose parallel-search programs, a separate verifier runs them in QUMO against a frozen specification,
 and only verified ones enter a shared wiki. After Shirobokov et al. ([arXiv:2611.09822](https://arxiv.org/abs/2611.09822));
 its README says what it does not reproduce.
@@ -223,7 +223,7 @@ through `llm_client.redact()`.
 | `ibm:ibm_fez`, `quantinuum:H2-1`, any `qumo_hardware` entry-point provider | real hardware or cloud emulators | billable: needs `--allow-remote` to plan, dry run by default |
 
 The modality noise model is vendor-neutral and documented in
-[docs/HARDWARE_PLUGINS.md](../../docs/HARDWARE_PLUGINS.md#vendor-neutral-noisy-emulator-noisemodality).
+[Hardware plugins](../../docs/guides/hardware-plugins.md#vendor-neutral-noisy-emulator-noisemodality).
 Real submission needs all of `--allow-remote --submit --yes --max-cost X`,
 and `qumo_hardware.runner.run` re-checks the cost cap and the confirmation
 (QM-E956 / QM-E957) whatever this script does. Without `--submit` a remote

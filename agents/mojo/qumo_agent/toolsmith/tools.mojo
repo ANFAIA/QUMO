@@ -343,7 +343,7 @@ def _env_with(base: List[String], name: String, value: String) -> List[String]:
 
 def _drop_crashpad_lines(text: String) -> String:
     """The Modular toolchain prints a harmless "Failed to initialize Crashpad" line
-    on every run (docs/MOJO_GUIDE.md); drop it from diagnostics."""
+    on every run (docs/guides/mojo-guide.md); drop it from diagnostics."""
     if text.find("Failed to initialize Crashpad") < 0:
         return text
     var kept = List[String]()

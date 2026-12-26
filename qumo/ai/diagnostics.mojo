@@ -18,7 +18,7 @@ Philosophy (rustc/clang diagnostics + LSP, applied to quantum programs):
   (unused qubits, gates after measurement, overwritten bits, cancelling
   pairs, ...), each pointing at an instruction index.
 * `error_catalog()` is the single source of truth behind
-  `qumo describe errors`, the `qumo_describe` MCP tool and docs/ERRORS.md,
+  `qumo describe errors`, the `qumo_describe` MCP tool and docs/reference/errors.md,
   which is generated from it (`qumo.ai.describe.describe_errors_markdown`;
   regenerate with `QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo`).
   tests/test_mcp.mojo fails when the file is stale, or when a code raised
@@ -77,7 +77,7 @@ struct Diagnostic(Copyable, Writable):
             w.kv_string("snippet", self.snippet)
         if self.op_index >= 0:
             w.kv_int("instruction", self.op_index)
-        w.kv_string("docs", "docs/ERRORS.md#" + self.code.lower())
+        w.kv_string("docs", "docs/reference/errors.md#" + self.code.lower())
         w.end_object()
 
     def to_json(self) -> String:
@@ -211,16 +211,16 @@ struct ErrorInfo(Copyable):
 
 @fieldwise_init
 struct ErrorRange(Copyable):
-    """A block of codes owned by one subsystem (one section of docs/ERRORS.md).
+    """A block of codes owned by one subsystem (one section of docs/reference/errors.md).
 
     `first`..`last` are the numeric bounds; a code belongs to the narrowest
     range that contains it (QM-E472 -> QM-E47x, QM-E404 -> QM-E4xx)."""
 
     var code: String  # "QM-E4xx", "QM-E47x"
     var category: String
-    var title: String  # section title in docs/ERRORS.md
+    var title: String  # section title in docs/reference/errors.md
     var owner: String  # owning subsystem / module
-    var note: String  # extra paragraph for docs/ERRORS.md ("" = none)
+    var note: String  # extra paragraph for docs/reference/errors.md ("" = none)
     var warning: Bool  # QM-Wxxx range
     var first: Int
     var last: Int
@@ -251,7 +251,7 @@ def _r(mut out: List[ErrorRange], code: String, cat: String, title: String, owne
 
 def error_ranges() -> List[ErrorRange]:
     """Code ranges -> owning subsystem (codes are never reused across ranges).
-    Ordered as the sections of docs/ERRORS.md."""
+    Ordered as the sections of docs/reference/errors.md."""
     var r = List[ErrorRange]()
     _r(r, "QM-E0xx", "circuit", "Circuit structure", "Circuit structure (qumo.ir.circuit: validate, builders)", 0, 99)
     _r(r, "QM-E1xx", "parameters", "Parameters", "Symbolic parameters and binding", 100, 199)
@@ -259,21 +259,21 @@ def error_ranges() -> List[ErrorRange]:
     _r(r, "QM-E3xx", "pauli", "Pauli observables", "Pauli strings / observables (qumo.ir.pauli)", 300, 399)
     _r(r, "QM-E4xx", "simulation", "Simulation and execution", "CPU state-vector simulation, sampling and execution (qumo.sim, qumo.exec)", 400, 499)
     _r(r, "QM-E47x", "gpu", "GPU acceleration", "GPU state vector and GPU Pauli frames (qumo.gpu; builds made with -D QUMO_GPU)", 470, 479,
-       "See [GPU.md](GPU.md). Only GPU entry points raise these codes. The MCP tool `qumo_run_device` and `qumo.gpu.dispatch.sample_on(..., \"gpu\")` never fail because the GPU is missing: they run on the CPU and report warning QM-W020. They do fail with QM-E472 when precision 'fp64' is requested on an Apple GPU, which has no fp64.")
+       "See [GPU](../guides/gpu.md). Only GPU entry points raise these codes. The MCP tool `qumo_run_device` and `qumo.gpu.dispatch.sample_on(..., \"gpu\")` never fail because the GPU is missing: they run on the CPU and report warning QM-W020. They do fail with QM-E472 when precision 'fp64' is requested on an Apple GPU, which has no fp64.")
     _r(r, "QM-E5xx", "qasm", "OpenQASM", "OpenQASM 2/3 parsing and export (qumo.ir.qasm, qumo.ir.qasm2)", 500, 599)
     _r(r, "QM-E59x", "qir", "QIR export", "QIR export, Base Profile (qumo.ir.qir)", 590, 599,
        "Raised by `qumo.ir.qir.to_qir` (CLI `qumo convert --to qir`, MCP `qumo_convert` with `to: \"qir\"`). The checks run before any text is written, in this order: `Circuit.validate()` (QM-E001 to QM-E003), unbound parameters (QM-E102), register sizes (QM-E592), a non-finite global phase (QM-E591), then the first offending instruction in program order, then clbits that no measurement writes, then the global phase comment against the line limit. QM-E593 is an internal error. The contract is in the docstring of qumo/ir/qir.mojo.")
     _r(r, "QM-E6xx", "compiler", "Compiler", "Compiler passes, pass pipelines and targets (qumo.compiler)", 600, 699)
     _r(r, "QM-E64x", "training", "AI-transpiler training", "Native training stack of the AI-transpiler models (rl/: qrl and qumo_bridge)", 640, 649,
-       "Raised by the training tools (`train_synth`, `train_all`, `train_route`, `export_synth`, `export_route`, `eval_synth`, `route_tool`, `models_verify`) and by the `qrl` library (rl/). They never occur while compiling or running a model. See [AI_TRANSPILER.md](AI_TRANSPILER.md) and rl/docs/TRAINING.md.")
+       "Raised by the training tools (`train_synth`, `train_all`, `train_route`, `export_synth`, `export_route`, `eval_synth`, `route_tool`, `models_verify`) and by the `qrl` library (rl/). They never occur while compiling or running a model. See [AI transpiler](ai-transpiler.md) and rl/docs/TRAINING.md.")
     _r(r, "QM-E7xx", "stabilizer", "Stabilizer simulation and QEC", "Stabilizer / Pauli-frame simulation and QEC (qumo.sim.stabilizer, qumo.sim.frame, qumo.qec)", 700, 799,
-       "See [QEC.md](QEC.md).")
+       "See [Error correction](qec.md).")
     _r(r, "QM-E8xx", "algorithms", "Algorithms", "Algorithms library (qumo.algorithms)", 800, 899)
     _r(r, "QM-E9xx", "interface", "Interface", "JSON, MCP tools, CLI and device selection (qumo.ai, cli); QM-E999 = uncategorized", 900, 999)
     _r(r, "QM-E95x", "hardware", "Hardware plugins", "Hardware plugins (Python package plugins/hardware: IBM Quantum via Qiskit Runtime, Quantinuum via pytket/qnexus)", 950, 959,
-       "Raised by the Python package `qumo_hardware`, not by the Mojo core. This block mirrors `CATALOG` in plugins/hardware/qumo_hardware/errors.py (tests/test_mcp.mojo checks that every code used there is listed here). See [HARDWARE_PLUGINS.md](HARDWARE_PLUGINS.md#error-codes); `python -m qumo_hardware errors --json` prints the plugin's own catalogue. Messages never contain credentials.")
+       "Raised by the Python package `qumo_hardware`, not by the Mojo core. This block mirrors `CATALOG` in plugins/hardware/qumo_hardware/errors.py (tests/test_mcp.mojo checks that every code used there is listed here). See [Hardware plugins](../guides/hardware-plugins.md#error-codes); `python -m qumo_hardware errors --json` prints the plugin's own catalogue. Messages never contain credentials.")
     _r(r, "QM-E96x", "benchmark", "Benchmark harness", "Benchmark harness (bench/run_benchmarks.py, Python)", 960, 969,
-       "Raised by the Python benchmark harness, not by the Mojo core. Reported in the result JSON (`suites.<name>.reason`) and on stderr; a suite failure never aborts the run. See [BENCHMARKING_ON_CLOUD_GPUS.md](BENCHMARKING_ON_CLOUD_GPUS.md).")
+       "Raised by the Python benchmark harness, not by the Mojo core. Reported in the result JSON (`suites.<name>.reason`) and on stderr; a suite failure never aborts the run. See [Benchmarking on cloud GPUs](../benchmarks/cloud-gpus.md).")
     _r(r, "QM-W0xx", "warning", "Warnings", "Warnings: lint findings QM-W001..W019 (qumo.ai.diagnostics.lint), execution notes QM-W020..W049, OpenQASM parser warnings QM-W050..W053, QM-W055 and QM-W056, Program lint QM-W054", 0, 99)
     return r^
 
@@ -290,7 +290,7 @@ def range_index_of(code: String, ranges: List[ErrorRange]) -> Int:
 
 def error_catalog() -> List[ErrorInfo]:
     """All documented codes: the single source of truth behind
-    `qumo describe errors`, the `qumo_describe` MCP tool and docs/ERRORS.md
+    `qumo describe errors`, the `qumo_describe` MCP tool and docs/reference/errors.md
     (generated; tests/test_mcp.mojo fails when the file is stale or when a
     code raised in qumo/, cli/, python/, plugins/hardware or
     bench/run_benchmarks.py is missing here)."""
@@ -388,15 +388,15 @@ def error_catalog() -> List[ErrorInfo]:
     _e(c, "QM-E550", "qasm", "Invalid gate modifier (non-integer pow, bad ctrl count).", "Use inv @, ctrl(n) @, negctrl @ or pow(k) @ with integer k.")
     _e(c, "QM-E551", "qasm", "Gate definition expands recursively.", "Gates must not call themselves.")
     _e(c, "QM-E552", "qasm", "OpenQASM export cannot express something: a single-bit condition on a multi-bit register (OpenQASM 2), a register condition that does not cover every clbit, or a constant that is NaN or infinite.", "Export OpenQASM 3 (to_qasm) for single-bit conditions; condition on single bits or on the whole register; compute a non-finite value at run time.")
-    _e(c, "QM-E580", "qasm", "Classical type error: a cast the OpenQASM table refuses, or operands that do not mix (int with uint, float with angle, shift of an int).", "Cast one operand explicitly; docs/CONTROL_FLOW.md has the rules.")
+    _e(c, "QM-E580", "qasm", "Classical type error: a cast the OpenQASM table refuses, or operands that do not mix (int with uint, float with angle, shift of an int).", "Cast one operand explicitly; docs/reference/control-flow.md has the rules.")
     _e(c, "QM-E581", "qasm", "A classical variable may be read before it is assigned, on some path through the program.", "Assign it on every path, for example where it is declared. Bits start at 0 and are exempt.")
     _e(c, "QM-E582", "qasm", "Classical type not representable: a width outside 1..64, float[32], or a mutable angle without a width.", "float is binary64; write angle[n] for a variable.")
     _e(c, "QM-E583", "qasm", "Malformed control flow: break or continue outside a loop, else or case without its opener, or a region left open.", "Check the nesting of the block.")
     _e(c, "QM-E584", "qasm", "A value known only at run time where a constant is needed: qubit index, size, modifier, const initializer.", "Use a constant, or a for loop that can unroll.")
     _e(c, "QM-E585", "qasm", "A Program with classical variables or runtime control flow was given to an operation that needs one Circuit: exact state vector, expectation value, density matrix, OpenQASM 2, QIR export, resource estimates, device emulation, encoding.", "Sample it with qumo_run_qasm, or keep the part you need in a straight-line circuit.")
     _e(c, "QM-E586", "qasm", "Detector or observable in a program with runtime control flow: they index measurements as if each ran once, and no decoder takes a syndrome of varying length.", "Move the QEC circuit out of the loop.")
-    _e(c, "QM-E587", "qasm", "Program JSON (qumo.program.v1) that cannot be read: a wrong format, a missing field, or an index outside its table.", "Pass the output of program_to_json or qumo_convert with to='json'; docs/CONTROL_FLOW.md has the format.")
-    _e(c, "QM-E560", "qasm", "Invalid '#pragma qumo' directive.", "See docs/AI_NATIVE.md for detector/observable/tick/param pragmas.")
+    _e(c, "QM-E587", "qasm", "Program JSON (qumo.program.v1) that cannot be read: a wrong format, a missing field, or an index outside its table.", "Pass the output of program_to_json or qumo_convert with to='json'; docs/reference/control-flow.md has the format.")
+    _e(c, "QM-E560", "qasm", "Invalid '#pragma qumo' directive.", "See docs/reference/ai-native.md for detector/observable/tick/param pragmas.")
     _e(c, "QM-E570", "qasm", "Invalid or too large for-loop range.", "Use constant inclusive ranges [a:b] / [a:step:b] or sets {a, b}.")
     # QIR export
     _e(c, "QM-E590", "qir", "QIR Base Profile export: an operation on a qubit after its measurement (a second measurement included), a reset after the qubit's first use, or a classically conditioned instruction. The Base Profile has no mid-circuit measurement, reset or branches.", "Measure each qubit once, after its last gate, unconditionally; or export OpenQASM 3 (to_qasm, qumo convert --to qasm3), which keeps all three.")
@@ -454,7 +454,7 @@ def error_catalog() -> List[ErrorInfo]:
     _e(c, "QM-E710", "noise", "Exponential/decay fit failed.", "Use more sequence lengths or shots; check the data decays.")
     _e(c, "QM-E711", "qec", "Invalid noise probabilities.", "Probabilities must lie in [0, 1].")
     _e(c, "QM-E712", "qec", "Internal invariant violation in the sparse-blossom decoder (never raised per shot; counted in SparseBlossomDecoder.anomalies, which must stay 0).", "Report the syndrome; decode it with 'mwpm_dense' meanwhile.")
-    # fault-tolerant programming layer (qumo.ft, docs/FT.md)
+    # fault-tolerant programming layer (qumo.ft, docs/reference/ft.md)
     _e(c, "QM-E713", "stabilizer", "Stabilizer tableau too large: 2n + 1 rows of 2n bits, about n^2 / 2 bytes. The limit is 262144 qubits (32 GiB).", "Split the circuit, or drop the wires no operation uses.")
     _e(c, "QM-E720", "ft", "Invalid Pauli label or Pauli size mismatch in a code definition (qumo.ft.pauli).", "One character I/X/Y/Z per physical qubit (character i = qubit i), optionally prefixed by + or -.")
     _e(c, "QM-E721", "ft", "Invalid stabilizer-code definition: wrong number of generators or logicals, anticommuting or dependent generators, logicals not commuting with the stabilizers or violating X_i Z_j relations.", "List n-k independent commuting generators and k X/Z logicals with canonical commutation; the message names the offending operators.")
@@ -468,7 +468,7 @@ def error_catalog() -> List[ErrorInfo]:
     _e(c, "QM-E729", "ft", "Emulation request not supported (state vector wider than its limit, non-Clifford circuit on the tableau method, non-deterministic program in an error-rate sweep, shots < 1).", "Use method 'auto', fewer logical qubits / magic_prep 'nonft' for state-vector runs, or a deterministic program for error-rate sweeps.")
     _e(c, "QM-E732", "qec", "Invalid PAULI_CHANNEL_2 or correlated error: wrong number of probabilities or letters.", "15 probabilities in Stim's order; one Pauli letter per qubit.")
     _e(c, "QM-E733", "qec", "ELSE_CORRELATED_ERROR has no detector error model.", "Sample it with the Pauli-frame simulator.")
-    _e(c, "QM-E734", "qec", "Stim circuit text could not be imported: unknown or unsupported instruction, bad target, REPEAT nested too deeply, or too many instructions after unrolling.", "See the message; docs/QEC.md lists what from_stim takes and its limits.")
+    _e(c, "QM-E734", "qec", "Stim circuit text could not be imported: unknown or unsupported instruction, bad target, REPEAT nested too deeply, or too many instructions after unrolling.", "See the message; docs/reference/qec.md lists what from_stim takes and its limits.")
     _e(c, "QM-E735", "qec", "Stim detector error model text could not be parsed, a repeat nests too deeply, or it unrolls to too many instructions.", "Use Stim's format: error(p) D0 D1 ^ D2 L0, detector, logical_observable, shift_detectors, repeat.")
     _e(c, "QM-E736", "qec", "Invalid sliding-window setup: window, step, or missing detector round data.", "0 < step <= window, and (rounds - window) % step == 0 when window < rounds (a window of rounds or more is one window); the DEM needs detector coordinates or an explicit round per detector.")
     _e(c, "QM-E737", "qec", "missing_detectors needs a Clifford circuit with at most 20000 measurements.", "Bind parameters and remove non-Clifford gates.")
@@ -503,7 +503,7 @@ def error_catalog() -> List[ErrorInfo]:
     _e(c, "QM-E813", "algorithms", "A schedule coefficient has knots that are not strictly increasing in time, or lie outside [0, total_time].", "List the times in increasing order inside [0, total_time].")
     _e(c, "QM-E814", "algorithms", "evolve_schedule got a step count below 1, or a Hamiltonian on another number of qubits than the state.", "Use steps >= 1 and the state of the schedule width.")
     _e(c, "QM-E822", "algorithms", "qubo_simulated_annealing got invalid parameters: num_reads or num_sweeps below 1, or a beta range that is not positive and increasing.", "Use num_reads >= 1, num_sweeps >= 1 and 0 < beta_min <= beta_max.")
-    _e(c, "QM-E830", "algorithms", "Invalid QML template, embedding or observable arguments (qumo.algorithms.qml): wrong weight/feature count, bad wires, unknown rotation, zero-norm or oversized amplitude vector, diagonal observable above 12 qubits.", "Check the shapes in docs/QML.md (weights L*n*3 for strongly entangling layers, 4^n-1 for ArbitraryUnitary, 15/3 for QCNN conv/pool).")
+    _e(c, "QM-E830", "algorithms", "Invalid QML template, embedding or observable arguments (qumo.algorithms.qml): wrong weight/feature count, bad wires, unknown rotation, zero-norm or oversized amplitude vector, diagonal observable above 12 qubits.", "Check the shapes in docs/reference/qml.md (weights L*n*3 for strongly entangling layers, 4^n-1 for ArbitraryUnitary, 15/3 for QCNN conv/pool).")
     _e(c, "QM-E831", "algorithms", "Shape mismatch in a QML kernel, dataset or training helper (qumo.algorithms.qkernels, datasets, qml_train).", "Kernel matrices are row-major N x M lists; X rows must share one width; predictions and labels must have equal length.")
     _e(c, "QM-E832", "algorithms", "metric_tensor()/QNG does not support the circuit: a trainable parameter in an unsupported gate (U, ...) or shared by several gates (e.g. QAOA gamma).", "Use one parameter per rx/ry/rz/p/cp/rxx/ryy/rzz/crx/cry/crz gate, or restrict with wrt=[...].")
     _e(c, "QM-E833", "algorithms", "Invalid optimizer state or settings (StepOptimizer, QNGOptimizer): the parameter or gradient length changed between steps, or a setting is out of range.", "Call reset() before optimising a vector of another length; check lr, momentum and beta values.")
@@ -535,7 +535,7 @@ def error_catalog() -> List[ErrorInfo]:
     _e(c, "QM-E959", "hardware", "The job failed, was cancelled, or its result is not available yet.", "Check `python -m qumo_hardware status <job>`; results exist only for completed jobs.")
     # benchmark harness (Python; bench/run_benchmarks.py)
     _e(c, "QM-E960", "benchmark", "Unknown or invalid config, preset, suite or option.", "Run `python bench/run_benchmarks.py --list`.")
-    _e(c, "QM-E961", "benchmark", "Mojo build of a benchmark binary failed.", "Run the recorded build command by hand; GPU toolchains: docs/GPU.md.")
+    _e(c, "QM-E961", "benchmark", "Mojo build of a benchmark binary failed.", "Run the recorded build command by hand; GPU toolchains: docs/guides/gpu.md.")
     _e(c, "QM-E962", "benchmark", "A suite, command or build exceeded its timeout (process group killed).", "Raise `timeout_s` in the config or use `--quick` / smaller `qubits`.")
     _e(c, "QM-E963", "benchmark", "Required tool or binary missing (mojo, make, ...).", "Run `make setup`, or install the tool.")
     _e(c, "QM-E964", "benchmark", "Benchmark output could not be parsed.", "Inspect `output_tail` in the JSON; the binary's output format changed.")

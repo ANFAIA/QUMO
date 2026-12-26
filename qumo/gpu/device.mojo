@@ -34,7 +34,7 @@ asked for, runtime/cudaq/platform/default/nvidia.yml L21-32 at tag 0.16.0):
   * Both precisions are compiled into every NVIDIA / AMD GPU build
     (GPU_FP64_RUNTIME; the fp64 path is instantiated only where
     GPU_FP64_SUPPORTED, so Metal builds contain no double-precision code).
-    Measured cost (docs/GPU.md, "Build cost of run-time precision"; sm_75,
+    Measured cost (docs/guides/gpu.md, "Build cost of run-time precision"; sm_75,
     M5): at most ~10-20% more compile CPU time than an fp32-only build and
     +18% / +24% binary size (CLI / Python extension), so it is not gated
     behind a define.
@@ -69,7 +69,7 @@ comptime GPU_FP64_DEFINED = is_defined["QUMO_GPU_FP64"]()
 comptime GPU_DEFAULT_DTYPE = DType.float64 if (GPU_FP64_DEFINED and GPU_FP64_SUPPORTED) else DType.float32
 # float64 GPU state vectors can be selected at run time in this build: every
 # GPU build for a target with fp64 (measured build cost of instantiating both
-# precisions: module docstring and docs/GPU.md).
+# precisions: module docstring and docs/guides/gpu.md).
 comptime GPU_FP64_RUNTIME = GPU_COMPILED and GPU_FP64_SUPPORTED
 # Environment variable that overrides the build default for precision "auto".
 comptime GPU_PRECISION_ENV = "QUMO_GPU_PRECISION"
@@ -173,7 +173,7 @@ struct GpuProfile(Copyable, Writable):
         bound 256) and Apple keep 11 / 10; A100 / H100 / L4 get fp64 11 at
         256 threads, and fp32 12-13 / fp64 12 only if the kernel reports
         512 / 1024-thread blocks (<= 128 / 64 registers per thread).
-    Defaults per vendor come from measurements on that vendor (docs/GPU.md);
+    Defaults per vendor come from measurements on that vendor (docs/guides/gpu.md);
     unmeasured vendors keep LOW_BITS. Environment overrides, read at
     runtime so one session can sweep values without rebuilding:
     QUMO_GPU_LOW_BITS (LOW_MIN..LOW_BITS) and QUMO_GPU_TILE_BITS (both
@@ -211,7 +211,7 @@ struct GpuProfile(Copyable, Writable):
         self.smem_per_block_optin = -1
         self.smem_per_multiprocessor = -1
         self.warp = 64 if vendor == "amd" else 32
-        # Apple M5 (measured, docs/GPU.md "Optimisation log"): 64 B chunks stream
+        # Apple M5 (measured, docs/guides/gpu.md "Optimisation log"): 64 B chunks stream
         # at 94% of 128 B ones and low = 4 is 0-5% faster than 5 with 15-18%
         # fewer state sweeps; 32 B chunks (low = 3) reach only 79%.
         # NVIDIA / AMD: not measured yet -> LOW_BITS (sweep QUMO_GPU_LOW_BITS
@@ -268,7 +268,7 @@ struct GpuProfile(Copyable, Writable):
         # slower on layered circuits (more ops; the 2x2 arithmetic is not
         # the bottleneck there) and neutral elsewhere; on weak-fp64 GPUs it
         # is the fp64 lever, but unmeasured: decide from a device run
-        # (QUMO_GPU_FP64_LEAN=1 vs 0, docs/GPU.md).
+        # (QUMO_GPU_FP64_LEAN=1 vs 0, docs/guides/gpu.md).
         p.source = "defaults"
         p._apply_env()
         return p^
@@ -459,7 +459,7 @@ struct GpuProfile(Copyable, Writable):
         w.kv_bool("split_1q_fp32", self.split_1q_fp32)
         w.kv_bool("split_1q_fp64", self.split_1q_fp64)
         w.kv_bool("weak_fp64", self.weak_fp64())
-        # precision policy (docs/GPU.md): build default, and why (Apple: no fp64)
+        # precision policy (docs/guides/gpu.md): build default, and why (Apple: no fp64)
         w.kv_string("precision_build_default", gpu_build_precision())
         w.kv_bool("fp64_supported", GPU_FP64_SUPPORTED)
         w.kv_string("precision_note", gpu_precision_note())

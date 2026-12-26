@@ -11,6 +11,7 @@ import pathlib
 import re
 import shutil
 
+import docs_meta
 import papers
 from serve_docs import ROOT, served_files
 
@@ -33,20 +34,25 @@ def main():
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, target)
 
-    # the landing page lives in site/ in the repository and at / on the web
-    landing = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
-    for old, new in (('href="logo.svg"', 'href="site/logo.svg"'), ('src="logo-light.svg"', 'src="site/logo-light.svg"'),
-                     ('srcset="logo-dark.svg"', 'srcset="site/logo-dark.svg"'), ('srcset="icons/', 'srcset="site/icons/'),
-                     ('src="icons/', 'src="site/icons/'), ('src="highlight.js"', 'src="site/highlight.js"'), ('href="../read', 'href="read')):
+    # the landing page lives in docs/website/ in the repository and at / on the web
+    landing = (ROOT / "docs" / "website" / "index.html").read_text(encoding="utf-8")
+    for old, new in (('href="logo.svg"', 'href="docs/website/logo.svg"'), ('src="logo-light.svg"', 'src="docs/website/logo-light.svg"'),
+                     ('srcset="logo-dark.svg"', 'srcset="docs/website/logo-dark.svg"'), ('srcset="icons/', 'srcset="docs/website/icons/'),
+                     ('src="icons/', 'src="docs/website/icons/'), ('src="highlight.js"', 'src="docs/website/highlight.js"'), ('href="../../read', 'href="read')):
         landing = replace(landing, old, new)
     (OUT / "index.html").write_text(landing, encoding="utf-8")
 
     reader = (ROOT / "tools" / "docs_site.html").read_text(encoding="utf-8")
-    (OUT / "read.html").write_text(replace(reader, 'href="site/"', 'href="./"'), encoding="utf-8")
+    (OUT / "read.html").write_text(replace(reader, 'href="docs/website/"', 'href="./"'), encoding="utf-8")
+    aliases = docs_meta.alias_map()
     (OUT / "papers.json").write_text(json.dumps(papers.latest()), encoding="utf-8")
     (OUT / "files.json").write_text(json.dumps(files), encoding="utf-8")
-    (OUT / "_redirects").write_text("/site/ / 301\n/landing / 301\n", encoding="utf-8")
-    print(f"{OUT}: {len(files)} files")
+    (OUT / "aliases.json").write_text(json.dumps(aliases, sort_keys=True), encoding="utf-8")
+    redirects = ["/docs/website/ / 301", "/docs/site/ / 301", "/site/ / 301", "/landing / 301"]
+    for old_path, new_path in sorted(aliases.items()):
+        redirects.append(f"/{old_path} /{new_path} 301")
+    (OUT / "_redirects").write_text("\n".join(redirects) + "\n", encoding="utf-8")
+    print(f"{OUT}: {len(files)} files, {len(aliases)} redirects")
 
 
 if __name__ == "__main__":

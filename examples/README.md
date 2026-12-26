@@ -7,7 +7,7 @@ Run everything from the repository root after `make setup` (Mojo toolchain in `.
 ## Start here
 
 Six examples in order of difficulty. Each runs in seconds; the Mojo ones spend 3 to 5 s compiling first.
-New to QUMO? Do the [tutorial](../docs/TUTORIAL.md) first: it explains every line of the first one.
+New to QUMO? Do the [tutorial](../docs/guides/tutorial.md) first: it explains every line of the first one.
 
 | # | Example | What you learn | Run |
 |---|---|---|---|
@@ -36,27 +36,27 @@ Framework: Qiskit (IBM) - https://github.com/Qiskit/qiskit    the SDK or framewo
 Examples that are QUMO's own say `Framework: QUMO`. [`CATALOG.md`](CATALOG.md) lists every example with
 its origin and original. To run the ones that come from one SDK, use `--framework qiskit` (also `braket`,
 `cirq`, `classiq`, `cudaq`, `guppyft`, `pennylane`, `qibo`, `qsharp`, `tket`, `qumo`). Each SDK's notes,
-reference numbers and optional cross-check scripts are in [`origins/<framework>/`](origins/).
+reference numbers and optional cross-check scripts are in [`origins/<framework>/`](origins).
 
 ## Categories
 
 | Folder | What it holds |
 |---|---|
-| [`foundations/`](foundations/) | Bell pair, GHZ and teleportation as OpenQASM inputs; CHSH, Deutsch-Jozsa, Bernstein-Vazirani, Simon, the swap and Hadamard tests, textbook algorithms |
-| [`algorithms/`](algorithms/) | Grover, phase estimation, QFT, Shor and order finding, discrete logarithms, HHL, hidden shift, amplitude amplification, quantum walks |
-| [`optimization/`](optimization/) | QAOA and combinatorial problems: MaxCut, vertex cover, independent set, colouring, set cover |
-| [`chemistry_and_physics/`](chemistry_and_physics/) | VQE for H2, Hamiltonian simulation and product formulas, adiabatic evolution, lattice models, sample-based Krylov and SQD |
-| [`qml/`](qml/) | Quantum machine learning, following PennyLane's demos (embeddings, variational classifiers, data re-uploading, kernels, QNG, barren plateaus, QCNN, QCBM), verified against pinned PennyLane reference numbers ([docs/QML.md](../docs/QML.md)) |
-| [`error_correction/`](error_correction/) | Surface-code memory experiment end to end, plugging in your own decoder, Stim interoperability |
-| [`ft/`](ft/) | Fault-tolerant programming on stabilizer codes: Steane, Iceberg, Helix, magic-state T gates, logical-error sweeps ([docs/FT.md](../docs/FT.md)) |
-| [`noise_and_mitigation/`](noise_and_mitigation/) | Pauli-channel noise, trajectories, zero-noise extrapolation, readout mitigation, XEB, randomized benchmarking, quantum volume, calibration to noise model |
-| [`compilation/`](compilation/) | Compiling for several hardware modalities, noise-aware layout, Pauli-based computation, measurement reduction, resource estimation, a clocked processor whose program is a stream of routing bits (noise-free, not fault tolerant) |
-| [`simulation/`](simulation/) | CPU vs GPU sampling, batched expectation values and parallel gradients, stabilizer branching beyond the state vector, device emulation |
-| [`control_flow/`](control_flow/) | Programs with `while` and classical variables: repeat-until-success, and iterative phase estimation with a gate angle computed during the shot ([docs/CONTROL_FLOW.md](../docs/CONTROL_FLOW.md)) |
-| [`heterogeneous/`](heterogeneous/) | A model (OpenRouter, a local Ollama / LM Studio server, or offline rules) chooses the algorithm; QUMO runs it partly on a GPU, partly on a CPU and partly on a QPU (local noisy emulator by default) ([README](heterogeneous/README.md)) |
-| [`hardware/`](hardware/) | Running QUMO-compiled circuits on quantum hardware providers through the `qumo_hardware` plugins (dry-run by default) |
-| [`colab/`](colab/) | Benchmark QUMO on cloud GPUs: Google Colab notebook (NVIDIA), ROCm notebook (AMD), headless script for any GPU host or a Mac, result comparison |
-| [`origins/`](origins/) | Not examples: per-framework notes (original, URL, what is checked, reference numbers and their provenance) and the optional `reference/` scripts that rerun an original with its own SDK |
+| [`foundations/`](foundations) | Bell pair, GHZ and teleportation as OpenQASM inputs; CHSH, Deutsch-Jozsa, Bernstein-Vazirani, Simon, the swap and Hadamard tests, textbook algorithms |
+| [`algorithms/`](algorithms) | Grover, phase estimation, QFT, Shor and order finding, discrete logarithms, HHL, hidden shift, amplitude amplification, quantum walks |
+| [`optimization/`](optimization) | QAOA and combinatorial problems: MaxCut, vertex cover, independent set, colouring, set cover |
+| [`chemistry_and_physics/`](chemistry_and_physics) | VQE for H2, Hamiltonian simulation and product formulas, adiabatic evolution, lattice models, sample-based Krylov and SQD |
+| [`qml/`](qml) | Quantum machine learning, following PennyLane's demos (embeddings, variational classifiers, data re-uploading, kernels, QNG, barren plateaus, QCNN, QCBM), verified against pinned PennyLane reference numbers ([Quantum machine learning](../docs/reference/qml.md)) |
+| [`error_correction/`](error_correction) | Surface-code memory experiment end to end, plugging in your own decoder, Stim interoperability |
+| [`ft/`](ft) | Fault-tolerant programming on stabilizer codes: Steane, Iceberg, Helix, magic-state T gates, logical-error sweeps ([Fault-tolerant programming](../docs/reference/ft.md)) |
+| [`noise_and_mitigation/`](noise_and_mitigation) | Pauli-channel noise, trajectories, zero-noise extrapolation, readout mitigation, XEB, randomized benchmarking, quantum volume, calibration to noise model |
+| [`compilation/`](compilation) | Compiling for several hardware modalities, noise-aware layout, Pauli-based computation, measurement reduction, resource estimation, a clocked processor whose program is a stream of routing bits (noise-free, not fault tolerant) |
+| [`simulation/`](simulation) | CPU vs GPU sampling, batched expectation values and parallel gradients, stabilizer branching beyond the state vector, device emulation |
+| [`control_flow/`](control_flow) | Programs with `while` and classical variables: repeat-until-success, and iterative phase estimation with a gate angle computed during the shot ([Control flow and classical variables](../docs/reference/control-flow.md)) |
+| [`heterogeneous/`](heterogeneous) | A model (OpenRouter, a local Ollama / LM Studio server, or offline rules) chooses the algorithm; QUMO runs it partly on a GPU, partly on a CPU and partly on a QPU (local noisy emulator by default) ([README](heterogeneous/README.md)) |
+| [`hardware/`](hardware) | Running QUMO-compiled circuits on quantum hardware providers through the `qumo_hardware` plugins (dry-run by default) |
+| [`colab/`](colab) | Benchmark QUMO on cloud GPUs: Google Colab notebook (NVIDIA), ROCm notebook (AMD), headless script for any GPU host or a Mac, result comparison |
+| [`origins/`](origins) | Not examples: per-framework notes (original, URL, what is checked, reference numbers and their provenance) and the optional `reference/` scripts that rerun an original with its own SDK |
 
 Verify any of them: `bench/.venv/bin/python examples/run_examples.py --only examples/<category>`
 (`--tier fast|slow|all`, `--framework NAME`, `--gpu`, `--list`; see [`run_examples.py`](run_examples.py) `--help`).

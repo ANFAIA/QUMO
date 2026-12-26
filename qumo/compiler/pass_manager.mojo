@@ -66,7 +66,7 @@ struct PassId:
     comptime KAK = 12
     comptime ELIDE_SWAPS = 13
     comptime PAULI_SIMP = 14
-    # AI-transpiler block resynthesis (docs/AI_TRANSPILER.md); the block kind
+    # AI-transpiler block resynthesis (docs/reference/ai-transpiler.md); the block kind
     # of each is `PassDecl.block_kind`, not a difference of ids
     comptime CLIFFORD_SYNTH = 15
     comptime LINEAR_SYNTH = 16
@@ -1807,7 +1807,7 @@ def compile_spec(circuit: Circuit, target: Target, spec: String, seed: Int = 7) 
 
 
 # ----------------------------------------------------------------------------
-# Hybrid heuristic + AI presets (docs/AI_TRANSPILER.md)
+# Hybrid heuristic + AI presets (docs/reference/ai-transpiler.md)
 # ----------------------------------------------------------------------------
 def preset_pipeline_ai(level: Int, target: Target) raises -> String:
     """Hybrid heuristic + AI pipeline for AI level 1..3 (the vendor-neutral

@@ -507,7 +507,7 @@ def expect_error(c: Circuit, code: String, part: String = "") raises -> String:
 # Tests
 # ---------------------------------------------------------------------------
 def test_layering() raises:
-    """The file qumo/ir/qir.mojo imports only qumo.ir (docs/ARCHITECTURE.md)."""
+    """The file qumo/ir/qir.mojo imports only qumo.ir (docs/reference/architecture.md)."""
     var text: String
     with open("qumo/ir/qir.mojo", "r") as f:
         text = f.read()

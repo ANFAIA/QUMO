@@ -11,7 +11,7 @@ Two paths, both used by `qumo.ft.encode.compile` on the Steane architecture:
      of the 24 single-qubit Cliffords, up to `max_t` T gates. Optimal T-count
      for the given budget, but exponential in max_t (2^max_t words), so it is
      meant for moderate precision; `rz_precision_table()` reports the
-     T-count / error trade-off (docs/FT.md). Number-theoretic synthesis
+     T-count / error trade-off (docs/reference/ft.md). Number-theoretic synthesis
      (gridsynth, T ~ 3 log2(1/eps)) is the scalable alternative and is not
      implemented here.
 

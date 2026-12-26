@@ -80,7 +80,7 @@ The page preselects a live mode when one is available. The key stays in the serv
 | QUMO noisy emulators (grid, trapped ions) | no | free |
 | Remote service | yes | your provider's quota or price |
 
-For a remote service, set up the account yourself before the talk, as described in [docs/HARDWARE_PLUGINS.md](../../../docs/HARDWARE_PLUGINS.md) (the page never asks for a credential), then start the server with `--allow-hardware`. `--max-cost` caps each job (IBM: QPU seconds, default 30). The page submits only after you review the plan and type the backend name. It does not wait in the queue: use **Check the job result**.
+For a remote service, set up the account yourself before the talk, as described in [Hardware plugins](../../../docs/guides/hardware-plugins.md) (the page never asks for a credential), then start the server with `--allow-hardware`. `--max-cost` caps each job (IBM: QPU seconds, default 30). The page submits only after you review the plan and type the backend name. It does not wait in the queue: use **Check the job result**.
 
 Provider and backend are free text, so any provider of the plugin (`ibm`, `ionq`, `quantinuum`, `qbraid`, ...) can be chosen. Install that provider's extra first; some need `--client python` features that this page does not expose.
 

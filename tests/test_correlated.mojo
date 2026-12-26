@@ -33,7 +33,7 @@ def test_decoder_name() raises:
 
 
 def test_gain_grows_with_distance() raises:
-    # same syndromes for both decoders; d = 5 and 7 at p = 0.005 (see docs/QEC.md for the table)
+    # same syndromes for both decoders; d = 5 and 7 at p = 0.005 (see docs/reference/qec.md for the table)
     var cc = generate_code("surface_z", 7, 7, NoiseParams.uniform(0.005))
     var dem = detector_error_model(cc.circuit)
     var fs = FrameSimulator(cc.circuit)

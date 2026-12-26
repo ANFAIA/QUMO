@@ -16,7 +16,7 @@ Nothing is ever submitted by this script.
 parameters, no simulation-only noise pragmas, and classical conditions only on
 whole registers (`if(c==k)`). Circuits with single-bit conditions, such as
 examples/foundations/teleport.qasm, are refused with QM-E954 (see the limitations in
-docs/HARDWARE_PLUGINS.md); a refused device is reported in its row.
+docs/guides/hardware-plugins.md); a refused device is reported in its row.
 
 Framework: QUMO - https://github.com/ANFAIA/QUMO
 """

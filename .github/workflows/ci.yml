@@ -83,6 +83,9 @@ jobs:
       - name: Example headers and generated indexes are current
         run: python3 examples/run_examples.py --check-index
 
+      - name: Documentation links, anchors and frontmatter
+        run: make check-docs
+
       - name: Benchmark lockfile resolves (bench/requirements.lock)
         run: uv pip compile bench/requirements.lock --python-version 3.12 --quiet > /dev/null
 

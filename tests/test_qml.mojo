@@ -4,7 +4,7 @@ initial-state gradients of qumo.algorithms.gradients and
 qumo.algorithms.qml_train (step optimizers, batches, losses, vjp).
 
 Reference numbers come from PennyLane 0.45.1 (default.qubit), sklearn 1.9.1,
-numpy and Qiskit 2.5.2; the generating scripts are summarised in docs/QML.md.
+numpy and Qiskit 2.5.2; the generating scripts are summarised in docs/reference/qml.md.
 Prints `test_qml OK`."""
 
 from std.math import pi, sqrt, sin, cos

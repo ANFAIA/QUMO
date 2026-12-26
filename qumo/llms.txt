@@ -17,7 +17,7 @@
 - Builder methods return `None`: no chaining in Mojo (`c.h(0)` then `c.cx(0, 1)`). Python chains.
 - `Circuit(n)` then `measure_all()` adds n clbits. `Circuit(2, 2)` plus `measure_all()` gives 4 clbits.
 - Errors: `raise Error("QM-Exxx: message. Hint: fix")`; catch with `try: ... except e: String(e)`.
-- Full dialect: [docs/MOJO_GUIDE.md](../docs/MOJO_GUIDE.md).
+- Full dialect: [Mojo guide](../docs/guides/mojo-guide.md).
 
 ## Efficient patterns
 
@@ -78,6 +78,6 @@ except qumo.QumoError as e:
 
 - Check numerical claims against an independent reference (an analytic value, another simulator), never a previous QUMO output.
 - Compiler output must keep the unitary up to a tracked global phase.
-- New public failures get a `QM-Exxx` code in `qumo/ai/diagnostics.mojo`; `docs/ERRORS.md` and `docs/PASSES.md` are generated.
-- Low-level packages (`core`, `ir`, `sim`) must not import compiler, QEC, algorithms, execution or AI layers ([docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)).
-- Contributing to QUMO itself: [AGENTS.md](../AGENTS.md) and the skills in [skills/](../skills/).
+- New public failures get a `QM-Exxx` code in `qumo/ai/diagnostics.mojo`; `docs/reference/errors.md` and `docs/reference/passes.md` are generated.
+- Low-level packages (`core`, `ir`, `sim`) must not import compiler, QEC, algorithms, execution or AI layers ([Architecture](../docs/reference/architecture.md)).
+- Contributing to QUMO itself: [AGENTS.md](../AGENTS.md) and the skills in [skills/](../skills).
