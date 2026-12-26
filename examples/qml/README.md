@@ -14,9 +14,7 @@ bench/.venv/bin/python examples/run_examples.py --only examples/qml      # all, 
 ```
 
 Every example is in the fast tier: it runs offline in under 60 s on a laptop
-CPU, and most of that time is Mojo compilation. `hybrid_torch_layer.py` needs
-torch and the phase-2 `qumo_py` bindings (`value_and_gradient`, `vjp`), so the
-runner reports SKIP until they exist.
+CPU, and most of that time is Mojo compilation.
 
 `quantum_reservoir.mojo` is not a PennyLane demo: it reproduces Qilimanjaro's
 [quantum reservoir article](https://qilimanjaro.tech/simulating-a-quantum-reservoir-with-qilisdk/)
@@ -35,7 +33,6 @@ Its random inputs are committed in `data/`.
 | Quantum models as Fourier series | https://pennylane.ai/qml/demos/tutorial_expressivity_fourier_series | `fourier_expressivity.mojo` | serial f(0) = 0.7068878706839132 (1e-12); 50-step Adam trajectory with the demo's 0.5 * MSE (1e-8); Fourier coefficients equal the fixture (1e-8) and vanish above degree r (1e-12); 3-qubit parallel model trajectory (1e-8) | fixture; research-rerun plain-MSE values 0.22856 ... 0.00026741 are twice the fixture's (1e-3 relative) |
 | Quantum circuit Born machines | https://pennylane.ai/qml/demos/tutorial_qcbm | `qcbm.mojo` | initial MMD and probabilities (1e-12), gradient (1e-10) and finite differences (1e-6); 100-step optax-Adam MMD and KL trajectories (1e-8); final KL < 0.2, valid-pattern probability > 0.85 | fixture (JAX float64): KL 0.0750, valid 0.929 |
 | Generalization in QML from few training data | https://pennylane.ai/qml/demos/tutorial_learning_few_data | `qcnn.mojo` | QCNN forward [0.4247292672981652, 0.5752707327018325] (1e-11), dp/dW and dp/dlast (1e-10), Mottonen-prepared circuit agrees (1e-12); all 40 training runs (sizes 5/10/20/40 x 10): cost trajectories (1e-8) and final accuracies equal; mean test accuracy at 40 >= 0.9 | fixture (JAX float64): mean test accuracy 0.74 / 0.871 / 0.962 / 0.946 |
-| Turning quantum nodes into Torch layers | https://pennylane.ai/qml/demos/tutorial_qnn_module_torch | `hybrid_torch_layer.py` (phase 2) | layer forward and Jacobian (1e-10); per-epoch average loss equals PennyLane's (1e-6); accuracy equals the fixture | fixture; page 0.4943 -> 0.1666, accuracy 0.855 |
 
 ## Timings (indicative)
 

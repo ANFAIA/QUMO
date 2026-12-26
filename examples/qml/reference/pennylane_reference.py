@@ -1196,7 +1196,7 @@ def sec_qcnn():
 
 
 # --------------------------------------------------------------------------
-# 11. tutorial_qnn_module_torch (phase 2 consumer: hybrid_torch_layer.py)
+# 11. tutorial_qnn_module_torch (no example uses this section at present)
 # --------------------------------------------------------------------------
 
 def sec_hybrid_torch_layer():
