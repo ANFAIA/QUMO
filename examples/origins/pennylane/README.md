@@ -21,7 +21,6 @@ bench/.venv/bin/python examples/run_examples.py --only examples/qml
 | [Quantum models as Fourier series](https://pennylane.ai/qml/demos/tutorial_expressivity_fourier_series) | [`../../qml/fourier_expressivity.mojo`](../../qml/fourier_expressivity.mojo) |
 | [Quantum circuit Born machines](https://pennylane.ai/qml/demos/tutorial_qcbm) | [`../../qml/qcbm.mojo`](../../qml/qcbm.mojo) |
 | [Generalization in QML from few training data](https://pennylane.ai/qml/demos/tutorial_learning_few_data) | [`../../qml/qcnn.mojo`](../../qml/qcnn.mojo) |
-| [Turning quantum nodes into Torch layers](https://pennylane.ai/qml/demos/tutorial_qnn_module_torch) | [`../../qml/hybrid_torch_layer.py`](../../qml/hybrid_torch_layer.py) (needs torch and the phase-2 `qumo_py` bindings) |
 
 PennyLane-to-QUMO translation (templates, optimizers, wire order) is in the
 equivalence table of [docs/QML.md](../../../docs/QML.md#pennylane-equivalence-table).
