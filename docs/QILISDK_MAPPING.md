@@ -9,6 +9,14 @@ already had, and which it leaves out, with the reason for each. The rules:
 - Anything that cannot be made safe is left out, and this document says so.
 
 The qilisdk source was read on `main` on 2026-11-02 (CHANGELOG at v0.3.1).
+The `qilisdk/speqtrum` modules of the 0.4.0 release (2026-12-16) were compared with 0.3.2
+on 2026-12-21: the digital job (`/execute` with `job_type: "digital"`, the job query and
+the result envelope) is unchanged. 0.4.0 adds a `model` job type for optimization models,
+which QUMO does not send; moves `VariationalProgram` and `QuantumReservoir` to
+`qilisdk.algorithms`; and changes the client's default deployment (URL
+`https://backend-pro.qaas.qilimanjaro.tech/api/v1`, audience
+`urn:qilimanjaro.tech:public-api:pro`). QUMO still has no default URL; its default audience
+follows the new one, and `QUMO_SPEQTRUM_AUDIENCE` sets another.
 Numbers from qilisdk were not compared: qilisdk is not installed in this repository.
 
 ## Security: qilisdk's YAML and dill

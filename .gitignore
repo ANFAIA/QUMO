@@ -1,7 +1,10 @@
 # ---------------------------------------------------------------- environments
-# Mojo toolchain + MAX runtime (make setup) and the Python benchmark venv
-.venv/
-bench/.venv/
+# Mojo toolchain + MAX runtime (make setup) and the Python benchmark venv (bench/.venv).
+# No trailing slash: tools/lane.sh links them into each worktree, and a pattern that ends
+# in '/' does not match a symbolic link.
+.venv
+# worktrees made by tools/lane.sh
+.worktrees/
 .pixi/
 .magic/
 .modular/
