@@ -80,7 +80,7 @@ def hex_bytes(h: String) raises -> List[UInt8]:
 
 
 def parent_of(p: String) -> String:
-    var k = p.rfind("/")
+    var k = p.rfind("/").or_else(-1)
     return String(p[byte=0:k])
 
 
@@ -213,7 +213,7 @@ def test_search_errors(base: String) raises:
     var look = tool_search_code(st, "(?=x)alpha", ".", "*.mojo")
     assert_true(look.startswith("error: unsupported in POSIX ERE: "), look)
     var bad = tool_search_code(st, "a(", "../nowhere", "*.mojo")
-    assert_true(bad.startswith("error: ") and bad.find("outside") < 0, bad)
+    assert_true(bad.startswith("error: ") and "outside" not in bad, bad)
     assert_equal(tool_search_code(st, "\\balpha\\b", ".", "*.mojo"), "a.mojo:1: alpha")
     assert_equal(tool_search_code(st, "ALPHA", ".", "*.mojo"), "no matches")
 
@@ -260,8 +260,8 @@ def test_secret_components(base: String) raises:
     var bad: List[String] = [".env", "secrets.yaml", "x.pem", "secrets_dir", "plain.txt", "link.txt",
                              "link_to_env", "secrets/", "alias.txt", "fake-"]
     for b in bad:
-        assert_true(found.find(b) < 0, "search_code shows " + b + ": " + found)
-        assert_true(listed.find(b) < 0, "list_files shows " + b + ": " + listed)
+        assert_true(b not in found, "search_code shows " + b + ": " + found)
+        assert_true(b not in listed, "list_files shows " + b + ": " + listed)
     var refused: List[String] = [".env", "sub/secrets.yaml", "x.pem", "secrets_dir/plain.txt", "link_to_env.txt",
                                  "secrets/a.txt", "ok/../secrets/a.txt", "./secrets/./a.txt", "SECRETS/a.txt",
                                  "secrets_dir/deep/more.txt", "alias.txt", "secrets", "secrets_dir/deep"]
@@ -320,9 +320,9 @@ def test_run_check(base: String) raises:
     _ = setenv("MY_SECRET", "s-123")
     var env_out = tool_run_check(st, ["/usr/bin/env"], 30)
     assert_true(env_out.startswith("exit 0\n"), env_out)
-    assert_true(env_out.find("PATH=") >= 0, env_out)
-    assert_true(env_out.find("X_API_KEY") < 0 and env_out.find("GITHUB_TOKEN") < 0 and env_out.find("MY_SECRET") < 0, env_out)
-    assert_true(env_out.find("k-123") < 0 and env_out.find("t-123") < 0 and env_out.find("s-123") < 0, env_out)
+    assert_true("PATH=" in env_out, env_out)
+    assert_true("X_API_KEY" not in env_out and "GITHUB_TOKEN" not in env_out and "MY_SECRET" not in env_out, env_out)
+    assert_true("k-123" not in env_out and "t-123" not in env_out and "s-123" not in env_out, env_out)
     _ = unsetenv("X_API_KEY")
     _ = unsetenv("GITHUB_TOKEN")
     _ = unsetenv("MY_SECRET")
@@ -349,7 +349,7 @@ def test_run_check(base: String) raises:
     assert_equal(tool_run_check(st, ["/usr/bin/env"], 30), REFUSED_UNSANDBOXED)
     st.allow_unsandboxed = True
     var unconfined = tool_run_check(st, ["/usr/bin/env"], 30)
-    assert_true(unconfined.startswith("exit 0\n") and unconfined.find("TMPDIR=") >= 0 and unconfined.find("MODULAR_CACHE_DIR=" + root + "/build/agent-sandbox-cache") >= 0, unconfined)
+    assert_true(unconfined.startswith("exit 0\n") and "TMPDIR=" in unconfined and "MODULAR_CACHE_DIR=" + root + "/build/agent-sandbox-cache" in unconfined, unconfined)
 
 
 def test_run_check_rules(base: String) raises:
@@ -481,11 +481,11 @@ def test_confined_check(base: String) raises:
     assert_equal(tool_run_check(st, ["/usr/bin/touch", outside], 30), REFUSED_ABSOLUTE)
     write_text(sandbox + "/escape.sh", "touch " + outside + "\n")
     var denied = tool_run_check(st, ["/bin/sh", "escape.sh"], 30)
-    assert_true(denied.startswith("exit 1\n") and denied.find("Operation not permitted") >= 0, denied)
+    assert_true(denied.startswith("exit 1\n") and "Operation not permitted" in denied, denied)
     assert_false(exists(outside))
     var env_out = tool_run_check(st, ["/usr/bin/env"], 30)
-    assert_true(env_out.find("MODULAR_CACHE_DIR=" + st.repo_root + "/build/agent-sandbox-cache") >= 0, env_out)
-    assert_true(env_out.find("TMPDIR=") >= 0, env_out)
+    assert_true("MODULAR_CACHE_DIR=" + st.repo_root + "/build/agent-sandbox-cache" in env_out, env_out)
+    assert_true("TMPDIR=" in env_out, env_out)
     test_confined_mojo_run(tramp, kind)
 
 
@@ -513,9 +513,9 @@ def test_confined_mojo_run(tramp: String, kind: String) raises:
     allowed.append([".venv/bin/mojo", "run", "-I", "."])
     var st = RepoState(real_root, sandbox, [".git"], 60000, 12000, allowed^, tramp, kind, False)
     var ok = tool_run_check(st, [".venv/bin/mojo", "run", "-I", ".", "ok.mojo"], 300)
-    assert_true(ok.startswith("exit 0\n") and ok.find("mojo ran\n") >= 0, ok)
+    assert_true(ok.startswith("exit 0\n") and "mojo ran\n" in ok, ok)
     var out = tool_run_check(st, [".venv/bin/mojo", "run", "-I", ".", "peek.mojo"], 300)
-    assert_true(out.startswith("exit 0\n") and out.find("denied\ndenied\n") >= 0 and out.find("LEAK") < 0, out)
+    assert_true(out.startswith("exit 0\n") and "denied\ndenied\n" in out and "LEAK" not in out, out)
     remove_tree(sandbox)
 
 
@@ -573,8 +573,8 @@ def test_open_sandbox(base: String) raises:
     # Reading a report from the main repo wraps it in UNTRUSTED-DATA (case-insensitively on macOS)
     var raw_read = tool_read_file(st, "agents/reports/2026-12-17-note.md", 1, 400)
     assert_true(raw_read.startswith("<<<UNTRUSTED-DATA "), raw_read)
-    assert_true(raw_read.find("source=report 2026-12-17-note.md>>>") >= 0, raw_read)
-    assert_true(raw_read.find("finding from web") >= 0, raw_read)
+    assert_true("source=report 2026-12-17-note.md>>>" in raw_read, raw_read)
+    assert_true("finding from web" in raw_read, raw_read)
     var upper_read = tool_read_file(st, "agents/REPORTS/2026-12-17-note.md", 1, 400)
     if not upper_read.startswith("error:"):
         assert_true(upper_read.startswith("<<<UNTRUSTED-DATA "), upper_read)
@@ -594,10 +594,10 @@ def test_open_sandbox(base: String) raises:
     assert_true(exists(path + "/agents/reports/2026-12-17-note.md"))
     assert_true(not exists(path + "/agents/reports/2026-12-17-link.md"))
     var copied = read_text_lossy(path + "/agents/reports/2026-12-17-note.md")
-    assert_true(copied.startswith("<<<UNTRUSTED-DATA ") and copied.find("finding from web") >= 0, copied)
+    assert_true(copied.startswith("<<<UNTRUSTED-DATA ") and "finding from web" in copied, copied)
     assert_equal(tool_open_sandbox(st, "again"), "sandbox already open: " + path)
     var r = run_capture(SpawnSpec("git", ["git", "branch", "--list", branch], minimal_child_env(), real, STDIO_NULL, STDIO_PIPE, STDIO_PIPE, True), 60000, 1 << 20, "")
-    assert_true(r.stdout.find(branch) >= 0, r.stdout)
+    assert_true(branch in r.stdout, r.stdout)
     # read and write now go to the sandbox
     assert_equal(tool_sandbox_write(st, "new.txt", "n"), "wrote new.txt (1 chars)")
     assert_true(exists(path + "/new.txt") and not exists(real + "/new.txt"))

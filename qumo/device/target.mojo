@@ -695,12 +695,12 @@ def _angle_value(text: String) raises -> Float64:
         s = rest^
         sign = -1.0
     var value = 1.0
-    var slash = s.find("/")
+    var slash = s.find("/").or_else(-1)
     if slash >= 0:
         value = 1.0 / Float64(String(s[byte=slash + 1:]))
         var head = String(s[byte=0:slash])
         s = head^
-    var star = s.find("*")
+    var star = s.find("*").or_else(-1)
     if star >= 0:
         value *= Float64(String(s[byte=0:star]))
         var tail = String(s[byte=star + 1:])
@@ -721,11 +721,11 @@ def _split_bounds(spec: String, mut clean: String, mut names: List[String],
             clean += String(unsafe_from_utf8=bs[i:i + 1])
             i += 1
             continue
-        var close = spec.find("]", i)
+        var close = spec.find("]", i).or_else(-1)
         if close < 0:
             raise Error("QM-E611: unclosed '[' in target spec '" + spec + "'. Hint: write gate[min:max], e.g. rzz[0:pi/2].")
         var inner = String(spec[byte=i + 1:close])
-        var colon = inner.find(":")
+        var colon = inner.find(":").or_else(-1)
         if colon < 0:
             raise Error("QM-E611: bad angle bounds '[" + inner + "]' in target spec '" + spec + "'. Hint: write gate[min:max], e.g. rzz[0:pi/2].")
         # the gate name is what `clean` ends with
@@ -784,13 +784,13 @@ def _parse_target(spec: String) raises -> Target:
     var s = _lower_trim(spec)
     var basis = String("")
     var has_basis = False
-    var slash = s.find("/")
+    var slash = s.find("/").or_else(-1)
     var body = s
     if slash >= 0:
         basis = String(s[byte=slash + 1:])
         body = String(s[byte=0:slash])
         has_basis = True
-    var colon = body.find(":")
+    var colon = body.find(":").or_else(-1)
     if colon < 0:
         raise Error("QM-E611: target spec '" + spec + "' needs '<topology>:<size>'. Hint: e.g. \"grid:4x4/sc_cz\", \"line:20\", \"heavy_hex:5\", \"trapped_ion:11\".")
     var topo = String(body[byte=0:colon].strip())

@@ -98,10 +98,10 @@ struct SubGraph(Copyable, Writable):
             pairs.append(lo * n + hi)
         sort(pairs)
         self.edges = List[Int](capacity=2 * len(pairs))
+        self.dist = List[Int](length=n * n, fill=-1)
         for k in pairs:
             self.edges.append(k // n)
             self.edges.append(k % n)
-        self.dist = List[Int](length=n * n, fill=-1)
         var queue = List[Int](length=max(n, 1), fill=0)
         for s in range(n):
             self.dist[s * n + s] = 0

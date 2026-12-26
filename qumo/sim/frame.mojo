@@ -652,8 +652,8 @@ struct FrameSimulator(Copyable):
             return out^
         var D = self.prog.num_detectors
         var K = self.prog.num_observables
-        var dptr = out.dets.unsafe_ptr().as_unsafe_any_origin()
-        var optr = out.obs.unsafe_ptr().as_unsafe_any_origin()
+        var dptr = out.dets.unsafe_ptr()
+        var optr = out.obs.unsafe_ptr()
         var nchunks = _num_chunks(nb) if threads <= 0 else min(nb, threads)
         var per = (nb + nchunks - 1) // nchunks
         var t0 = perf_counter_ns()
@@ -687,7 +687,7 @@ struct FrameSimulator(Copyable):
         if nb == 0:
             return out^
         var M = self.prog.num_measurements
-        var bptr = out.bits.unsafe_ptr().as_unsafe_any_origin()
+        var bptr = out.bits.unsafe_ptr()
         var nchunks = _num_chunks(nb) if threads <= 0 else min(nb, threads)
         var per = (nb + nchunks - 1) // nchunks
         var t0 = perf_counter_ns()

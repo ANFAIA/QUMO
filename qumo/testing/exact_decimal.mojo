@@ -185,9 +185,9 @@ def decimal_denotes(s: String, bits: UInt64) raises -> Bool:
 def number_denotes(s: String, bits: UInt64) raises -> Bool:
     """`decimal_denotes` for OpenQASM / JSON number text, where the `.` is optional:
     `1e+23` is read as `1.0e+23`, `123` as `123.0`. `nan`, `inf` and `null` give False."""
-    if s.find(".") >= 0:
+    if "." in s:
         return decimal_denotes(s, bits)
-    var e = s.find("e")
+    var e = s.find("e").or_else(-1)
     if e >= 0:
         return decimal_denotes(String(s[byte=0:e]) + ".0" + String(s[byte=e:]), bits)
     return decimal_denotes(s + ".0", bits)

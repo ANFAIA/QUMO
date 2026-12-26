@@ -186,7 +186,8 @@ def diagnostic_from_error(err: String) -> Diagnostic:
     if hint.byte_length() == 0:
         hint = default_hint(code)
     else:
-        hint = escape_text(hint)
+        var hint_next = escape_text(hint)
+        hint = hint_next^
     return Diagnostic(code, _severity_of(code), msg, hint, line, col, snippet, -1)
 
 

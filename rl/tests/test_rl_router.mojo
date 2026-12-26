@@ -258,7 +258,7 @@ def test_filter_rule() raises:
         raise Error("size not a multiple of 328 must raise QM-E646")
     var nan_q = List[Float32]()
     nan_q.append(1.0)
-    nan_q.append(Float32.MAX_FINITE * 2.0 - Float32.MAX_FINITE * 2.0)  # inf - inf = NaN
+    nan_q.append(Float32.max_finite * 2.0 - Float32.max_finite * 2.0)  # inf - inf = NaN
     var nan_rec = _rec(2, nan_q, 0, 0)
     var fnan = OUT_DIR + "/nan.bin"
     _write(fnan, nan_rec)

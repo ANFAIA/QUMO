@@ -191,14 +191,14 @@ def test_errors() raises:
     assert_true(_error_of("int x; x = 1; x = rotl(x, 1);").startswith("QM-E534"))
     # positions survive
     var msg = _error_of("int x;\nx = 1;\nuint y;\ny = x + 1;\nx = x + y;")
-    assert_true(msg.find("line 5") > 0, msg)
+    assert_true(msg.find("line 5").or_else(-1) > 0, msg)
     # a run-time failure names its line
     var run = String()
     try:
         _ = _run("int x;\nx = 0;\nint y;\ny = 1 / x;", 1)
     except e:
         run = String(e)
-    assert_true(run.startswith("QM-E481") and run.find("line 4") > 0, run)
+    assert_true(run.startswith("QM-E481") and run.find("line 4").or_else(-1) > 0, run)
 
 
 def test_gate_arguments() raises:
@@ -209,8 +209,8 @@ def test_gate_arguments() raises:
         assert_equal(a.body.ops[i].p0.value(), b.ops[i].p0.value())
     # a variable, affine: no temporary
     var t = to_qasm(parse_qasm_program("qubit[1] q; float v; v = 0.5; rz(2*v + 0.25) q[0]; v = 1.0; ry(-v) q[0];"))
-    assert_true(t.find("rz(2*v + 0.25)") > 0, t)
-    assert_true(t.find("__t") < 0, t)
+    assert_true(t.find("rz(2*v + 0.25)").or_else(-1) > 0, t)
+    assert_true("__t" not in t, t)
     # products of variables, and integer arithmetic, go through a temporary
     var u = _run("qubit[1] q; bit[1] c; float a; float b; a = pi/2; b = 2.0; rx(a * b) q[0]; c[0] = measure q[0];", 30)
     assert_equal(u.sample.counts.get("1", 0), 30)
@@ -298,7 +298,7 @@ def test_program_safety_regressions() raises:
     # for uint set literal >= 2^63 round-trips without negative signed text
     var p3 = parse_qasm_program("OPENQASM 3.0; output uint[64] r; r = 0; for uint[64] i in {18446744073709551615} { r = i; }")
     var q3 = to_qasm(p3)
-    assert_true(q3.find("{-1}") < 0 and q3.find("18446744073709551615") >= 0, q3)
+    assert_true(q3.find("{-1}").or_else(-1) < 0 and q3.find("18446744073709551615").or_else(-1) >= 0, q3)
     assert_equal(to_qasm(parse_qasm_program(q3)), q3)
     # ProgramBuilder.input does not duplicate user_params
     var b = ProgramBuilder(1, 0)

@@ -147,9 +147,9 @@ def literal_value(s: String) raises -> Float64:
 def string_fix(v: Float64) -> String:
     """The spec's decimal form: String(v) with `.0` before `e` or at the end."""
     var s = String(v)
-    if s.find(".") >= 0:
+    if "." in s:
         return s^
-    var e = s.find("e")
+    var e = s.find("e").or_else(-1)
     if e >= 0:
         return String(s[byte=0:e]) + ".0" + String(s[byte=e:])
     return s + ".0"
@@ -235,11 +235,11 @@ def gep_arg(a: String, labels: List[String]) raises -> Int:
     var pre = "i8* getelementptr inbounds (["
     assert_true(a.startswith(pre) and a.endswith(", i64 0, i64 0)"), "label argument: " + a)
     var rest = String(a[byte=pre.byte_length():])
-    var x = rest.find(" x i8], [")
+    var x = rest.find(" x i8], [").or_else(-1)
     var l = plain_int(String(rest[byte=0:x]))
-    var at = rest.find("]* @")
+    var at = rest.find("]* @").or_else(-1)
     assert_equal(String(rest[byte=x + 9:at]), String(l) + " x i8")
-    var comma = rest.find(",", at)
+    var comma = rest.find(",", at).or_else(-1)
     var k = plain_int(String(rest[byte=at + 4:comma]))
     assert_true(k < len(labels), "label @" + String(k) + " is not defined")
     assert_equal(l, labels[k].byte_length() + 1)
@@ -249,17 +249,17 @@ def gep_arg(a: String, labels: List[String]) raises -> Int:
 def parse_call(line: String, mut name: String, mut args: List[String]) raises:
     var pre = "  call void @"
     assert_true(line.startswith(pre) and line.endswith(")"), "not a call: '" + line + "'")
-    var lp = line.find("(")
+    var lp = line.find("(").or_else(-1)
     name = String(line[byte=pre.byte_length():lp])
     args = split_args(String(line[byte=lp + 1:line.byte_length() - 1]))
 
 
 def attr_value(line: String, key: String) raises -> Int:
     var k = "\"" + key + "\"=\""
-    var at = line.find(k)
+    var at = line.find(k).or_else(-1)
     assert_true(at >= 0, key + " missing: " + line)
     var start = at + k.byte_length()
-    var end = line.find("\"", start)
+    var end = line.find("\"", start).or_else(-1)
     return plain_int(String(line[byte=start:end]))
 
 
@@ -286,7 +286,7 @@ def scan_module(text: String) raises -> QirModule:
         var pre = "@" + String(len(labels)) + " = internal constant ["
         assert_true(l.startswith(pre), "label line: " + l)
         var rest = String(l[byte=pre.byte_length():])
-        var q = rest.find(" x i8] c\"")
+        var q = rest.find(" x i8] c\"").or_else(-1)
         var size = plain_int(String(rest[byte=0:q]))
         var body = String(rest[byte=q + 9:])
         assert_true(body.endswith("\\00\""), "label must end with \\00: " + l)
@@ -321,7 +321,7 @@ def scan_module(text: String) raises -> QirModule:
                 assert_false(m.has_phase, "two phase comments")
                 assert_equal(lines[i], "  br label %measurements")  # last line of the body
                 var t = String(l[byte=17:])
-                var sp = t.find(" ")
+                var sp = t.find(" ").or_else(-1)
                 assert_equal(String(t[byte=sp:]), " (not expressible in QIR)")
                 m.phase = literal_value(String(t[byte=0:sp]))
                 assert_true(m.phase != 0.0, "a zero phase gets no comment")
@@ -395,8 +395,8 @@ def scan_module(text: String) raises -> QirModule:
     while lines[i] != "":
         var l = lines[i]
         assert_true(l.startswith("declare void @"), "not a declaration: " + l)
-        var lp = l.find("(")
-        var rp = l.find(")")
+        var lp = l.find("(").or_else(-1)
+        var rp = l.find(")").or_else(-1)
         var idx = qis_index(String(l[byte=14:lp]))
         assert_true(idx > last, "declaration out of table order or repeated: " + l)
         last = idx
@@ -497,9 +497,9 @@ def qir_error(c: Circuit) -> String:
 def expect_error(c: Circuit, code: String, part: String = "") raises -> String:
     var msg = qir_error(c)
     assert_true(msg.startswith(code + ":"), "expected " + code + ", got: " + msg)
-    assert_true(msg.find(" Hint: ") > 0, "no hint: " + msg)
+    assert_true(msg.find(" Hint: ").or_else(-1) > 0, "no hint: " + msg)
     if part.byte_length() > 0:
-        assert_true(msg.find(part) >= 0, "message lacks '" + part + "': " + msg)
+        assert_true(part in msg, "message lacks '" + part + "': " + msg)
     return msg^
 
 
@@ -567,7 +567,7 @@ def test_gate_set_and_lowering() raises:
         _ = qir_lower_gate(Instruction.make(Op.MEASURE, 0), out2)
     except e:
         msg = String(e)
-    assert_true(msg.startswith("QM-E591:") and msg.find("Hint:") > 0, msg)
+    assert_true(msg.startswith("QM-E591:") and msg.find("Hint:").or_else(-1) > 0, msg)
 
 
 def expected_example() -> String:
@@ -804,8 +804,9 @@ def test_angle_literals() raises:
     # the longest literal, 24 characters (_LITERAL_MAX in qumo/ir/qir.mojo, which sizes the text)
     assert_equal(qir_double(-2.2250738585072014e-308), "-2.2250738585072014e-308")
     var lossy = bitcast[DType.float64](UInt64(0x43663152CB82A09D))  # 4.9973449272394984e+16
-    assert_equal(qir_double(lossy), "0x43663152CB82A09D")
-    assert_false(decimal_denotes(string_fix(lossy), UInt64(0x43663152CB82A09D)))  # why the hex form exists
+    # Mojo 1.2 printed a neighbouring double here and qir_double fell back to LLVM's hex form; 1.3 prints it right
+    assert_equal(qir_double(lossy), "4.9973449272394984e+16")
+    assert_true(decimal_denotes(string_fix(lossy), UInt64(0x43663152CB82A09D)))
     assert_true(decimal_denotes("4.9973449272394984e+16", UInt64(0x43663152CB82A09D)))
     assert_false(decimal_denotes("1e-07", bitcast[DType.uint64](1e-7)))  # LLVM needs the '.'
     # non-finite values have no literal
@@ -817,7 +818,7 @@ def test_angle_literals() raises:
             _ = qir_double(v)
         except e:
             msg = String(e)
-        assert_true(msg.startswith("QM-E591:") and msg.find(" Hint: ") > 0, msg)
+        assert_true(msg.startswith("QM-E591:") and msg.find(" Hint: ").or_else(-1) > 0, msg)
     # edge values and 100,000 seeded bit patterns: each literal denotes the same bits
     var edge: List[UInt64] = [0, 1, 2, 0xFFFFFFFFFFFFF, 0x10000000000000, 0x7FEFFFFFFFFFFFFF, 0x3FF0000000000000, 0x3FEFFFFFFFFFFFFF, 0x4340000000000000, 0x4341C37937E08000]
     var rng = Rng(7)
@@ -846,8 +847,8 @@ def test_angle_literals() raises:
         checked += 1
     print("  angle literals:", checked, "bit patterns exact,", hexes, "written in hex")
     # 10,000 bit patterns between 2^53 and 2^70 (9.0e15 to 1.2e21), uniform in the exponent:
-    # String(Float64) is one ulp off for some whole numbers from 2^54 up (most often near 2^54,
-    # see qumo.core.json.float_text), so the hex form is needed often there
+    # Mojo 1.2's String(Float64) was one ulp off for some whole numbers from 2^54 up and the hex form
+    # was needed often there; Mojo 1.3 prints them right, so no literal here may need it
     var drng = Rng(16)
     var dhex = 0
     for _ in range(10000):
@@ -864,7 +865,7 @@ def test_angle_literals() raises:
         else:
             assert_equal(s, string_fix(v))
             assert_true(decimal_denotes(s, bits), "decimal literal " + s + " does not denote bits " + String(bits))
-    assert_true(dhex > 100, "2^54..2^70 needs the hex form: " + String(dhex))
+    assert_equal(dhex, 0, "String(Float64) is wrong again in 2^54..2^70 (the hex form covered it)")
     print("  angle literals in 2^53..2^70: 10000 bit patterns exact,", dhex, "written in hex")
 
 
@@ -924,7 +925,7 @@ def test_errors() raises:
     hc.ops[0].cond_reg = 0
     hc.measure(0, 0)
     var mh = expect_error(hc, "QM-E590", "#0 'x' is classically conditioned (on a register condition)")
-    assert_true(mh.find("clbit -1") < 0, mh)
+    assert_true("clbit -1" not in mh, mh)
     var nz = Circuit(1, 1)
     nz.depolarize1(0.1, 0)
     nz.c_if(0, 1)
@@ -1007,10 +1008,10 @@ def test_dropped_and_comments() raises:
     assert_equal(m.noise_comments, 3)
     assert_true(m.has_phase)
     assert_equal(m.phase, 0.375)  # 0.125 + 0.5 / 2 from p(0.5) = e^{i 0.25} rz(0.5)
-    assert_true(text.find("  ; noise channel not exported: depolarize1(0.01) q[0]\n") >= 0, text)
-    assert_true(text.find("  ; noise channel not exported: depolarize2(0.02) q[1],q[0]\n") >= 0, text)  # every operand, in order
-    assert_true(text.find("  ; noise channel not exported: x_error(0.1) q[0]\n") >= 0, text)
-    assert_true(text.find("  ; global phase 0.375 (not expressible in QIR)\n  br label %measurements\n") >= 0, text)
+    assert_true("  ; noise channel not exported: depolarize1(0.01) q[0]\n" in text, text)
+    assert_true("  ; noise channel not exported: depolarize2(0.02) q[1],q[0]\n" in text, text)  # every operand, in order
+    assert_true("  ; noise channel not exported: x_error(0.1) q[0]\n" in text, text)
+    assert_true("  ; global phase 0.375 (not expressible in QIR)\n  br label %measurements\n" in text, text)
     # the same circuit without what is dropped gives the same module, comments aside
     var d = Circuit(2, 1)
     d.h(0)
@@ -1031,13 +1032,13 @@ def test_dropped_and_comments() raises:
     var mn = scan_module(tn)
     assert_equal(mn.num_results, 0)
     assert_equal(len(mn.records), 0)
-    assert_true(tn.find("mz") < 0 and tn.find("attributes #1") < 0, tn)
-    assert_true(tn.find("array_record_output(i64 0, ") >= 0, tn)
+    assert_true("mz" not in tn and "attributes #1" not in tn, tn)
+    assert_true("array_record_output(i64 0, " in tn, tn)
     # a zero phase gets no comment
     var zp = Circuit(1)
     zp.p(0.5, 0)
     zp.global_phase = -0.25
-    assert_true(to_qir(zp).find("global phase") < 0)
+    assert_true("global phase" not in to_qir(zp))
     # an empty circuit
     var e = scan_module(to_qir(Circuit(0)))
     assert_equal(e.num_qubits, 0)
@@ -1072,8 +1073,8 @@ def test_determinism_and_hostile_names() raises:
     var ta = to_qir(a)
     assert_equal(to_qir(a), ta)  # two runs, same bytes
     assert_equal(to_qir(b), ta)  # names change nothing
-    assert_true(ta.find("evil") < 0 and ta.find("flip") < 0)
-    assert_true(ta.find("  ; noise channel not exported: kraus1 q[1]\n") >= 0, ta)
+    assert_true("evil" not in ta and "flip" not in ta)
+    assert_true("  ; noise channel not exported: kraus1 q[1]\n" in ta, ta)
     _ = scan_module(ta)  # printable ASCII and newlines only
 
 
@@ -1087,14 +1088,14 @@ def test_limits() raises:
     assert_equal(text.count("  call void @__quantum__qis__x__body(%Qubit* null)\n"), LIMIT - 2)
     c.x(0)
     var mx = expect_error(c, "QM-E592", "#1048574 'x'")
-    assert_true(mx.find("noise") < 0, mx)  # no noise: the hint does not suggest dropping it
+    assert_true("noise" not in mx, mx)  # no noise: the hint does not suggest dropping it
     var wide = to_qir(Circuit(LIMIT))
-    assert_true(wide.find("\"required_num_qubits\"=\"1048576\"") >= 0)
+    assert_true("\"required_num_qubits\"=\"1048576\"" in wide)
     var mq = expect_error(Circuit(LIMIT + 1), "QM-E592")
-    assert_true(mq.find("noise") < 0, mq)  # register sizes: dropping noise cannot help
+    assert_true("noise" not in mq, mq)  # register sizes: dropping noise cannot help
     # records count: 2^20 - 2 clbits fit with no other call; each must be written
     var mc = expect_error(Circuit(1, LIMIT - 1), "QM-E592")
-    assert_true(mc.find("noise") < 0, mc)
+    assert_true("noise" not in mc, mc)
     _ = expect_error(Circuit(1, LIMIT - 2), "QM-E591", "clbit 0")
     var neg = Circuit(-1)
     _ = expect_error(neg, "QM-E592")
@@ -1125,16 +1126,16 @@ def test_limits() raises:
     assert_equal(to_qir(nz).count("  ; noise channel not exported: depolarize1(0.01) q[0]\n"), LIMIT - 2)
     nz.depolarize1(0.01, 0)
     var mn = expect_error(nz, "QM-E592", "#1048574 'depolarize1'")
-    assert_true(mn.find("remove its noise channels (1048575 of the lines are noise comments") >= 0, mn)
+    assert_true("remove its noise channels (1048575 of the lines are noise comments" in mn, mn)
     # the phase comment counts
     var ph = Circuit(1)
     for _ in range(LIMIT - 3):
         ph.x(0)
     ph.global_phase = 0.5
-    assert_true(to_qir(ph).find("  ; global phase 0.5 (not expressible in QIR)\n") >= 0)
+    assert_true("  ; global phase 0.5 (not expressible in QIR)\n" in to_qir(ph))
     ph.x(0)
     var mp = expect_error(ph, "QM-E592", "the global phase comment")
-    assert_true(mp.find("noise") < 0, mp)
+    assert_true("noise" not in mp, mp)
 
 
 def test_worst_case_size() raises:
@@ -1167,7 +1168,7 @@ def test_worst_case_size() raises:
     var tc = to_qir(c)
     print("  worst case, noise comments:", tc.byte_length(), "bytes,", Float64(tc.byte_length()) / Float64(LIMIT), "per line")
     assert_true(tc.byte_length() <= bound, String(tc.byte_length()))
-    assert_true(tc.find("  ; noise channel not exported: pauli_channel_1(-2.2250738585072014e-308,-2.2250738585072014e-308,-2.2250738585072014e-308) q[1048575]\n") >= 0)
+    assert_true("  ; noise channel not exported: pauli_channel_1(-2.2250738585072014e-308,-2.2250738585072014e-308,-2.2250738585072014e-308) q[1048575]\n" in tc)
     # rotations with a 24-character angle on 7-digit ids, and the phase comment: exactly 2^20 lines
     var r = Circuit(LIMIT)
     for i in range(LIMIT - 3):
@@ -1181,8 +1182,8 @@ def test_worst_case_size() raises:
     var tr = to_qir(r)
     print("  worst case, rotations with 24-character angles:", tr.byte_length(), "bytes,", Float64(tr.byte_length()) / Float64(LIMIT), "per line")
     assert_true(tr.byte_length() <= bound, String(tr.byte_length()))
-    assert_true(tr.find("  call void @__quantum__qis__ry__body(double -2.2250738585072014e-308, %Qubit* inttoptr (i64 1048574 to %Qubit*))\n") >= 0)
-    assert_true(tr.find("  ; global phase -2.2250738585072014e-308 (not expressible in QIR)\n") >= 0)
+    assert_true("  call void @__quantum__qis__ry__body(double -2.2250738585072014e-308, %Qubit* inttoptr (i64 1048574 to %Qubit*))\n" in tr)
+    assert_true("  ; global phase -2.2250738585072014e-308 (not expressible in QIR)\n" in tr)
     # u lowered to rz ry rz, each with a 24-character angle, and the phase comment
     var nu = (LIMIT - 3) // 3
     var u = Circuit(LIMIT)
@@ -1193,7 +1194,7 @@ def test_worst_case_size() raises:
     assert_true(tu.byte_length() <= bound, String(tu.byte_length()))
     assert_equal(tu.count("  call void @__quantum__qis__rz__body(double -2.2250738585072014e-308, %Qubit* inttoptr (i64 1048575 to %Qubit*))\n"), 2 * nu)
     assert_equal(tu.count("  call void @__quantum__qis__ry__body(double -2.2250738585072014e-308, %Qubit* inttoptr (i64 1048575 to %Qubit*))\n"), nu)
-    assert_true(tu.find("  ; global phase ") >= 0)
+    assert_true("  ; global phase " in tu)
     # measurements of 7-digit qubits with results up to 7 digits, all into clbit 0
     var mz = Circuit(LIMIT, 1)
     for j in range(LIMIT - 3):  # + initialize, array record, one record = 2^20 lines
@@ -1201,8 +1202,8 @@ def test_worst_case_size() raises:
     var tm = to_qir(mz)
     print("  worst case, mz with 7-digit results:", tm.byte_length(), "bytes,", Float64(tm.byte_length()) / Float64(LIMIT), "per line")
     assert_true(tm.byte_length() <= bound, String(tm.byte_length()))
-    assert_true(tm.find("  call void @__quantum__qis__mz__body(%Qubit* inttoptr (i64 48575 to %Qubit*), %Result* writeonly inttoptr (i64 1000000 to %Result*))\n") >= 0)
-    assert_true(tm.find("  call void @__quantum__rt__result_record_output(%Result* inttoptr (i64 1048572 to %Result*), ") >= 0)
+    assert_true("  call void @__quantum__qis__mz__body(%Qubit* inttoptr (i64 48575 to %Qubit*), %Result* writeonly inttoptr (i64 1000000 to %Result*))\n" in tm)
+    assert_true("  call void @__quantum__rt__result_record_output(%Result* inttoptr (i64 1048572 to %Result*), " in tm)
 
 
 def test_reserved_size_fixed_part() raises:
@@ -1224,7 +1225,7 @@ def test_reserved_size_fixed_part() raises:
         print("  every callee and the phase,", m, "measurement(s) into one clbit:", t.byte_length(), "bytes")
         _ = scan_module(t)
         assert_equal(t.count("\ndeclare void @"), QIS_COUNT)
-        assert_true(t.find("  ; global phase -2.2250738585072014e-308 (not expressible in QIR)\n") >= 0)
+        assert_true("  ; global phase -2.2250738585072014e-308 (not expressible in QIR)\n" in t)
 
 
 # ---------------------------------------------------------------------------
@@ -1457,10 +1458,10 @@ def test_wide_register_labels() raises:
     assert_equal(len(m.records), n)
     for q in range(n):
         assert_equal(m.records[(q * 7) % n], q)  # clbit (7q mod n) records result q
-    assert_true(text.find("@1 = internal constant [3 x i8] c\"c0\\00\"\n") >= 0)
-    assert_true(text.find("@11 = internal constant [4 x i8] c\"c10\\00\"\n") >= 0)
-    assert_true(text.find("@101 = internal constant [5 x i8] c\"c100\\00\"\n") >= 0)
-    assert_true(text.find("i8* getelementptr inbounds ([5 x i8], [5 x i8]* @120, i64 0, i64 0))\n") >= 0)
+    assert_true("@1 = internal constant [3 x i8] c\"c0\\00\"\n" in text)
+    assert_true("@11 = internal constant [4 x i8] c\"c10\\00\"\n" in text)
+    assert_true("@101 = internal constant [5 x i8] c\"c100\\00\"\n" in text)
+    assert_true("i8* getelementptr inbounds ([5 x i8], [5 x i8]* @120, i64 0, i64 0))\n" in text)
 
 
 def test_global_phase_and_large_angles() raises:
@@ -1482,7 +1483,7 @@ def test_global_phase_and_large_angles() raises:
     var u2 = Circuit(1)
     u2.u(0.5, 1.5e308, 1.5e308, 0)
     u2.u(0.5, 1.5e308, 1.5e308, 0)
-    assert_true(to_qir(u2).find("  ; global phase inf (not expressible in QIR)\n") >= 0)
+    assert_true("  ; global phase inf (not expressible in QIR)\n" in to_qir(u2))
 
 
 def test_lower_gate_refuses_conditions() raises:
@@ -1501,7 +1502,7 @@ def test_lower_gate_refuses_conditions() raises:
             _ = qir_lower_gate(c.ops[i], out)
         except e:
             msg = String(e)
-        assert_true(msg.startswith("QM-E590:") and msg.find(" Hint: ") > 0, msg)
+        assert_true(msg.startswith("QM-E590:") and msg.find(" Hint: ").or_else(-1) > 0, msg)
         assert_equal(len(out), 0)
 
 
@@ -1533,8 +1534,8 @@ def test_export_counts() raises:
 
 
 def test_clbit_count_overflow() raises:
-    """A clbit count near Int.MAX is QM-E592, not an overflow (no addition on it)."""
-    var ns: List[Int] = [Int.MAX, Int.MAX - 1, Int.MAX - 2, LIMIT - 1]
+    """A clbit count near Int.max is QM-E592, not an overflow (no addition on it)."""
+    var ns: List[Int] = [Int.max, Int.max - 1, Int.max - 2, LIMIT - 1]
     for n in ns:
         _ = expect_error(Circuit(1, n), "QM-E592", "clbits")
 

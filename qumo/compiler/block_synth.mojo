@@ -1614,7 +1614,7 @@ def _pn_greedy(pn: PauliNet, g: SubGraph, adj: _Adj, src_ops: List[Instruction],
     out.clear()
     var remaining = m
     var target = -1
-    var guard = 0
+    var rounds = 0
     var guard_cap = 64 * (m + 1) * (n + 1) + 64
     while True:
         # emit every front-layer rotation of weight 1 (fixpoint)
@@ -1643,8 +1643,8 @@ def _pn_greedy(pn: PauliNet, g: SubGraph, adj: _Adj, src_ops: List[Instruction],
                         target = -1
         if remaining == 0:
             break
-        guard += 1
-        if guard > guard_cap:
+        rounds += 1
+        if rounds > guard_cap:
             return False
         # choose (or keep) the target: front rotation with the smallest Steiner tree
         if target < 0:

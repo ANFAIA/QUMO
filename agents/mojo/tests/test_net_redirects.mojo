@@ -280,7 +280,7 @@ def test_cross_origin_body() raises:
     var pv: List[String] = ["application/json", "Bearer k"]
     var paths: List[String] = ["/model", "/model8"]
     for p in paths:
-        var got = String()
+        var got: String
         try:
             var r = c.request(HttpRequest("POST", fx.url(p), pn.copy(), pv.copy(), '{"prompt": "private"}'),
                               _opts(REDIRECT_KEEP_METHOD))

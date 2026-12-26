@@ -379,19 +379,19 @@ def test_noise_and_tools() raises:
         assert_true(reg.find(name) >= 0, name)
     var r = reg.call("qumo_ft_codes", parse_json("{\"code\":\"iceberg_4\",\"architecture\":\"iceberg_4\"}"))
     assert_true(not r.is_error)
-    assert_true(r.structured.find("\"verified_distance\":2") >= 0)
-    assert_true(r.structured.find("\"valid\":false") < 0)
+    assert_true("\"verified_distance\":2" in r.structured)
+    assert_true("\"valid\":false" not in r.structured)
     var q = "OPENQASM 3.0; include \\\"stdgates.inc\\\"; qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c[0] = measure q[0]; c[1] = measure q[1];"
     var r2 = reg.call("qumo_ft_encode", parse_json("{\"qasm\":\"" + q + "\",\"architecture\":\"iceberg_2\",\"shots\":200}"))
     assert_true(not r2.is_error, r2.structured)
-    assert_true(r2.structured.find("\"total_variation_distance\"") >= 0)
+    assert_true("\"total_variation_distance\"" in r2.structured)
     var r3 = reg.call("qumo_ft_encode", parse_json("{\"qasm\":\"" + q + "\",\"architecture\":\"steane\",\"n_blocks\":1}"))
     assert_true(r3.is_error)
-    assert_true(r3.structured.find("QM-E725") >= 0)
+    assert_true("QM-E725" in r3.structured)
     var sem = "OPENQASM 3.0; include \\\"stdgates.inc\\\"; qubit[1] q; h q[0];"
     var imp = "OPENQASM 3.0; include \\\"stdgates.inc\\\"; qubit[7] q; h q;"
     var r4 = reg.call("qumo_ft_verify", parse_json("{\"code\":\"steane\",\"semantic_qasm\":\"" + sem + "\",\"impl_qasm\":\"" + imp + "\"}"))
-    assert_true(r4.structured.find("\"valid\":true") >= 0, r4.structured)
+    assert_true("\"valid\":true" in r4.structured, r4.structured)
 
 
 def _low_bits_only(c: LogicalCounts, n: Int, expect: String, what: String) raises:

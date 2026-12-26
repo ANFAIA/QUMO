@@ -168,7 +168,7 @@ def vfs_ls(base: Vfs, tx: VfsTx, path: String) -> ToolOutcome:
         if not k.startswith(prefix):
             continue
         var rel = String(k[byte=prefix.byte_length():])
-        var slash = rel.find("/")
+        var slash = rel.find("/").or_else(-1)
         if slash >= 0:
             var d = prefix + String(rel[byte=0:slash]) + "/"
             var seen = False
@@ -192,10 +192,10 @@ def vfs_ls(base: Vfs, tx: VfsTx, path: String) -> ToolOutcome:
 def _suffix_lower(path: String) -> String:
     """PurePosixPath(path).suffix.lower()."""
     var name = path
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     if slash >= 0:
         name = String(path[byte=slash + 1:])
-    var dot = name.rfind(".")
+    var dot = name.rfind(".").or_else(-1)
     if dot > 0 and dot < name.byte_length() - 1:
         return String(name[byte=dot:]).lower()
     return String()
@@ -376,7 +376,7 @@ def count_occurrences(haystack: String, needle: String) -> Int:
     var start = 0
     var step = needle.byte_length()
     while True:
-        var i = haystack.find(needle, start)
+        var i = haystack.find(needle, start).or_else(-1)
         if i < 0:
             return n
         n += 1
@@ -446,7 +446,8 @@ def _normalize_search_root(path: Optional[String]) -> String:
         if path.value().byte_length() > 0:
             p = path.value()
     if not p.startswith("/"):
-        p = "/" + p
+        var p_next = "/" + p
+        p = p_next^
     if p != "/":
         while p.endswith("/") and p != "/":
             var _t = String(p[byte=0:p.byte_length() - 1])
@@ -471,7 +472,7 @@ def _relative_to_root(file_path: String, root: String) -> String:
     if root == "/":
         return String(file_path[byte=1:])
     if file_path == root:
-        var slash = file_path.rfind("/")
+        var slash = file_path.rfind("/").or_else(-1)
         return String(file_path[byte=slash + 1:])
     return String(file_path[byte=root.byte_length() + 1:])
 

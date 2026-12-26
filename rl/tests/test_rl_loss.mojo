@@ -598,10 +598,10 @@ def grad_vw(net: BasicNet, mut b: Batch, cfg: PPOLossCfg, chunk_rows: Int, cores
     var A = net.spec.num_actions
     var nchunks = (n + chunk_rows - 1) // chunk_rows
     var gb = GradBufs(net.param_count(), VW)
-    var gp = gb.data.unsafe_ptr().as_unsafe_any_origin()
+    var gp = gb.data.unsafe_ptr()
     var plen = net.param_count()
     var part = List[Float64](length=3 * nchunks, fill=0.0)
-    var pp = part.unsafe_ptr().as_unsafe_any_origin()
+    var pp = part.unsafe_ptr()
     var inv_n = Float32(1.0) / Float32(n)
 
     def task(w: Int) {imm net, imm b, imm cfg, imm chunk_rows, imm n, imm A, imm nchunks, imm gp, imm plen, imm pp, imm inv_n}:
@@ -627,7 +627,7 @@ def grad_vw(net: BasicNet, mut b: Batch, cfg: PPOLossCfg, chunk_rows: Int, cores
             pp[unsafe_offset = 3 * c + 2] = parts.entropy
             net.backward_chunk(
                 b.sb, lo, hi, cc, dz.unsafe_ptr().as_unsafe_any_origin(), dv.unsafe_ptr().as_unsafe_any_origin(),
-                gp.unsafe_offset(w * plen),
+                gp.unsafe_offset(w * plen).as_unsafe_any_origin(),
             )
             c += VW
 

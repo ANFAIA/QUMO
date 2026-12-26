@@ -267,6 +267,7 @@ struct _F64Net(Movable):
         self.w1 = List[Float64](capacity=ROUTER_SLOTS * h)
         self.b1 = List[Float64](capacity=ROUTER_SLOTS)
         self.wv = List[Float64](capacity=h)
+        self.bv = Float64(net.params[net.off_bv()])
         for i in range(ROUTER_OBS * h):
             self.emb.append(Float64(net.params[net.off_emb() + i]))
         for i in range(h):
@@ -277,7 +278,6 @@ struct _F64Net(Movable):
             self.b1.append(Float64(net.params[net.off_b1() + i]))
         for i in range(h):
             self.wv.append(Float64(net.params[net.off_wv() + i]))
-        self.bv = Float64(net.params[net.off_bv()])
 
     def forward(self, sg: List[Int8], A: Int, mut hid: List[Float64], mut p: List[Float64]) -> Float64:
         """Fills `hid` (post-ReLU hidden vector) and `p` (softmax over the first `A` slots); returns the value."""
@@ -587,11 +587,11 @@ struct RoutePPOWorkspace(Movable):
     var part_ent: List[Float64]
 
     def __init__(out self, hidden: Int, params: Int, max_rows: Int):
+        var cap = max(max_rows, 1)
+        var nch = (cap + RPPO_CHUNK_ROWS - 1) // RPPO_CHUNK_ROWS + 1
         self.hidden = hidden
         self.params = params
         self.caches = List[RouterCache]()
-        for _ in range(RPPO_VW):
-            self.caches.append(RouterCache(RPPO_CHUNK_ROWS, hidden))
         self.vw_grad = List[Float32](length=RPPO_VW * params, fill=0.0)
         self.grad = List[Float32](length=params, fill=0.0)
         self.g_sign = List[Int8](length=RPPO_VW * RPPO_CHUNK_ROWS * ROUTER_OBS, fill=0)
@@ -600,12 +600,12 @@ struct RoutePPOWorkspace(Movable):
         self.g_old = List[Float32](length=RPPO_VW * RPPO_CHUNK_ROWS, fill=0.0)
         self.g_adv = List[Float32](length=RPPO_VW * RPPO_CHUNK_ROWS, fill=0.0)
         self.g_ret = List[Float32](length=RPPO_VW * RPPO_CHUNK_ROWS, fill=0.0)
-        var cap = max(max_rows, 1)
         self.last_ratio = List[Float32](length=cap, fill=0.0)
-        var nch = (cap + RPPO_CHUNK_ROWS - 1) // RPPO_CHUNK_ROWS + 1
         self.part_pol = List[Float64](length=nch, fill=0.0)
         self.part_val = List[Float64](length=nch, fill=0.0)
         self.part_ent = List[Float64](length=nch, fill=0.0)
+        for _ in range(RPPO_VW):
+            self.caches.append(RouterCache(RPPO_CHUNK_ROWS, hidden))
 
     def ensure(mut self, rows: Int):
         if rows > len(self.last_ratio):
@@ -638,36 +638,37 @@ def ppo_minibatch_grad(
     var nchunks = (rows + RPPO_CHUNK_ROWS - 1) // RPPO_CHUNK_ROWS
     var P = ws.params
     var CH = RPPO_CHUNK_ROWS
-    var pg = ws.vw_grad.unsafe_ptr().as_unsafe_any_origin()
-    var gs = ws.g_sign.unsafe_ptr().as_unsafe_any_origin()
-    var gv = ws.g_valid.unsafe_ptr().as_unsafe_any_origin()
-    var ga = ws.g_act.unsafe_ptr().as_unsafe_any_origin()
-    var go = ws.g_old.unsafe_ptr().as_unsafe_any_origin()
-    var gd = ws.g_adv.unsafe_ptr().as_unsafe_any_origin()
-    var gr = ws.g_ret.unsafe_ptr().as_unsafe_any_origin()
-    var prat = ws.last_ratio.unsafe_ptr().as_unsafe_any_origin()
-    var ppol = ws.part_pol.unsafe_ptr().as_unsafe_any_origin()
-    var pval = ws.part_val.unsafe_ptr().as_unsafe_any_origin()
-    var pent = ws.part_ent.unsafe_ptr().as_unsafe_any_origin()
-    var rsign = ro.sign.unsafe_ptr().unsafe_mut_cast[True]().as_unsafe_any_origin()
-    var rA = ro.A.unsafe_ptr().unsafe_mut_cast[True]().as_unsafe_any_origin()
-    var ract = ro.act.unsafe_ptr().unsafe_mut_cast[True]().as_unsafe_any_origin()
-    var rold = ro.logp_old.unsafe_ptr().unsafe_mut_cast[True]().as_unsafe_any_origin()
-    var radv = ro.adv.unsafe_ptr().unsafe_mut_cast[True]().as_unsafe_any_origin()
-    var rret = ro.ret.unsafe_ptr().unsafe_mut_cast[True]().as_unsafe_any_origin()
-    var pord = order.unsafe_ptr().unsafe_mut_cast[True]().as_unsafe_any_origin()
+    var pg = ws.vw_grad.unsafe_ptr()
+    var gs = ws.g_sign.unsafe_ptr()
+    var gv = ws.g_valid.unsafe_ptr()
+    var ga = ws.g_act.unsafe_ptr()
+    var go = ws.g_old.unsafe_ptr()
+    var gd = ws.g_adv.unsafe_ptr()
+    var gr = ws.g_ret.unsafe_ptr()
+    var prat = ws.last_ratio.unsafe_ptr()
+    var ppol = ws.part_pol.unsafe_ptr()
+    var pval = ws.part_val.unsafe_ptr()
+    var pent = ws.part_ent.unsafe_ptr()
+    var rsign = ro.sign.unsafe_ptr()
+    var rA = ro.A.unsafe_ptr()
+    var ract = ro.act.unsafe_ptr()
+    var rold = ro.logp_old.unsafe_ptr()
+    var radv = ro.adv.unsafe_ptr()
+    var rret = ro.ret.unsafe_ptr()
+    var pord = order.unsafe_ptr()
+    var caches = ws.caches.unsafe_ptr()
     var lcfg = _loss_cfg(cfg)
     var inv_b = Float32(1.0) / Float32(rows)
 
-    def task(w: Int) {imm net, mut ws, imm nchunks, imm P, imm CH, imm pg, imm gs, imm gv, imm ga, imm go, imm gd, imm gr, imm prat, imm ppol, imm pval, imm pent, imm rsign, imm rA, imm ract, imm rold, imm radv, imm rret, imm pord, imm lo, imm rows, imm lcfg, imm inv_b}:
-        var gw = pg.unsafe_offset(w * P)
+    def task(w: Int) {imm net, imm caches, imm nchunks, imm P, imm CH, imm pg, imm gs, imm gv, imm ga, imm go, imm gd, imm gr, imm prat, imm ppol, imm pval, imm pent, imm rsign, imm rA, imm ract, imm rold, imm radv, imm rret, imm pord, imm lo, imm rows, imm lcfg, imm inv_b}:
+        var gw = pg.unsafe_offset(w * P).as_unsafe_any_origin()
         fill_f32(gw, P, 0.0)
-        var sgn = gs.unsafe_offset(w * CH * ROUTER_OBS)
-        var vld = gv.unsafe_offset(w * CH * ROUTER_SLOTS)
-        var acts = ga.unsafe_offset(w * CH)
-        var old = go.unsafe_offset(w * CH)
-        var adv = gd.unsafe_offset(w * CH)
-        var ret = gr.unsafe_offset(w * CH)
+        var sgn = gs.unsafe_offset(w * CH * ROUTER_OBS).as_unsafe_any_origin()
+        var vld = gv.unsafe_offset(w * CH * ROUTER_SLOTS).as_unsafe_any_origin()
+        var acts = ga.unsafe_offset(w * CH).as_unsafe_any_origin()
+        var old = go.unsafe_offset(w * CH).as_unsafe_any_origin()
+        var adv = gd.unsafe_offset(w * CH).as_unsafe_any_origin()
+        var ret = gr.unsafe_offset(w * CH).as_unsafe_any_origin()
         var c = w
         while c < nchunks:
             var clo = c * CH
@@ -688,18 +689,18 @@ def ppo_minibatch_grad(
                 old[unsafe_offset=r] = rold[unsafe_offset=src]
                 adv[unsafe_offset=r] = radv[unsafe_offset=src]
                 ret[unsafe_offset=r] = rret[unsafe_offset=src]
-            net.forward_chunk(sgn, n, ws.caches[w], True)
-            var zp = ws.caches[w].z.unsafe_ptr().as_unsafe_any_origin()
-            var vp = ws.caches[w].v.unsafe_ptr().as_unsafe_any_origin()
-            var dzp = ws.caches[w].dz.unsafe_ptr().as_unsafe_any_origin()
-            var dvp = ws.caches[w].dv.unsafe_ptr().as_unsafe_any_origin()
+            net.forward_chunk(sgn, n, caches[unsafe_offset=w], True)
+            var zp = caches[unsafe_offset=w].z.unsafe_ptr().as_unsafe_any_origin()
+            var vp = caches[unsafe_offset=w].v.unsafe_ptr().as_unsafe_any_origin()
+            var dzp = caches[unsafe_offset=w].dz.unsafe_ptr().as_unsafe_any_origin()
+            var dvp = caches[unsafe_offset=w].dv.unsafe_ptr().as_unsafe_any_origin()
             var parts = route_ppo_chunk_loss(
-                zp, vp, vld, n, ROUTER_SLOTS, acts, old, adv, ret, lcfg, inv_b, dzp, dvp, prat.unsafe_offset(clo)
+                zp, vp, vld, n, ROUTER_SLOTS, acts, old, adv, ret, lcfg, inv_b, dzp, dvp, prat.unsafe_offset(clo).as_unsafe_any_origin()
             )
             ppol[unsafe_offset=c] = parts.policy
             pval[unsafe_offset=c] = parts.value
             pent[unsafe_offset=c] = parts.entropy
-            net.backward_chunk(sgn, n, ws.caches[w], gw, True)
+            net.backward_chunk(sgn, n, caches[unsafe_offset=w], gw, True)
             c += RPPO_VW
 
     parallelize(task, RPPO_VW, threads)
@@ -725,7 +726,7 @@ def ppo_minibatch_grad(
     var g = ws.grad.unsafe_ptr().as_unsafe_any_origin()
     fill_f32(g, P, 0.0)
     for w in range(RPPO_VW):
-        add_inplace(g, pg.unsafe_offset(w * P), P)
+        add_inplace(g, pg.unsafe_offset(w * P).as_unsafe_any_origin(), P)
     var tp = 0.0
     var tv = 0.0
     var te = 0.0

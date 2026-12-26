@@ -469,8 +469,6 @@ struct UnionFindDecoder(Decoder):
         var nn = graph.num_nodes()
         var ne = graph.num_edges()
         self.elen = List[Int](capacity=ne)
-        for i in range(ne):
-            self.elen.append(max(1, Int(graph.ew[i] * UF_SCALE + 0.5)))
         graph._index.clear()  # unused after graph construction; avoid copying Dict per worker
         self.g = graph^
         self.vstamp = List[Int](length=nn, fill=0)
@@ -502,6 +500,8 @@ struct UnionFindDecoder(Decoder):
         self.stamp = 0
         self.shot = 1
         self.failures = 0
+        for i in range(ne):
+            self.elen.append(max(1, Int(self.g.ew[i] * UF_SCALE + 0.5)))
 
     @staticmethod
     def from_dem(dem: DetectorErrorModel) -> UnionFindDecoder:
@@ -836,45 +836,42 @@ struct BlossomMatcher(Movable):
 
     def __init__(out self, nvertex: Int, eu: List[Int], ev: List[Int], ew: List[Int]):
         var n = nvertex
+        var maxweight = 0
+        for w in ew:
+            maxweight = max(maxweight, w)
         self.nvertex = n
         self.nedge = len(eu)
         self.eu = eu.copy()
         self.ev = ev.copy()
         self.ew = ew.copy()
         self.endpoint = List[Int](capacity=2 * self.nedge)
-        for k in range(self.nedge):
-            self.endpoint.append(eu[k])
-            self.endpoint.append(ev[k])
         self.neighbend = List[List[Int]](length=n, fill=List[Int]())
-        for k in range(self.nedge):
-            self.neighbend[eu[k]].append(2 * k + 1)
-            self.neighbend[ev[k]].append(2 * k)
-        var maxweight = 0
-        for w in ew:
-            maxweight = max(maxweight, w)
         self.mate = List[Int](length=n, fill=-1)
         self.label = List[Int](length=2 * n, fill=0)
         self.labelend = List[Int](length=2 * n, fill=-1)
         self.inblossom = List[Int](capacity=n)
-        for i in range(n):
-            self.inblossom.append(i)
         self.blossomparent = List[Int](length=2 * n, fill=-1)
         self.blossomchilds = List[List[Int]](length=2 * n, fill=List[Int]())
         self.blossombase = List[Int](length=2 * n, fill=-1)
-        for i in range(n):
-            self.blossombase[i] = i
         self.blossomendps = List[List[Int]](length=2 * n, fill=List[Int]())
         self.bestedge = List[Int](length=2 * n, fill=-1)
         self.blossombestedges = List[List[Int]](length=2 * n, fill=List[Int]())
         self.has_bbe = List[Bool](length=2 * n, fill=False)
         self.unusedblossoms = List[Int]()
-        for i in range(n, 2 * n):
-            self.unusedblossoms.append(i)
         self.dualvar = List[Int](length=2 * n, fill=0)
-        for i in range(n):
-            self.dualvar[i] = maxweight
         self.allowedge = List[Bool](length=max(1, self.nedge), fill=False)
         self.queue = List[Int]()
+        for k in range(self.nedge):
+            self.endpoint.append(eu[k])
+            self.endpoint.append(ev[k])
+            self.neighbend[eu[k]].append(2 * k + 1)
+            self.neighbend[ev[k]].append(2 * k)
+        for i in range(n):
+            self.inblossom.append(i)
+            self.blossombase[i] = i
+            self.dualvar[i] = maxweight
+        for i in range(n, 2 * n):
+            self.unusedblossoms.append(i)
 
     @always_inline
     def _slack(self, k: Int) -> Int:
@@ -1441,8 +1438,8 @@ struct _Apsp(Movable, Deinitable):
         self.n = n
         self.dist = List[Float32](length=n * n, fill=Float32(3.0e38))
         self.obs = List[UInt8](length=n * n, fill=0)
-        var dptr = self.dist.unsafe_ptr().as_unsafe_any_origin()
-        var optr = self.obs.unsafe_ptr().as_unsafe_any_origin()
+        var dptr = self.dist.unsafe_ptr()
+        var optr = self.obs.unsafe_ptr()
         var nchunks = max(1, min(n, 4 * max(1, parallelism_level())))
         var per = (n + nchunks - 1) // nchunks
 
@@ -1803,7 +1800,7 @@ def decode_samples[D: Decoder](dec: D, samples: DetectorSamples) -> List[UInt64]
     var nb = samples.num_batches
     if nb == 0:
         return out^
-    var optr = out.unsafe_ptr().as_unsafe_any_origin()
+    var optr = out.unsafe_ptr()
     var nchunks = max(1, min(nb, 4 * max(1, parallelism_level())))
     var per = (nb + nchunks - 1) // nchunks
     var ND = samples.num_detectors

@@ -424,10 +424,10 @@ def fuse_1q(mut c: Circuit, gs: GateSet) -> Int:
     var u_len = List[Int](length=nu, fill=0)
     var u_ph = List[Float64](length=nu, fill=0.0)
     var u_ops = List[Instruction](length=nu * _SYN_SLOT, fill=Instruction.make(Op.I, 0))
-    var okp = u_ok.unsafe_ptr().as_unsafe_any_origin()
-    var lnp = u_len.unsafe_ptr().as_unsafe_any_origin()
-    var php = u_ph.unsafe_ptr().as_unsafe_any_origin()
-    var opp = u_ops.unsafe_ptr().as_unsafe_any_origin()
+    var okp = u_ok.unsafe_ptr()
+    var lnp = u_len.unsafe_ptr()
+    var php = u_ph.unsafe_ptr()
+    var opp = u_ops.unsafe_ptr()
     var nchunks = 1 if nu < 512 else min(nu // 128, 128)
 
     def work(t: Int) {imm cache_mat, imm gs, imm nu, imm nchunks, imm okp, imm lnp, imm php, imm opp}:

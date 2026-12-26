@@ -40,7 +40,7 @@ def test_steane_wrong_gadgets() raises:
     sem.s(0)
     var r = valid_clifford_implementation(sem, transversal_1q(Op.S, 7), st)
     assert_true(not r.ok)
-    assert_true(r.reason.find("wrong sign") >= 0, r.reason)
+    assert_true("wrong sign" in r.reason, r.reason)
     # CX with the blocks swapped implements CX(1, 0)
     var scx = Circuit(2)
     scx.cx(0, 1)
@@ -55,7 +55,7 @@ def test_steane_wrong_gadgets() raises:
     for q in range(6):
         h6.h(q)
     var r2 = valid_clifford_implementation(sh, h6, st)
-    assert_true(not r2.ok and r2.reason.find("code space") >= 0, r2.reason)
+    assert_true(not r2.ok and "code space" in r2.reason, r2.reason)
     # state preparation: |0>_L circuit is not |+>_L, and a broken encoder fails
     var plus = Circuit(1)
     plus.h(0)
@@ -117,7 +117,7 @@ def test_guppy_422_cases() raises:
     bad.s(3)
     var rb = valid_clifford_implementation(s4, bad, nc)
     assert_true(not rb.ok)
-    assert_true(rb.reason.find("wrong sign") >= 0, rb.reason)
+    assert_true("wrong sign" in rb.reason, rb.reason)
     var good = Circuit(4)
     good.h(0)
     good.sdg(0)

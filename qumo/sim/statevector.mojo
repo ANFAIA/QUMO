@@ -214,7 +214,7 @@ def reduce_chunks[F: def(Int, Int) -> Float64](f: F, total: Int, span: Int = 1) 
     var chunk = (total + nchunks - 1) // nchunks
     nchunks = (total + chunk - 1) // chunk
     var partial = List[Float64](length=nchunks, fill=0.0)
-    var pp = partial.unsafe_ptr().as_unsafe_any_origin()
+    var pp = partial.unsafe_ptr()
 
     def task(c: Int) {imm f, imm chunk, imm total, imm pp}:
         var lo = c * chunk
@@ -240,8 +240,8 @@ def reduce_chunks2[F: def(Int, Int) -> Tuple[Float64, Float64]](
     nchunks = (total + chunk - 1) // chunk
     var partial_r = List[Float64](length=nchunks, fill=0.0)
     var partial_i = List[Float64](length=nchunks, fill=0.0)
-    var prp = partial_r.unsafe_ptr().as_unsafe_any_origin()
-    var pip = partial_i.unsafe_ptr().as_unsafe_any_origin()
+    var prp = partial_r.unsafe_ptr()
+    var pip = partial_i.unsafe_ptr()
 
     def task(c: Int) {imm f, imm chunk, imm total, imm prp, imm pip}:
         var lo = c * chunk
@@ -357,100 +357,100 @@ struct StateVector(Copyable, Writable):
         if m.is_diagonal():
             self.apply_diag_1q(m.re[0], m.im[0], m.re[3], m.im[3], t)
             return
-        var rp = self._rp()
-        var ip = self._ip()
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
 
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm t, imm m}:
-            k1_range(rp, ip, t, m, lo, hi)
+            k1_range(rp.as_unsafe_any_origin(), ip.as_unsafe_any_origin(), t, m, lo, hi)
 
         run_chunks(body, self.size() >> 1, 2)
 
     def apply_diag_1q(mut self, d0r: Float64, d0i: Float64, d1r: Float64, d1i: Float64, t: Int):
         """diag(d0, d1) on qubit t; skips the |0> half when d0 == 1."""
-        var rp = self._rp()
-        var ip = self._ip()
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
 
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm t, imm d0r, imm d0i, imm d1r, imm d1i}:
-            kdiag_range(rp, ip, t, d0r, d0i, d1r, d1i, lo, hi)
+            kdiag_range(rp.as_unsafe_any_origin(), ip.as_unsafe_any_origin(), t, d0r, d0i, d1r, d1i, lo, hi)
 
         run_chunks(body, self.size() >> 1, 2)
 
     def apply_x(mut self, t: Int):
         """Pauli-X as a pure permutation."""
-        var rp = self._rp()
-        var ip = self._ip()
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
 
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm t}:
-            kx_range(rp, ip, t, lo, hi)
+            kx_range(rp.as_unsafe_any_origin(), ip.as_unsafe_any_origin(), t, lo, hi)
 
         run_chunks(body, self.size() >> 1, 2)
 
     # ------------------------------------------------------------ 2q kernels
     def apply_controlled_1q(mut self, m: M2, c: Int, t: Int):
         """|1><1|_c (x) m_t  +  |0><0|_c (x) I."""
-        var rp = self._rp()
-        var ip = self._ip()
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
 
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm c, imm t, imm m}:
-            kc1_range(rp, ip, c, t, m, lo, hi)
+            kc1_range(rp.as_unsafe_any_origin(), ip.as_unsafe_any_origin(), c, t, m, lo, hi)
 
         run_chunks(body, self.size() >> 2, 4)
 
     def apply_cx(mut self, c: Int, t: Int):
         """CNOT as a permutation inside the control=1 subspace."""
-        var rp = self._rp()
-        var ip = self._ip()
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
 
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm c, imm t}:
-            kcx_range(rp, ip, c, t, lo, hi)
+            kcx_range(rp.as_unsafe_any_origin(), ip.as_unsafe_any_origin(), c, t, lo, hi)
 
         run_chunks(body, self.size() >> 2, 4)
 
     def apply_cphase(mut self, pr: Float64, pi_: Float64, a: Int, b: Int):
         """Multiply amplitudes with bits a and b both set by (pr + i pi_)."""
-        var rp = self._rp()
-        var ip = self._ip()
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
 
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm a, imm b, imm pr, imm pi_}:
-            kcphase_range(rp, ip, a, b, pr, pi_, lo, hi)
+            kcphase_range(rp.as_unsafe_any_origin(), ip.as_unsafe_any_origin(), a, b, pr, pi_, lo, hi)
 
         run_chunks(body, self.size() >> 2, 4)
 
     def apply_rzz(mut self, theta: Float64, a: Int, b: Int):
         """exp(-i theta/2 Z_a Z_b): phase e^{-i t/2} on even parity, e^{+i t/2} on odd."""
-        var rp = self._rp()
-        var ip = self._ip()
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
         var cr = cos(theta / 2)
         var si = sin(theta / 2)
 
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm a, imm b, imm cr, imm si}:
-            krzz_range(rp, ip, a, b, cr, si, lo, hi)
+            krzz_range(rp.as_unsafe_any_origin(), ip.as_unsafe_any_origin(), a, b, cr, si, lo, hi)
 
         run_chunks(body, self.size())
 
     def apply_swap(mut self, a: Int, b: Int):
-        var rp = self._rp()
-        var ip = self._ip()
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
 
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm a, imm b}:
-            kswap_range(rp, ip, a, b, lo, hi)
+            kswap_range(rp.as_unsafe_any_origin(), ip.as_unsafe_any_origin(), a, b, lo, hi)
 
         run_chunks(body, self.size() >> 2, 4)
 
     def apply_2q(mut self, m: M4, q0: Int, q1: Int):
         """Generic dense 4x4 on (q0, q1); matrix index = b(q0) + 2 b(q1)."""
-        var rp = self._rp()
-        var ip = self._ip()
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
 
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm q0, imm q1, imm m}:
-            k2_range(rp, ip, q0, q1, m, lo, hi)
+            k2_range(rp.as_unsafe_any_origin(), ip.as_unsafe_any_origin(), q0, q1, m, lo, hi)
 
         run_chunks(body, self.size() >> 2, 4)
 
     # ------------------------------------------------------------ 3q kernels
     def apply_ccx(mut self, c0: Int, c1: Int, t: Int):
-        var rp = self._rp()
-        var ip = self._ip()
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
         var s = List[Int]()
         s.append(c0); s.append(c1); s.append(t)
         sort(s)
@@ -492,8 +492,8 @@ struct StateVector(Copyable, Writable):
         if b1 == b2:
             self.apply_cphase(-1.0, 0.0, b0, b1)
             return
-        var rp = self._rp()
-        var ip = self._ip()
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
         var mask = (1 << b0) | (1 << b1) | (1 << b2)
         if b0 >= LOGW:
             var s0 = b0 - LOGW
@@ -520,8 +520,8 @@ struct StateVector(Copyable, Writable):
         _ = len(self.im)
 
     def apply_cswap(mut self, c: Int, a: Int, b: Int):
-        var rp = self._rp()
-        var ip = self._ip()
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
         var s = List[Int]()
         s.append(c); s.append(a); s.append(b)
         sort(s)
@@ -551,11 +551,11 @@ struct StateVector(Copyable, Writable):
 
     def apply_scale(mut self, cr: Float64, ci: Float64):
         """Multiply every amplitude by cr + i ci (parallel, SIMD)."""
-        var rp = self._rp()
-        var ip = self._ip()
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
 
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm cr, imm ci}:
-            kscale_range(rp, ip, cr, ci, lo, hi)
+            kscale_range(rp.as_unsafe_any_origin(), ip.as_unsafe_any_origin(), cr, ci, lo, hi)
 
         run_chunks(body, self.size())
 
@@ -663,13 +663,13 @@ struct StateVector(Copyable, Writable):
         var nsp = 2 * k
         var nrest = n - 2 * k - rr
         var total = (1 << nrest) * nhi * nhi
-        var rp = self._rp()
-        var ip = self._ip()
-        var pxl = dx_lo.unsafe_ptr().as_unsafe_any_origin()
-        var pyl = dy_lo.unsafe_ptr().as_unsafe_any_origin()
-        var pxh = dx_hi.unsafe_ptr().as_unsafe_any_origin()
-        var pyh = dy_hi.unsafe_ptr().as_unsafe_any_origin()
-        var psp = special.unsafe_ptr().as_unsafe_any_origin()
+        var rp = self.re.unsafe_ptr()
+        var ip = self.im.unsafe_ptr()
+        var pxl = dx_lo.unsafe_ptr()
+        var pyl = dy_lo.unsafe_ptr()
+        var pxh = dx_hi.unsafe_ptr()
+        var pyh = dy_hi.unsafe_ptr()
+        var psp = special.unsafe_ptr()
         var run = 1 << rr
         var nchunks = 1
         if self.size() >= PAR_MIN_ITEMS:
@@ -682,6 +682,8 @@ struct StateVector(Copyable, Writable):
                            imm chunk, imm total}:
             var lo = c * chunk
             var hi = min(lo + chunk, total)
+            var rpa = rp.as_unsafe_any_origin()
+            var ipa = ip.as_unsafe_any_origin()
             for o in range(lo, hi):
                 var ph = o & (nhi - 1)
                 var hh = (o >> kh) & (nhi - 1)
@@ -697,7 +699,7 @@ struct StateVector(Copyable, Writable):
                     # diagonal tile: transpose in place, skip its diagonal
                     for hl in range(nlo):
                         for pl in range(hl + 1, nlo):
-                            _swap_runs(rp, ip, a_hi | pyl[unsafe_offset=hl] | pxl[unsafe_offset=pl],
+                            _swap_runs(rpa, ipa, a_hi | pyl[unsafe_offset=hl] | pxl[unsafe_offset=pl],
                                        a_hi | pyl[unsafe_offset=pl] | pxl[unsafe_offset=hl], run)
                 else:
                     # A(hl, pl) <-> B(pl, hl)
@@ -705,7 +707,7 @@ struct StateVector(Copyable, Writable):
                     for hl in range(nlo):
                         var row = a_hi | pyl[unsafe_offset=hl]
                         for pl in range(nlo):
-                            _swap_runs(rp, ip, row | pxl[unsafe_offset=pl],
+                            _swap_runs(rpa, ipa, row | pxl[unsafe_offset=pl],
                                        b_hi | pyl[unsafe_offset=pl] | pxl[unsafe_offset=hl], run)
 
         if nchunks == 1:
@@ -728,7 +730,7 @@ struct StateVector(Copyable, Writable):
             return out^
         var rp = self.re.unsafe_ptr()
         var ip = self.im.unsafe_ptr()
-        var op = out.unsafe_ptr().as_unsafe_any_origin()
+        var op = out.unsafe_ptr()
 
         def body(lo: Int, hi: Int) {imm rp, imm ip, imm op}:
             for g in range(lo, hi):

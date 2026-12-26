@@ -715,23 +715,16 @@ struct Episode(Copyable):
 
     def __init__(out self, prob: RProblem, target: Target, l2p0: List[Int], seed: UInt64, virtual_ok: Bool):
         var N = target.num_qubits
+        var nn = prob.num_nodes()
         self.N = N
         self.l2p = l2p0.copy()
         self.p2l = List[Int](length=N, fill=-1)
-        for w in range(N):
-            self.p2l[self.l2p[w]] = w
-        self.init_p2l = self.p2l.copy()
+        self.init_p2l = List[Int](length=N, fill=-1)
         self.indeg = prob.indeg.copy()
         self.rem2 = prob.npred2.copy()
-        var nn = prob.num_nodes()
         self.done = List[Bool](length=nn, fill=False)
         self.front = List[Int]()
         self.front2 = List[Int]()
-        for u in range(nn):
-            if self.indeg[u] == 0:
-                self.front.append(u)
-            if prob.is2(u) and self.rem2[u] == 0:
-                self.front2.append(u)
         self.executed = 0
         self.exec2q = 0
         self.steps = 0
@@ -788,6 +781,14 @@ struct Episode(Copyable):
         self.keep_buf = List[Int]()
         self.cur_buf = List[Int]()
         self.nxt_buf = List[Int]()
+        for w in range(N):
+            self.p2l[self.l2p[w]] = w
+            self.init_p2l[self.l2p[w]] = w
+        for u in range(nn):
+            if self.indeg[u] == 0:
+                self.front.append(u)
+            if prob.is2(u) and self.rem2[u] == 0:
+                self.front2.append(u)
 
     def overhead(self) -> Int:
         """Routing overhead in CX units so far: 3 per live SWAP, 1 per SWAP fused
@@ -1603,9 +1604,9 @@ def run_batch(prob: RProblem, target: Target, l2p: List[Int], model: RouteModel,
     var scores = List[Int](length=R * 4, fill=-1)
     var finals = List[Int](length=R * N, fill=0)
     var nsteps = List[Int](length=R, fill=0)
-    var sp = scores.unsafe_ptr().as_unsafe_any_origin()
-    var fp = finals.unsafe_ptr().as_unsafe_any_origin()
-    var np = nsteps.unsafe_ptr().as_unsafe_any_origin()
+    var sp = scores.unsafe_ptr()
+    var fp = finals.unsafe_ptr()
+    var np = nsteps.unsafe_ptr()
     var maxs = episode_max_steps(prob, target)
 
     def task(r: Int) {imm prob, imm target, imm l2p, imm model, imm mode, imm beta, imm base, imm a, imm b, imm c, imm virtual_ok, imm shell, imm sp, imm fp, imm np, imm N, imm maxs}:

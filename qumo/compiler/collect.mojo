@@ -144,6 +144,8 @@ struct _Dag(Movable):
         self.n = n
         self.pstart = List[Int](length=n + 1, fill=0)
         self.preds = List[Int]()
+        self.sstart = List[Int](length=n + 1, fill=0)
+        self.succs = List[Int]()
         var run_axis = List[Int](length=nw, fill=-1)
         # per wire: current and previous run, flat buffers of _RUN_CAP slots
         var cur = List[Int](length=nw * _RUN_CAP, fill=0)

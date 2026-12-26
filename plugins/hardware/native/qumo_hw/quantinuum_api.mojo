@@ -84,7 +84,7 @@ def _half_turns(theta: Float64, period: Float64) raises -> Float64:
 
 def _num(v: Float64) -> String:
     var s = String(v)
-    if s.find(".") < 0 and s.find("e") < 0 and s.find("n") < 0:
+    if "." not in s and "e" not in s and "n" not in s:
         s += ".0"
     return s^
 
@@ -375,7 +375,7 @@ struct NexusSession(Copyable):
                 continue
             var v = r.header_values[i]
             if v.startswith("myqos_id="):
-                var end = v.find(";")
+                var end = v.find(";").or_else(-1)
                 var raw = String(v[byte=9:end]) if end > 0 else String(v[byte=9:v.byte_length()])
                 found = raw^
         if found.byte_length() == 0:

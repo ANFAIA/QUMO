@@ -47,7 +47,7 @@ struct EchoHandler(McpToolHandler):
 def _reply(mut h: EchoHandler, line: String) raises -> JsonValue:
     var out = handle_line(h, line)
     assert_true(out.byte_length() > 0, "expected a reply to " + line)
-    assert_true(out.find("\n") < 0)
+    assert_true("\n" not in out)
     return parse_json(out)
 
 

@@ -317,7 +317,7 @@ def _is_under_dir(path: String, dir_path: String) -> Bool:
 
 
 def _basename_of(path: String) -> String:
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     if slash >= 0:
         return String(path[byte=slash + 1:])
     return path
@@ -537,7 +537,7 @@ def _arg_ok(a: String) -> Bool:
                     break
         if not ok:
             return False
-    return a.find("..") < 0
+    return ".." not in a
 
 
 comptime REFUSED_ABSOLUTE = "refused: absolute paths are not allowed"
@@ -560,7 +560,7 @@ def _qumo_refusal(args: List[String], root: String, sandbox: String, skip_dirs: 
             var name = a
             var value = String()
             var has_eq = False
-            var eq = a.find("=")
+            var eq = a.find("=").or_else(-1)
             if eq >= 0:
                 name = String(a[byte=0:eq])
                 value = String(a[byte=eq + 1:])
@@ -623,7 +623,7 @@ def run_check_refusal(argv: List[String], allowed: List[List[String]], root: Str
     # No absolute path, bare or as an option value. The allow-list entry itself is not an
     # argument (the shipped entries are relative; tests inject absolute interpreters).
     for i in range(matched, len(argv)):
-        if argv[i].startswith("/") or argv[i].find("=/") >= 0:
+        if argv[i].startswith("/") or "=/" in argv[i]:
             return REFUSED_ABSOLUTE
     if argv[0] == "build/qumo":
         var rest = List[String]()
@@ -824,7 +824,7 @@ def tool_sandbox_write(st: RepoState, path: String, content: String) -> String:
         return REFUSED_NO_SANDBOX
     try:
         var p = resolve_repo_path(path, st.sandbox, st.skip_dirs)
-        var slash = p.rfind("/")
+        var slash = p.rfind("/").or_else(-1)
         if slash > 0:
             make_dirs(String(p[byte=0:slash]))
         write_text(p, content)
@@ -890,7 +890,7 @@ def _count(text: String, old: String) -> Int:
     var n = 0
     var at = 0
     while True:
-        var k = text.find(old, at)
+        var k = text.find(old, at).or_else(-1)
         if k < 0:
             return n
         n += 1
@@ -911,7 +911,7 @@ def _replace_all(text: String, old: String, new: String) -> String:
     var out = String()
     var at = 0
     while True:
-        var k = text.find(old, at)
+        var k = text.find(old, at).or_else(-1)
         if k < 0:
             out += String(text[byte=at:])
             return out^

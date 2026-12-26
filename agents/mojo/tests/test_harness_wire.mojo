@@ -147,7 +147,7 @@ def _normalize(body: JsonValue) raises -> String:
                 w.raw(t.to_json())
                 continue
             var desc = f.get("description").as_string()
-            var cut = desc.find("\n\nQUMO notes:")
+            var cut = desc.find("\n\nQUMO notes:").or_else(-1)
             if cut >= 0:
                 var short = String(desc[byte=0:cut])
                 desc = short^
@@ -171,7 +171,7 @@ def _sorted(bodies: List[String]) raises -> List[String]:
     sort(keyed)
     var out = List[String]()
     for k in keyed:
-        var at = k.find("\u0000")
+        var at = k.find("\u0000").or_else(-1)
         out.append(String(k[byte=at + 1:]))
     return out^
 

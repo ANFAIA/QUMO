@@ -271,7 +271,7 @@ def main() raises:
     assert_equal(c.stats.http_requests, 16)
     var echoed = _complete(c)                                                             # J
     assert_equal(echoed, "ERR QA-E101: model request failed: HTTP 401 Unauthorized: bad key [REDACTED]")
-    assert_true(echoed.find(KEY) < 0)
+    assert_true(KEY not in echoed)
     var retries_before = c.stats.http_retries
     assert_equal(_complete(c), "OK hi there stop 5")                                   # K
     assert_equal(c.stats.http_retries, retries_before + 1)
@@ -338,7 +338,7 @@ def main() raises:
             why = String(e)
         assert_true(why.startswith("QA-E140: refusing to send " + KEY_ENV + " to http://" + h + " over plain http"),
                     h + ": " + why)
-        assert_true(why.find(KEY) < 0)
+        assert_true(KEY not in why)
     var local: List[String] = ["localhost:11434", "127.0.0.1:1", "127.9.9.9:1", "[::1]:1", "ollama.localhost:1"]
     for h in local:
         _ = LlmClient(_endpoint("http://" + h + "/v1", 2), None)

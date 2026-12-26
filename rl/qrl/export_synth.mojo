@@ -834,7 +834,7 @@ def export_synth_run(
         raise _e640("--which must be best or last, got '" + which + "'")
     if dtype != "f16" and dtype != "f32":
         raise _e640("--dtype must be f16 or f32, got '" + dtype + "'")
-    if id.byte_length() == 0 or id.find("/") >= 0:
+    if id.byte_length() == 0 or "/" in id:
         raise _e640("--id must be a plain directory name, got '" + id + "'")
     var rd = run_dir
     var ck = read_checkpoint(rd + "/" + which)

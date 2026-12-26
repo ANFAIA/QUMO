@@ -44,19 +44,19 @@ def test_serve() raises:
     # The replay is exhausted now: a second run is an isError result, not a dead server.
     var again = c.call_tool("run", "{\"task\":\"again\"}")
     assert_true(again.is_error)
-    assert_true(String("\n").join(again.parts).find("replay file exhausted") >= 0, String("\n").join(again.parts))
+    assert_true("replay file exhausted" in String("\n").join(again.parts), String("\n").join(again.parts))
     # An unknown tool and bad arguments are protocol errors.
     var bad = False
     try:
         _ = c.call_tool("nope", "{}")
     except e:
-        bad = String(e).find("-32602") >= 0
+        bad = "-32602" in String(e)
     assert_true(bad)
     bad = False
     try:
         _ = c.call_tool("run", "{\"task\": 5}")
     except e:
-        bad = String(e).find("-32602") >= 0
+        bad = "-32602" in String(e)
     assert_true(bad)
     assert_equal(c.close(), 0)
 
@@ -75,7 +75,7 @@ def test_serve() raises:
 
     var res = run_app(["serve", "no-such-agent", "--replay", REPLAY_BELL], app_env(List[String]()), "", 20000)
     assert_equal(res.exit_code, 3)
-    assert_true(res.stderr.find("unknown agent 'no-such-agent'") >= 0, res.stderr)
+    assert_true("unknown agent 'no-such-agent'" in res.stderr, res.stderr)
     remove_tree(dir)
 
 
@@ -86,10 +86,10 @@ def test_call() raises:
     var res = run_app(["call", "qumo-operator", "Run a Bell state with seed 7", "--replay", REPLAY_BELL, "--quiet"], env, "", 60000)
     assert_equal(res.exit_code, 0, res.stderr)
     assert_equal(res.stdout, BELL_ANSWER + "\n")
-    assert_true(res.stderr.find("[qumo-agent call] qumo-agent-qumo-operator exit=0 wall_s=") >= 0, res.stderr)
-    assert_true(res.stderr.find("\"model_calls\":3") >= 0, res.stderr)
-    assert_false(res.stderr.find(secret) >= 0)
-    assert_false(res.stdout.find(secret) >= 0)
+    assert_true("[qumo-agent call] qumo-agent-qumo-operator exit=0 wall_s=" in res.stderr, res.stderr)
+    assert_true("\"model_calls\":3" in res.stderr, res.stderr)
+    assert_false(secret in res.stderr)
+    assert_false(secret in res.stdout)
 
     # --module and a task from stdin work through `call` too.
     res = run_app(["call", "qumo-operator", "-", "--replay", REPLAY_BELL, "--quiet", "--module", "ir"], env, "check the IR\n", 60000)
@@ -101,7 +101,7 @@ def test_call() raises:
     write_replay(dir + "/empty.jsonl", List[String]())
     res = run_app(["call", "qumo-operator", "x", "--replay", dir + "/empty.jsonl", "--quiet"], env, "", 60000)
     assert_equal(res.exit_code, 1)
-    assert_true(res.stdout.find("qumo-agent qumo-operator failed: QA-E170: replay file exhausted") >= 0, res.stdout)
+    assert_true("qumo-agent qumo-operator failed: QA-E170: replay file exhausted" in res.stdout, res.stdout)
 
     # Another agent through `call`.
     var lines = List[String]()

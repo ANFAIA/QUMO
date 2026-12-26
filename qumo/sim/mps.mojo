@@ -145,15 +145,15 @@ struct MPS(Copyable):
         self.max_bond = max_bond
         self.cutoff = cutoff
         self.sites = List[MPSSite](capacity=num_qubits)
-        for _ in range(num_qubits):
-            var s = MPSSite(1, 1)
-            s.re[0] = 1.0
-            self.sites.append(s^)
         self.center = 0
         self.discarded_weight = 0.0
         self.error_bound = 0.0
         self.truncations = 0
         self.max_bond_seen = 1
+        for _ in range(num_qubits):
+            var s = MPSSite(1, 1)
+            s.re[0] = 1.0
+            self.sites.append(s^)
 
     # ------------------------------------------------------------------ checks
     def _check_qubit(self, q: Int) raises:
@@ -792,7 +792,7 @@ struct MPS(Copyable):
         var total = 0.0
         if n_terms >= 4 and n_terms * cur_max_d * cur_max_d * cur_max_d >= 65536:
             var partials = List[Float64](length=n_terms, fill=0.0)
-            var pp = partials.unsafe_ptr().as_unsafe_any_origin()
+            var pp = partials.unsafe_ptr()
 
             def worker(idx: Int) {imm self, imm h, imm q_lim, imm pp}:
                 var t = h.terms[idx]

@@ -350,9 +350,9 @@ def collect(env: TrainEnv, net: BasicNet, cfg: PPOConfig, iteration: Int) -> Rol
     var ep_rows = List[Int32](length=E, fill=0)
     var ep_start = List[Int32](length=E, fill=0)
     var ep_status = List[Int32](length=E, fill=0)
-    var p_rows = ep_rows.unsafe_ptr().as_unsafe_any_origin()
-    var p_start = ep_start.unsafe_ptr().as_unsafe_any_origin()
-    var p_status = ep_status.unsafe_ptr().as_unsafe_any_origin()
+    var p_rows = ep_rows.unsafe_ptr()
+    var p_start = ep_start.unsafe_ptr()
+    var p_status = ep_status.unsafe_ptr()
 
     var base_err = env.error_code()
 
@@ -513,9 +513,9 @@ def evaluate(
     var succ = List[Float32](length=E, fill=0.0)
     var rew = List[Float32](length=E, fill=0.0)
     var stat = List[Int32](length=E, fill=0)
-    var ps = succ.unsafe_ptr().as_unsafe_any_origin()
-    var pr = rew.unsafe_ptr().as_unsafe_any_origin()
-    var pt = stat.unsafe_ptr().as_unsafe_any_origin()
+    var ps = succ.unsafe_ptr()
+    var pr = rew.unsafe_ptr()
+    var pt = stat.unsafe_ptr()
     var nblk = min(E, _MAX_BLOCKS)
 
     var base_err = env.error_code()
@@ -622,24 +622,27 @@ def _epoch_pass(
     var nchunks = (n + chunk_rows - 1) // chunk_rows
     var inv_n = Float32(1.0) / Float32(n)
     net.prepare_transposed_weights(ws.wt_t)
-    var pwt = ws.wt_t.unsafe_ptr().as_unsafe_any_origin()
-    var gp = ws.gb.data.unsafe_ptr().as_unsafe_any_origin()
-    var pdz = ws.dz_all.unsafe_ptr().as_unsafe_any_origin()
-    var pdv = ws.dv_all.unsafe_ptr().as_unsafe_any_origin()
-    var pp = ws.part.unsafe_ptr().as_unsafe_any_origin()
+    var pwt = ws.wt_t.unsafe_ptr()
+    var gp = ws.gb.data.unsafe_ptr()
+    var pdz = ws.dz_all.unsafe_ptr()
+    var pdv = ws.dv_all.unsafe_ptr()
+    var pp = ws.part.unsafe_ptr()
+    var caches = ws.caches.unsafe_ptr()
 
-    def task(w: Int) {imm net, imm ro, imm p_advs, imm p_rets, imm p_old, imm p_acts, imm lcfg, imm chunk_rows, imm mask_new, imm n, imm A, imm P, imm nchunks, imm inv_n, imm pwt, imm gp, imm pdz, imm pdv, imm pp, mut ws}:
-        var gw = gp.unsafe_offset(w * P)
+    # p_advs, p_rets, p_old and p_acts come from the caller, which keeps their buffers alive
+    @__allow_legacy_any_origin_fields
+    def task(w: Int) {imm net, imm ro, imm p_advs, imm p_rets, imm p_old, imm p_acts, imm lcfg, imm chunk_rows, imm mask_new, imm n, imm A, imm P, imm nchunks, imm inv_n, imm pwt, imm gp, imm pdz, imm pdv, imm pp, imm caches}:
+        var gw = gp.unsafe_offset(w * P).as_unsafe_any_origin()
         fill_f32(gw, P, 0.0)
-        var dz = pdz.unsafe_offset(w * chunk_rows * A)
-        var dv = pdv.unsafe_offset(w * chunk_rows)
+        var dz = pdz.unsafe_offset(w * chunk_rows * A).as_unsafe_any_origin()
+        var dv = pdv.unsafe_offset(w * chunk_rows).as_unsafe_any_origin()
         var c = w
         while c < nchunks:
             var lo = c * chunk_rows
             var hi = min(lo + chunk_rows, n)
             var rows = hi - lo
-            net.forward_chunk_t(ro.sb, lo, hi, ws.caches[w], pwt)
-            var lg = ws.caches[w].logits.unsafe_ptr().as_unsafe_any_origin()
+            net.forward_chunk_t(ro.sb, lo, hi, caches[unsafe_offset=w], pwt.as_unsafe_any_origin())
+            var lg = caches[unsafe_offset=w].logits.unsafe_ptr().as_unsafe_any_origin()
             if mask_new:
                 for r in range(rows):
                     if ro.allowed[lo + r] == 0:
@@ -647,7 +650,7 @@ def _epoch_pass(
                             lg[unsafe_offset = r * A + a] = MASKED_LOGIT
             var parts = ppo_chunk_loss(
                 lg,
-                ws.caches[w].values.unsafe_ptr().as_unsafe_any_origin(),
+                caches[unsafe_offset=w].values.unsafe_ptr().as_unsafe_any_origin(),
                 rows,
                 A,
                 p_acts.unsafe_offset(lo),
@@ -667,7 +670,7 @@ def _epoch_pass(
             pp[unsafe_offset = 3 * c] = parts.policy
             pp[unsafe_offset = 3 * c + 1] = parts.value
             pp[unsafe_offset = 3 * c + 2] = parts.entropy
-            net.backward_chunk(ro.sb, lo, hi, ws.caches[w], dz, dv, gw)
+            net.backward_chunk(ro.sb, lo, hi, caches[unsafe_offset=w], dz, dv, gw)
             c += VW
 
     parallelize(task, VW, cores)

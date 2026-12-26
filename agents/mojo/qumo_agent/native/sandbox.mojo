@@ -261,7 +261,8 @@ def venv_read_paths(venv: String) -> List[String]:
                 return out^
             var t = target.value()
             if not t.startswith("/"):
-                t = _dirname(acc) + "/" + t
+                var t_next = _dirname(acc) + "/" + t
+                t = t_next^
             for k in range(i + 1, len(parts)):
                 t += "/" + String(parts[k])
             _add_unique(out, acc)
@@ -330,7 +331,7 @@ def _sbpl_child_regex(dir: String) raises -> String:
         var s = String(ch)
         if s == '"':
             raise Error(_CONFINE_FAILED + "path with a double quote: " + dir)
-        if s.byte_length() == 1 and String("\\.^$*+?()[]{}|").find(s) >= 0:
+        if s.byte_length() == 1 and s in String("\\.^$*+?()[]{}|"):
             out += "\\"
         out += s
     out += '/[^/]+$"'

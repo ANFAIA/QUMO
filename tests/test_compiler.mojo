@@ -203,7 +203,7 @@ def expect_error(code: String, msg: String) raises:
     if not msg.startswith(code):
         print("expected", code, "got:", msg)
     assert_true(msg.startswith(code), "error code " + code)
-    assert_true(msg.find("Hint:") >= 0, "error has hint: " + msg)
+    assert_true("Hint:" in msg, "error has hint: " + msg)
 
 
 # ----------------------------------------------------------------------------
@@ -241,7 +241,7 @@ def test_targets() raises:
     assert_equal(t.num_qubits, 6)
     assert_true(t.supports(Op.CZ) and t.supports(Op.SX) and not t.supports(Op.CX))
     var d = t.describe()
-    assert_true(d.find("\"num_qubits\":6") >= 0 and d.find("\"basis\":[\"rz\",\"sx\",\"x\",\"cz\"]") >= 0)
+    assert_true("\"num_qubits\":6" in d and "\"basis\":[\"rz\",\"sx\",\"x\",\"cz\"]" in d)
     var sc = Target.superconducting_heavy_hex(3)
     assert_true(sc.estimate_fidelity(random_circuit(5, 20, 3)) < 1.0)
     var e = Target.from_edges(3, [0, 1, 1, 2], "rz,ry,rzz")
@@ -982,7 +982,7 @@ def test_pipeline_parsing() raises:
     var ps = parse_pipeline(spec)
     assert_equal(len(ps), 10)
     assert_equal(pipeline_to_string(ps), "remove_identities,cancel(64),merge,commute,fuse1q(rz,sx,x),phase_fold,route(sabre,layout=dense,seed=3),basis(rz,sx,x,cx),fixpoint(cancel,commute,max=3),check")
-    assert_true(describe_passes().find("phase_fold") >= 0)
+    assert_true("phase_fold" in describe_passes())
     for lvl in range(4):
         _ = parse_pipeline(preset_pipeline(lvl, Target.heavy_hex(3, "sc_cz")))
     try:
@@ -991,7 +991,7 @@ def test_pipeline_parsing() raises:
     except e:
         var m = String(e)
         expect_error("QM-E600", m)
-        assert_true(m.find("Did you mean 'cancel'") >= 0 and m.find("valid passes are") >= 0)
+        assert_true("Did you mean 'cancel'" in m and "valid passes are" in m)
     try:
         _ = parse_pipeline("cancel,route(sabre")
         assert_true(False)

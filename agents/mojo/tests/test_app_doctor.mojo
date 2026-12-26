@@ -75,29 +75,29 @@ def test_offline() raises:
     var r = run_app(["doctor", "--offline", "--replay", REPLAY_BELL], env, "", 60000)
     assert_equal(r.exit_code, 0, r.stdout + r.stderr)
     var out = r.stdout
-    assert_true(out.find("[ok] repository root") >= 0, out)
-    assert_true(out.find("[ok] QUMO MCP server") >= 0, out)
-    assert_true(out.find("answers initialize") >= 0, out)
-    assert_true(out.find("[ok] exported prompts and specs are current") >= 0, out)
-    assert_true(out.find("OS sandbox for model-written code: ") >= 0, out)
-    assert_true(out.find("sandbox-exec") >= 0 or out.find("landlock") >= 0 or out.find("none") >= 0, out)
-    assert_true(out.find("[ok] model key OPENROUTER_API_KEY is set") >= 0, out)
-    assert_true(out.find("[--] alphaXiv papers (ALPHAXIV_API_KEY): optional") >= 0, out)
-    assert_true(out.find("[--] GitHub token (GITHUB_TOKEN): optional") >= 0, out)
-    assert_true(out.find("git in PATH") >= 0, out)
-    assert_true(out.find("posix_spawn has a chdir action") >= 0, out)
-    assert_true(out.find("generated tools in " + dir + "/store: 0 reviewed, 0 unreviewed") >= 0, out)
-    assert_true(out.find("a run can work: yes") >= 0, out)
-    assert_false(out.find("model endpoint") >= 0)            # --offline skips the network check
-    assert_false(out.find(SECRET) >= 0)
-    assert_false(r.stderr.find(SECRET) >= 0)
+    assert_true("[ok] repository root" in out, out)
+    assert_true("[ok] QUMO MCP server" in out, out)
+    assert_true("answers initialize" in out, out)
+    assert_true("[ok] exported prompts and specs are current" in out, out)
+    assert_true("OS sandbox for model-written code: " in out, out)
+    assert_true("sandbox-exec" in out or "landlock" in out or "none" in out, out)
+    assert_true("[ok] model key OPENROUTER_API_KEY is set" in out, out)
+    assert_true("[--] alphaXiv papers (ALPHAXIV_API_KEY): optional" in out, out)
+    assert_true("[--] GitHub token (GITHUB_TOKEN): optional" in out, out)
+    assert_true("git in PATH" in out, out)
+    assert_true("posix_spawn has a chdir action" in out, out)
+    assert_true("generated tools in " + dir + "/store: 0 reviewed, 0 unreviewed" in out, out)
+    assert_true("a run can work: yes" in out, out)
+    assert_false("model endpoint" in out)            # --offline skips the network check
+    assert_false(SECRET in out)
+    assert_false(SECRET in r.stderr)
 
     # Without a key and without a replay, an offline run cannot work.
     var env2 = app_env(["QUMO_AGENT_TOOLS_DIR=" + dir + "/store"])
     r = run_app(["doctor", "--offline"], env2, "", 60000)
     assert_equal(r.exit_code, 1)
-    assert_true(r.stdout.find("[--] model key OPENROUTER_API_KEY is set: export the key") >= 0, r.stdout)
-    assert_true(r.stdout.find("a run can work: no") >= 0)
+    assert_true("[--] model key OPENROUTER_API_KEY is set: export the key" in r.stdout, r.stdout)
+    assert_true("a run can work: no" in r.stdout)
 
     # A replay is enough for an offline run.
     r = run_app(["doctor", "--offline", "--replay", REPLAY_BELL], env2, "", 60000)
@@ -107,7 +107,7 @@ def test_offline() raises:
     var env3 = app_env(["QUMO_BIN=/nonexistent/qumo", "QUMO_AGENT_TOOLS_DIR=" + dir + "/store"])
     r = run_app(["doctor", "--offline", "--replay", REPLAY_BELL], env3, "", 60000)
     assert_equal(r.exit_code, 1)
-    assert_true(r.stdout.find("[--] QUMO MCP server /nonexistent/qumo answers initialize: /nonexistent/qumo not found") >= 0, r.stdout)
+    assert_true("[--] QUMO MCP server /nonexistent/qumo answers initialize: /nonexistent/qumo not found" in r.stdout, r.stdout)
     remove_tree(dir)
 
 
@@ -121,12 +121,12 @@ def test_network_check() raises:
     var env = app_env(["QUMO_AGENTS_CONFIG=" + cfg, "OPENROUTER_API_KEY=" + SECRET, "QUMO_AGENT_TOOLS_DIR=" + dir + "/store"])
     var r = run_app(["doctor"], env, "", 60000)
     assert_equal(r.exit_code, 0, r.stdout + r.stderr)
-    assert_true(r.stdout.find("[ok] model endpoint " + base + " reachable") >= 0, r.stdout)
-    assert_true(r.stdout.find("a run can work: yes") >= 0)
+    assert_true("[ok] model endpoint " + base + " reachable" in r.stdout, r.stdout)
+    assert_true("a run can work: yes" in r.stdout)
     var log = read_text_lossy(dir + "/log.jsonl")
-    assert_true(log.find("/api/v1/models/count") >= 0, log)
-    assert_false(log.find(SECRET) >= 0)                        # no key was sent
-    assert_false(log.find("authorization") >= 0)
+    assert_true("/api/v1/models/count" in log, log)
+    assert_false(SECRET in log)                        # no key was sent
+    assert_false("authorization" in log)
     _ = fx[0].terminate(200)
 
     # An endpoint that refuses the connection: the line says why, and the run cannot work.
@@ -134,8 +134,8 @@ def test_network_check() raises:
     var env2 = app_env(["QUMO_AGENTS_CONFIG=" + cfg2, "OPENROUTER_API_KEY=" + SECRET, "QUMO_AGENT_TOOLS_DIR=" + dir + "/store"])
     r = run_app(["doctor"], env2, "", 60000)
     assert_equal(r.exit_code, 1)
-    assert_true(r.stdout.find("[--] model endpoint http://127.0.0.1:1/api/v1 reachable") >= 0, r.stdout)
-    assert_false(r.stdout.find(SECRET) >= 0)
+    assert_true("[--] model endpoint http://127.0.0.1:1/api/v1 reachable" in r.stdout, r.stdout)
+    assert_false(SECRET in r.stdout)
     remove_tree(dir)
 
 
@@ -155,8 +155,8 @@ def test_generated_tools_lines() raises:
     var env = app_env(["QUMO_AGENT_TOOLS_DIR=" + store, "OPENROUTER_API_KEY=" + SECRET])
     var r = run_app(["doctor", "--offline", "--replay", REPLAY_BELL], env, "", 60000)
     assert_equal(r.exit_code, 0, r.stdout)
-    assert_true(r.stdout.find("[--] generated tools in " + store) >= 0, r.stdout)
-    assert_true(r.stdout.find("refused: QA-E150: gen_demo:") >= 0, r.stdout)
+    assert_true("[--] generated tools in " + store in r.stdout, r.stdout)
+    assert_true("refused: QA-E150: gen_demo:" in r.stdout, r.stdout)
     remove_tree(dir)
 
 

@@ -3,7 +3,7 @@
 `tcp_connect` resolves with `getaddrinfo` and tries the addresses in order with a
 non-blocking `connect` + `poll`; every attempt but the last gets at most 10 s of the
 connect budget (openrouter.ai resolves to IPv6 first). DNS itself has no timeout.
-With `public_only` (research GETs, net/guard.mojo) the connection is refused when any
+With `public_only` (research GETs, net/url_guard.mojo) the connection is refused when any
 resolved address is not globally routable, before a socket is opened.
 
 `read_some`/`write_all` set `SO_RCVTIMEO`/`SO_SNDTIMEO` before each call: the timeout
@@ -34,7 +34,7 @@ from qumo.net.ossl import (
 )
 from qumo.net.tls import TlsContext, tls_handshake
 from qumo.net.url import Url
-from qumo.net.guard import ipv4_is_global, ipv6_is_global, refusal
+from qumo.net.url_guard import ipv4_is_global, ipv6_is_global, refusal
 from qumo.net.fdutil import now_ms, set_io_timeouts, set_cloexec, set_nosigpipe, poll_one, ip_literal_family
 
 comptime READ_CHUNK = 65536

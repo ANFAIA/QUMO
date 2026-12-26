@@ -3,7 +3,7 @@
 #   docker build -f docker/sdk-bell/qumo.Dockerfile -t sdk-bell-qumo .
 FROM python:3.12-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir "mojo==1.2.0" "max-mojo-libs==26.7.0" "max-core==26.7.0"
+RUN pip install --no-cache-dir "mojo==1.3.0" "max-mojo-libs==26.8.0" "max-core==26.8.0"
 WORKDIR /qumo
 COPY qumo ./qumo
 COPY cli ./cli

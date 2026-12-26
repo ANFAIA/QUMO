@@ -267,6 +267,6 @@ def main() raises:
     try:
         _ = memory_experiment("surface_z", 3, -1, 0.004, 1000, "bogus", 5, -1)
     except e:
-        raised = String(e).find("QM-E707") >= 0
+        raised = "QM-E707" in String(e)
     assert_true(raised, "unknown decoder must raise QM-E707")
     print("test_qec_sparse_blossom OK")

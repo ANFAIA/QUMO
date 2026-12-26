@@ -45,7 +45,7 @@ def time_decoder[D: Decoder](dec: D, offs: List[Int], flat: List[Int], shots: In
     var nthr = max(1, parallelism_level())
     var nchunks = max(1, min(shots, 8 * nthr))
     var per = (shots + nchunks - 1) // nchunks
-    var pptr = preds.unsafe_ptr().as_unsafe_any_origin()
+    var pptr = preds.unsafe_ptr()
     for _ in range(reps):
         # single thread
         var local = dec.copy()

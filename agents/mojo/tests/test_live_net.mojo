@@ -25,9 +25,9 @@ def test_doctor() raises:
     """With ALPHAXIV_API_KEY and GITHUB_TOKEN set, doctor prints only [ok] lines."""
     var r = run_live(["doctor"], "", 120000)
     assert_true(r.exit_code == 0, fail_text(r) + r.stdout)
-    assert_true(r.stdout.find("[ok]") >= 0, r.stdout)
+    assert_true("[ok]" in r.stdout, r.stdout)
     if _is_set("ALPHAXIV_API_KEY") and _is_set("GITHUB_TOKEN"):
-        assert_true(r.stdout.find("[--]") < 0, "doctor reported advice:\n" + r.stdout)
+        assert_true("[--]" not in r.stdout, "doctor reported advice:\n" + r.stdout)
 
 
 def test_tls_hosts() raises:

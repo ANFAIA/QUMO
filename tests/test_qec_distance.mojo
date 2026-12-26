@@ -344,7 +344,7 @@ def test_invalid_args() raises:
     msgs.append(_raise_message(bad_pieces, 32, 50_000_000))
     for m in msgs:
         assert_true(m.startswith("QM-E740"), m)
-        assert_true(m.find("Hint:") >= 0, m)
+        assert_true("Hint:" in m, m)
     print("  invalid arguments: 5 of 5 raise QM-E740 with a hint")
 
 
@@ -619,7 +619,7 @@ def test_reduced_budget_and_args() raises:
         msgs.append(String(e))
     for m in msgs:
         assert_true(m.startswith("QM-E741"), m)
-        assert_true(m.find("Hint:") >= 0, m)
+        assert_true("Hint:" in m, m)
     print("  reduced: budget, max_weight, empty sector list, 4 of 4 bad sectors raise QM-E741")
 
 
