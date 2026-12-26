@@ -124,6 +124,7 @@ Full install, update, GPU and hardware steps: [docs/GETTING_STARTED.md](docs/GET
 |---|---|---|---|
 | Mojo 1.3.0 & MAX 26.8.0 migration: tracked pointer origins in parallel closures, `Optional`-based string search, shortest round-trip `Float64` formatting, updated GPU host APIs | `qumo/`, `cli/`, `rl/`, `agents/` | [MOJO_GUIDE](docs/MOJO_GUIDE.md) | |
 | PyPI package (`pyqumo`) with macOS Apple silicon and Linux (`x86_64` AVX2, `aarch64`) wheels | `python/qumo` | [PYTHON](docs/PYTHON.md) | |
+| Integer adders `cuccaro_adder` (one ancilla) and `gidney_adder` (measured uncomputation), and compute-act-uncompute circuits with `conjugate` and `controlled_conjugate` | `qumo.algorithms.arithmetic`, `qumo.ir.mc` | [ALGORITHMS](docs/ALGORITHMS.md) | [integer_adders](examples/algorithms/integer_adders.mojo) |
 | Complementary-gap calibration: logistic MLE slope fit (`fit_gap_slope`), `residual_risk`, risk-budget `gate_threshold`, and asymptotic limits | `qumo.qec.gap_calibration` | [QEC](docs/QEC.md) | [gap_calibration](examples/error_correction/gap_calibration.mojo) |
 | Hot-path optimizations across compiler/routing (VF2++, `post_layout`, SABRE), OpenQASM 2/3 & QIR, QEC/stabilizer/frame paths, and RL GEMM/PPO (bit-exact where noted) | `qumo.compiler`, `qumo.ir`, `qumo.qec`, `qumo.sim`, `rl/qrl` | [COMPILER](docs/COMPILER.md) | |
 | Safety, bounds, NaN/overflow, and spec-compliance hardening across OpenQASM 2/3, QIR, Program IR, QEC/Stim/DEM, and routing | `qumo.ir`, `qumo.qec`, `qumo.compiler` | [ERRORS](docs/ERRORS.md) | |

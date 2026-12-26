@@ -470,10 +470,10 @@ def batch_expectation(circuit: Circuit, h: PauliSum, param_sets: List[List[Float
         for b in range(nb):
             out[b] = eng.value(param_sets[b])
         return out^
-    var op_ptr = out.unsafe_ptr().as_unsafe_any_origin()
+    var op_ptr = out.unsafe_ptr()
     var nq = circuit.num_qubits
     var failed = List[Int](length=nb, fill=0)
-    var fp = failed.unsafe_ptr().as_unsafe_any_origin()
+    var fp = failed.unsafe_ptr()
     var hop = eng.op.copy()
 
     def task(b: Int) {imm circuit, imm hop, imm param_sets, imm op_ptr, imm nq, imm fp}:

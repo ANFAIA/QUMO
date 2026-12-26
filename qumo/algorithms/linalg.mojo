@@ -31,8 +31,8 @@ def sv_norm(a: StateVector) -> Float64:
 
 
 def sv_zero(mut a: StateVector):
-    var rp = a.re.unsafe_ptr().as_unsafe_any_origin()
-    var ip = a.im.unsafe_ptr().as_unsafe_any_origin()
+    var rp = a.re.unsafe_ptr()
+    var ip = a.im.unsafe_ptr()
 
     def body(lo: Int, hi: Int) {imm rp, imm ip}:
         for i in range(lo, hi):
@@ -88,8 +88,8 @@ def sv_axpy(mut y: StateVector, ar: Float64, ai: Float64, x: StateVector):
 
 def sv_mul_minus_i(mut a: StateVector, s: Float64):
     """a <- -i s a (used by Taylor time stepping)."""
-    var rp = a.re.unsafe_ptr().as_unsafe_any_origin()
-    var ip = a.im.unsafe_ptr().as_unsafe_any_origin()
+    var rp = a.re.unsafe_ptr()
+    var ip = a.im.unsafe_ptr()
 
     def body(lo: Int, hi: Int) {imm rp, imm ip, imm s}:
         for i in range(lo, hi):

@@ -325,8 +325,8 @@ rows of the batch.
 * Vector kernels on raw pointers: `add_bias_rows`, `relu_inplace`, `relu_backward(dx, pre, n)` (`dx *= (pre > 0)`,
   torch rule: gradient 0 at exactly 0), `col_sum_acc(g, m, n, out)` (`db += sum_rows g`), `saxpy`, `sumsq_f64`.
 * Single-threaded, re-entrant kernels; threading happens one level up (virtual workers). The API takes
-  `MutPointer[Float32, MutAnyOrigin]` obtained with `lst.unsafe_ptr().as_unsafe_any_origin()`; callers keep the
-  owning lists alive with `_ = len(lst)` after the parallel region (ASAP destruction, MOJO_GUIDE).
+  `MutPointer[Float32, MutAnyOrigin]`. A parallel closure captures the tracked `lst.unsafe_ptr()` and calls
+  `.as_unsafe_any_origin()` inside, at the kernel call, so the compiler keeps the owning list alive (MOJO_GUIDE).
 * Performance gate G1 (section 15) is measured by `rl/bench/bench_rl_gemm.mojo` (C4) before C5 starts. All kernels are
   raw-pointer code with no bounds checks (bounds checking covers `List[]` indexing only), so `test_rl_tensor` allocates
   every buffer with sentinel guard regions (13.2) and runs once with `-D ASSERT=all`.

@@ -792,7 +792,7 @@ struct MPS(Copyable):
         var total = 0.0
         if n_terms >= 4 and n_terms * cur_max_d * cur_max_d * cur_max_d >= 65536:
             var partials = List[Float64](length=n_terms, fill=0.0)
-            var pp = partials.unsafe_ptr().as_unsafe_any_origin()
+            var pp = partials.unsafe_ptr()
 
             def worker(idx: Int) {imm self, imm h, imm q_lim, imm pp}:
                 var t = h.terms[idx]

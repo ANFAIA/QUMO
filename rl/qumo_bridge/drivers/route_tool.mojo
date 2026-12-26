@@ -154,8 +154,8 @@ def cmd_gen(jobs_path: String, out_path: String, model_arg: String, beta: Float6
         var nb = min(B, J - start)
         var buf = List[UInt8](length=nb * CAP * REC_BYTES, fill=0)
         var cnt = List[Int](length=nb, fill=0)
-        var bp = buf.unsafe_ptr().as_unsafe_any_origin()
-        var cp = cnt.unsafe_ptr().as_unsafe_any_origin()
+        var bp = buf.unsafe_ptr()
+        var cp = cnt.unsafe_ptr()
 
         def task(t: Int) {imm circs, imm targets, imm jc, imm jt, imm js, imm model, imm rmode, imm beta, imm seed, imm G, imm start, imm bp, imm cp, imm timing, imm cap}:
             var job = start + t
