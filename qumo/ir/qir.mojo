@@ -308,7 +308,7 @@ def qir_double(v: Float64) raises -> String:
             s = fixed^
         else:
             s += ".0"
-    if bitcast[DType.uint64](Float64(s)) != bitcast[DType.uint64](v):
+    if abs(v) >= 1e16 and bitcast[DType.uint64](Float64(s)) != bitcast[DType.uint64](v):
         return _hex_double(v)
     return s^
 
@@ -642,7 +642,11 @@ def export_qir(c: Circuit) raises -> QirExport:
 
     # Pass 1: Base Profile rules, the lines (each gate lowered, as pass 2 does), the phase,
     # the result of each measurement, the last writer of each clbit.
-    var gs = qir_gate_set()
+    var gs_ks = List[Int](capacity=len(qis))
+    for i in range(len(qis)):
+        if qis[i].opcode >= 0:
+            gs_ks.append(qis[i].opcode)
+    var gs = GateSet(gs_ks)
     var buf = List[Instruction]()
     var stack = List[Instruction]()
     var seq = List[Instruction]()

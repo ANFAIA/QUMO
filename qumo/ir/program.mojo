@@ -552,18 +552,6 @@ def _check_assigned(p: Program, cfg: Cfg) raises:
     var ns = p.num_store
     if ns == 0:
         return
-    var preds = List[List[Int]]()
-    for _ in range(nb):
-        preds.append(List[Int]())
-    for b in range(nb):
-        ref bb = cfg.blocks[b]
-        if bb.term == TermKind.JMP or bb.term == TermKind.BR:
-            preds[bb.t0].append(b)
-        if bb.term == TermKind.BR:
-            preds[bb.t1].append(b)
-        if bb.term == TermKind.SWITCH:
-            for j in range(bb.t0, bb.t1 + 1):
-                preds[cfg.sw_bb[j]].append(b)
     # IN sets start full, the entry empty, and shrink to the greatest fixed point
     var inn = List[List[Bool]]()
     for b in range(nb):
@@ -571,16 +559,19 @@ def _check_assigned(p: Program, cfg: Cfg) raises:
     var reachable = List[Bool](length=nb, fill=False)
     reachable[0] = True
     var slots = slot_stores(p)
+    var cur = List[Bool](length=ns, fill=False)
+    var succs = List[Int](capacity=4)
     var changed = True
     while changed:
         changed = False
         for b in range(nb):
             if not reachable[b]:
                 continue
-            var cur = inn[b].copy()
+            for v in range(ns):
+                cur[v] = inn[b][v]
             _apply_defs(p, cfg.blocks[b], cur)
             ref bb = cfg.blocks[b]
-            var succs = List[Int]()
+            succs.clear()
             if bb.term == TermKind.JMP or bb.term == TermKind.BR:
                 succs.append(bb.t0)
             if bb.term == TermKind.BR:
@@ -600,13 +591,15 @@ def _check_assigned(p: Program, cfg: Cfg) raises:
                     if inn[t][v] and not cur[v] and v != into_body:
                         inn[t][v] = False
                         changed = True
+    var reads = List[Int](capacity=8)
     for b in range(nb):
         if not reachable[b]:
             continue
         ref bb = cfg.blocks[b]
-        var cur = inn[b].copy()
+        for v in range(ns):
+            cur[v] = inn[b][v]
         for i in range(bb.lo, bb.hi + 1):
-            var reads = List[Int]()
+            reads.clear()
             _block_reads(p, bb, i, slots, reads)
             for r in reads:
                 if not cur[r]:

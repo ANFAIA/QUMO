@@ -90,8 +90,9 @@ def format_angle(v: Float64) -> String:
         return "0"
     if isnan(v) or isinf(v) or abs(v) > 1e6:
         return float_text(v)
-    var dens: List[Int] = [1, 2, 3, 4, 6, 8, 12, 16, 32, 64]
-    for d in dens:
+    comptime _PI_DENS = (1, 2, 3, 4, 6, 8, 12, 16, 32, 64)
+    comptime for di in range(10):
+        var d = _PI_DENS[di]
         var kf = v * Float64(d) / pi
         var k = Int(round(kf))
         if k == 0 or abs(kf - Float64(k)) > 1e-9 or abs(k) > 4096:
@@ -210,115 +211,122 @@ def _gate_defs_text(circuit: Circuit) -> String:
 
 def to_qasm(circuit: Circuit) -> String:
     """Canonical OpenQASM 3 text for `circuit` (round-trips through parse_qasm)."""
-    var out = String("OPENQASM 3.0;\ninclude \"stdgates.inc\";\n")
+    var out = String(capacity_bytes=len(circuit.ops) * 24 + 256)
+    out.write("OPENQASM 3.0;\ninclude \"stdgates.inc\";\n")
     # gate definitions for natives outside stdgates.inc
-    out += _gate_defs_text(circuit)
+    out.write(_gate_defs_text(circuit))
     # parameters
-    var reserved = _reserved_words()
     var names = List[String]()
-    for nm in circuit.param_names:
-        var s = _sanitize_ident(nm, reserved, names)
-        names.append(s)
-    for i in range(len(names)):
-        out += "input float[64] " + names[i] + ";\n"
-    for i in range(len(names)):
-        if names[i] != circuit.param_names[i]:
-            out += "#pragma qumo param " + names[i] + " \"" + _safe_pragma_str(circuit.param_names[i]) + "\"\n"
+    if len(circuit.param_names) > 0:
+        var reserved = _reserved_words()
+        for nm in circuit.param_names:
+            var s = _sanitize_ident(nm, reserved, names)
+            names.append(s)
+        for i in range(len(names)):
+            out.write("input float[64] ", names[i], ";\n")
+        for i in range(len(names)):
+            if names[i] != circuit.param_names[i]:
+                out.write("#pragma qumo param ", names[i], " \"", _safe_pragma_str(circuit.param_names[i]), "\"\n")
     if circuit.num_qubits > 0:
-        out += "qubit[" + String(circuit.num_qubits) + "] q;\n"
+        out.write("qubit[", circuit.num_qubits, "] q;\n")
     if circuit.num_clbits > 0:
-        out += "bit[" + String(circuit.num_clbits) + "] c;\n"
+        out.write("bit[", circuit.num_clbits, "] c;\n")
     if circuit.global_phase != 0.0:
-        out += "gphase(" + format_angle_literal(circuit.global_phase) + ");\n"
+        out.write("gphase(", format_angle_literal(circuit.global_phase), ");\n")
     _ops_text(circuit, 0, len(circuit.ops), names, out)
     return out^
 
 
-def _ops_text(circuit: Circuit, lo: Int, hi: Int, names: List[String], mut out: String):
+def _ops_text(circuit: Circuit, lo: Int, hi: Int, names: List[String], mut out: String, pad: String = ""):
     """One line of OpenQASM per instruction of [lo, hi), appended to `out`."""
+    var has_pad = pad.byte_length() > 0
     for i in range(lo, hi):
         ref g = circuit.ops[i]
         var k = g.kind
+        if has_pad:
+            out.write(pad)
         var cond = String()
         if g.cond >= 0:
             cond = _condition_text(circuit, g)
         if k == Op.DETECTOR or k == Op.OBSERVABLE:
-            out += "#pragma qumo "
-            out += "detector" if k == Op.DETECTOR else "observable(" + String(g.q2) + ")"
+            out.write("#pragma qumo ")
+            if k == Op.DETECTOR:
+                out.write("detector")
+            else:
+                out.write("observable(", g.q2, ")")
             for j in range(g.q1):
-                out += " " if j == 0 else ", "
-                out += String(circuit.records[g.q0 + j])
-            out += "\n"
+                out.write(" " if j == 0 else ", ", circuit.records[g.q0 + j])
+            out.write("\n")
             continue
         if k == Op.TICK:
-            out += "#pragma qumo tick\n"
+            out.write("#pragma qumo tick\n")
             continue
         if k == Op.BARRIER:
-            out += "barrier q;\n" if circuit.num_qubits > 0 else "barrier;\n"
+            out.write("barrier q;\n" if circuit.num_qubits > 0 else "barrier;\n")
             continue
         if k == Op.MEASURE:
-            out += cond + "c[" + String(g.clbit) + "] = measure q[" + String(g.q0) + "];\n"
+            out.write(cond, "c[", g.clbit, "] = measure q[", g.q0, "];\n")
             continue
         if k == Op.RESET:
-            out += cond + "reset q[" + String(g.q0) + "];\n"
+            out.write(cond, "reset q[", g.q0, "];\n")
             continue
         if k == Op.PAULI_CHANNEL_2:
-            var pc2 = "#pragma qumo " + cond + "pauli_channel_2("
+            out.write("#pragma qumo ", cond, "pauli_channel_2(")
             var po = Int(g.p0.offset)
             for j in range(15):
-                pc2 += ", " if j > 0 else ""
-                pc2 += format_angle(circuit.noise_table[po + j])
-            out += pc2 + ") q[" + String(g.q0) + "], q[" + String(g.q1) + "];\n"
+                if j > 0:
+                    out.write(", ")
+                out.write(format_angle(circuit.noise_table[po + j]))
+            out.write(") q[", g.q0, "], q[", g.q1, "];\n")
             continue
         if k == Op.CORRELATED_ERROR:
-            var er = "#pragma qumo " + cond
-            er += "else_correlated_error(" if g.q2 != 0 else "correlated_error("
-            er += format_angle(g.p0.offset) + ")"
+            out.write("#pragma qumo ", cond)
+            out.write("else_correlated_error(" if g.q2 != 0 else "correlated_error(")
+            out.write(format_angle(g.p0.offset), ")")
             for j in range(g.q1):
                 var letter = circuit.pauli_table[g.q0 + 2 * j + 1]
-                er += ", " if j > 0 else " "
-                er += "x" if letter == 1 else ("y" if letter == 2 else "z")
-                er += " q[" + String(circuit.pauli_table[g.q0 + 2 * j]) + "]"
-            out += er + ";\n"
+                out.write(", " if j > 0 else " ")
+                out.write("x" if letter == 1 else ("y" if letter == 2 else "z"))
+                out.write(" q[", circuit.pauli_table[g.q0 + 2 * j], "]")
+            out.write(";\n")
             continue
         if k == Op.KRAUS1 or k == Op.KRAUS2:
             ref ch = circuit.kraus[Int(g.p0.offset)]
-            var kr = "#pragma qumo " + cond + op_name(k) + " \"" + _safe_pragma_str(ch.name) + "\" ("
+            out.write("#pragma qumo ", cond, op_name(k), " \"", _safe_pragma_str(ch.name), "\" (")
             var first = True
             for m in range(ch.count()):
                 for j in range(len(ch.re[m])):
-                    kr += "" if first else ", "
+                    if not first:
+                        out.write(", ")
                     first = False
-                    kr += format_angle(ch.re[m][j]) + ", " + format_angle(ch.im[m][j])
-            kr += ") q[" + String(g.q0) + "]"
+                    out.write(format_angle(ch.re[m][j]), ", ", format_angle(ch.im[m][j]))
+            out.write(") q[", g.q0, "]")
             if k == Op.KRAUS2:
-                kr += ", q[" + String(g.q1) + "]"
-            out += kr + ";\n"
+                out.write(", q[", g.q1, "]")
+            out.write(";\n")
             continue
-        var line = String()
         var noise = op_is_noise(k)
         if noise:
-            line += "#pragma qumo "
-        line += cond
-        line += "U" if k == Op.U else op_name(k)
+            out.write("#pragma qumo ")
+        if g.cond >= 0:
+            out.write(cond)
+        out.write("U" if k == Op.U else op_name(k))
         var np = op_num_params(k)
         if np > 0:
-            line += "("
+            out.write("(")
             for j in range(np):
                 if j > 0:
-                    line += ", "
+                    out.write(", ")
                 var pj = g.param(j)
                 if pj.is_symbolic() or noise:  # a noise probability is not an angle
-                    line += format_param(pj, names)
+                    out.write(format_param(pj, names))
                 else:
-                    line += format_angle_literal(pj.offset)
-            line += ")"
+                    out.write(format_angle_literal(pj.offset))
+            out.write(")")
         var a = op_arity(k)
         for j in range(a):
-            line += " q[" if j == 0 else ", q["
-            line += String(g.qubit(j)) + "]"
-        line += ";\n"
-        out += line
+            out.write(" q[" if j == 0 else ", q[", g.qubit(j), "]")
+        out.write(";\n")
 
 
 # ---------------------------------------------------------------------------
@@ -593,9 +601,10 @@ def to_qasm(p: Program) raises -> String:
     if flat:
         return to_qasm(flat.value())
     ref c = p.body
-    var out = String("OPENQASM 3.0;\ninclude \"stdgates.inc\";\n")
-    out += _gate_defs_text(c)
-    var reserved = _reserved_words()
+    var out = String(capacity_bytes=len(c.ops) * 24 + len(p.tape) * 24 + 256)
+    out.write("OPENQASM 3.0;\ninclude \"stdgates.inc\";\n")
+    out.write(_gate_defs_text(c))
+    var reserved = _reserved_words() if (len(p.user_params) > 0 or len(p.vars) > 0) else List[String]()
     var used = List[String]()
     var names = _PNames(p.num_store)
     names.num_clbits = c.num_clbits
@@ -635,12 +644,7 @@ def to_qasm(p: Program) raises -> String:
         var s = p.tape[i]
         var k = s.kind
         if k == StmtKind.OPS:
-            var text = String()
-            _ops_text(c, s.a, s.b, names.params, text)
-            var pad = _pad(depth)
-            for line in text.split("\n"):
-                if line.byte_length() > 0:
-                    out += pad + line + "\n"
+            _ops_text(c, s.a, s.b, names.params, out, _pad(depth))
         elif k == StmtKind.ASSIGN:
             ref v = p.vars[s.a]
             var target = vnames[s.a] if v.ty.tag != CTypeKind.BIT else _bits_text(v.store, v.ty.width, names)
@@ -748,12 +752,13 @@ def draw_program(p: Program, width: Int = 80, style: String = "ascii") raises ->
         if v.ty.tag != CTypeKind.BIT and not is_loop[i]:
             out += ("output " if v.is_output else "") + type_name(v.ty) + " " + v.name + ";\n"
     var depth = 0
+    var block = shell.copy()
     for s in p.tape:
         var k = s.kind
         if k == StmtKind.OPS:
             if s.b == s.a:
                 continue
-            var block = shell.copy()
+            block.ops.clear()
             for j in range(s.a, s.b):
                 block.ops.append(p.body.ops[j])
             var pad = _pad(depth)
