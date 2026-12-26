@@ -47,7 +47,7 @@ Two rules on top of that. Acronyms stay upper case inside a type name (`VQEResul
 
 ```bash
 make test                                       # every tests/test_*.mojo except the GPU files, plus the fast RL tests; prints PASS/FAIL per file
-make test-shard SHARDS=4 SHARD=1              # one quarter of the same files, the way the pull-request CI runs them
+make test-shard SHARDS=4 SHARD=1 JOBS=4       # one quarter of the same files, the way the pull-request CI runs them
 .venv/bin/mojo run -I . tests/test_sim.mojo     # one suite
 make examples                                   # fast-tier examples, verified by their CHECK lines
 make test-python                                # tests of the Python package qumo, python/tests (builds build/qumo_py.so; needs NumPy and pytest)
