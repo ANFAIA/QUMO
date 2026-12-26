@@ -704,6 +704,9 @@ def export_qir(c: Circuit) raises -> QirExport:
             if state[g.q0] != 0:
                 raise Error("QM-E590: QIR Base Profile: " + _where(i, g) + " resets qubit " + String(g.q0) + " after its first use." + _HINT_PROFILE)
         elif op_is_noise(k):
+            for j in range(op_num_params(k)):
+                if g.param(j).is_symbolic():
+                    raise _unbound(_where(i, g) + " has a symbolic parameter")
             lines += 1
             noise_lines += 1
             size += _noise_line_max(k, dq)
