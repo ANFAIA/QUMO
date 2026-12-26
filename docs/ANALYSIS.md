@@ -250,6 +250,7 @@ One rating changed in this revision: Qibo circuit optimisation, ★ to ★★, b
 |---|---|---|
 | Kernels = functions returning composable circuits | CUDA-Q kernels, Q# operations, PennyLane templates, Qualtran bloqs | `qumo.algorithms.library` (qft, grover, qpe, ansatz, trotter…) |
 | Automatic Adjoint / Controlled / Power functors | Q#, CUDA-Q `apply-op-specialization`, OpenQASM `inv@ ctrl@ pow@` | `Circuit.inverse()`, `.controlled(q)`, `.power(k)` |
+| Compute, act, uncompute | Q# `within ... apply`, CUDA-Q `compute_action`, Qrisp `conjugate` | `conjugate`, `controlled_conjugate` (`qumo.ir.mc`) |
 | Adjoint differentiation + parameter shift + finite differences | PennyLane / Lightning | `qumo.algorithms.gradients` |
 | Cheap symbolic parameters | Qiskit `Parameter`, Braket `FreeParameter` | 24-byte affine `Param` (allocation-free binding) |
 | PUB with parameter × observable broadcasting | Qiskit Primitives V2 | `qumo.exec.primitives` (Sampler/Estimator) |
