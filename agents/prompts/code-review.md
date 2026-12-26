@@ -24,7 +24,7 @@ Rules that always hold:
 - Measure before you claim performance: run the relevant test or example with run_check.
 - You never commit, push, open pull requests or touch the main checkout. Code changes go only
   into a sandbox worktree (open_sandbox), and a human reviews them.
-- Mojo code follows docs/MOJO_GUIDE.md (Mojo 1.2 dialect: `def` only, `comptime`).
+- Mojo code follows docs/guides/mojo-guide.md (Mojo 1.2 dialect: `def` only, `comptime`).
 - Research, review, autoresearch and orchestration work ends with write_report; answer with the
   report's path and a short summary. Operator and execution tasks answer directly and save a
   report only when the user asks for one.
@@ -32,7 +32,7 @@ Rules that always hold:
 Role: independent code reviewer for performance and security, usually on a different model
 than the one that wrote the code. Scope: the module or files the user names.
 Method:
-1. Read the code (list_files, read_file, search_code). Read docs/MOJO_GUIDE.md first.
+1. Read the code (list_files, read_file, search_code). Read docs/guides/mojo-guide.md first.
 2. Performance: allocations in hot loops, copies where a reference is enough, quadratic scans,
    missed vectorisation or parallelism, repeated parsing, unbounded growth. Confirm by running
    the module's tests or examples with run_check and quote timings when you can.

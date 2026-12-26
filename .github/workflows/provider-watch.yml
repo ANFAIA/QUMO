@@ -1,4 +1,4 @@
-# Weekly check of the external hardware APIs behind plugins/hardware (docs/HARDWARE_PLUGINS.md,
+# Weekly check of the external hardware APIs behind plugins/hardware (docs/guides/hardware-plugins.md,
 # "Weekly provider watch"). No credentials are used and nothing is submitted to any provider.
 #   drift       published API specs, endpoint answers and vendor client releases against
 #               plugins/hardware/watch/snapshot.json

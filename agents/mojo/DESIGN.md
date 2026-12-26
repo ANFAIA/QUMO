@@ -1,7 +1,7 @@
 # Native Mojo agent harness: design and implementation plan
 
 Status: design, ready for implementation. Scope: `agents/mojo/` (the `qumo-agent` executable).
-Target toolchain: Mojo 1.2.0 (`.venv/bin/mojo`, dialect in `docs/MOJO_GUIDE.md`), macOS arm64 and
+Target toolchain: Mojo 1.2.0 (`.venv/bin/mojo`, dialect in `docs/guides/mojo-guide.md`), macOS arm64 and
 Linux x86_64/arm64, OpenSSL 3 loaded at run time.
 
 This document turns the two requests below into a buildable plan:
@@ -99,7 +99,7 @@ written for this port). Implementers copy from the appendices, not from the repo
   `ArcPointer` shared mutation, insertion-ordered `Dict` (re-assigning a key keeps its position,
   `pop` then re-insert moves it to the end, like Python).
 - Error messages raised by the harness start with a stable code `QA-Ennn:` and end with
-  `Hint: ...` when a fix exists (QUMO convention, `docs/MOJO_GUIDE.md`). Catalogue in 2.3.1.
+  `Hint: ...` when a fix exists (QUMO convention, `docs/guides/mojo-guide.md`). Catalogue in 2.3.1.
 - "Characters" means Unicode code points everywhere a Python limit is ported (D2f). Byte caps
   exist only where Python counts bytes (HTTP `read(n)`).
 - Python formats that must be reproduced (`repr`, `json.dumps`, `str.splitlines`, `str.split`,
@@ -370,7 +370,7 @@ def has_symbol(name: String) -> Bool          # OwnedDLHandle(RTLD.NOW).check_sy
 
 Rule for FFI-filled buffers (probe): read them back by the length the C function returns,
 `String(from_utf8_lossy=Span(buf)[0:n])`, and add `_ = len(buf)` after the last use of a
-pointer taken from `buf` (ASAP destruction, `docs/MOJO_GUIDE.md`). Never build a
+pointer taken from `buf` (ASAP destruction, `docs/guides/mojo-guide.md`). Never build a
 `CStringSpan` over a `List` that C wrote into.
 
 #### 2.1.2 `native/spawn.mojo`
@@ -994,7 +994,7 @@ hardware clients also use. `native/libc.mojo` re-exports `qumo.net.libc` and add
 (with `QA-E162`). The module sections below describe `qumo/net/<module>.mojo`.
 
 Error codes. `qumo.net` raises `QM-E959` (network failure) and `QM-E951` (TLS setup). Retries
-(`should_retry`, `_retryable_network_error`), exit codes and docs/ERRORS.md of the harness depend
+(`should_retry`, `_retryable_network_error`), exit codes and docs/reference/errors.md of the harness depend
 on `QA-E104` / `QA-E105`, so the harness translates at the boundary, in `core/errors.mojo`:
 
 * `net_text(text)` / `from_net(e)` replace the code at the start of a text. Every `except` around a
@@ -3439,7 +3439,7 @@ of every caller, before code changes.
 | T | QUMO tools, config, Python export | `qumo_agent/tools/*`; `agents/qumo_agents/export.py`, `agents/qumo_agents/registry.py`, `agents/qumo_agents/tools/alphaxiv.py`, `agents/tests/test_agents.py`; regenerated `agents/prompts/*`; `tests/test_tools_*.mojo`; `tests/fixtures/tools/` |
 | S | Toolsmith | `qumo_agent/tool_sdk.mojo`, `qumo_agent/toolsmith/*`; `specs/mojo-toolsmith.json`, `prompts/mojo-toolsmith.role.md`; `tools/README.md`, `tools/gen_bitstring_stats/*`; `tests/test_toolsmith_*.mojo`; `tests/fixtures/toolsmith/` |
 | A | App and CLI | `qumo_agent/app/*`; `tests/test_app_*.mojo`; `tests/fixtures/app/` (including a copy of `replay_bell.jsonl`) |
-| I | Integration (last) | `main.mojo`, `qumo_agent/__init__.mojo`, `LICENSES/langchain-MIT.txt`, `README.md` (agents/mojo), `tests/test_live_*.mojo`, `tests/support/live.mojo`; repository `Makefile`, `NOTICE`, `README.md`, `docs/AGENTS.md`, `docs/ERRORS.md` (generated: its `QA-E1xx` section is written in `qumo/ai/describe.mojo`, `_agent_errors_markdown`, and regenerated with `QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo`); deletion of `qumo_agent/{agent,config,llm,mcp_client,proc,server}.mojo` and `tests/test_{agent_replay,guided,llm,mcp_client,proc,serve_call}.mojo`, `tests/fixtures/{guided_descriptions.json,replay_bell.jsonl}` |
+| I | Integration (last) | `main.mojo`, `qumo_agent/__init__.mojo`, `LICENSES/langchain-MIT.txt`, `README.md` (agents/mojo), `tests/test_live_*.mojo`, `tests/support/live.mojo`; repository `Makefile`, `NOTICE`, `README.md`, `docs/guides/agents.md`, `docs/reference/errors.md` (generated: its `QA-E1xx` section is written in `qumo/ai/describe.mojo`, `_agent_errors_markdown`, and regenerated with `QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo`); deletion of `qumo_agent/{agent,config,llm,mcp_client,proc,server}.mojo` and `tests/test_{agent_replay,guided,llm,mcp_client,proc,serve_call}.mojo`, `tests/fixtures/{guided_descriptions.json,replay_bell.jsonl}` |
 
 Each subpackage's `__init__.mojo` is owned by the subpackage's component and contains only a
 docstring.
@@ -3476,7 +3476,7 @@ are merged.
 | T | All T tests pass; Python `make test-agents` passes with the new export; the nine agents' wire names equal the capture; every repo-tool refusal text byte-equal to Python |
 | S | All S tests pass; the reference tool builds hermetically with `.venv/bin/mojo build` and runs with an empty environment under `CONF_TOOL`; manifest refuses tampered, malformed and unreviewed tools; `tools review` rebuilds from the stored source |
 | A | All A tests pass, including `test_app_toolsmith_e2e` and the concurrent-subagent test; exit codes per 7.3; `--dry-run` for all ten agents |
-| I | Old modules and tests deleted; `make agents-mojo` builds `build/qumo-agent`; `make test-agents-mojo` and `make test-agents` pass; NOTICE has the deepagents/langchain entry; READMEs and docs updated (`agents/mojo/README.md` replaces "experiment" limits with the new ones, `docs/AGENTS.md` documents the native harness, `docs/ERRORS.md` lists `QA-E1xx`); live checks 8.3 recorded in the PR description |
+| I | Old modules and tests deleted; `make agents-mojo` builds `build/qumo-agent`; `make test-agents-mojo` and `make test-agents` pass; NOTICE has the deepagents/langchain entry; READMEs and docs updated (`agents/mojo/README.md` replaces "experiment" limits with the new ones, `docs/guides/agents.md` documents the native harness, `docs/reference/errors.md` lists `QA-E1xx`); live checks 8.3 recorded in the PR description |
 
 NOTICE entry (I):
 

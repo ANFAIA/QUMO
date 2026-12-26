@@ -29,8 +29,8 @@
 
 ## Docs and examples
 
-- [AI-native interface design](../../docs/AI_NATIVE.md): the OpenQASM subset and diagnostics
-- [Control flow and classical variables](../../docs/CONTROL_FLOW.md): `Program`, semantics, `qumo.program.v1` JSON, limits
-- [Architecture](../../docs/ARCHITECTURE.md): package layering
+- [AI-native interface design](../../docs/reference/ai-native.md): the OpenQASM subset and diagnostics
+- [Control flow and classical variables](../../docs/reference/control-flow.md): `Program`, semantics, `qumo.program.v1` JSON, limits
+- [Architecture](../../docs/reference/architecture.md): package layering
 - [examples/foundations/bell.qasm](../../examples/foundations/bell.qasm), [ghz.qasm](../../examples/foundations/ghz.qasm), [teleport.qasm](../../examples/foundations/teleport.qasm), [bell_qasm2.qasm](../../examples/foundations/bell_qasm2.qasm), [qir_export.mojo](../../examples/foundations/qir_export.mojo)
 - [examples/control_flow/repeat_until_success.mojo](../../examples/control_flow/repeat_until_success.mojo), [iterative_phase_estimation.mojo](../../examples/control_flow/iterative_phase_estimation.mojo)

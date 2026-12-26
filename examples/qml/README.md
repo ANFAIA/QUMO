@@ -1,7 +1,7 @@
 # Quantum machine learning examples (PennyLane demos, reproduced with QUMO)
 
 Eleven PennyLane QML demos, rebuilt on QUMO's QML layer
-([Quantum machine learning](../../docs/QML.md): templates, embeddings, adjoint and batched
+([Quantum machine learning](../../docs/reference/qml.md): templates, embeddings, adjoint and batched
 gradients, step optimizers, quantum kernels, the metric tensor). PennyLane is
 not used at run time. Every example compares its numbers with a committed
 PennyLane 0.45.1 fixture and prints machine-readable `CHECK` lines. Each file's
@@ -56,7 +56,7 @@ fixture by the generator. They are different engines and different code
 | qcnn, 40 training runs (JAX jit) | 1.5 s | 286 s |
 
 GPU: these circuits have 1 to 9 qubits, far below the size at which QUMO's
-GPU state vector pays off (see docs/GPU.md). The examples run on the CPU state
+GPU state vector pays off (see docs/guides/gpu.md). The examples run on the CPU state
 vector; their speed comes from adjoint gradients and from batching parameter
 sets in parallel (`batch_value_and_gradient`), not from the GPU.
 
@@ -91,7 +91,7 @@ deterministic synthetic recipes; nothing is downloaded.
 
 ## Conventions
 
-* Weights first, then features, in every parameter vector (docs/QML.md).
+* Weights first, then features, in every parameter vector (docs/reference/qml.md).
 * PennyLane `Rot(phi, theta, omega)` is RZ(phi), RY(theta), RZ(omega); `BasisState(x)` is RX(pi x).
 * When amplitudes or multi-wire probabilities matter (QCBM, QCNN), PennyLane wire `w` is QUMO qubit `n-1-w`.
 * `_common.mojo` is a helper module (fixture reader, table loader), not an example.

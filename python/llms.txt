@@ -15,4 +15,4 @@
 
 ## Docs
 
-- [QUMO from Python](../docs/PYTHON.md), [From Qiskit, Cirq or PennyLane](../docs/FROM_QISKIT.md)
+- [QUMO from Python](../docs/guides/python.md), [From Qiskit, Cirq or PennyLane](../docs/guides/from-qiskit.md)

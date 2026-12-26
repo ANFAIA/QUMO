@@ -1,7 +1,7 @@
 """Stable error codes for the hardware plugins (range QM-E950..QM-E959).
 
 Every failure the plugins report to a user is a `HardwareError` whose text form
-follows QUMO's convention (docs/ERRORS.md):
+follows QUMO's convention (docs/reference/errors.md):
 
     QM-E952: no IBM Quantum credentials found. Hint: set QISKIT_IBM_TOKEN ...
 
@@ -28,9 +28,9 @@ E_CONFIRM = "QM-E957"
 E_UNKNOWN_JOB = "QM-E958"
 E_JOB = "QM-E959"
 
-DOCS = "docs/HARDWARE_PLUGINS.md#error-codes"
+DOCS = "docs/guides/hardware-plugins.md#error-codes"
 
-# code -> (summary, default hint). Mirrored in docs/HARDWARE_PLUGINS.md.
+# code -> (summary, default hint). Mirrored in docs/guides/hardware-plugins.md.
 CATALOG: dict[str, tuple[str, str]] = {
     E_QUMO_PY: (
         "A QUMO Python extension (build/qumo_py.so, or build/qumo_hw_py.so for the native provider clients) could not be loaded.",

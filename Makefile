@@ -24,12 +24,12 @@ all: cli py
 ESSENTIAL := setup cli py test examples
 
 help:  ## list the documented targets (* = the ones a new user needs)
-	@echo "QUMO make targets (* = start here: make setup, then make cli; docs/GETTING_STARTED.md)"; echo
+	@echo "QUMO make targets (* = start here: make setup, then make cli; docs/guides/getting-started.md)"; echo
 	@awk -v ess="$(ESSENTIAL)" 'BEGIN { n = split(ess, e, " "); for (i = 1; i <= n; i++) mark[e[i]] = 1; FS = ":.*## " } \
 		/^[a-zA-Z0-9_-]+:.*## / { printf "  %s %-20s %s\n", (($$1 in mark) ? "*" : " "), $$1, $$2 }' $(MAKEFILE_LIST)
 
 # Mojo changes dialect between releases and QUMO pins the one it is written in
-# (docs/MOJO_GUIDE.md); bump these together with the guide.
+# (docs/guides/mojo-guide.md); bump these together with the guide.
 MOJO_VERSION ?= 1.2.0
 MAX_VERSION ?= 26.7.0
 
@@ -97,13 +97,13 @@ bench-sv:  ## state-vector throughput vs Qiskit Aer
 bench-polypus: py  ## against Polypus: CPU state-vector simulation, shots over QPUs, QAOA training (setup in bench/polypus/run_polypus.py)
 	@test -x bench/polypus/.venv/bin/python || { $(PY) -m venv bench/polypus/.venv && bench/polypus/.venv/bin/pip install -q polypus-quantum numpy; }
 	$(PY) bench/polypus/run_polypus.py --out bench/results/polypus/polypus.jsonl
-	$(PY) bench/polypus/report.py bench/results/polypus/polypus.jsonl > docs/BENCHMARK_POLYPUS.md
+	$(PY) bench/polypus/report.py bench/results/polypus/polypus.jsonl > docs/benchmarks/polypus.md
 	$(PY) bench/polypus/run_distributed.py --out bench/results/polypus/distributed.jsonl
-	$(PY) bench/polypus/report_distributed.py bench/results/polypus/distributed.jsonl > docs/BENCHMARK_POLYPUS_DISTRIBUTED.md
+	$(PY) bench/polypus/report_distributed.py bench/results/polypus/distributed.jsonl > docs/benchmarks/polypus-distributed.md
 
 bench-neutral: py  ## hardware-neutral compiler benchmark (QUMO, Qiskit, TKET, Cirq)
 	$(PY) bench/neutral/run_neutral.py --circuits bench/neutral/circuits --out bench/results/neutral.jsonl
-	$(PY) bench/neutral/report.py bench/results/neutral.jsonl > docs/BENCHMARK_NEUTRAL.md
+	$(PY) bench/neutral/report.py bench/results/neutral.jsonl > docs/benchmarks/neutral.md
 
 bench-charts:  ## charts and summary of compile time and memory per SDK (bench/results/neutral_rss.jsonl)
 	$(PY) bench/charts/make_charts.py --data bench/results/neutral_rss.jsonl --out bench/results/charts
@@ -116,7 +116,7 @@ bench-result-charts:  ## charts of QUMO vs Qiskit, TKET and Cirq: Benchpress tim
 	    --cirq bench/results/benchpress/cirq_full_2026-12-10.json.gz \
 	    --sv bench/results/sv_bench_2026-12-10.csv --out bench/results/charts
 
-# ---------------------------------------------------------------- AI agents (docs/AGENTS.md)
+# ---------------------------------------------------------------- AI agents (docs/guides/agents.md)
 AGENTS_PY ?= agents/.venv/bin/python
 .PHONY: setup-agents test-agents agents-doctor
 
@@ -157,7 +157,7 @@ agents-mojo-live: agents-mojo  ## live checks (DESIGN.md 8.3; OPENROUTER_API_KEY
 		case "$$out" in *SKIP*) echo "SKIP $$t: $$out";; *OK*) echo "PASS $$t: $$out";; *) echo "FAIL $$t: $$out"; fail=1;; esac; \
 	done; exit $$fail
 
-# ---------------------------------------------------------------- AI transpiler (docs/AI_TRANSPILER.md)
+# ---------------------------------------------------------------- AI transpiler (docs/reference/ai-transpiler.md)
 # Models live in models/ai_transpiler/{synth,route}/ with an INDEX.json registry (sha256 per file); the Mojo
 # loader re-checks an FNV-1a checksum. Training is the independent native Mojo package in rl/ (qrl, plus the
 # qumo_bridge glue; rl/README.md, rl/Makefile): the training targets run no Python, no Rust and no torch
@@ -228,7 +228,7 @@ docker-test:  ## the Mojo suite and the fast RL tests on Linux, in a minimal Ubu
 check-neutrality:  ## fails if anything under qumo/ or cli/ imports a vendor module (tests/check_neutrality.sh)
 	@sh tests/check_neutrality.sh
 
-check-layering:  ## fails if any qumo/ package violates the layering DAG of docs/ARCHITECTURE.md (tests/check_layering.sh)
+check-layering:  ## fails if any qumo/ package violates the layering DAG of docs/reference/architecture.md (tests/check_layering.sh)
 	@sh tests/check_layering.sh
 
 check-docs:  ## fails if a relative link in a tracked Markdown file or llms.txt points to a file or heading that does not exist (tools/check_doc_links.py)
@@ -247,14 +247,14 @@ bench-ai: py  ## hardware-neutral benchmark of the AI transpiler (qumo-ai vs qum
 	QUMO_MODEL_DIR=$(CURDIR)/models/ai_transpiler $(PY) bench/neutral/run_neutral.py --circuits bench/neutral/circuits $(AI_BENCH_ARGS) --out bench/results/ai_neutral.jsonl
 	$(PY) bench/neutral/report.py bench/results/ai_neutral.jsonl --ai > bench/results/ai_neutral.md
 
-# ---------------------------------------------------------------- GPU (qumo.gpu, docs/GPU.md)
+# ---------------------------------------------------------------- GPU (qumo.gpu, docs/guides/gpu.md)
 # Default targets never compile GPU code. The *-gpu targets build with
 # -D QUMO_GPU for the host's accelerator: CUDA (NVIDIA) / ROCm (AMD) drivers on
 # Linux, or Xcode + `xcodebuild -downloadComponent MetalToolchain` on macOS.
 GPU_TARGETS ?= sm_75 sm_80 sm_90 gfx942 metal:4
 GPU_CHECK_SRCS := tests/test_gpu.mojo tests/test_gpu_frame.mojo bench/bench_gpu.mojo
 # extra -D flags for gpu-check, e.g. GPU_CHECK_DEFINES="-D QUMO_GPU_FP64" (fp64 as the build default;
-# accepted and ignored on metal:4). GPU precision: fp32 by default on every GPU (docs/GPU.md).
+# accepted and ignored on metal:4). GPU precision: fp32 by default on every GPU (docs/guides/gpu.md).
 GPU_CHECK_DEFINES ?=
 GPU_TESTS := $(wildcard tests/test_gpu*.mojo)
 
@@ -324,11 +324,11 @@ examples-all:  ## every example tier
 examples-gpu: cli-gpu py-gpu  ## fast tier with GPU builds
 	$(PY) examples/run_examples.py --tier fast --gpu
 
-.PHONY: docs
+.PHONY: docs check-docs
 docs:  ## landing page and all the documentation in the browser (http://127.0.0.1:8791)
 	python3 tools/serve_docs.py
 
-install-py: py  ## install the Python package `qumo` (editable) into the environment of $(PY); docs/PYTHON.md
+install-py: py  ## install the Python package `qumo` (editable) into the environment of $(PY); docs/guides/python.md
 	uv pip install --python $(PY) -e .
 
 test-python: py  ## tests of the Python package `qumo` (python/tests; needs numpy and pytest in $(PY))

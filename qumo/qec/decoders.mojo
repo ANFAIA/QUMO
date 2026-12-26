@@ -5,7 +5,7 @@ predicted observable flips (bit k = logical observable k). Decoders are
 `Copyable`; batch helpers give every worker thread its own copy, so decoders
 may keep mutable scratch space and need no locking. Any model that maps a
 syndrome to observable flips - including a neural decoder (AlphaQubit-style,
-see docs/QEC.md) - plugs in by implementing the trait.
+see docs/reference/qec.md) - plugs in by implementing the trait.
 
 `MatchingGraph` (PyMatching's model): nodes = detectors + one virtual
 boundary node; every DEM error flipping <= 2 detectors is an edge (single

@@ -261,14 +261,14 @@ def describe_errors_json() -> String:
 
 
 def describe_errors_markdown() -> String:
-    """docs/ERRORS.md, generated from `error_ranges()` + `error_catalog()`.
+    """docs/reference/errors.md, generated from `error_ranges()` + `error_catalog()`.
 
     tests/test_mcp.mojo compares it with the checked-in file and rewrites the
     file when QUMO_UPDATE_DOCS=1. Every code gets a `### QM-Exxx` heading, so
-    `Diagnostic.docs` links (`docs/ERRORS.md#qm-e510`) resolve."""
+    `Diagnostic.docs` links (`docs/reference/errors.md#qm-e510`) resolve."""
     var ranges = error_ranges()
     var cat = error_catalog()
-    var s = String("# QUMO error and warning codes\n\n")
+    var s = String("---\ntitle: Error and warning codes\nsection: reference\nstatus: generated\naliases: [docs/reference/errors.md]\n---\n\n# QUMO error and warning codes\n\n")
     s += "<!-- GENERATED FILE, do not edit by hand. Source of truth: error_catalog() and\n"
     s += "     error_ranges() in qumo/ai/diagnostics.mojo. Regenerate with\n"
     s += "     QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo\n"
@@ -496,15 +496,15 @@ def describe_capabilities_json(tools: List[String], commands: List[String] = Lis
 # Compiler passes and AI-transpiler models
 # ---------------------------------------------------------------------------
 def describe_passes_markdown() -> String:
-    """docs/PASSES.md, generated from the pass table (`pass_decl` in
+    """docs/reference/passes.md, generated from the pass table (`pass_decl` in
     qumo/compiler/pass_manager.mojo): every pass with its aliases and
     arguments. tests/test_mcp.mojo compares it with the checked-in file and
     rewrites the file when QUMO_UPDATE_DOCS=1."""
-    var s = String("# QUMO pipeline passes: names, aliases and arguments\n\n")
+    var s = String("---\ntitle: Compiler passes\nsection: reference\nstatus: generated\naliases: [docs/reference/passes.md]\n---\n\n# QUMO pipeline passes: names, aliases and arguments\n\n")
     s += "<!-- GENERATED FILE, do not edit by hand. Source of truth: pass_decl() in\n"
     s += "     qumo/compiler/pass_manager.mojo. Regenerate with\n"
     s += "     QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo -->\n\n"
-    s += "What each pass does and where it comes from is in [Compiler](COMPILER.md). This page is the reference of\n"
+    s += "What each pass does and where it comes from is in [Compiler](compiler.md). This page is the reference of\n"
     s += "what a pipeline string may hold. An alias is another name for the same pass; `canonical()` prints the\n"
     s += "canonical one. An argument is written `key=value`; where the table says so the value alone is enough.\n"
     s += "When an argument is written twice the last one counts. A flag takes `0|1|true|false|on|off`.\n\n"
@@ -686,7 +686,7 @@ def describe_models_json(model_dir: String = "") -> String:
     w.end_array()
     w.kv_int("count", count)
     w.kv_string_list("errors", errors)
-    w.kv_string("hint", "verify integrity with 'make models-verify'; retrain with 'make train-ai' (docs/AI_TRANSPILER.md)")
+    w.kv_string("hint", "verify integrity with 'make models-verify'; retrain with 'make train-ai' (docs/reference/ai-transpiler.md)")
     w.end_object()
     return w.finish()
 

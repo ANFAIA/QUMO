@@ -1,6 +1,6 @@
 # Training QUMO's AI-transpiler models
 
-QUMO's AI transpiler (docs/AI_TRANSPILER.md) runs natively in Mojo, and so does its training, in the independent
+QUMO's AI transpiler (docs/reference/ai-transpiler.md) runs natively in Mojo, and so does its training, in the independent
 package `rl/` (see [rl/README.md](../README.md) for the package layout, the standalone use and the QUMO bridge). The
 tool mains are in `rl/drivers/` (QUMO-free) and `rl/qumo_bridge/drivers/` (the tools that need QUMO's compiler); the
 libraries behind them are `rl/qrl/` and `rl/qumo_bridge/`. `make train-ai` and `make models-verify` run **no Python,
@@ -66,7 +66,7 @@ All are built by the pattern rule `$(AI_BUILD)/bin/%`: from the QUMO root `mojo 
 | `models_verify` | no arguments; `QUMO_MODEL_DIR`; exits 1 when a file fails |
 | `make_fixtures` | regenerates `tests/fixtures/ai/policy/**` from the Mojo `Rng` (the committed fixtures stay frozen) |
 
-Errors use the codes `QM-E640` to `QM-E649` (docs/ERRORS.md).
+Errors use the codes `QM-E640` to `QM-E649` (docs/reference/errors.md).
 
 ## Synthesis models (`synth/`)
 
@@ -103,7 +103,7 @@ failed, errored or missed the keep rule (QM-E649). Two lanes writing the same `-
 `AI_LANES` defaults to 1.
 
 The ledger (budgets, wall times, final curriculum difficulty, evaluation and keep / drop decision per model) of the
-shipped models is in docs/AI_TRANSPILER.md ("Training budgets and retraining").
+shipped models is in docs/reference/ai-transpiler.md ("Training budgets and retraining").
 
 ## Router (`route/`)
 

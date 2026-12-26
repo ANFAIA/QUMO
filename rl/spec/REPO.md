@@ -2,7 +2,7 @@
 
 Worktree: /Users/ismaelsertage/code/QUMO/.worktrees/mojo-rl-training (branch mojo-rl-training).
 Scope of this document: what in `training/ai_transpiler`, the Makefile training targets and
-`docs/AI_TRANSPILER.md` depends on Python / Rust / numpy / torch / safetensors / qiskit /
+`docs/reference/ai-transpiler.md` depends on Python / Rust / numpy / torch / safetensors / qiskit /
 gymnasium / qiskit-gym / twisterl, what exactly each call must do, which Mojo module replaces it,
 the byte-level data formats, and the size of the native tensor / NN / optimizer library.
 Package-internal semantics of qiskit-gym's Rust environments and twisterl's collector are
@@ -98,7 +98,7 @@ its only purpose is Python<->Mojo parity); KEEP = already Mojo.
 | `README.md`, `route/README.md` | | docs | REWRITE |
 
 Also outside `training/`: `Makefile` lines 66-189 (`AI_TRAIN_PY`, `models-verify`, `train-ai*`),
-`docs/AI_TRANSPILER.md` sections `models` (lines ~158-186) and `training` (188-221) plus
+`docs/reference/ai-transpiler.md` sections `models` (lines ~158-186) and `training` (188-221) plus
 the line-440-448 "qiskit-gym / twisterl / torch are needed only to retrain" note, `.gitignore`
 lines 51-60 (venv/safetensors patterns; harmless), `NOTICE` line 27 (credits stay: algorithmic
 derivation from qiskit-gym/twisterl remains true).
@@ -609,7 +609,7 @@ Decisions the lead needs to take:
 7.1 `training/ai_transpiler/synth/train_all.sh` does not exist (not in git, not on disk), yet
 `make train-ai-synth` requires it (otherwise prints "not found" and exits 1). The campaign actually
 run (docs ledger: 9 shipped models + dropped ones, budgets 10-70 min, 2 lanes) is documented only in
-`docs/AI_TRANSPILER.md` lines ~188-221. Port task: define the model campaign as data (model id,
+`docs/reference/ai-transpiler.md` lines ~188-221. Port task: define the model campaign as data (model id,
 kind, topology spec, budget, continuation) in the new orchestrator. Shipped specs (from manifests):
 perm_grid3x3 `grid:3x3` 600 s; perm_grid3x4 `grid:3x4` 900 s; perm_king3x4 `king:3x4` 1200 s;
 perm_hhring10s2 `heavyhex_frag:ring10s2` 2700 s; lf_grid2x3 `grid:2x3` 2700 s; lf_ring6 `ring:6` 2400 s;
@@ -627,7 +627,7 @@ entries). The native INDEX writer must preserve/take an explicit default id.
 7.6 `train.py` `make_env(..., max_rotations=5)` argument unused; Pauli rotations come from the env
 default (5), also hard-coded fallback `envcfg.get("max_rotations", 5)` in the exporter.
 7.7 `eval.py` hard-codes `.venv/bin/mojo`; `Makefile` `MOJO` default is the same.
-7.8 `docs/AI_TRANSPILER.md` still says "twisterl `BasicPolicy`" for the model format - the format stays
+7.8 `docs/reference/ai-transpiler.md` still says "twisterl `BasicPolicy`" for the model format - the format stays
 (the runtime re-implements that forward) but wording on training must change.
 7.9 Python `route_env.py` defines the golden episodes that the committed router manifest carries; after
 retiring it, new exports embed Mojo-generated episodes (self-consistency only). Keep the committed

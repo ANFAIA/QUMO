@@ -2,7 +2,7 @@
 
 Each test calls a validator with a value it refuses and with every value it
 accepts, and checks that the hint (the raised text and the catalogue entry of
-`qumo.ai.diagnostics`, from which docs/ERRORS.md is generated) names the accepted
+`qumo.ai.diagnostics`, from which docs/reference/errors.md is generated) names the accepted
 values: QM-E707 (decoder names), QM-E709 (noise model), QM-E736 (sliding
 window), QM-E722 (code names) and the `qec_style` enum of `qumo_ft_encode`.
 """

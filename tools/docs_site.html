@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QUMO Documentation</title>
-<link rel="icon" href="site/logo.svg" type="image/svg+xml">
+<link rel="icon" href="docs/website/logo.svg" type="image/svg+xml">
 <meta name="claude:search" content="Reader for the documentation of QUMO, a quantum computing stack written in Mojo. A sidebar lists guides, reference, benchmarks and examples; a search box finds text across all of them; each page has its own table of contents.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
 <style>
@@ -130,7 +130,7 @@ picture{display:contents}
 <body>
 <div class="shell">
   <aside id="side">
-    <p class="brand"><a href="site/"><picture><source media="(prefers-color-scheme: dark)" srcset="site/logo-dark.svg"><img src="site/logo-light.svg" alt="" width="22" height="22"></picture><picture><source media="(prefers-color-scheme: dark)" srcset="site/icons/wordmark-dark.svg"><img class="name" src="site/icons/wordmark.svg" alt="QUMO" width="60" height="18"></picture></a> docs</p>
+    <p class="brand"><a href="docs/website/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/website/logo-dark.svg"><img src="docs/website/logo-light.svg" alt="" width="22" height="22"></picture><picture><source media="(prefers-color-scheme: dark)" srcset="docs/website/icons/wordmark-dark.svg"><img class="name" src="docs/website/icons/wordmark.svg" alt="QUMO" width="60" height="18"></picture></a> docs</p>
     <input id="q" type="search" placeholder="Search all documents" aria-label="Search all documents">
     <button id="menu" type="button">All documents</button>
     <div id="index"></div>
@@ -147,7 +147,7 @@ picture{display:contents}
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
-<script src="site/highlight.js"></script>
+<script src="docs/website/highlight.js"></script>
 <script>
 const REPO = 'https://github.com/ANFAIA/QUMO/blob/main/';
 // Left out: test fixtures, third-party licences, issue templates and agent prompts.
@@ -157,37 +157,37 @@ const SKIP = /(^\.github\/|\/fixtures\/|\/LICENSES\/|\/prompts\/)/;
 // stay searchable and appear, folded, under "All other files".
 const NAV = [
   ['Start here', [
-    ['README.md', 'Overview'], ['docs/README.md', 'Documentation map'], 'docs/GETTING_STARTED.md',
-    ['docs/TUTORIAL.md', 'Tutorial: your first hour'], ['docs/PYTHON.md', 'QUMO from Python'],
-    'docs/FROM_QISKIT.md', ['examples/README.md', 'Examples'], ['examples/CATALOG.md', 'Examples by category'],
+    ['README.md', 'Overview'], ['docs/README.md', 'Documentation map'], 'docs/guides/getting-started.md',
+    ['docs/guides/tutorial.md', 'Tutorial: your first hour'], ['docs/guides/python.md', 'QUMO from Python'],
+    'docs/guides/from-qiskit.md', 'docs/guides/from-cirq.md', 'docs/guides/from-braket.md', ['examples/README.md', 'Examples'], ['examples/CATALOG.md', 'Examples by category'],
   ]],
   ['Guides', [
-    ['docs/ARCHITECTURE.md', 'Architecture'], ['docs/SIMULATION.md', 'Simulation'], ['docs/GPU.md', 'GPU'],
-    ['docs/COMPILER.md', 'Compiler'], ['docs/AI_TRANSPILER.md', 'AI transpiler'],
-    ['docs/CONTROL_FLOW.md', 'Control flow and classical variables'], ['docs/ALGORITHMS.md', 'Algorithms'],
-    ['docs/QML.md', 'Quantum machine learning'], ['docs/QEC.md', 'Error correction'],
-    ['docs/FT.md', 'Fault-tolerant programming'], ['docs/HARDWARE_PLUGINS.md', 'Hardware plugins'],
-    ['docs/EXTENDING.md', 'Extending QUMO'],
+    ['docs/reference/architecture.md', 'Architecture'], ['docs/reference/simulation.md', 'Simulation'], ['docs/guides/gpu.md', 'GPU'],
+    ['docs/reference/compiler.md', 'Compiler'], ['docs/reference/ai-transpiler.md', 'AI transpiler'],
+    ['docs/reference/control-flow.md', 'Control flow and classical variables'], ['docs/reference/algorithms.md', 'Algorithms'],
+    ['docs/reference/qml.md', 'Quantum machine learning'], ['docs/reference/qec.md', 'Error correction'],
+    ['docs/reference/ft.md', 'Fault-tolerant programming'], ['docs/guides/hardware-plugins.md', 'Hardware plugins'],
+    ['docs/guides/extending.md', 'Extending QUMO'],
   ]],
   ['For AI agents', [
-    ['docs/AGENT_REFERENCE.md', 'Agent reference (one page)'], ['docs/AI_NATIVE.md', 'AI-native interface: MCP and CLI'],
+    ['docs/reference/agent-reference.md', 'Agent reference (one page)'], ['docs/reference/ai-native.md', 'AI-native interface: MCP and CLI'],
     ['llms.txt', 'llms.txt (index)'], ['qumo/llms.txt', 'Writing QUMO code (llms.txt)'],
-    ['docs/AGENTS.md', 'QUMO agents: how to use them'], ['agents/README.md', 'Agent layer'],
+    ['docs/guides/agents.md', 'QUMO agents: how to use them'], ['agents/README.md', 'Agent layer'],
     ['agents/mojo/README.md', 'Agents in Mojo'], ['agents/spec/README.md', 'Agent guard rules'],
     ['examples/heterogeneous/AGENT_PLAYBOOK.md', 'Agent playbook: heterogeneous flow'],
   ]],
   ['Reference', [
-    ['docs/ERRORS.md', 'Error and warning codes'], ['docs/PASSES.md', 'Compiler passes'],
-    ['docs/MOJO_GUIDE.md', 'Mojo 1.2 guide'], ['CHANGELOG.md', 'Changelog'],
+    ['docs/reference/errors.md', 'Error and warning codes'], ['docs/reference/passes.md', 'Compiler passes'],
+    ['docs/guides/mojo-guide.md', 'Mojo 1.2 guide'], ['CHANGELOG.md', 'Changelog'],
   ]],
   ['Benchmarks', [
-    ['docs/BENCHMARK_NEUTRAL.md', 'Hardware-neutral compiler benchmark'],
-    ['docs/BENCHMARK_BENCHPRESS.md', 'Qiskit Benchpress results'],
-    ['docs/BENCHMARK_BENCHPRESS_BIAS.md', 'Is Benchpress biased? An audit'],
-    ['docs/BENCHMARK_POLYPUS.md', 'Polypus: CPU state vector'],
-    ['docs/BENCHMARK_POLYPUS_DISTRIBUTED.md', 'Polypus: shots over QPUs and training'],
+    ['docs/benchmarks/neutral.md', 'Hardware-neutral compiler benchmark'],
+    ['docs/benchmarks/benchpress.md', 'Qiskit Benchpress results'],
+    ['docs/benchmarks/benchpress-bias.md', 'Is Benchpress biased? An audit'],
+    ['docs/benchmarks/polypus.md', 'Polypus CPU benchmark'],
+    ['docs/benchmarks/polypus-distributed.md', 'Polypus distributed benchmark'],
     ['bench/ai_vs_ibm/README.md', 'AI transpiler vs IBM AI transpiler'],
-    ['docs/BENCHMARK_CLOUD_GPUS.md', 'Benchmarking on cloud GPUs'],
+    ['docs/benchmarks/cloud-gpus.md', 'Benchmarking on cloud GPUs'],
     ['examples/colab/README.md', 'Colab GPU notebooks'],
   ]],
   ['Benchmark result tables', [
@@ -217,13 +217,11 @@ const NAV = [
     ['plugins/hardware/README.md', 'Hardware plugin package'],
     ['plugins/hardware/native/README.md', 'Native vendor clients'],
   ]],
-  ['Reviews', [
-    ['docs/REVIEW_PROJECT.md', 'QUMO project review'], ['docs/REVIEW_FRAMEWORKS.md', 'Review of 8 quantum frameworks'],
-    ['docs/REVIEW_FRAMEWORK_UPDATES.md', 'Framework updates'], ['docs/REVIEW_QUERA.md', 'QuEra on GitHub'],
-  ]],
   ['Research and plans', [
-    ['docs/PLAN_HARDWARE_LAYER.md', 'Plan: hardware layer'], ['docs/PLAN_TSIM_BLOQADE.md', 'Plan: tsim and bloqade-analog'],
-    ['docs/QILISDK_MAPPING.md', 'qilisdk to QUMO mapping'],
+    ['docs/research/frameworks.md', 'Analysis of 8 quantum frameworks'], ['docs/research/framework-updates.md', 'Framework updates'],
+    ['docs/research/project-review.md', 'Project review'], ['docs/research/quera-review.md', 'QuEra / Bloqade review'],
+    ['docs/research/plans/hardware-layer.md', 'Plan: hardware layer'],
+    ['docs/research/plans/tsim-bloqade.md', 'Plan: tsim and bloqade-analog'], ['docs/research/qilisdk-mapping.md', 'qilisdk to QUMO mapping'],
     ['rl/README.md', 'qrl: RL for synthesis and routing'], ['rl/docs/TRAINING.md', 'Training the AI transpiler'],
   ]],
   ['Contributing', [
@@ -237,18 +235,6 @@ const NAV = [
     ['skills/qumo-sota-scout/SKILL.md', 'Skill: SOTA scouting'],
   ]],
 ];
-// Documents renamed on 2026-12-26: a saved link to the old name opens the new one.
-const RENAMED = {
-  'd-docs-benchmarking-on-cloud-gpus': 'd-docs-benchmark-cloud-gpus',
-  'd-docs-benchpress-results': 'd-docs-benchmark-benchpress',
-  'd-docs-benchpress-bias-report': 'd-docs-benchmark-benchpress-bias',
-  'd-docs-neutral-benchmark-report': 'd-docs-benchmark-neutral',
-  'd-docs-polypus-benchmark-report': 'd-docs-benchmark-polypus',
-  'd-docs-polypus-distributed-report': 'd-docs-benchmark-polypus-distributed',
-  'd-docs-project-review': 'd-docs-review-project', 'd-docs-quera-review': 'd-docs-review-quera',
-  'd-docs-analysis': 'd-docs-review-frameworks', 'd-docs-framework-updates': 'd-docs-review-framework-updates',
-  'd-docs-tsim-bloqade-plan': 'd-docs-plan-tsim-bloqade', 'd-docs-hardware-layer-plan': 'd-docs-plan-hardware-layer',
-};
 const NAV_INDEX = new Map();
 NAV.forEach(([, items], g) => items.forEach((it, i) => {
   const [path, title] = Array.isArray(it) ? it : [it, null];
@@ -262,11 +248,11 @@ const url = path => path.split('/').map(encodeURIComponent).join('/');
 const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const anchor = s => s.toLowerCase().trim().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
 let current = null;
-// Icon of each section (site/icons).
+// Icon of each section (docs/website/icons).
 const LOOK = {
   'Start here': 'qubit', 'Guides': 'circuit', 'For AI agents': 'agent', 'Reference': 'docs',
   'Benchmarks': 'benchmark', 'Benchmark result tables': 'simulator', 'Example guides': 'terminal',
-  'Reviews': 'search', 'Research and plans': 'compiler', 'Contributing': 'python', 'All other files': 'search',
+  'Research and plans': 'compiler', 'Contributing': 'python', 'All other files': 'search',
 };
 const openState = new Map();
 
@@ -303,7 +289,7 @@ function addCopyButtons(root) {
     box.className = 'codebox';
     button.type = 'button'; button.className = 'copy';
     button.setAttribute('aria-label', 'Copy this code'); button.setAttribute('aria-live', 'polite');
-    button.innerHTML = '<picture><source media="(prefers-color-scheme: dark)" srcset="site/icons/copy-dark.svg"><img src="site/icons/copy.svg" alt="" width="18" height="18"></picture><span>Copy</span>';
+    button.innerHTML = '<picture><source media="(prefers-color-scheme: dark)" srcset="docs/website/icons/copy-dark.svg"><img src="docs/website/icons/copy.svg" alt="" width="18" height="18"></picture><span>Copy</span>';
     const label = button.querySelector('span');
     button.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(pre.textContent.replace(/\n$/, '')); label.textContent = 'Copied'; }
@@ -420,7 +406,7 @@ function jump(frag) {
 }
 
 function show(id, frag) {
-  const doc = byId.get(RENAMED[id] || id) || D.docs[0];
+  const doc = byId.get(id) || D.docs[0];
   if (doc !== current) {
     current = doc;
     const root = $('doc');
@@ -489,7 +475,7 @@ function list() {
       const icon = LOOK[name] || 'docs';
       const open = openState.has(g) ? openState.get(g) : !folded;
       return '<details data-g="' + g + '"' + (open || (current && current.group === g) ? ' open' : '') + '>'
-        + '<summary><picture><source media="(prefers-color-scheme: dark)" srcset="site/icons/' + icon + '-dark.svg"><img src="site/icons/' + icon + '.svg" alt="" width="24" height="24"></picture><h2>' + esc(name) + '</h2><span class="count">' + docs.length + '</span></summary>'
+        + '<summary><picture><source media="(prefers-color-scheme: dark)" srcset="docs/website/icons/' + icon + '-dark.svg"><img src="docs/website/icons/' + icon + '.svg" alt="" width="24" height="24"></picture><h2>' + esc(name) + '</h2><span class="count">' + docs.length + '</span></summary>'
         + '<div class="pages">' + docs.map(d => item(d, extra ? '<small>' + esc(d.path) + '</small>' : '')).join('') + '</div></details>';
     };
     NAV.forEach(([name, , folded], g) => {
@@ -513,19 +499,34 @@ async function load() {
     if (!r.ok) throw new Error(path + ': HTTP ' + r.status);
     return r;
   };
-  const files = await (await get('files.json')).json();
+  const docId = p => 'd-' + p.toLowerCase().replace(/\.md$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const [files, aliases] = await Promise.all([
+    get('files.json').then(r => r.json()),
+    get('aliases.json').then(r => r.json()).catch(() => ({})),
+  ]);
   const paths = files.filter(p => (p.endsWith('.md') || p === 'llms.txt' || p.endsWith('/llms.txt')) && !SKIP.test(p));
   D.docs = await Promise.all(paths.map(async path => {
     const md = await (await get(path)).text();
     const heading = md.match(/^#\s+(.+)$/m);
     const nav = NAV_INDEX.get(path);
     const title = (nav && nav.title) || (heading ? heading[1].replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*]/g, '').trim() : path);
-    const id = 'd-' + path.toLowerCase().replace(/\.md$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const id = docId(path);
     return {path, id, title, md, group: nav ? nav.group : OTHER, order: nav ? nav.order : 0};
   }));
   D.docs.sort((a, b) => a.group - b.group || a.order - b.order || a.path.localeCompare(b.path));
   for (const d of D.docs) { byPath.set(d.path, d); byId.set(d.id, d); }
-  show(location.hash.slice(1));
+  for (const [oldPath, newPath] of Object.entries(aliases)) {
+    const target = byPath.get(newPath);
+    if (!target) continue;
+    if (!byPath.has(oldPath)) byPath.set(oldPath, target);
+    const oldId = docId(oldPath);
+    if (!byId.has(oldId)) byId.set(oldId, target);
+  }
+  const initial = location.hash.slice(1);
+  show(initial);
+  if (initial && current && initial !== current.id) {
+    try { history.replaceState(null, '', '#' + current.id); } catch (err) {}
+  }
 }
 
 document.addEventListener('click', e => {

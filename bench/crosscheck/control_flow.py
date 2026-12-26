@@ -10,7 +10,7 @@ Random OpenQASM 3 programs go through two implementations that share no code:
     counted.
 
 The classical rules here are written from the semantics table of the project plan
-(docs/CONTROL_FLOW.md once published), not from qumo/ir/classical.mojo. A slice of
+(docs/reference/control-flow.md once published), not from qumo/ir/classical.mojo. A slice of
 the programs ends in a run-time error: each side must raise QM-E480, E481 or E482
 wherever the exact weights say a shot reaches one.
 

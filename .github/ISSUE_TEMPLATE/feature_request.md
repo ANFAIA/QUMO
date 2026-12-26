@@ -23,4 +23,4 @@ labels: enhancement
 
 **Notes**
 
-<!-- QUMO stays vendor-neutral: features tied to one hardware vendor belong in plugins/hardware. See docs/EXTENDING.md for what can already be added without changing QUMO. -->
+<!-- QUMO stays vendor-neutral: features tied to one hardware vendor belong in plugins/hardware. See docs/guides/extending.md for what can already be added without changing QUMO. -->

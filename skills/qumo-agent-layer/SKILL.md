@@ -6,7 +6,7 @@ description: Modify or review QUMO's Python or native Mojo agent harness, prompt
 # QUMO agent layer
 
 Use this skill for `agents/`, `agents/mojo/`, agent prompts/configuration, or the agent-facing MCP
-tool surface. Read `docs/AGENTS.md` and the nearest design/test file before editing.
+tool surface. Read `docs/guides/agents.md` and the nearest design/test file before editing.
 
 ## Safety boundaries
 

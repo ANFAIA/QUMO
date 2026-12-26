@@ -13,7 +13,7 @@ always reads operands of the type it expects. `&&` and `||` are the one place
 the scan jumps: `SC_AND` and `SC_OR` skip the right operand.
 
 The rules the OpenQASM 3 specification leaves open, fixed here (and in
-docs/CONTROL_FLOW.md):
+docs/reference/control-flow.md):
   * `/` and `%` truncate toward zero, literals included; `%` has the sign of the
     dividend; dividing by zero raises QM-E481 at run time, QM-E533 when the divisor
     is constant. An expression folds to what it would compute at run time, with one
@@ -656,7 +656,7 @@ def ce_cast(a: CExpr, ty: CType) raises -> CExpr:
             return e^
         return a.copy()
     if not can_cast(src, ty):
-        raise Error("QM-E580: cannot convert " + type_name(src) + " to " + type_name(ty) + ". Hint: the allowed casts are the table in docs/CONTROL_FLOW.md; angle converts to bool or to a bit register of its width only.")
+        raise Error("QM-E580: cannot convert " + type_name(src) + " to " + type_name(ty) + ". Hint: the allowed casts are the table in docs/reference/control-flow.md; angle converts to bool or to a bit register of its width only.")
     var r = _unary(CNodeOp.CAST, ty, a)
     if r.is_const():
         r.nodes[0].y = 0
@@ -1092,7 +1092,7 @@ def ce_function(f: Int, a: CExpr, b: Optional[CExpr] = None) raises -> CExpr:
         if not b:
             raise Error("QM-E534: mod takes two arguments. Hint: write mod(a, b).")
         # a constant zero divisor is left to the run (QM-E481), or to the fold when
-        # both sides are constant (QM-E533): docs/CONTROL_FLOW.md, "Division by zero"
+        # both sides are constant (QM-E533): docs/reference/control-flow.md, "Division by zero"
         var e = CExpr()
         var ra = _append(e, fa)
         var rb = _append(e, _to_common(b.value(), float_type()))

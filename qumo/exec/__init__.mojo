@@ -5,5 +5,5 @@
 
 Simulator selection is
 `qumo.sim.dispatch` and `qumo.gpu.dispatch`, the device emulator `qumo.noise.emulate`, resource
-estimation `qumo.compiler.resources`. Hardware clients are not in `qumo/` (docs/ARCHITECTURE.md).
+estimation `qumo.compiler.resources`. Hardware clients are not in `qumo/` (docs/reference/architecture.md).
 """

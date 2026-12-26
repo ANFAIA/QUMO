@@ -41,7 +41,7 @@ fractionally (exact expectation over random tie-breaking), as in Pandey's paper.
 Pandey reports that under depolarizing code-capacity noise the gap ranking is far from the
 optimal (maximum-likelihood) ranking: at d = 11, p = 0.05, alpha = 0.5 the accepted failure is
 about 1300 times the optimum (preprint v1, unreproduced). QUMO does not have that model; see
-docs/QEC.md.
+docs/reference/qec.md.
 
 Error codes: QM-E742 (observable not in the model or flipped by no edge, an edge between two
 detectors that flips it, conflicting parallel edges, bad postselection_curve input).

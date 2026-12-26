@@ -2,7 +2,7 @@
 
 Every error the harness and the application raise starts with one of these codes and
 ends with `Hint: ...` when a fix exists (QUMO convention; texts in DESIGN.md
-Appendix B.2). The codes are listed in docs/ERRORS.md.
+Appendix B.2). The codes are listed in docs/reference/errors.md.
 """
 
 from qumo.net.errors import E_NETWORK as _NET_NETWORK, E_TLS_SETUP as _NET_TLS_SETUP

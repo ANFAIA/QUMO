@@ -1,7 +1,7 @@
 # PennyLane signature examples, reproduced with QUMO
 
 The PennyLane demos live in [examples/qml](../../qml/README.md), next to the
-QML library they exercise ([Quantum machine learning](../../../docs/QML.md)). Each one is
+QML library they exercise ([Quantum machine learning](../../../docs/reference/qml.md)). Each one is
 checked against a committed PennyLane 0.45.1 fixture
 (`examples/qml/reference/pennylane_reference.json`).
 
@@ -23,4 +23,4 @@ bench/.venv/bin/python examples/run_examples.py --only examples/qml
 | [Generalization in QML from few training data](https://pennylane.ai/qml/demos/tutorial_learning_few_data) | [`../../qml/qcnn.mojo`](../../qml/qcnn.mojo) |
 
 PennyLane-to-QUMO translation (templates, optimizers, wire order) is in the
-equivalence table of [Quantum machine learning](../../../docs/QML.md#pennylane-equivalence-table).
+equivalence table of [Quantum machine learning](../../../docs/reference/qml.md#pennylane-equivalence-table).

@@ -13,7 +13,7 @@ prices them separately. Two passes use that correlation:
 
 Opt-in: `mwpm` stays plain matching. On rotated surface codes under uniform
 circuit noise the logical error rate drops by 1.3 to 2.2 at d >= 5 and gets
-*worse* at d = 3 (PyMatching does the same, see docs/QEC.md), at about 3 times
+*worse* at d = 3 (PyMatching does the same, see docs/reference/qec.md), at about 3 times
 the decoding time. Each thread needs its own weights, so a copy of this decoder
 copies the integer graph, unlike SparseBlossomDecoder, whose threads share one.
 """

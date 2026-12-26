@@ -24,7 +24,7 @@ Contract (all functions):
 
 Costs compare (2q count in CX units with SWAP = 3, 2q depth, gate count).
 
-Algorithms (see docs/AI_TRANSPILER.md for complexity and references):
+Algorithms (see docs/reference/ai-transpiler.md for complexity and references):
   * permutation: A* over token placements with the consistent heuristic
     ceil(sum_v dist(v, dest(token at v)) / 2); greedy approximate token
     swapping (happy swaps, swap cycles, unhappy swap - Miltzow et al. 2016)

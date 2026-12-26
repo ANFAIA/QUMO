@@ -10,10 +10,10 @@
 ## API
 
 - Python package `qumo_hardware` (in this directory): compiles with QUMO and submits to IBM Quantum, Quantinuum, IonQ (simulator), qBraid or SpeQtrum. Errors QM-E95x.
-- Native Mojo clients: package `qumo_hw` in [native/](native/), compile with `-I . -I plugins/hardware/native`.
+- Native Mojo clients: package `qumo_hw` in [native/](native), compile with `-I . -I plugins/hardware/native`.
 - Credentials come from the environment; never write them into files or output.
 
 ## Docs and examples
 
-- [Hardware plugins](../../docs/HARDWARE_PLUGINS.md), [this package's README](README.md)
-- [examples/hardware/](../../examples/hardware/)
+- [Hardware plugins](../../docs/guides/hardware-plugins.md), [this package's README](README.md)
+- [examples/hardware/](../../examples/hardware)

@@ -1,15 +1,15 @@
 # QUMO documentation
 
-Start with [Getting started](GETTING_STARTED.md). Then pick by what you want to do.
+Start with [Getting started](guides/getting-started.md). Then pick by what you want to do.
 
 ## Your first hour
 
-1. [Getting started](GETTING_STARTED.md): install and build (about 850 MB and a few minutes).
-2. [Tutorial](TUTORIAL.md): eight steps with the CLI, Mojo and Python (the `qumo` package, [QUMO from Python](PYTHON.md)): Bell pair, drawing, state vector, parameters and expectation values, noise, compiling for a device, Grover and VQE. Every snippet is complete and shows its output.
+1. [Getting started](guides/getting-started.md): install and build (about 850 MB and a few minutes).
+2. [Tutorial: your first hour](guides/tutorial.md): eight steps with the CLI, Mojo and Python (the `qumo` package, [QUMO from Python](guides/python.md)): Bell pair, drawing, state vector, parameters and expectation values, noise, compiling for a device, Grover and VQE. Every snippet is complete and shows its output.
 3. The five "Start here" examples in [examples/README.md](../examples/README.md).
-4. Already know Qiskit, Cirq or PennyLane? [Coming from Qiskit, Cirq or PennyLane](FROM_QISKIT.md) maps the calls and moves circuits with OpenQASM.
+4. Already know Qiskit, Cirq, Braket or PennyLane? [From Qiskit, Cirq or PennyLane](guides/from-qiskit.md), [From Cirq](guides/from-cirq.md), and [From Amazon Braket](guides/from-braket.md) map the calls and move circuits with OpenQASM.
 
-For research use: the reference by module below, [Extending QUMO](EXTENDING.md), the [benchmarks](#benchmarks), the [reviews](#reviews) and [CITATION.cff](../CITATION.cff).
+For research use: the reference by module below, [Extending QUMO](guides/extending.md), the benchmark reports, and [CITATION.cff](../CITATION.cff).
 
 Read all of it in the browser, with search: `make docs`, then open http://127.0.0.1:8791/read. The public copy, https://qumostack.com, is rebuilt and deployed on every merge to `main` (`.github/workflows/site.yml`).
 
@@ -17,86 +17,69 @@ Read all of it in the browser, with search: `make docs`, then open http://127.0.
 
 | Goal | Read |
 |---|---|
-| Install, build, run the CLI / MCP server / Python | [Getting started](GETTING_STARTED.md) |
-| Learn step by step | [Tutorial](TUTORIAL.md) |
-| Use QUMO from Python: circuits, NumPy results, Jupyter | [QUMO from Python](PYTHON.md) |
-| Translate from Qiskit, Cirq or PennyLane | [Coming from Qiskit, Cirq or PennyLane](FROM_QISKIT.md) |
-| Add a gate, noise channel, compiler pass, decoder or target | [Extending QUMO](EXTENDING.md) |
+| Install, build, run the CLI / MCP server / Python | [Getting started](guides/getting-started.md) |
+| Learn step by step | [Tutorial: your first hour](guides/tutorial.md) |
+| Use QUMO from Python: circuits, NumPy results, Jupyter | [QUMO from Python](guides/python.md) |
+| Translate from Qiskit, Cirq, Braket or PennyLane | [From Qiskit, Cirq or PennyLane](guides/from-qiskit.md), [From Cirq](guides/from-cirq.md), [From Amazon Braket](guides/from-braket.md) |
+| Add a gate, noise channel, compiler pass, decoder or target | [Extending QUMO](guides/extending.md) |
 | Browse runnable examples by topic | [examples/CATALOG.md](../examples/CATALOG.md), [examples/README.md](../examples/README.md) |
-| Drive QUMO from an LLM agent (MCP, JSON, error codes) | [Agent reference](AGENT_REFERENCE.md), [AI-native interface](AI_NATIVE.md), [Error and warning codes](ERRORS.md), [llms.txt](../llms.txt) |
-| Run on quantum hardware (IBM Quantum, Quantinuum and others) | [Hardware plugins](HARDWARE_PLUGINS.md) |
-| Run on NVIDIA, AMD or Apple GPUs | [GPU](GPU.md) |
-| Use the AI agents that keep QUMO current | [QUMO agents](AGENTS.md) |
+| Drive QUMO from an LLM agent (MCP, JSON, error codes) | [Agent reference](reference/agent-reference.md), [AI-native interface](reference/ai-native.md), [Error and warning codes](reference/errors.md), [llms.txt](../llms.txt) |
+| Run on quantum hardware (IBM Quantum, Quantinuum and others) | [Hardware plugins](guides/hardware-plugins.md) |
+| Run on NVIDIA, AMD or Apple GPUs | [GPU](guides/gpu.md) |
+| Use the AI agents that keep QUMO current | [QUMO agents](guides/agents.md) |
 
 ## Reference, by module
 
 | Module | Doc |
 |---|---|
-| `qumo.ir`, classical variables and `while` | [Control flow](CONTROL_FLOW.md) |
-| `qumo.device` (`Target`, `parse_target`) | [Compiler](COMPILER.md#targets-qumodevicetarget), [Extending QUMO](EXTENDING.md#5-a-target) |
-| `qumo.compiler` | [Compiler](COMPILER.md), [Compiler passes](PASSES.md) (generated: every pass, alias and argument), [AI transpiler](AI_TRANSPILER.md) |
-| `qumo.sim`, noise channels and `#pragma qumo` noise syntax | [Simulation](SIMULATION.md) |
-| `qumo.noise` (`NoiseModel`, characterization, readout mitigation, M3) | [Error correction](QEC.md#characterization-qumonoisecharacterization) |
-| `qumo.gpu` | [GPU](GPU.md) |
-| `qumo.algorithms` | [Algorithms](ALGORITHMS.md), [Quantum machine learning](QML.md) |
-| `qumo.qec` | [Error correction](QEC.md) |
-| `qumo.ft` | [Fault-tolerant programming](FT.md) |
-| `qumo.ai`, CLI, MCP | [AI-native interface](AI_NATIVE.md), [Error and warning codes](ERRORS.md) |
+| `qumo.ir`, classical variables and `while` | [Control flow and classical variables](reference/control-flow.md) |
+| `qumo.device` (`Target`, `parse_target`) | [Compiler](reference/compiler.md#targets-qumodevicetarget), [Extending QUMO](guides/extending.md#5-a-target) |
+| `qumo.compiler` | [Compiler](reference/compiler.md), [Compiler passes](reference/passes.md) (generated: every pass, alias and argument), [AI transpiler](reference/ai-transpiler.md) |
+| `qumo.sim`, noise channels and `#pragma qumo` noise syntax | [Simulation](reference/simulation.md) |
+| `qumo.noise` (`NoiseModel`, characterization, readout mitigation, M3) | [Error correction](reference/qec.md#characterization-qumonoisecharacterization) |
+| `qumo.gpu` | [GPU](guides/gpu.md) |
+| `qumo.algorithms` | [Algorithms](reference/algorithms.md), [Quantum machine learning](reference/qml.md) |
+| `qumo.qec` | [Error correction](reference/qec.md) |
+| `qumo.ft` | [Fault-tolerant programming](reference/ft.md) |
+| `qumo.ai`, CLI, MCP | [AI-native interface](reference/ai-native.md), [Error and warning codes](reference/errors.md) |
 
 ## Design
 
-- [Architecture](ARCHITECTURE.md): layers and design decisions.
-- [qilisdk mapping](QILISDK_MAPPING.md): what QUMO implements of qilisdk, and under which names.
+- [Architecture](reference/architecture.md): layers and design decisions.
+- [Framework analysis](research/frameworks.md): analysis of the 8 reference frameworks and the synthesis.
+- [Framework updates](research/framework-updates.md): features tracked across frameworks (done, deferred, skipped).
+- [Plan: tsim and bloqade-analog](research/plans/tsim-bloqade.md): research on tsim and bloqade-analog and a proposed integration (nothing implemented).
+- [QiliSDK mapping](research/qilisdk-mapping.md): qilisdk to QUMO mapping.
+- [Project review](research/project-review.md): review of architecture, ease of use and performance (2026-11-12).
+- [QuEra / Bloqade review](research/quera-review.md): review of QuEra's Bloqade stack and what QUMO can learn from it.
+- [Plan: hardware layer](research/plans/hardware-layer.md): plan to merge the two hardware layers into one (not implemented).
 
 ## Benchmarks
 
-Reports and guides, all named `BENCHMARK_*.md`. Raw results and generated tables are in [`bench/results/`](../bench/results/).
-
-| Document | What it holds |
-|---|---|
-| [Benchmark: hardware-neutral compilers](BENCHMARK_NEUTRAL.md) | QUMO, Qiskit, TKET and Cirq on 11 topologies |
-| [Benchmark: Benchpress](BENCHMARK_BENCHPRESS.md) | QUMO on Qiskit Benchpress |
-| [Benchmark: Benchpress bias audit](BENCHMARK_BENCHPRESS_BIAS.md) | is Benchpress biased toward Qiskit? |
-| [Benchmark: Polypus, state vector](BENCHMARK_POLYPUS.md) | CPU state-vector simulation against Polypus |
-| [Benchmark: Polypus, distributed shots](BENCHMARK_POLYPUS_DISTRIBUTED.md) | shots over simulated QPUs and QAOA training, against Polypus |
-| [Benchmark: cloud GPUs](BENCHMARK_CLOUD_GPUS.md) | how to benchmark on Colab, ROCm and any GPU host |
-
-Simulator and GPU numbers are in the module pages: [Simulation](SIMULATION.md), [GPU](GPU.md). The AI transpiler against IBM's: [bench/ai_vs_ibm](../bench/ai_vs_ibm/README.md).
-
-## Reviews
-
-Reviews of QUMO and of other projects, all named `REVIEW_*.md`.
-
-| Document | What it holds |
-|---|---|
-| [Review: QUMO project](REVIEW_PROJECT.md) | architecture, ease of use and performance of QUMO (2026-11-12) |
-| [Review: reference frameworks](REVIEW_FRAMEWORKS.md) | the 8 frameworks QUMO draws from, and the synthesis |
-| [Review: framework updates](REVIEW_FRAMEWORK_UPDATES.md) | features tracked across frameworks: done, deferred, skipped |
-| [Review: QuEra](REVIEW_QUERA.md) | QuEra's repositories, and how to support its hardware (a proposal) |
-
-## Plans
-
-Proposals that are not implemented, all named `PLAN_*.md`.
-
-| Document | What it holds |
-|---|---|
-| [Plan: hardware layer](PLAN_HARDWARE_LAYER.md) | merge the two hardware layers into one |
-| [Plan: tsim and bloqade-analog](PLAN_TSIM_BLOQADE.md) | research on both packages and a proposed integration |
+- [Qiskit Benchpress results](benchmarks/benchpress.md): QUMO on Qiskit Benchpress.
+- [Benchpress bias audit](benchmarks/benchpress-bias.md): audit of Benchpress for bias.
+- [Hardware-neutral compiler benchmark](benchmarks/neutral.md): hardware-neutral compiler comparison.
+- [Polypus CPU benchmark](benchmarks/polypus.md): CPU state-vector simulation against Polypus.
+- [Polypus distributed benchmark](benchmarks/polypus-distributed.md): shots over simulated QPUs and QAOA training, QUMO and Polypus.
+- [Simulation](reference/simulation.md), [GPU](guides/gpu.md): simulator and GPU numbers.
+- [Benchmarking on cloud GPUs](benchmarks/cloud-gpus.md): Colab, ROCm and any GPU host.
 
 ## Contributing
 
 - [CONTRIBUTING](../CONTRIBUTING.md): setup, tests, adding an example, reporting benchmark results.
-- [Mojo guide](MOJO_GUIDE.md): the Mojo 1.2 dialect QUMO uses.
-- [Extending QUMO](EXTENDING.md): where the extension points are and which ones need core edits.
+- [Mojo guide](guides/mojo-guide.md): the Mojo 1.2 dialect QUMO uses.
+- [Extending QUMO](guides/extending.md): where the extension points are and which ones need core edits.
 - [CHANGELOG](../CHANGELOG.md): what changed, by pull request.
-- Tests: `make test` (Mojo), `make test-python` (the Python package), `make test-py` (every Python test); examples: `make examples`; all targets: `make help`.
+- Tests: `make test` (Mojo), `make test-python` (the Python package), `make test-py` (every Python test); examples: `make examples`; docs link & frontmatter check: `make check-docs`; all targets: `make help`.
+- Documentation layout: `docs/` is organised into `guides/`, `reference/`, `benchmarks/`, `research/` (with `research/plans/`), and `website/` (the landing page assets for [qumostack.com](https://qumostack.com)). Every page carries YAML frontmatter (`title`, `section`, `status`, and optional `aliases` for redirects) checked by `make check-docs`.
 
 ## File names and links
 
-- A document is one `UPPER_SNAKE_CASE.md` file in `docs/`. A benchmark starts with `BENCHMARK_`, a review with `REVIEW_`, a plan with `PLAN_`. A guide or module reference has no prefix.
+- Place documents in lowercase `kebab-case.md` under `docs/guides/`, `docs/reference/`, `docs/benchmarks/`, or `docs/research/` (with plans in `docs/research/plans/`). The landing page lives in `docs/website/`.
+- Every page under `docs/<section>/` carries YAML frontmatter (`title`, `section`, `status`, and optional `aliases` for old paths that redirect in the web reader and Cloudflare `_redirects`).
 - Add a new document to this page and to the sidebar (`NAV` in `tools/docs_site.html`).
-- Link with a relative path and the document's title as text: `[Simulation](SIMULATION.md)`, not the file name.
-- After moving or renaming a file or a heading, run `make check-docs`: it finds links to files and headings that do not exist. CI runs it on every pull request.
+- Link with a relative path and the document's title as text: `[Simulation](reference/simulation.md)`, not the file name.
+- After moving or renaming a file or heading, run `make check-docs`: it checks relative links, heading anchors, and YAML frontmatter. CI runs it on every pull request.
 
 ## Repository layout
 
@@ -130,4 +113,4 @@ tests/         one test_<module>.mojo per module
 docs/          this documentation
 ```
 
-The package layering (which package may import which) and where the modules that moved now live are in [Architecture](ARCHITECTURE.md#package-layering).
+The package layering (which package may import which) and where the modules that moved now live are in [Architecture](reference/architecture.md#package-layering).

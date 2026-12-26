@@ -25,7 +25,7 @@ Third-party material redistributed in this repository keeps its own license:
 
 AI transpiler (qumo/compiler/{blockalg,block_synth,collect,resynth,policy,
 policy_synth,ai_route}.mojo, rl/ (packages qrl and qumo_bridge),
-models/ai_transpiler; docs/AI_TRANSPILER.md):
+models/ai_transpiler; docs/reference/ai-transpiler.md):
 
 - The block collectors, smart replacement, synthesis-model lookup, learned
   routing and hybrid pass manager are native, hardware-neutral

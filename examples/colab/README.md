@@ -2,7 +2,7 @@
 
 Download QUMO, build it on a rented or local GPU, run one benchmark, get a JSON + CSV + plots, and
 compare machines: NVIDIA on Google Colab today, AMD on any ROCm Jupyter host, Apple (Metal) and plain
-CPUs for reference. Method, timing rules and sources: [Benchmark: cloud GPUs](../../docs/BENCHMARK_CLOUD_GPUS.md).
+CPUs for reference. Method, timing rules and sources: [Benchmarking on cloud GPUs](../../docs/benchmarks/cloud-gpus.md).
 
 | File | Use it for |
 |---|---|
@@ -16,7 +16,7 @@ CPUs for reference. Method, timing rules and sources: [Benchmark: cloud GPUs](..
 | [`plot_t4_vs_m5.py`](plot_t4_vs_m5.py) | the figure of the first T4 run next to the Apple M5 (states that the two ran different QUMO GPU engines) |
 
 The GPU notebooks and the script call the same runner, [`bench/run_benchmarks.py`](../../bench/run_benchmarks.py), with a
-preset from [`bench/configs/`](../../bench/configs/).
+preset from [`bench/configs/`](../../bench/configs).
 
 ## Google Colab (NVIDIA)
 

@@ -362,7 +362,7 @@ def test_describe_and_diagnostics() raises:
         assert_true(dq.snippet.find("rz(1, 2) q[0];") >= 0)
         assert_true(dq.hint.find("usage: rz(p0) q[0];") >= 0, dq.hint)
         var j = parse_json(dq.to_json())
-        assert_equal(j.get("docs").as_string(), "docs/ERRORS.md#qm-e511")
+        assert_equal(j.get("docs").as_string(), "docs/reference/errors.md#qm-e511")
     # circuit JSON round trip with params, conditions, detectors
     var c = parse_qasm("OPENQASM 3.0; input float t; qubit[2] q; bit[2] c; rx(2*t + 0.5) q[0]; c[0] = measure q[0]; if (c[0]) x q[1]; c[1] = measure q[1];\n#pragma qumo detector 0, 1\n")
     var js = circuit_to_json(c)
@@ -401,11 +401,11 @@ def test_convert_qasm2_and_describe_markdown() raises:
     assert_equal(r4.get("structuredContent").get("error").get("code").as_string(), "QM-E102")
     var r5 = tool(s, 64, "qumo_convert", "{\"qasm\":" + json_quote(pq) + ",\"params\":{\"t\":0.25}}")
     assert_true(r5.get("structuredContent").get("qasm").as_string().find("rx(0.25) q[0];") >= 0, r5.to_json())
-    # describe errors as markdown = docs/ERRORS.md text
+    # describe errors as markdown = docs/reference/errors.md text
     var m = tool(s, 65, "qumo_describe", "{\"topic\":\"errors\",\"format\":\"markdown\"}")
     assert_false(m.get("isError").as_bool(), m.to_json())
     assert_equal(m.get("structuredContent").get("markdown").as_string(), describe_errors_markdown())
-    assert_true(m.get("content").at(0).get("text").as_string().startswith("# QUMO error and warning codes"))
+    assert_true(m.get("content").at(0).get("text").as_string().find("# QUMO error and warning codes") >= 0)
     var m2 = tool(s, 66, "qumo_describe", "{\"topic\":\"gates\",\"format\":\"markdown\"}")
     assert_equal(m2.get("structuredContent").get("error").get("code").as_string(), "QM-E913")
 
@@ -517,7 +517,7 @@ def test_exec_tools() raises:
 
 
 # ---------------------------------------------------------------------------
-# docs/ERRORS.md and the error catalogue
+# docs/reference/errors.md and the error catalogue
 # ---------------------------------------------------------------------------
 def _read(path: String) raises -> String:
     with open(path, "r") as f:
@@ -556,14 +556,14 @@ def _codes_in(text: String) -> List[String]:
 
 
 def test_errors_doc_in_sync() raises:
-    """The checked-in docs/ERRORS.md equals the generated text (QUMO_UPDATE_DOCS=1 rewrites it)."""
+    """The checked-in docs/reference/errors.md equals the generated text (QUMO_UPDATE_DOCS=1 rewrites it)."""
     var md = describe_errors_markdown()
     if getenv("QUMO_UPDATE_DOCS") == "1":
-        with open("docs/ERRORS.md", "w") as f:
+        with open("docs/reference/errors.md", "w") as f:
             f.write(md)
-        print("docs/ERRORS.md regenerated from error_catalog()")
-    var cur = _read("docs/ERRORS.md")
-    assert_true(cur == md, "docs/ERRORS.md is stale: regenerate it with QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo")
+        print("docs/reference/errors.md regenerated from error_catalog()")
+    var cur = _read("docs/reference/errors.md")
+    assert_true(cur == md, "docs/reference/errors.md is stale: regenerate it with QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo")
     var ranges = error_ranges()
     for e in error_catalog():
         assert_true(range_index_of(e.code, ranges) >= 0, e.code + " is outside every range")
@@ -573,19 +573,19 @@ def test_errors_doc_in_sync() raises:
 
 
 def test_passes_doc_in_sync() raises:
-    """The checked-in docs/PASSES.md equals the text generated from the pass table (QUMO_UPDATE_DOCS=1 rewrites it)."""
+    """The checked-in docs/reference/passes.md equals the text generated from the pass table (QUMO_UPDATE_DOCS=1 rewrites it)."""
     var md = describe_passes_markdown()
     if getenv("QUMO_UPDATE_DOCS") == "1":
-        with open("docs/PASSES.md", "w") as f:
+        with open("docs/reference/passes.md", "w") as f:
             f.write(md)
-        print("docs/PASSES.md regenerated from pass_decl()")
-    var cur = _read("docs/PASSES.md")
-    assert_true(cur == md, "docs/PASSES.md is stale: regenerate it with QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo")
+        print("docs/reference/passes.md regenerated from pass_decl()")
+    var cur = _read("docs/reference/passes.md")
+    assert_true(cur == md, "docs/reference/passes.md is stale: regenerate it with QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo")
 
 
 def test_every_raised_code_is_catalogued() raises:
     """A code used in qumo/, cli/, python/, the hardware plugins or the
-    benchmark harness must be in error_catalog() (and thus in docs/ERRORS.md)."""
+    benchmark harness must be in error_catalog() (and thus in docs/reference/errors.md)."""
     var files = List[String]()
     _walk("qumo", ".mojo", files)
     _walk("cli", ".mojo", files)

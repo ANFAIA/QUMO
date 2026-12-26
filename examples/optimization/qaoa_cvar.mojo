@@ -1,8 +1,8 @@
 """QAOA with a CVaR objective: optimise the best part of the shots, not their average.
 
-Reproduces: QUMO - CVaR objective for VQE and QAOA (docs/ALGORITHMS.md, "CVaR objective")
+Reproduces: QUMO - CVaR objective for VQE and QAOA (docs/reference/algorithms.md, "CVaR objective")
 Source: https://arxiv.org/abs/1907.04769 (Barkoutsos, Nannicini, Robert, Tavernelli, Woerner, "Improving Variational Quantum Optimization using CVaR", Quantum 4, 256, 2020)
-Source: https://github.com/ANFAIA/QUMO/blob/main/docs/ALGORITHMS.md
+Source: https://github.com/ANFAIA/QUMO/blob/main/docs/reference/algorithms.md
 Framework: QUMO - https://github.com/ANFAIA/QUMO
 
 A plain QAOA run minimises the average energy of every bitstring the circuit produces. For an

@@ -1,7 +1,7 @@
 """Errors raised by the `qumo` package.
 
 Every failure of the native library arrives as a `QumoError` with the QUMO
-error code (`QM-Exxx`, catalogued in docs/ERRORS.md) and a hint written for
+error code (`QM-Exxx`, catalogued in docs/reference/errors.md) and a hint written for
 Python callers.
 
 The fields are read from the native text as `qumo.ai.diagnostics.diagnostic_from_error`
@@ -128,7 +128,7 @@ class QumoError(Exception):
 
     Attributes:
         code: the QUMO error code, e.g. ``"QM-E402"`` (``""`` when the native
-            library gave none). ``docs/ERRORS.md`` has one entry per code.
+            library gave none). ``docs/reference/errors.md`` has one entry per code.
         hint: what to do about it, or ``""``.
         message: the problem, without code and hint.
 
@@ -156,7 +156,7 @@ class QumoError(Exception):
     @property
     def docs(self) -> str:
         """Anchor of this code in the error catalogue."""
-        return f"docs/ERRORS.md#{self.code.lower()}" if self.code else ""
+        return f"docs/reference/errors.md#{self.code.lower()}" if self.code else ""
 
 
 class QumoTypeError(QumoError, TypeError):

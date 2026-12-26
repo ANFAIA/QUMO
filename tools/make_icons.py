@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the QUMO icon set to site/icons/: 24x24 pixels, one pixel lines, ordered dithering.
+"""Write the QUMO icon set to docs/website/icons/: 24x24 pixels, one pixel lines, ordered dithering.
 
 Lilac is Quantum, orange is AI. The number next to each icon is its AI share
 (0 to 1) and decides how much orange it gets. Classic interface actions
@@ -7,7 +7,7 @@ Lilac is Quantum, orange is AI. The number next to each icon is its AI share
 """
 import pathlib
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "site" / "icons"
+OUT = pathlib.Path(__file__).resolve().parent.parent / "docs" / "website" / "icons"
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 N = 24
 

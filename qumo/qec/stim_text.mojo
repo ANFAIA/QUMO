@@ -498,7 +498,7 @@ def _run_block(p: _Parser, start: Int, stop: Int, mut b: _Builder, level: Int) r
             for k in range(2, len(targets), 2):
                 _ = _gate_2q(b.c, name, _qubit(targets[k], where_), _qubit(targets[k + 1], where_))
         if not ok:
-            raise _stim_error(where_, "'" + name + "' is not imported. Hint: docs/QEC.md lists the supported instructions")
+            raise _stim_error(where_, "'" + name + "' is not imported. Hint: docs/reference/qec.md lists the supported instructions")
 
 
 def _max_qubit(p: _Parser, mut needs_spare: Bool) raises -> Int:
