@@ -139,7 +139,7 @@ How to run the existing harnesses: "Reproduce the benchmarks" in [docs/GETTING_S
 ## Pull requests
 
 - One topic per pull request, with a description of what changed and how you checked it (which tests, which examples, which measurements).
-- `make test` and `make examples` pass. The pull-request checks in `.github/workflows/ci.yml` run the Mojo tests in six shards plus the RL tests, on Linux; the nightly job runs the whole suite, the GPU files on the CPU (`make test-gpu-fallback`), the slow RL tests and the examples. Run `make test` locally before you open a pull request.
+- `make test` and `make examples` pass. The pull-request checks in `.github/workflows/ci.yml` run the Mojo tests in six shards plus the RL tests, on Linux, and the build, layering and Python package checks on macOS and Linux; the nightly job runs the whole suite, the GPU files on the CPU (`make test-gpu-fallback`), the slow RL tests and the examples. Run `make test` locally before you open a pull request.
 - Add a line to [CHANGELOG.md](CHANGELOG.md) under "Unreleased".
 - By contributing you agree that your contribution is licensed under the [Apache License 2.0](LICENSE).
 
