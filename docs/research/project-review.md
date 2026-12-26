@@ -2,7 +2,7 @@
 title: Project review
 section: research
 status: review
-aliases: [docs/PROJECT_REVIEW.md]
+aliases: [docs/PROJECT_REVIEW.md, docs/REVIEW_PROJECT.md]
 ---
 
 # Project review: architecture, ease of use and performance

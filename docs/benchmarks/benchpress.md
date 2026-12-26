@@ -2,7 +2,7 @@
 title: Qiskit Benchpress results
 section: benchmarks
 status: report
-aliases: [docs/BENCHPRESS_RESULTS.md]
+aliases: [docs/BENCHPRESS_RESULTS.md, docs/BENCHMARK_BENCHPRESS.md]
 ---
 
 # QUMO on Qiskit Benchpress — results

@@ -2,7 +2,7 @@
 title: Benchpress bias audit
 section: benchmarks
 status: report
-aliases: [docs/BENCHPRESS_BIAS_REPORT.md]
+aliases: [docs/BENCHPRESS_BIAS_REPORT.md, docs/BENCHMARK_BENCHPRESS_BIAS.md]
 ---
 
 # Is Benchpress biased toward Qiskit/IBM? A technical audit

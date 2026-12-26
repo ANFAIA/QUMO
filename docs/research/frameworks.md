@@ -2,7 +2,7 @@
 title: Framework analysis
 section: research
 status: review
-aliases: [docs/ANALYSIS.md]
+aliases: [docs/ANALYSIS.md, docs/REVIEW_FRAMEWORKS.md]
 ---
 
 # Deep analysis: the 8 reference quantum frameworks (November 2026)

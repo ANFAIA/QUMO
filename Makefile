@@ -231,6 +231,9 @@ check-neutrality:  ## fails if anything under qumo/ or cli/ imports a vendor mod
 check-layering:  ## fails if any qumo/ package violates the layering DAG of docs/reference/architecture.md (tests/check_layering.sh)
 	@sh tests/check_layering.sh
 
+check-docs:  ## fails if a relative link in a tracked Markdown file or llms.txt points to a file or heading that does not exist (tools/check_doc_links.py)
+	@python3 tools/check_doc_links.py
+
 check-independence:  ## fails if anything under rl/qrl, rl/drivers or rl/tests imports qumo.* (rl/check_independence.sh)
 	@$(MAKE) $(RL_ARGS) check-independence
 
@@ -324,9 +327,6 @@ examples-gpu: cli-gpu py-gpu  ## fast tier with GPU builds
 .PHONY: docs check-docs
 docs:  ## landing page and all the documentation in the browser (http://127.0.0.1:8791)
 	python3 tools/serve_docs.py
-
-check-docs:  ## check relative links, heading anchors and frontmatter across Markdown docs
-	python3 tools/check_doc_links.py
 
 install-py: py  ## install the Python package `qumo` (editable) into the environment of $(PY); docs/guides/python.md
 	uv pip install --python $(PY) -e .

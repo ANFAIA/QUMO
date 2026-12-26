@@ -2,7 +2,7 @@
 title: Hardware-neutral compiler benchmark
 section: benchmarks
 status: report
-aliases: [docs/NEUTRAL_BENCHMARK_REPORT.md]
+aliases: [docs/NEUTRAL_BENCHMARK_REPORT.md, docs/BENCHMARK_NEUTRAL.md]
 ---
 
 # Hardware-neutral compiler benchmark — QUMO, Qiskit, TKET, Cirq

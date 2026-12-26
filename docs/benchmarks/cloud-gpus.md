@@ -2,7 +2,7 @@
 title: Benchmarking on cloud GPUs
 section: benchmarks
 status: guide
-aliases: [docs/BENCHMARKING_ON_CLOUD_GPUS.md]
+aliases: [docs/BENCHMARKING_ON_CLOUD_GPUS.md, docs/BENCHMARK_CLOUD_GPUS.md]
 ---
 
 # Benchmarking QUMO on cloud GPUs (NVIDIA, AMD, Apple)

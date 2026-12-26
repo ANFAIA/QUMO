@@ -25,6 +25,8 @@ Use `python3` only when the selected examples do not require Python packages fro
 
 ## Public documentation
 
+- Name, place, and link documents as in `docs/README.md#file-names-and-links` (lowercase topic
+  subdirectories, YAML frontmatter, titles as link text), then run `make check-docs`.
 - Put user-facing capability details in the relevant module document, not only in a changelog.
 - Describe scope, limits, reproducibility conditions, and unsupported cases next to claims that
   need them.

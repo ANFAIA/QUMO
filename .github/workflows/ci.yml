@@ -2,7 +2,7 @@
 #
 # STATUS: the workflow has run on GitHub since 2026-11-13 (see the Actions tab). It was reshaped to make
 # pull requests faster; the jobs are:
-#   checks    (pull requests, blocking, macos-15 and ubuntu-latest): build, smoke test, independence, neutrality, example index,
+#   checks    (pull requests, blocking, macos-15 and ubuntu-latest): build, smoke test, independence, neutrality, documentation links, example index,
 #             Python static check (ruff, error rules only), Python package tests
 #   tests     (pull requests, blocking, ubuntu-latest): the Mojo test files, split over 6 parallel shards, 4 files at a time
 #   rl        (pull requests, blocking, ubuntu-latest): the fast RL tests (make test-rl)
@@ -80,11 +80,11 @@ jobs:
       - name: Package layering DAG of qumo/
         run: make check-layering
 
+      - name: Links between documents
+        run: make check-docs
+
       - name: Example headers and generated indexes are current
         run: python3 examples/run_examples.py --check-index
-
-      - name: Documentation links, anchors and frontmatter
-        run: make check-docs
 
       - name: Benchmark lockfile resolves (bench/requirements.lock)
         run: uv pip compile bench/requirements.lock --python-version 3.12 --quiet > /dev/null

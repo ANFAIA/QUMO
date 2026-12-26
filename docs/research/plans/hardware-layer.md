@@ -2,7 +2,7 @@
 title: Plan: hardware layer
 section: research
 status: proposal
-aliases: [docs/HARDWARE_LAYER_PLAN.md]
+aliases: [docs/HARDWARE_LAYER_PLAN.md, docs/PLAN_HARDWARE_LAYER.md]
 ---
 
 # Hardware layer: one canonical implementation

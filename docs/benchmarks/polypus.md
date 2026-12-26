@@ -2,7 +2,7 @@
 title: Polypus CPU benchmark
 section: benchmarks
 status: report
-aliases: [docs/POLYPUS_BENCHMARK_REPORT.md]
+aliases: [docs/POLYPUS_BENCHMARK_REPORT.md, docs/BENCHMARK_POLYPUS.md]
 ---
 
 # QUMO and Polypus: CPU state-vector simulation

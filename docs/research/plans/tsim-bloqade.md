@@ -2,7 +2,7 @@
 title: Plan: tsim and bloqade-analog
 section: research
 status: proposal
-aliases: [docs/TSIM_BLOQADE_PLAN.md]
+aliases: [docs/TSIM_BLOQADE_PLAN.md, docs/PLAN_TSIM_BLOQADE.md]
 ---
 
 # tsim and bloqade-analog: research and integration plan

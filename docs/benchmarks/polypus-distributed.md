@@ -2,7 +2,7 @@
 title: Polypus distributed benchmark
 section: benchmarks
 status: report
-aliases: [docs/POLYPUS_DISTRIBUTED_REPORT.md]
+aliases: [docs/POLYPUS_DISTRIBUTED_REPORT.md, docs/BENCHMARK_POLYPUS_DISTRIBUTED.md]
 ---
 
 # QUMO and Polypus: shots over QPUs and training

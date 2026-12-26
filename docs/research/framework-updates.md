@@ -2,7 +2,7 @@
 title: Framework updates
 section: research
 status: review
-aliases: [docs/FRAMEWORK_UPDATES.md]
+aliases: [docs/FRAMEWORK_UPDATES.md, docs/REVIEW_FRAMEWORK_UPDATES.md]
 ---
 
 # Framework updates reviewed, 2026-11-26

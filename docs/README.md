@@ -43,7 +43,7 @@ Read all of it in the browser, with search: `make docs`, then open http://127.0.
 | `qumo.ft` | [Fault-tolerant programming](reference/ft.md) |
 | `qumo.ai`, CLI, MCP | [AI-native interface](reference/ai-native.md), [Error and warning codes](reference/errors.md) |
 
-## Design and background
+## Design
 
 - [Architecture](reference/architecture.md): layers and design decisions.
 - [Framework analysis](research/frameworks.md): analysis of the 8 reference frameworks and the synthesis.
@@ -72,6 +72,14 @@ Read all of it in the browser, with search: `make docs`, then open http://127.0.
 - [CHANGELOG](../CHANGELOG.md): what changed, by pull request.
 - Tests: `make test` (Mojo), `make test-python` (the Python package), `make test-py` (every Python test); examples: `make examples`; docs link & frontmatter check: `make check-docs`; all targets: `make help`.
 - Documentation layout: `docs/` is organised into `guides/`, `reference/`, `benchmarks/`, `research/` (with `research/plans/`), and `website/` (the landing page assets for [qumostack.com](https://qumostack.com)). Every page carries YAML frontmatter (`title`, `section`, `status`, and optional `aliases` for redirects) checked by `make check-docs`.
+
+## File names and links
+
+- Place documents in lowercase `kebab-case.md` under `docs/guides/`, `docs/reference/`, `docs/benchmarks/`, or `docs/research/` (with plans in `docs/research/plans/`). The landing page lives in `docs/website/`.
+- Every page under `docs/<section>/` carries YAML frontmatter (`title`, `section`, `status`, and optional `aliases` for old paths that redirect in the web reader and Cloudflare `_redirects`).
+- Add a new document to this page and to the sidebar (`NAV` in `tools/docs_site.html`).
+- Link with a relative path and the document's title as text: `[Simulation](reference/simulation.md)`, not the file name.
+- After moving or renaming a file or heading, run `make check-docs`: it checks relative links, heading anchors, and YAML frontmatter. CI runs it on every pull request.
 
 ## Repository layout
 
