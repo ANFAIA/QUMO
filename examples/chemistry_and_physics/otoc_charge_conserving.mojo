@@ -14,10 +14,10 @@ state of charge q, an eigenstate of Z_M with eigenvalue z (Eq. 1-3).
 Claim under test (paper, Section 2, Eq. 4; it replaces U by independent Haar blocks per sector
 and says deep U(1) random circuits approach that ensemble):
     E[C2] = z * mu_q * (1 - 2/N),   mu_q = 1 - 2q/N,
-exact in N and q, depending on the bit string only through z. Eq. (8), the large-N limit at
-fixed filling of the fourth-order OTOC, E[C4] -> mu^2 + z mu (1 - mu^2), is printed next to the
-measured C4 for comparison only: the paper's finite-N form (Eq. 5-6, functions f and g) is in
-an appendix this example does not use, and its O(1/N) corrections are not small at N = 12.
+exact in N and q, depending on the bit string only through z. For the fourth-order OTOC, Eq. (8)
+is the large-N limit E[C4] -> mu^2 + z mu (1 - mu^2), printed for comparison; the measured C4 is
+checked within 0.05 against the leading finite-N Haar-block expression
+(1 - 2/N)^2 * (mu^2 + z mu (1 - mu^2)) (z = +1).
 
 How this differs from the paper:
 - Graph: here five independent random perfect matchings per seed, cycled as L_(t mod 5), so
@@ -322,7 +322,7 @@ def main() raises:
     var depth = 40
     var sizes: List[Int] = [12, 12, 12, 12, 12, 14, 14, 14]
     var charges: List[Int] = [3, 4, 6, 8, 9, 4, 7, 10]
-    print("\n  N   q   mu_q*(1-2/N)  <C2> (t=40)   <C4> (t=40)  Eq.8 large-N C4")
+    print("\n  N   q   mu_q*(1-2/N)  <C2> (t=40)   <C4> (t=40)  finite-N C4   Eq.8 large-N C4")
     for k in range(len(sizes)):
         var nn = sizes[k]; var q = charges[k]
         var mu = 1.0 - 2.0 * Float64(q) / Float64(nn)
@@ -333,8 +333,11 @@ def main() raises:
             c2 += r[0]; c4 += r[1]
         c2 /= Float64(seeds); c4 /= Float64(seeds)
         var pred = mu * (1.0 - 2.0 / Float64(nn))
-        print(" ", nn, " ", q, "  ", pred, "  ", c2, "  ", c4, "  ", mu * mu + mu * (1.0 - mu * mu))
+        var eq8 = mu * mu + mu * (1.0 - mu * mu)
+        var c4_pred = (1.0 - 2.0 / Float64(nn)) ** 2 * eq8
+        print(" ", nn, " ", q, "  ", pred, "  ", c2, "  ", c4, "  ", c4_pred, "  ", eq8)
         _ = log.close("Eq.4 N=" + String(nn) + " q=" + String(q), c2, pred, 0.03)
+        _ = log.close("finite-N C4 N=" + String(nn) + " q=" + String(q), c4, c4_pred, 0.05)
 
     # z = -1: a charge on M (qubit 0) plus q-1 charges far away
     var nz = 12; var qz = 4
