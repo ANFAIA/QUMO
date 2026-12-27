@@ -2,7 +2,7 @@
 
 This tutorial goes from a two-qubit circuit to a small algorithm in eight steps. Each step shows the same thing three ways where it exists today: the `qumo` command line, a Mojo script, and Python (the `qumo` package). You need no quantum hardware and no GPU.
 
-Every command and script on this page was run on this repository (Apple M5, macOS, Mojo 1.2.0). The outputs shown are the real outputs; with the same seed you get the same counts (the millisecond timings vary from run to run).
+Every command and script on this page was run on this repository. The outputs shown are real, recorded on an Apple M5 (macOS); all of them were run again with Mojo 1.3.0 on Linux x86-64. With the same seed you get the same counts. The millisecond timings vary from run to run, and the last digits of a floating-point result can differ between processors.
 
 If you already use Qiskit, Cirq or PennyLane, read [Coming from Qiskit, Cirq or PennyLane](FROM_QISKIT.md) next to this page.
 

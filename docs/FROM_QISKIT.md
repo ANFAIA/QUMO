@@ -2,7 +2,7 @@
 
 This page maps what you already do in another SDK to QUMO, and shows how to move a circuit across with OpenQASM. For a step-by-step introduction read [Tutorial](TUTORIAL.md) first; it uses the same calls.
 
-What was checked: the Qiskit column against Qiskit 2.6.1 and qiskit-aer 0.18.2, the Cirq column against cirq-core 1.7.0, and every QUMO cell and both round trips on this repository (Mojo 1.2.0). PennyLane is not installed in this project's Python environment, so the PennyLane section at the end is from PennyLane's documentation and was **not run here**.
+What was checked: the Qiskit column against Qiskit 2.6.1 and qiskit-aer 0.18.2, the Cirq column against cirq-core 1.7.0, and every QUMO cell on this repository. Both round trips and the import list were run again with Mojo 1.3.0. PennyLane is not installed in this project's Python environment, so the PennyLane section at the end is from PennyLane's documentation and was **not run here**.
 
 ## What is different
 

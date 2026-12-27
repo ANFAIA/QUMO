@@ -47,7 +47,7 @@ Ignore the `Failed to initialize Crashpad` line — harmless.
 | Empty tuple | `()` is a value; the type is `Tuple[]`. |
 | Walrus | `:=` only assigns to an existing variable: declare first (`var id: Optional[Int]`, then `if id := m.get(k):`). |
 | Opting out of a trait | `struct H(not Movable): ...`, with `else "reason"`. `where cond else "message"` on signatures. |
-| Constructors | In `__init__(out self, ...)`, assign **every** field before the first loop that writes through `self` (`self.xs.append(...)`, `self.n += 1`). Mojo 1.3.0 otherwise destroys the fields that are not yet initialised when that loop ends, and the process stops with `Attempt to free invalid pointer`. Give late fields a cheap placeholder first (`self.succ = List[Int]()`, `self.n2q = 0`) and fill them after the loop; `RDag.__init__` in `qumo/compiler/routing.mojo` is the example. |
+| Constructors | In `__init__(out self, ...)`, assign **every** field before the first loop that writes through `self` (`self.xs.append(...)`, `self.n += 1`). Mojo 1.3.0 can otherwise destroy the fields that are not yet initialised when that loop ends, and the process stops with `Attempt to free invalid pointer`. Small structs often compile and run fine, so a passing probe proves nothing. Give late fields a cheap placeholder first (`self.succ = List[Int]()`, `self.n2q = 0`) and fill them after the loop; `RDag.__init__` in `qumo/compiler/routing.mojo` is the example. |
 | Interior references | A `ref` into a container or an `Optional` (`ref ctx = g.ctx.value()`) is invalidated by any later `mut` call on the owner (`g.synchronize()`); 1.3 reports `use of invalidated interior reference`. Take the reference after the mutating call. |
 | Numeric limits | `Int.max`, `Int.min`, `Float64.max_finite`, `Float64.min_finite` (the upper-case `MAX`, `MAX_FINITE` are deprecated). |
 | Read-only kernels | Take `self` (not `mut self`) and use `self.re.unsafe_ptr()` (immutable pointer) so `evolve(c).expectation(h)` works on temporaries. |
@@ -58,10 +58,15 @@ Full notes: [v1.3.0 release notes](https://mojolang.org/releases/v1.3.0/). There
 
 * `String.find` and `rfind` return `Optional[Int]`, no longer `-1` for "not found". Test membership with `in`
   (`if "x" in s:`, `if "x" not in s:`); when the position is needed, `s.find("x").or_else(-1)` or
-  `if pos := s.find("x"):`. QUMO's own `find` methods (`ToolRegistry.find`, ...) still return an `Int`.
+  `if pos := s.find("x"):`. The old tests still compile and are silently wrong: `s.find("x") == -1` is always false,
+  and `if s.find("x"):` is true for a match at position 0. QUMO's own `find` methods (`ToolRegistry.find`, ...) still return an `Int`.
 * An assignment whose right side reads the variable it builds is an aliasing error: `h = "0" + h`,
   `s = byte_slice(s, 0, n)`, `s = String(s[byte=a:])`. Go through a temporary:
   `var h_next = "0" + h; h = h_next^`. `h += "0"` (append) is fine.
+* `ord(s)` on a run-time string raises when `s` is empty or longer than one code point, so its caller needs `raises` or
+  `try`; `ord("x")` on a literal does not.
+* An integer raised to a negative power stops the process: write `Float64(x) ** n`.
+* The `capturing` function effect is gone; use a capture list (see Closures).
 * `guard`, `enum`, `union` are keywords (see Reserved words).
 * `default_accelerator()` and `try_default_accelerator_succeeds()` are in `max.gpu.host.info`. Do not call
   `default_accelerator()` unguarded: it stops the build on a host without an accelerator, and default QUMO builds
@@ -87,7 +92,7 @@ Full notes: [v1.3.0 release notes](https://mojolang.org/releases/v1.3.0/). There
   (set `MODULAR_METAL_INTREE_METALLIB=1` to force the in-tree path even when Xcode's Metal toolchain is present).
   Apple M6 targets (`apple-m6`, `apple-m6-metal4`) are auto-detected.
 * New 1.3 tooling & diagnostics: `mojo build --sanitize thread` works cleanly without false positives in the
-  Mojo runtime; `--elaboration-stats` and `--parser-stats` profile slow compile times; `mojo` shares
+  Mojo runtime; `--elaboration-stats` and `--parser-stats` (not listed by `--help`) profile slow compile times; `mojo` shares
   compilation caches safely across installed versions.
 * Renames also include `MutUntrackedOrigin` → `MutUnsafeUntrackedOrigin`, `Layout(count=)` → `Layout(length=)`,
   `Optional.Some`/`.None` → `.some`/`.none`, and `__del__is_trivial` → `__unsafe_is_trivially_deinitable`

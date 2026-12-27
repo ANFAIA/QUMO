@@ -228,7 +228,7 @@ not certified by this minimal search; `circuit_distance_reduced` below certifies
 from qumo.qec.distance import circuit_distance_reduced, circuit_distance_with_sectors
 from qumo.qec.distance import detector_sectors, projected_distance
 
-var r = circuit_distance_reduced(dem)    # surface Z memory d = 7: exact 7, 57,512 nodes, about 10 ms
+var r = circuit_distance_reduced(dem)    # surface Z memory d = 7: exact 7, 27,599 nodes, about 10 ms
 ```
 
 `circuit_distance_reduced(dem)` returns the same quantity, with the same `status`, `lower`,
@@ -275,9 +275,9 @@ QM-E741.
 
 Measured here (Mojo, one Apple laptop run of `tests/test_qec_distance.mojo` and the example, surface
 memory, rounds = d, p = 0.001, full DEM, both bases): exact distance d with a witness replayed on
-the full model for d = 7 (5473 mechanisms, 57,512 nodes, about 10 ms), 9 (266,149 nodes, about
-30 ms), 11 (895,736 nodes, about 90 ms), 13 (about 0.2 s) and 15 (66,089 mechanisms, about 0.4 s),
-for both Z and X memories. The d = 7 sector bound is cross-checked in the test by the plain search
+the full model for d = 7 (5473 mechanisms, 27,599 nodes, about 10 ms), 9 (128,847 nodes, about
+30 ms), 11 (436,288 nodes, about 90 ms), 13 (about 0.2 s) and 15 (66,089 mechanisms, about 0.4 s),
+for both Z and X memories (node counts are those of the Z memory). The d = 7 sector bound is cross-checked in the test by the plain search
 on an independently projected model (exact 7, 1,131,393 nodes).
 
 Limits: the lower bound is only as strong as the sectors. A circuit whose sector problem has a
