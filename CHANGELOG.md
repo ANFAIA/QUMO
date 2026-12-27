@@ -8,7 +8,7 @@ QUMO is a research prototype. Its version string is `0.8.0` (`build/qumo version
 
 ### Added
 
-- [Agentic workflow](docs/guides/agentic-workflow.md): how features, issues, component improvements, research and new agents are run with the project's skills, agents, MCP tools, lanes and CI, with the incidents behind each lane rule and 15 proposed issues to discuss. Documentation only.
+- [Agentic workflow](docs/guides/agentic-workflow.md): one loop with two human gates (work order, merge) for features, component improvements, research and paper to code; the work order format, the agents each step uses and the ones still missing, seven small components to add in build order, and topics to discuss. Documentation only.
 
 ### Removed
 
