@@ -504,6 +504,21 @@ def c_ns_get_environ() -> Int:
         return 0
 
 
+def c_environ() -> Int:
+    """The current `char **environ` of this process, `setenv` changes included: macOS
+    `*_NSGetEnviron()`, elsewhere the libc variable `environ` through dlsym. 0 when unavailable."""
+    comptime if _MAC:
+        var pp = c_ns_get_environ()
+        return load_i64(pp) if pp != 0 else 0
+    else:
+        try:
+            var h = OwnedDLHandle(RTLD.NOW)
+            var sym = h.get_symbol[Int]("environ")
+            return sym.value()[] if sym else 0
+        except:
+            return 0
+
+
 def c_open(path: Int, flags: Int, mode: Int) -> Int:
     """`open(path, flags, mode)`; the same call shape as the standard library's own
     `open` (variadic, two fixed arguments), so both can live in one binary. Used for

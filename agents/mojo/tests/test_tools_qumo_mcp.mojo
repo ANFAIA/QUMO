@@ -13,6 +13,7 @@ from std.os import getenv
 from std.testing import assert_equal, assert_true, assert_false
 
 from qumo.core.json import parse_json, json_quote
+from qumo.gpu.device import GPU_MIN_QUBITS
 from qumo_agent.core.toolspec import ToolOutcome, TOOL_MCP
 from qumo_agent.mcp.protocol import MCP_CLIENT_NAME, MCP_CLIENT_VERSION
 from qumo_agent.mcp.results import call_result_to_outcome
@@ -90,6 +91,13 @@ def fresh_call(name: String, args_json: String) raises -> ToolOutcome:
     return out^
 
 
+def for_this_platform(function_json: String) -> String:
+    """The golden has the GPU threshold of the machine it was written on (GPU_MIN_QUBITS: 16
+    for Apple GPUs, 20 elsewhere); the server describes the one it was built with."""
+    var here = "circuits with >= " + String(GPU_MIN_QUBITS) + " qubits"
+    return function_json.replace("circuits with >= 16 qubits", here).replace("circuits with >= 20 qubits", here)
+
+
 def test_specs() raises:
     var guide = load_guide()
     var mcp = QumoMcp(qumo_bin(), guide)
@@ -106,7 +114,7 @@ def test_specs() raises:
         assert_false(s.validate_args)
         assert_equal(s.name, gt.at(i).get_string("name", ""))
         var f = parse_json(s.wire_json()).get("function")
-        assert_equal(f.to_json(), gt.at(i).to_json(), "wire function of " + s.name)
+        assert_equal(f.to_json(), for_this_platform(gt.at(i).to_json()), "wire function of " + s.name)
     # the nine agents: their subset, in server order
     var agents = golden.get("agents")
     assert_equal(len(agents), 9)
