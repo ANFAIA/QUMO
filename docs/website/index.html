@@ -132,7 +132,7 @@ picture{display:contents}
 <header class="wrap">
   <span class="logo"><picture><source media="(prefers-color-scheme: dark)" srcset="logo-dark.svg"><img src="logo-light.svg" alt="" width="28" height="28"></picture><picture><source media="(prefers-color-scheme: dark)" srcset="icons/wordmark-dark.svg"><img class="name" src="icons/wordmark.svg" alt="QUMO" width="80" height="24"></picture></span>
   <nav>
-    <a href="#start">Quick start</a><a href="#inside">Inside</a><a href="#results">Results</a>
+    <a href="#start">Quick start</a><a href="#inside">Inside</a><a href="#whats-new">What's new</a><a href="#results">Results</a>
     <a href="../../read#d-docs-readme">Docs</a>
     <a href="https://github.com/ANFAIA/QUMO">GitHub</a>
   </nav>
@@ -157,7 +157,7 @@ picture{display:contents}
 
 <section id="start" class="wrap">
   <h2>Quick start</h2>
-  <p class="lead">macOS 15+ on Apple silicon, or Linux, with <a href="https://docs.astral.sh/uv/">uv</a>. <code>make setup</code> installs the <a href="https://mojolang.org/docs/">Mojo SDK</a>; the download is about 850 MB.</p>
+  <p class="lead">macOS 15+ on Apple silicon, or Linux, with <a href="https://docs.astral.sh/uv/">uv</a>. <code>make setup</code> installs the pinned <a href="https://mojolang.org/docs/">Mojo 1.3.0</a> and MAX 26.8.0 toolchain; the download is about 850 MB.</p>
   <div class="grid code">
     <div class="card" data-ai="0.2"><h3>Command line</h3><pre data-lang="shell">git clone https://github.com/ANFAIA/QUMO.git
 cd QUMO
@@ -173,7 +173,7 @@ bell = (qumo.Circuit(2)
         .h(0).cx(0, 1)
         .measure_all())
 print(qumo.sample(bell,
-      shots=1000, seed=7))</pre><p>The <a href="https://pypi.org/project/pyqumo/">PyPI wheel</a> covers macOS 13+ on Apple silicon and Linux on x86_64 (AVX2) or aarch64 with glibc 2.34+.</p></div>
+      shots=1000, seed=7))</pre><p>The <a href="https://pypi.org/project/pyqumo/">PyPI wheel</a> (currently 0.7.3; build from source for 0.8.0) covers macOS 13+ on Apple silicon and Linux on x86_64 (AVX2) or aarch64 with glibc 2.34+.</p></div>
     <div class="card" data-ai="1"><h3>AI agent (MCP)</h3><pre data-lang="shell">claude mcp add qumo -- \
   /abs/path/to/QUMO/build/qumo mcp</pre><p>JSON results and stable <code>QM-Exxx</code> error codes, each with a hint.</p></div>
   </div>
@@ -183,13 +183,28 @@ print(qumo.sample(bell,
 <section id="inside" class="wrap">
   <h2>What is inside</h2>
   <div class="grid">
-    <a href="../../read#d-docs-reference-control-flow" class="card link" data-ai="0"><canvas class="glyph" data-kind="circuit" width="32" height="16" aria-hidden="true"></canvas><h3>Circuits</h3><p>OpenQASM 2 and 3, QIR 1.0 export, symbolic parameters, <code>while</code> loops and classical variables.</p><picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture></a>
-    <a href="../../read#d-docs-reference-compiler" class="card link" data-ai="0.6"><canvas class="glyph" data-kind="graph" width="32" height="16" aria-hidden="true"></canvas><h3>Compiler</h3><p>Any target described as data: text pass pipelines, SABRE routing, KAK, learned routing and synthesis.</p><picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture></a>
-    <a href="../../read#d-docs-reference-simulation" class="card link" data-ai="0.1"><canvas class="glyph" data-kind="histogram" width="32" height="16" aria-hidden="true"></canvas><h3>Simulators</h3><p>State vector, stabilizer tableau, Pauli frames, density matrix, matrix product states and Pauli propagation.</p><picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture></a>
-    <a href="../../read#d-docs-guides-gpu" class="card link" data-ai="0.5"><canvas class="glyph" data-kind="grid" width="32" height="16" aria-hidden="true"></canvas><h3>GPU</h3><p>One Mojo source for NVIDIA, AMD and Apple GPUs.</p><picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture></a>
-    <a href="../../read#d-docs-reference-qec" class="card link" data-ai="0.15"><canvas class="glyph" data-kind="lattice" width="32" height="16" aria-hidden="true"></canvas><h3>Error correction</h3><p>Surface codes, detector error models, decoders and fault-tolerant programming.</p><picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture></a>
-    <a href="../../read#d-docs-reference-algorithms" class="card link" data-ai="0.35"><canvas class="glyph" data-kind="descent" width="32" height="16" aria-hidden="true"></canvas><h3>Algorithms</h3><p>QFT, Grover, QPE, Trotter, VQE, QAOA, gradients and QML.</p><picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture></a>
+    <a href="../../read#d-docs-reference-control-flow" class="card link" data-ai="0"><canvas class="glyph" data-kind="circuit" width="32" height="16" aria-hidden="true"></canvas><h3>Circuits</h3><p>OpenQASM 2 and 3, QIR 1.0 export (CLI, Mojo &amp; Python), symbolic parameters, <code>conjugate</code> circuits, <code>while</code> loops and classical variables.</p><picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture></a>
+    <a href="../../read#d-docs-reference-compiler" class="card link" data-ai="0.6"><canvas class="glyph" data-kind="graph" width="32" height="16" aria-hidden="true"></canvas><h3>Compiler</h3><p>Any target described as data: text pass pipelines, VF2++ layout, SABRE routing, KAK, and RL-learned routing and synthesis.</p><picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture></a>
+    <a href="../../read#d-docs-reference-simulation" class="card link" data-ai="0.1"><canvas class="glyph" data-kind="histogram" width="32" height="16" aria-hidden="true"></canvas><h3>Simulators</h3><p>State vector, stabilizer tableau, Pauli frames, density matrix, Kraus trajectories, matrix product states and Pauli propagation.</p><picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture></a>
+    <a href="../../read#d-docs-guides-gpu" class="card link" data-ai="0.5"><canvas class="glyph" data-kind="grid" width="32" height="16" aria-hidden="true"></canvas><h3>GPU</h3><p>One Mojo 1.3 source for NVIDIA, AMD and Apple GPUs. Tested on Apple M5; cross-compiled for NVIDIA and AMD.</p><picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture></a>
+    <a href="../../read#d-docs-reference-qec" class="card link" data-ai="0.15"><canvas class="glyph" data-kind="lattice" width="32" height="16" aria-hidden="true"></canvas><h3>Error correction</h3><p>Surface codes, detector error models, decoders with complementary-gap calibration, exact circuit distance and fault-tolerant programming.</p><picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture></a>
+    <a href="../../read#d-docs-reference-algorithms" class="card link" data-ai="0.35"><canvas class="glyph" data-kind="descent" width="32" height="16" aria-hidden="true"></canvas><h3>Algorithms</h3><p>QFT, Grover, QPE, integer adders (Cuccaro, Gidney), Trotter, UCCSD, VQE, QAOA, gradients and QML.</p><picture><source media="(prefers-color-scheme: dark)" srcset="icons/link-dark.svg"><img class="go" src="icons/link.svg" alt="" width="32" height="32"></picture></a>
   </div>
+</section>
+
+<section id="whats-new" class="wrap">
+  <h2>New since 0.6.0</h2>
+  <p class="lead">Highlights from 0.7.0 through 0.8.0 (full list in the <a href="../../read#d-changelog">changelog</a>).</p>
+  <div class="scroll"><table>
+    <tr><th>Area</th><th>What changed</th><th>Doc</th></tr>
+    <tr><td>Mojo 1.3.0 &amp; MAX 26.8.0</td><td>Migrated ~190 Mojo files to the pinned Mojo 1.3.0 / MAX 26.8.0 toolchain: tracked pointer origins in parallel closures, <code>Optional</code> string search, shortest round-trip <code>Float64</code> formatting, and updated GPU host APIs.</td><td><a href="../../read#d-docs-guides-mojo-guide">Mojo guide</a></td></tr>
+    <tr><td>Python &amp; QIR 1.0</td><td>Published <a href="https://pypi.org/project/pyqumo/">pyqumo</a> wheels (currently 0.7.3 on PyPI; build from source for 0.8.0) for macOS Apple silicon and Linux (<code>x86_64</code> AVX2, <code>aarch64</code>) and added <code>Circuit.to_qir()</code> for QIR 1.0 Base Profile export from Python.</td><td><a href="../../read#d-docs-guides-python">Python</a></td></tr>
+    <tr><td>Arithmetic &amp; conjugation</td><td>Added <code>cuccaro_adder</code> (1 ancilla) and <code>gidney_adder</code> (measured uncomputation) in <code>qumo.algorithms.arithmetic</code>, plus <code>conjugate</code> and <code>controlled_conjugate</code> in <code>qumo.ir.mc</code>.</td><td><a href="../../read#d-docs-reference-algorithms">Algorithms</a></td></tr>
+    <tr><td>QEC gap calibration</td><td>Added <code>qumo.qec.gap_calibration</code>: logistic MLE slope fit (<code>fit_gap_slope</code>), <code>residual_risk</code>, risk-budget <code>gate_threshold</code>, and fixed-threshold limits.</td><td><a href="../../read#d-docs-reference-qec">QEC</a></td></tr>
+    <tr><td>Hot-path performance</td><td>Speedups (bit-exact where noted) across compiler/routing (VF2++ 6.5x, <code>post_layout</code> 6.9x, SABRE 1.5x), OpenQASM 2/3 &amp; QIR (up to 2.6x), QEC/stabilizer/Pauli-frame (~2x fewer distance-search nodes), and RL (GEMM +15.3%, collector +22.4%, PPO update +5.8%).</td><td><a href="../../read#d-changelog">Changelog</a></td></tr>
+    <tr><td>Safety &amp; diagnostics</td><td>Unforgeable <code>QM-Exxx</code> diagnostics, strict ASCII and target validation on Stim/DEM import, bounds and NaN/overflow checks across OpenQASM, QIR, and routing, plus security parity between the Python and native Mojo agent harnesses.</td><td><a href="../../read#d-docs-reference-errors">Error codes</a></td></tr>
+    <tr><td>Docs &amp; SDK guides</td><td>Reorganized documentation into topic directories with automated link and anchor checks (<code>make check-docs</code>), and added dedicated <a href="../../read#d-docs-guides-from-cirq">From Cirq</a> and <a href="../../read#d-docs-guides-from-braket">From Amazon Braket</a> guides.</td><td><a href="../../read#d-docs-readme">Docs</a></td></tr>
+  </table></div>
 </section>
 
 <section id="papers" class="wrap" hidden>
@@ -258,7 +273,7 @@ print(qumo.sample(bell,
 </section>
 </main>
 <footer class="wrap">
-  Version 0.8.0, research prototype: APIs may change, and real-hardware submission is tested offline only.
+  Version 0.8.0 (Mojo 1.3.0 / MAX 26.8.0), research prototype: APIs may change, and real-hardware submission is tested offline only.
   <a href="https://github.com/ANFAIA/QUMO/blob/main/LICENSE">Apache 2.0</a> ·
   <a href="https://mojolang.org/docs/">Mojo SDK</a> ·
   <a href="https://github.com/ANFAIA/QUMO/blob/main/CITATION.cff">Cite</a> ·
