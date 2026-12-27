@@ -5,15 +5,15 @@
 #   checks    (pull requests, blocking, macos-15 and ubuntu-latest): build, smoke test, independence, neutrality, documentation links, example index,
 #             Python static check (ruff, error rules only), Python package tests
 #   tests     (pull requests, blocking, ubuntu-latest): the Mojo test files, split over 6 parallel shards, 4 files at a time
-#   rl        (pull requests, blocking, ubuntu-latest): the fast RL tests (make test-rl)
-#   agents-mojo (pull requests, blocking, ubuntu-latest): the native Mojo agent harness tests (make test-agents-mojo)
+#   rl           (pull requests, blocking, ubuntu-latest): the fast RL tests (make test-rl)
+#   agents-mojo  (pull requests, blocking, ubuntu-latest): the native Mojo agent harness tests (make test-agents-mojo)
 #
 # Platforms: macos-15 (Apple silicon) is what QUMO is developed on. The checks job runs there and on
 # ubuntu-latest (x86-64). The tests and rl jobs run on ubuntu-latest only: a pull request asked for six macOS
 # runners, GitHub gives few of them at a time, and with several pull requests open the jobs were cancelled
 # before a runner took them.
 #
-# Not run by CI, run them locally when a change touches them: the Mojo tests on macOS (make test, make test-agents-mojo), the GPU
+# Not run by CI, run them locally when a change touches them: the Mojo tests on macOS (make test), the GPU
 # test files on the CPU (make test-gpu-fallback), GPU cross-compilation (make gpu-check), the slow RL tests
 # (make test-rl-slow), the examples (make examples), the Python tests of the examples runner and the hardware
 # plugins (make test-py) and the agent layer tests (make test-agents).

@@ -111,7 +111,8 @@ def test_list() raises:
         if l.startswith("research-watch ") or l.startswith("code-review ") or l.startswith("autoresearch ") \
                 or l.startswith("qumo-operator ") or l.startswith("algorithm-research ") \
                 or l.startswith("qec-research ") or l.startswith("compiler-research ") \
-                or l.startswith("execution ") or l.startswith("sdk-migration ") or l.startswith("orchestrator ") or l.startswith("mojo-toolsmith "):
+                or l.startswith("execution ") or l.startswith("sdk-migration ") \
+                or l.startswith("orchestrator ") or l.startswith("mojo-toolsmith "):
             agents += 1
     assert_equal(agents, 11)
     assert_true("mojo-toolsmith" in r.stdout)
