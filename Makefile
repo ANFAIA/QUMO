@@ -64,7 +64,7 @@ test-shard:  ## the Mojo test files of shard SHARD of SHARDS (round robin over F
 		out=$$(printf "%s\n" "$$log" | tail -1); \
 		case "$$out" in *OK*) echo "PASS $$0";; *) echo "FAIL $$0: $$out"; printf "%s\n" "$$log" | tail -25; exit 1;; esac'
 
-test-gpu-fallback:  ## the GPU test files on the CPU (no device needed); the nightly CI job runs them
+test-gpu-fallback:  ## the GPU test files on the CPU (no device needed); CI does not run them
 	@$(MAKE) --no-print-directory test-shard FILES="$(GPU_TESTS)"
 
 cli:  ## native CLI + MCP server (build/qumo)

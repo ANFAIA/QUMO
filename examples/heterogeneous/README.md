@@ -21,7 +21,7 @@ The split of responsibilities is the point of the example:
 make py                                   # build/qumo_py.so (CPU); `make py-gpu` for build/gpu/qumo_py.so
 export PYTHONPATH=build:plugins/hardware  # or build/gpu:plugins/hardware
 
-# offline, deterministic (no model, no network): what CI runs
+# offline, deterministic (no model, no network)
 bench/.venv/bin/python examples/heterogeneous/ai_gpu_qpu.py --offline --small
 bench/.venv/bin/python examples/heterogeneous/ai_gpu_qpu.py --offline          # 16-node 3-regular MaxCut
 
