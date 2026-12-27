@@ -253,16 +253,25 @@ from qumo_agents import graph, untrusted  # noqa: E402
 def test_real_registry_closure_and_web_exec_set():
     a = registry.AGENTS
     assert registry.closure("autoresearch", a) == {
-        "autoresearch", "research-watch", "code-review", "algorithm-research", "qec-research", "compiler-research"}
+        "autoresearch", "research-watch", "code-review", "algorithm-research", "qec-research",
+        "compiler-research", "ir-research", "heterogeneous-research"}
     assert registry.closure("research-watch", a) == {"research-watch"}
     assert registry.closure("orchestrator", a) == set(a)  # it reaches every agent
     # The concrete set that reaches both web fetch and code execution.
-    assert registry.reaches_web_and_exec() == {"autoresearch", "orchestrator"}
-    # Every web-reaching delegation of those two is declared, and no other edge is.
+    assert registry.reaches_web_and_exec() == {"autoresearch", "feature-builder", "paper-to-code", "orchestrator"}
+    # Every web-reaching delegation of those four is declared, and no other edge is.
     assert set(registry.get("autoresearch").untrusted_subagents) == {
-        "research-watch", "algorithm-research", "qec-research", "compiler-research"}
+        "research-watch", "algorithm-research", "qec-research", "compiler-research",
+        "ir-research", "heterogeneous-research"}
+    assert set(registry.get("feature-builder").untrusted_subagents) == {
+        "ir-research", "compiler-research", "algorithm-research", "qec-research", "heterogeneous-research"}
+    assert set(registry.get("paper-to-code").untrusted_subagents) == {
+        "research-watch", "algorithm-research", "qec-research", "compiler-research",
+        "ir-research", "heterogeneous-research"}
     assert set(registry.get("orchestrator").untrusted_subagents) == {
-        "research-watch", "algorithm-research", "qec-research", "compiler-research", "autoresearch"}
+        "research-watch", "algorithm-research", "qec-research", "compiler-research",
+        "ir-research", "heterogeneous-research", "autoresearch", "feature-builder", "paper-to-code"}
+    assert not registry.get("component-improver").untrusted_subagents
     registry.check_web_exec()
 
 
@@ -337,7 +346,10 @@ def test_build_agent_wraps_only_the_declared_edges(monkeypatch):
     monkeypatch.setattr("deepagents.CompiledSubAgent", lambda **kw: kw)
     from qumo_agents.config import Settings
     graph.build_agent(registry.get("autoresearch"), Settings.load(), {"qumo": [], "alphaxiv": []}, lambda m: None)
-    assert sorted(wrapped) == ["algorithm-research", "compiler-research", "qec-research", "research-watch"]
+    assert sorted(wrapped) == [
+        "algorithm-research", "compiler-research", "heterogeneous-research",
+        "ir-research", "qec-research", "research-watch",
+    ]
 
 
 def test_reports_reach_the_sandbox_and_the_reader_wrapped_and_bounded(tmp_path, monkeypatch):

@@ -50,7 +50,7 @@ def test_python_wire_lists() raises:
     var reg = Registry(".")
     var cat = LocalToolsCatalog(".")
     var agents = fx.get("agents")
-    assert_equal(len(agents), 9)
+    assert_equal(len(agents), 15)
     for i in range(len(agents)):
         var name = agents.key_at(i)
         var want = List[String]()

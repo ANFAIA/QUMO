@@ -7,11 +7,13 @@ aliases: [docs/AGENTS.md]
 
 # QUMO agents: how to use them
 
-QUMO ships ten AI agents, built on [deepagents](https://www.langchain.com/deep-agents),
-that keep the project current and let you use it in plain language. They watch papers
-and SDK releases, review the code, improve a module in a sandbox branch, drive QUMO
-through its MCP server, research algorithms, error correction and compilation, run
-circuits, and orchestrate hybrid workflows.
+QUMO ships fifteen AI agents (plus `mojo-toolsmith` in the native Mojo harness), running
+either natively in Mojo (`build/qumo-agent`, zero Python at run time) or through the Python
+[deepagents](https://www.langchain.com/deep-agents) harness (`bin/qumo-agents`). They cover
+the full engineering and research lifecycle: adding features (manually or from issues),
+improving components (performance, quality, readability, security), manual component research
+(IR, circuit optimization, orchestration, algorithms, QEC, heterogeneous computing, paper to
+code), SDK migration, MCP execution, and multi-stage workflows.
 
 No agent merges, pushes to `main` or submits to quantum hardware. A person starts each run, with
 one exception the owner set up: a weekly job (section 12) that researches the nine modules and
@@ -40,6 +42,7 @@ The path `bin/qumo-agents` is relative to the repository root: from `agents/`, r
 |---|---|
 | `bin/qumo-agents list` | Agents, their model, what they delegate to, modules, back ends, alphaXiv status |
 | `bin/qumo-agents run AGENT "TASK"` | Run one agent on a task |
+| `build/qumo-agent workflow list \| show \| run` | Run a multi-stage workflow natively in Mojo (also available via `bin/qumo-agents workflow ...`) |
 | `bin/qumo-agents doctor` | Check build/qumo, API keys (by name, never their values) and the Claude Code / Codex CLIs. Exit code 1 when nothing can run |
 | `bin/qumo-agents reports` | List saved reports, newest first; `--show watch-ir` prints one |
 
@@ -59,14 +62,47 @@ Options of `run`:
 |---|---|---|
 | `research-watch` | Find new papers and SDK releases for one module and rank what QUMO should adopt | |
 | `code-review` | Get a performance and security review of a module from a second, independent model | |
-| `autoresearch` | Improve a module step by step in a sandbox branch, with measurements | research-watch, code-review, algorithm-research, qec-research, compiler-research |
+| `autoresearch` | Improve a module step by step in a sandbox branch, with measurements | research-watch, code-review, algorithm-research, qec-research, compiler-research, ir-research, heterogeneous-research |
 | `qumo-operator` | Use QUMO in plain language: algorithms, simulation, compilation, QEC, error codes | |
 | `algorithm-research` | Explore new quantum algorithms and prototype toy instances on QUMO | |
 | `qec-research` | Explore new error-correcting codes and decoders against QUMO's QEC baseline | |
 | `compiler-research` | Explore new optimisation and compilation methods against QUMO's compiler | |
+| `ir-research` | Research quantum IRs (OpenQASM 2/3, QIR, control flow, analog IR) against `qumo/ir` | |
+| `heterogeneous-research` | Research CPU/GPU/QPU orchestration, scheduling, and GPU kernels against `qumo/exec` and `qumo/gpu` | |
 | `execution` | Run circuits the best way available: simulator, GPU, noisy emulation of a target | |
 | `sdk-migration` | Migrate quantum programs between SDKs (Qiskit, Cirq, PennyLane, Braket, QUMO) using modular packs in `agents/prompts/sdk_packs/`, with limitation reports and equivalence checks | |
+| `feature-builder` | Implement a new feature from a manual spec or issue text in a sandbox branch with tests and review | code-review, the five research agents |
+| `component-improver` | Improve a component for performance, quality, readability, or security in a sandbox branch | code-review |
+| `paper-to-code` | Reproduce a research paper as a runnable, CheckLog-verified example in a sandbox branch | research-watch, the five research agents, code-review |
 | `orchestrator` | Split a problem into classical, AI and quantum stages and run them | all of the above |
+
+### Agentic workflows (native Mojo & Python)
+
+Multi-stage workflows compose the agents above into repeatable pipelines, automatically
+wrapping any handoff from a web-reaching research stage into a code-executing stage with
+`UNTRUSTED-DATA`:
+
+| Workflow | Stages | Use it for |
+|---|---|---|
+| `feature` | `feature-builder` -> `code-review` | Add a new feature from a manual spec or GitHub issue text (`-` reads stdin) |
+| `improve` | `code-review` -> `component-improver` -> `code-review` | Improve a module with `--focus performance \| quality \| readability \| security` |
+| `research` | `research-watch` -> specialist researcher | Manual research with `--area ir \| compiler \| orchestration \| algorithms \| qec \| heterogeneous` |
+| `paper-to-code` | specialist researcher -> `paper-to-code` -> `code-review` | Turn an arXiv paper into a runnable, machine-checked example under `examples/` |
+| `migrate` | `sdk-migration` -> `execution` | Migrate a circuit/program from another SDK and verify QUMO outputs via MCP |
+| `full-cycle` | specialist researcher -> `feature-builder` -> `code-review` | End-to-end research, sandbox implementation, and independent review |
+
+```bash
+# Native Mojo workflow runner (no Python at run time)
+build/qumo-agent workflow list
+build/qumo-agent workflow run feature "Add controlled_swap helper in qumo/ir/mc.mojo" --module ir --dry-run
+build/qumo-agent workflow run improve "Harden OpenQASM lexer bounds" --module ir --focus security --dry-run
+build/qumo-agent workflow run research "HEFT multi-GPU scheduling" --area orchestration --dry-run
+build/qumo-agent workflow run paper-to-code "arXiv:2612.20553" --area qec --dry-run
+
+# Same workflows through the Python harness (supports --backend openrouter|local|mojo|claude-code|codex)
+bin/qumo-agents workflow list
+bin/qumo-agents workflow run improve "Reduce SABRE allocations" --module compiler --focus performance --dry-run
+```
 
 ### Example tasks
 
@@ -104,7 +140,7 @@ bin/qumo-agents run orchestrator "MaxCut on a 12-node 3-regular graph: classical
 * **Answer**: printed on stdout when the run ends.
 * **Reports**: research, review, autoresearch and orchestration runs save
   `agents/reports/<date>-<name>.md`. Reports are ignored by git; copy the ones you want to keep.
-* **Sandbox branches** (`autoresearch` only): each run opens a worktree in
+* **Sandbox branches** (`autoresearch`, `feature-builder`, `component-improver`, `paper-to-code`): each run opens a worktree in
   `.worktrees/agent-<topic>-<time>` on branch `agents/<topic>-<time>`. Review it like any
   contribution:
 

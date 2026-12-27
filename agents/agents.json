@@ -28,6 +28,11 @@
     "compiler-research": "anthropic/claude-opus-5.5",
     "execution": "anthropic/claude-sonnet-5.5",
     "sdk-migration": "anthropic/claude-sonnet-5.5",
+    "ir-research": "anthropic/claude-opus-5.5",
+    "heterogeneous-research": "anthropic/claude-opus-5.5",
+    "feature-builder": "anthropic/claude-opus-5.5",
+    "component-improver": "anthropic/claude-opus-5.5",
+    "paper-to-code": "anthropic/claude-opus-5.5",
     "orchestrator": "anthropic/claude-opus-5.5"
   },
   "mojo": {

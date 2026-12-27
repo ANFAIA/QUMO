@@ -27,6 +27,7 @@ from qumo_agent.app.env import (
 from qumo_agent.app.options import DEFAULT_PARALLEL, DEFAULT_RECURSION_LIMIT
 from qumo_agent.app.server import AgentMcpHandler
 from qumo_agent.app.tools_cmd import run_tools_command
+from qumo_agent.app.workflow import run_workflow_command
 from qumo_agent.core.errors import error_code
 from qumo_agent.core.stats import zero_stats
 from qumo_agent.harness.env import SubagentResult, subagent_request_from_json
@@ -62,6 +63,8 @@ comptime USAGE = """usage:
   qumo-agent call  AGENT TASK [same options as run, except --dry-run and --stats-json]
   qumo-agent tools list | show NAME | review NAME [--yes] | revoke NAME | remove NAME | verify [NAME]
                    [--tools-dir DIR] [--allow-unsandboxed-tool-tests]
+  qumo-agent workflow list [--json] | show NAME [--module M] [--area A] [--focus F] [--model ID]
+                      | run NAME TASK [--module M] [--area A] [--focus F] [--model ID] [--dry-run]
   qumo-agent doctor [--offline] [--replay FILE]
   qumo-agent reports [--show TEXT] [--limit N]
   qumo-agent help
@@ -70,7 +73,7 @@ Exit codes: 0 ok, 1 the run failed, 2 usage error, 3 configuration error."""
 
 def _value_options() -> List[String]:
     return ["--module", "--model", "--replay", "--recursion-limit", "--parallel", "--tools-dir",
-            "--stats-json", "--show", "--limit"]
+            "--stats-json", "--show", "--limit", "--area", "--focus"]
 
 
 def _flag_options() -> List[String]:
@@ -87,6 +90,8 @@ struct Cli(Movable):
     var command: String
     var positional: List[String]
     var module: String
+    var area: String
+    var focus: String
     var model: String
     var replay: String
     var recursion_limit: Int
@@ -107,6 +112,8 @@ struct Cli(Movable):
         self.command = String()
         self.positional = List[String]()
         self.module = String()
+        self.area = String()
+        self.focus = String()
         self.model = String()
         self.replay = String()
         self.recursion_limit = DEFAULT_RECURSION_LIMIT
@@ -154,6 +161,13 @@ def _allowed_options(command: String) -> List[String]:
                 "--parallel", "--quiet", "-q"]
     if command == "tools":
         return ["--tools-dir", "--allow-unsandboxed-tool-tests", "--yes"]
+    if command == "workflow":
+        var o = _run_options()
+        o.append("--area")
+        o.append("--focus")
+        o.append("--dry-run")
+        o.append("--json")
+        return o^
     if command == "doctor":
         return ["--offline", "--replay", "--tools-dir"]
     if command == "reports":
@@ -210,6 +224,10 @@ def parse_cli(args: List[String], mut cli: Cli) -> String:
                 i += 1
             if name == "--module":
                 cli.module = value
+            elif name == "--area":
+                cli.area = value
+            elif name == "--focus":
+                cli.focus = value
             elif name == "--model":
                 cli.model = value
             elif name == "--replay":
@@ -635,7 +653,7 @@ def _dispatch(args: List[String]) raises -> Int:
         return usage_error(err)
     var command = cli.command
     if command != "list" and command != "run" and command != "serve" and command != "call" and command != "tools" \
-            and command != "doctor" and command != "reports" and command != "subagent":
+            and command != "workflow" and command != "doctor" and command != "reports" and command != "subagent":
         return usage_error("unknown command " + command)
     # Arity checks before any work.
     if command == "run" or command == "call":
@@ -670,6 +688,10 @@ def _dispatch(args: List[String]) raises -> Int:
             return cmd_call(cli, opts)
         if command == "tools":
             return run_tools_command(opts, cli.positional, cli.yes)
+        if command == "workflow":
+            return run_workflow_command(
+                opts, cli.positional, cli.module, cli.area, cli.focus, cli.model, cli.dry_run, cli.json
+            )
         if command == "doctor":
             return run_doctor(opts, cli.offline)
         if command == "reports":
