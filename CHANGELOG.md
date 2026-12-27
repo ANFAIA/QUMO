@@ -8,6 +8,7 @@ QUMO is a research prototype. Its version string is `0.8.0` (`build/qumo version
 
 ### Removed
 
+- CI: the two nightly full-suite jobs (`macos-15` and `ubuntu-latest`), with their schedule and their runs on each push to `main`. CI now runs on pull requests only. It no longer runs the Mojo tests on macOS, `make test-gpu-fallback`, `make gpu-check`, `make test-rl-slow`, `make examples`, the examples runner and hardware plugin tests of `make test-py`, or `make test-agents`: run them locally. `CONTRIBUTING.md` lists them.
 - The example `examples/qml/hybrid_torch_layer.py`. It calls `qumo_py.vjp`, which the Python extension does not expose, so it never ran: the runner always reported SKIP. Its PennyLane reference data stays in `examples/qml/reference/`.
 
 ### Changed
@@ -30,7 +31,7 @@ QUMO is a research prototype. Its version string is `0.8.0` (`build/qumo version
   | `TSIM_BLOQADE_PLAN.md` | `PLAN_TSIM_BLOQADE.md` |
 
 - CI: on a pull request the `checks` job (build, smoke test, layering, example index, Python package tests, editable install) runs on `ubuntu-latest` as well as `macos-15`. The Mojo tests and the `rl` job stay on Linux only.
-- CI: on a pull request the Mojo tests run on `ubuntu-latest` in six shards (were four on `macos-15`), and so does the `rl` job. Only the `checks` job stays on macOS. A pull request asked for six macOS runners, GitHub gives few at a time, and with several pull requests open the jobs were cancelled before a runner took them. The Mojo tests run on macOS when a change reaches `main` (the nightly job), no longer before. `CONTRIBUTING.md` follows.
+- CI: on a pull request the Mojo tests run on `ubuntu-latest` in six shards (were four on `macos-15`), and so does the `rl` job. Only the `checks` job stays on macOS. A pull request asked for six macOS runners, GitHub gives few at a time, and with several pull requests open the jobs were cancelled before a runner took them. The Mojo tests no longer run on macOS in CI. `CONTRIBUTING.md` follows.
 - `make test-shard` takes `JOBS`, the number of test files it runs at once (1 by default), and the pull-request shards use 4. Each file compiles on about one core and the Linux runners have four.
 - The `[ibm]` extra of `qumo-hardware` accepts [qiskit-ibm-runtime 0.53.0](https://github.com/Qiskit/qiskit-ibm-runtime/releases/tag/0.53.0) (`>=0.50.1,<0.54`, was `<0.53`): the plugin tests pass on it, and its REST client modules and IBM's published API spec are unchanged, so the native Mojo client is not affected. Weekly provider watch, 2026-12-21.
 - SpeQtrum: the default login audience is `urn:qilimanjaro.tech:public-api:pro` (was `...:beren`), following the default deployment of [qilisdk 0.4.0](https://github.com/qilimanjaro-tech/qilisdk/releases/tag/0.4.0). A deployment that expects the earlier claim needs `QUMO_SPEQTRUM_AUDIENCE=urn:qilimanjaro.tech:public-api:beren`. `QUMO_SPEQTRUM_URL` still has no default. The digital job protocol is unchanged in 0.4.0, so the native Mojo client and the Python fallback send the same requests as before; the new `model` job type is not used. Weekly provider watch, 2026-12-21.
