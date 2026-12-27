@@ -18,7 +18,8 @@ bench/.venv/bin/python examples/run_examples.py --framework braket
 | Simulating noise on Amazon Braket | https://github.com/amazon-braket/amazon-braket-examples/tree/main/examples/braket_features | `noise_and_mitigation/noise_simulation.mojo` | Bell + BitFlip(0.1) on every gate; GHZ-3/5 with bit flip, phase flip, depolarizing (p = 0.05, `apply_gate_noise` semantics) and a `NoiseModel`; 50k trajectory shots vs an exact Pauli-propagation reference: TVD < 0.01; <X^n> within 4 sigma; closed forms; zero noise is ideal | counts 424/408/87/81 (page, within 4 sigma of exact 0.41/0.41/0.09/0.09); <X^n> = (1-2p)^(2n-1) (phase flip) and (1-4p/3)^(2n-1) (depolarizing) (analytic) |
 | Zero noise extrapolation with Mitiq (error_mitigation/on_mitiq) | https://github.com/amazon-braket/amazon-braket-examples/tree/main/examples/error_mitigation/on_mitiq | `noise_and_mitigation/zne_mitigation.mojo` | 5-qubit TFIM Trotter circuit (RX + CNOT-RZ-CNOT gadgets as in the notebook), mean <Z>, superconducting-preset gate errors, scales [1, 3, 5], global and random folding, Richardson / linear / exponential extrapolation (`qumo.algorithms.mitigation`); folding equivalence (1e-12); \|ZNE - ideal\| < 0.5 \|raw - ideal\| | ideal M = 0.5966 (exact state vector); measured raw 0.5633, Richardson 0.6055, linear 0.5908, exponential 0.5966 (error ratio 0.27). The notebook's emulator noise and 8-qubit instance are not reproduced (it prints no mitigated numbers) |
 
-Unsupported, stated in `noise_and_mitigation/noise_simulation.mojo`: amplitude damping, generalized
-amplitude damping and phase damping as non-Pauli channels, and general Kraus
-operators. QUMO's trajectories are Pauli-only; `NoiseModel` represents T1/T2
-by their Pauli twirl.
+Not reproduced in `noise_and_mitigation/noise_simulation.mojo`: the notebook's amplitude damping,
+generalized amplitude damping, phase damping and general Kraus channels. QUMO can run such
+channels as Kraus trajectories
+([A custom noise channel](../../../docs/guides/extending.md#2-a-custom-noise-channel)); this
+example keeps to Pauli noise, and `NoiseModel` represents T1/T2 by their Pauli twirl.

@@ -11,9 +11,9 @@ those tasks.
 
 ## Before editing
 
-- Read `docs/MOJO_GUIDE.md` and the relevant module documentation in `docs/`.
+- Read `docs/guides/mojo-guide.md` and the relevant module documentation in `docs/`.
 - Find the nearest existing test in `tests/` before designing a new test.
-- Check `docs/ARCHITECTURE.md#package-layering` before introducing an import. Keep dependencies
+- Check `docs/reference/architecture.md#package-layering` before introducing an import. Keep dependencies
   downward; move agent-facing handlers into `qumo.ai` rather than importing AI from lower layers.
 
 ## Implementation constraints

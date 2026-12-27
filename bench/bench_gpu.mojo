@@ -38,7 +38,7 @@ time for n <= cpu_max (-1 above). `crossover`: end-to-end `sample_gpu`
 behind GPU_MIN_QUBITS. `frames`: table 2 for d = 3, 5, ..., dmax.
 
 `probe`: the numbers that decide how to tune the tile engine on a device
-(docs/GPU.md, "Probe"): device facts (multiprocessors, shared memory, warp
+(docs/guides/gpu.md, "Probe"): device facts (multiprocessors, shared memory, warp
 width, compute capability / arch, kernel registers / spills / occupancy where
 the API offers them), the time of an empty tile run (one state sweep), the
 cost per op kind (slope between short and long single-segment runs), the cost

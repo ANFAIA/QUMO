@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve the landing page (site/) and the Markdown documentation.
+"""Serve the landing page (docs/website/) and the Markdown documentation.
 
     python3 tools/serve_docs.py [port]      # landing at /, documentation at /read
 
@@ -15,6 +15,7 @@ import subprocess
 import sys
 import urllib.parse
 
+import docs_meta
 import papers
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -23,7 +24,7 @@ TYPES = {".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf
          ".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".gif": "image/gif", ".js": "text/javascript; charset=utf-8"}
 
 
-SCRIPTS = ("site/highlight.js",)
+SCRIPTS = ("docs/website/highlight.js",)
 
 
 def served_files():
@@ -40,16 +41,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path).lstrip("/")
         if path == "read":
             self.reply(PAGE.read_bytes(), "text/html; charset=utf-8")
-        elif path in ("", "index.html", "landing"):
+        elif path in ("", "index.html", "landing", "site", "site/", "docs/site", "docs/site/", "website", "website/"):
             self.send_response(302)
-            self.send_header("Location", "/site/")
+            self.send_header("Location", "/docs/website/")
             self.end_headers()
-        elif path in ("site/", "site/index.html"):
-            self.reply((ROOT / "site" / "index.html").read_bytes(), "text/html; charset=utf-8")
-        elif path == "site/papers.json":
+        elif path in ("docs/website/", "docs/website/index.html"):
+            self.reply((ROOT / "docs" / "website" / "index.html").read_bytes(), "text/html; charset=utf-8")
+        elif path == "docs/website/papers.json":
             self.reply(json.dumps(papers.latest()).encode(), "application/json")
         elif path == "files.json":
             self.reply(json.dumps(served_files()).encode(), "application/json")
+        elif path == "aliases.json":
+            self.reply(json.dumps(docs_meta.alias_map()).encode(), "application/json")
         elif path in served_files():
             self.reply((ROOT / path).read_bytes(), TYPES[pathlib.PurePath(path).suffix])
         else:

@@ -573,7 +573,7 @@ def execute_plan(mut sv: StateVector, plan: List[KOp]) raises:
 #     relabels of qubits on bits 0..2, or from lane victims of swap-ins).
 #   * Memory: no scratch buffers; the plan bookkeeping is O(len(plan)).
 #   * `execute_plan_reordered_stats` reports what was done (`ReorderStats`).
-#     See docs/SIMULATION.md for the design, numbers and limitations.
+#     See docs/reference/simulation.md for the design, numbers and limitations.
 # ---------------------------------------------------------------------------
 struct QubitMap(Copyable, Movable):
     """Logical <-> physical qubit permutation of the amplitude index bits."""

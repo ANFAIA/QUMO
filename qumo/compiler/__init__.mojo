@@ -14,5 +14,5 @@ Modules:
 
 `Target` itself is defined in qumo.device.target.
 
-See docs/COMPILER.md.
+See docs/reference/compiler.md.
 """

@@ -1,5 +1,5 @@
 #!/bin/sh
-# make check-layering (part of `make test` and of the CI checks job): enforce the package DAG of docs/ARCHITECTURE.md.
+# make check-layering (part of `make test` and of the CI checks job): enforce the package DAG of docs/reference/architecture.md.
 #
 #   tests/check_layering.sh
 #
@@ -11,7 +11,7 @@
 #      - `core`, `net`, `testing` import nothing from `qumo.*`.
 #      - Nothing inside `qumo/` imports `qumo.net`, `qumo.testing`, `qumo.bench`, or the root `qumo` package.
 #      - `bench` imports only `core` and `ir`.
-#   4. Compiler verification-only `sim` rule (docs/ARCHITECTURE.md): within `qumo/compiler/`, only
+#   4. Compiler verification-only `sim` rule (docs/reference/architecture.md): within `qumo/compiler/`, only
 #      `program_compile.mojo` and `resynth.mojo` may import `qumo.sim`.
 #
 # Exit status 0 only when every check passes.
@@ -21,7 +21,7 @@ cd "$(dirname "$0")/.." || exit 2
 
 awk '
 BEGIN {
-    # Row assignments matching docs/ARCHITECTURE.md ("Package layering")
+    # Row assignments matching docs/reference/architecture.md ("Package layering")
     row["core"]       = 0
     row["ir"]         = 1
     row["device"]     = 2
@@ -54,7 +54,7 @@ FNR == 1 {
     n = split(FILENAME, parts, "/")
     pkg = parts[2]
     if (!(pkg in row)) {
-        printf "check-layering: FAIL unknown package %s (%s) — assign a row in tests/check_layering.sh and docs/ARCHITECTURE.md\n", pkg, FILENAME
+        printf "check-layering: FAIL unknown package %s (%s) — assign a row in tests/check_layering.sh and docs/reference/architecture.md\n", pkg, FILENAME
         fail = 1
         unknown_pkg[pkg] = 1
     }
@@ -187,7 +187,7 @@ function check_target(file, lineno, src, mod,    segs, dst) {
 
 END {
     if (fail == 0) {
-        printf "check-layering: PASS %d .mojo files under qumo/*/, %d cross-package imports satisfy docs/ARCHITECTURE.md\n", files, edges
+        printf "check-layering: PASS %d .mojo files under qumo/*/, %d cross-package imports satisfy docs/reference/architecture.md\n", files, edges
         print "check-layering: OK"
         exit 0
     }

@@ -14,7 +14,7 @@ Performance design (best-of qsim / Qiskit-Aer / cuStateVec / lightning):
   * `apply_swap_layer` exchanges several pairs of amplitude-index bits in one
     in-place, cache-tiled pass (cuStateVec `swapIndexBits`, Aer chunk swap).
     The runner uses it to re-map qubits so that cache blocking covers almost
-    every gate (see `qumo.sim.runner` and docs/SIMULATION.md).
+    every gate (see `qumo.sim.runner` and docs/reference/simulation.md).
   * The runner (`qumo.sim.runner`) fuses runs of 1-qubit gates into one 2x2
     matrix before they reach these kernels (qsim/Aer "gate fusion").
 """
