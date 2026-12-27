@@ -125,9 +125,9 @@ def test_real_export() raises:
     var r = Registry(".")
     var names = r.names()
     var python: List[String] = ["research-watch", "code-review", "autoresearch", "qumo-operator", "algorithm-research",
-                                "qec-research", "compiler-research", "execution", "orchestrator"]
-    assert_true(len(names) >= 9)
-    for i in range(9):
+                                "qec-research", "compiler-research", "execution", "sdk-migration", "orchestrator"]
+    assert_true(len(names) >= 10)
+    for i in range(10):
         assert_equal(names[i], python[i])
         var s = r.get(python[i])
         assert_false(s.mojo_only)
@@ -138,12 +138,12 @@ def test_real_export() raises:
     assert_true(r.get("qumo-operator").mcp_all)
     assert_equal(len(r.get("execution").mcp_tools), 11)
     var orch = r.agent_def("orchestrator", List[String](), "", 200)
-    assert_equal(len(orch.subagents), 8)
+    assert_equal(len(orch.subagents), 9)
     var anc: List[String] = ["orchestrator"]
     var auto = r.agent_def("autoresearch", anc, "", 9999)
     assert_equal(len(auto.subagents), 5)
-    # Mojo-only agents, when present (agents/mojo/specs), come after the nine.
-    for i in range(9, len(names)):
+    # Mojo-only agents, when present (agents/mojo/specs), come after the ten.
+    for i in range(10, len(names)):
         assert_true(r.get(names[i]).mojo_only)
 
     var m = Modules(".")

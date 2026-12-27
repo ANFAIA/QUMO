@@ -27,6 +27,7 @@
     "qec-research": "anthropic/claude-opus-5.5",
     "compiler-research": "anthropic/claude-opus-5.5",
     "execution": "anthropic/claude-sonnet-5.5",
+    "sdk-migration": "anthropic/claude-sonnet-5.5",
     "orchestrator": "anthropic/claude-opus-5.5"
   },
   "mojo": {

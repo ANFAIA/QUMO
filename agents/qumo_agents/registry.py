@@ -85,11 +85,17 @@ AGENTS: dict[str, AgentSpec] = {a.name: a for a in [
         ("qumo_validate_qasm", "qumo_circuit_info", "qumo_estimate_resources", "qumo_gpu_info", "qumo_run_qasm",
          "qumo_run_device", "qumo_statevector", "qumo_density", "qumo_emulate", "qumo_transpile", "qumo_describe")),
     AgentSpec(
+        "sdk-migration",
+        "Migrates quantum programs between SDKs (Qiskit, Cirq, PennyLane, Braket, QUMO) with explicit limitation reports and equivalence checks.",
+        prompts.SDK_MIGRATION, ("read", "report"),
+        ("qumo_describe", "qumo_validate_qasm", "qumo_circuit_info", "qumo_convert", "qumo_run_qasm",
+         "qumo_statevector", "qumo_expectation", "qumo_transpile", "qumo_density", "qumo_emulate")),
+    AgentSpec(
         "orchestrator",
         "Splits a problem between classical, AI and quantum stages and delegates to every research and execution agent.",
         prompts.ORCHESTRATOR, ("read", "report"), ("qumo_estimate_resources", "qumo_describe"),
-        subagents=("qumo-operator", "execution", "algorithm-research", "qec-research", "compiler-research",
-                   "research-watch", "code-review", "autoresearch"),
+        subagents=("qumo-operator", "execution", "sdk-migration", "algorithm-research", "qec-research",
+                   "compiler-research", "research-watch", "code-review", "autoresearch"),
         untrusted_subagents=("algorithm-research", "qec-research", "compiler-research", "research-watch",
                              "autoresearch")),
 ]}

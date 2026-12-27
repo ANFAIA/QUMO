@@ -21,7 +21,7 @@ def test_module_paths_docs_and_tests_exist():
 
 
 def test_registry_is_consistent():
-    assert len(registry.AGENTS) == 9
+    assert len(registry.AGENTS) == 10
     for spec in registry.AGENTS.values():
         for s in spec.subagents:
             assert s in registry.AGENTS and s != spec.name
