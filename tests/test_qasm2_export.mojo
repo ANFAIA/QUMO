@@ -9,7 +9,7 @@ Contract under test (see the qumo.ir.qasm2 docstring):
     checked by renaming each defined gate (so QUMO's parser inlines the body
     instead of using its native gate) and comparing amplitudes.
 The cross-check against Qiskit (strict and legacy qasm2), pytket and Cirq runs
-outside Mojo; see docs/AI_NATIVE.md.
+outside Mojo; see docs/reference/ai-native.md.
 """
 
 from std.testing import assert_true, assert_equal, assert_almost_equal

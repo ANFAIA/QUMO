@@ -15,7 +15,7 @@ Quick start (dry-run by default, nothing is submitted without confirm=True):
     plan = runner.run(open("bell.qasm").read(), "ibm", "ibm_torino", shots=1000)  # raises QM-E957 with the plan
     out = runner.run(qasm, "local", "qumo-sim:ibm:fake_torino", shots=1000)          # runs locally
 
-See docs/HARDWARE_PLUGINS.md.
+See docs/guides/hardware-plugins.md.
 """
 
 from .base import BackendInfo, CostEstimate, JobHandle, Provider, TargetSpec

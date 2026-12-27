@@ -1,6 +1,6 @@
 """Pasqal / Pulser wire format of analog programs, and the device specs Pasqal Cloud returns.
 
-Vendor code: it lives outside `qumo/` (docs/ARCHITECTURE.md, "Vendor code"). The neutral program
+Vendor code: it lives outside `qumo/` (docs/reference/architecture.md, "Vendor code"). The neutral program
 model (`AnalogProgram`, `AnalogPulse`, `Waveform`) is `qumo.ir.analog`; `qumo.sim.rydberg` simulates it.
 
 `pulser_json(prog, ...)` writes Pulser's abstract representation (schema version "1") with the

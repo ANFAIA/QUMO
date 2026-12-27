@@ -18,7 +18,7 @@ callable as `build/qumo tool <name> '<json>'`):
 * `qumo_ft_verify`   - `valid_clifford_implementation` /
                         `valid_stabilizer_state_preparation` on OpenQASM inputs.
 
-Every failure is a stable `QM-E72x` code with a hint (docs/ERRORS.md).
+Every failure is a stable `QM-E72x` code with a hint (docs/reference/errors.md).
 
 Idea from Guppy FT (Apache-2.0): the architecture/primitive split of
 docs/architecture_dev.md, exposed here to agents.

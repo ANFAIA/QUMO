@@ -28,7 +28,7 @@ invalidate a cache or an index, the sentinel a binding converts). Work arithmeti
 the change is arithmetic (signs of a pair update, a rounding rule, an index bound).
 
 Check the documentation the change makes false: module docstrings, `qumo/*/__init__.mojo`,
-`docs/ARCHITECTURE.md`, the page of the area, error text in `qumo/ai/diagnostics.mojo`, and
+`docs/reference/architecture.md`, the page of the area, error text in `qumo/ai/diagnostics.mojo`, and
 measured figures quoted in docs. A changed algorithm with unchanged docs is a finding.
 
 ## Validate
@@ -82,8 +82,8 @@ Merge only when asked, and only the commit you validated.
 - Every change that lands on `main` changes the version string, in `X.Y.Z` form: the patch
   number for fixes, documentation and performance work with unchanged output, the minor number
   for a new capability. The string is in `qumo/ai/describe.mojo`, `python/qumo_py.mojo`,
-  `pyproject.toml`, `CITATION.cff`, `README.md`, `CONTRIBUTING.md`, `docs/AGENT_REFERENCE.md`,
-  `docs/AI_NATIVE.md`, `site/index.html` and the header of `CHANGELOG.md`; search for the old
+  `pyproject.toml`, `CITATION.cff`, `README.md`, `CONTRIBUTING.md`, `docs/reference/agent-reference.md`,
+  `docs/reference/ai-native.md`, `docs/website/index.html` and the header of `CHANGELOG.md`; search for the old
   number to find any other place.
 - After merging, say which branches are now behind (`sota` after a merge into `main`) and which
   open pull requests the merge puts in conflict.

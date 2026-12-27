@@ -25,10 +25,10 @@ a `NoiseModel` (e1 = 5e-3, e2 = 2e-2 -> DEPOLARIZE1(7.5e-3), DEPOLARIZE2(2.5e-2)
 Bit flips change the Z-basis counts but not the GHZ coherence <X...X>; phase
 flips do the opposite; depolarizing noise does both.
 
-Not supported (stated, not emulated): amplitude damping, generalized
-amplitude damping, phase damping as non-Pauli channels and general Kraus
-operators. QUMO's trajectories are Pauli-only; `NoiseModel` represents T1/T2
-relaxation by its Pauli twirl (`thermal_pauli_channel`).
+Not reproduced here: the notebook's amplitude damping, generalized amplitude
+damping, phase damping and general Kraus channels. QUMO runs such channels as
+Kraus trajectories (docs/guides/extending.md, section 2); this example keeps
+to Pauli noise, and `NoiseModel` represents T1/T2 by their Pauli twirl.
 
 Checks:
 - Bell + BitFlip(0.1): exact P = 0.41 / 0.09 / 0.09 / 0.41 (analytic, 1e-12), the

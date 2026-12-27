@@ -459,13 +459,13 @@ List[UInt8]` raising `tensor 'X' overflows f16` when any result is non-finite.
 
 ## 5. Normative signatures (contract between components)
 
-Names and semantics are normative; pointer / ownership spellings follow `docs/MOJO_GUIDE.md` (1.2 dialect:
+Names and semantics are normative; pointer / ownership spellings follow `docs/guides/mojo-guide.md` (1.2 dialect:
 `def`, `raises`, `comptime`, `mut`, `out self`). All code in this section is meant to compile: before wave 1 the
 lead compiles the whole block as one stub file (not committed); probes in r2 showed that `InlineArray` does not exist
 in Mojo 1.2, so fixed-size fields are spelled as named fields; `FPtr` is the pointer alias of 4.2; fields written on
 one line with `;` are documentation shorthand, one field per line in the stubs. A component may add helpers but may not change or remove
 anything listed here without a lead-approved revision. Errors use `QM-E640`..`QM-E649` (reserved here, registered by
-C13 in `qumo/ai/diagnostics.mojo` and `docs/ERRORS.md`; E640 usage, E641 bad topology spec, E642 environment
+C13 in `qumo/ai/diagnostics.mojo` and `docs/reference/errors.md`; E640 usage, E641 bad topology spec, E642 environment
 config, E643 training diverged (NaN/inf), E644 container write / read-back mismatch, E645 f16 overflow, E646
 teacher data malformed, E647 warm-start incompatible, E648 campaign file, E649 eval/keep-rule failure).
 
@@ -1197,7 +1197,7 @@ K-1` (sorted by budget, longest first, for balance). Total budget cap and per-en
 |---|---|---|
 | `qumo/compiler/ai_route.mojo` | add `Episode.pre_decision/needs_policy/act` split (behaviour-preserving); update the error hint that names `export_route.py` | C12 |
 | `qumo/compiler/policy.mojo` | `_e617` hint: "re-export with `build/export_synth` / `make train-ai`" instead of `export.py` | C13 |
-| `qumo/ai/diagnostics.mojo`, `docs/ERRORS.md` | register QM-E640..E649 | C13 |
+| `qumo/ai/diagnostics.mojo`, `docs/reference/errors.md` | register QM-E640..E649 | C13 |
 | `rl/qumo_bridge/drivers/eval_blocks.mojo` | becomes a thin main over `rl/qumo_bridge/eval_blocks.mojo` | C11b |
 | `rl/qumo_bridge/drivers/route_tool.mojo` | helpers moved to `rl/qrl/jobs.mojo`; new subcommands | C9 |
 | `tests/test_policy.mojo`, `tests/test_ai_route.mojo` | honour `QUMO_TEST_MODEL_ROOT` (default `models/ai_transpiler`) so a Mojo-trained model in a staging root can be run through the same replay tests | C13 |
@@ -1220,12 +1220,12 @@ Keep the run / checkpoint patterns (`rl/**/runs/`, `build/ai_train/`); drop `*.s
 * `rl/docs/TRAINING.md`: rewritten (no Setup / venv; `make train-ai`, binaries, run-dir layout,
   determinism statement replacing "Training is not bit-reproducible", campaign file, how to add a model, resume after a crash, the `--cores` clamp and the 4-thread limit of the reference machine, and the plain statement that toolchain installation (`make setup`, the pinned Mojo launcher is a Python script) still uses uv and pip).
 * `rl/drivers/route/README.md`: file table updated (no `.py`), "Reproduce" block becomes the make recipe.
-* `docs/AI_TRANSPILER.md`: the model-format sentence ("twisterl `BasicPolicy`" -> "a `BasicPolicy`-shaped MLP"),
+* `docs/reference/ai-transpiler.md`: the model-format sentence ("twisterl `BasicPolicy`" -> "a `BasicPolicy`-shaped MLP"),
   the "Training budgets and retraining" section (requirements sentence), the licensing bullet "qiskit-gym / twisterl
   / torch are needed only to retrain" (no longer true), verification section (new tests).
-* `README.md` (root) mentions of training requirements; `docs/ARCHITECTURE.md` module map gains `rl/qrl`; `llms.txt` if
+* `README.md` (root) mentions of training requirements; `docs/reference/architecture.md` module map gains `rl/qrl`; `llms.txt` if
   it lists training; `bench/ai_vs_ibm/README.md` stays (IBM baseline venv is a benchmark).
-* `docs/ERRORS.md` new codes. `docs/MOJO_GUIDE.md` unchanged.
+* `docs/reference/errors.md` new codes. `docs/guides/mojo-guide.md` unchanged.
 
 ### 12.5 NOTICE and licensing
 
@@ -1418,7 +1418,7 @@ All must hold on the reference machine (Apple silicon, 4+ cores) and on one Linu
 * **A10 determinism**: T-DET and T-RESUME plus a full `train-ai-smoke` twice with `--cores 1`, `--cores 2` and
   `--cores 4` (a requested 8 clamps to the same effective value on the reference machine): identical `weights.bin`
   sha256. (G11 scaling is measured, no longer a gate.)
-* **A11 documentation**: section 12.4 list done; `docs/AI_TRANSPILER.md` has no statement that training needs
+* **A11 documentation**: section 12.4 list done; `docs/reference/ai-transpiler.md` has no statement that training needs
   Python / torch / qiskit-gym / twisterl.
 * **A12 (not merge-gating; run once before the campaign is trusted)**: full campaign on one lane subset (two models:
   `perm_grid3x3`, `lf_grid2x3`) at the shipped budgets. r1 required reaching "the shipped final difficulty (+/- 20 %)";
@@ -1427,7 +1427,7 @@ All must hold on the reference machine (Apple silicon, 4+ cores) and on one Linu
   **iteration at which difficulty first reaches 64** (a learning-speed measure; target within 1.5x of the Python curve
   in `ppo/py_curve.json`, which C0 records because the shipped run logs are not in the repository); (ii) the final
   `cost_ratio` and `win_or_tie` of the keep rule within 0.03 of the shipped values; (iii) iterations per second,
-  reported separately. The result is recorded in the `docs/AI_TRANSPILER.md` ledger as "native retrain" rows.
+  reported separately. The result is recorded in the `docs/reference/ai-transpiler.md` ledger as "native retrain" rows.
 
 ---------------------------------------------------------------------------------------------------------
 
@@ -1641,7 +1641,7 @@ it adds the rollout-statistics test, resume and the atomic writer, and because t
 | R2 | f32 divergence vs torch in goldens (Adam amplifies tiny gradient noise: update is about `lr * sign(g)`) | tolerances already scale with lr (torch.md 9); run the kernels in Float64 once to confirm the 1e-10 level against the f64 reference when a mismatch appears; fixed reduction order |
 | R3 | Pauli env complexity (generator, mirrored CX, hidden symmetry, petgraph order) | `PolicyEnv` already implements the transition core; exact-rational reset tests; `pauli_perm_cases`; behaviourally validated spec (envs.md 13); C6 builds plain kinds first |
 | R4 | Spec drift between the research reports and the Rust (the Rust source was read, but the compiled binary was not diffed line by line) | the goldens were produced from the real binary; where spec text and goldens disagree the goldens win (C-1 below is one such case) |
-| R5 | Mojo compiler limits: `parallelize` closure captures, ASAP destruction of lists behind raw pointers, long compile times of big modules, `Layout` alignment API drift | modules <= 1200 lines; `_ = len(x)` after parallel regions; owners compile early and often; no `fn`; follow `docs/MOJO_GUIDE.md` |
+| R5 | Mojo compiler limits: `parallelize` closure captures, ASAP destruction of lists behind raw pointers, long compile times of big modules, `Layout` alignment API drift | modules <= 1200 lines; `_ = len(x)` after parallel regions; owners compile early and often; no `fn`; follow `docs/guides/mojo-guide.md` |
 | R6 | Retrained models are not the shipped ones (different RNG) and may land slightly better or worse | acceptance is quality-based (A5, A12); shipped models stay committed and are never overwritten by CI; `make train-ai` writes new models in place only when run by a human |
 | R7 | Cost of the sampled evaluation (`ppo_10` = 2,000 episodes per iteration, more than the collector) | default every 5 iterations, faithful mode available; it influences nothing |
 | R8 | Time-bounded training makes runs differ in length | `--iters` for exact runs; documented in 3 and 7.5 |
@@ -1754,7 +1754,7 @@ it adds the rollout-statistics test, resume and the atomic writer, and because t
 ### 19.3 Reading order for an implementing agent
 
 1. This file sections 1-5 and the section of your component. 2. The matching spec in `rl/spec/`.
-3. `docs/MOJO_GUIDE.md`. 4. The existing module you reuse (`policy.mojo`, `policy_synth.mojo`, `rng.mojo`).
+3. `docs/guides/mojo-guide.md`. 4. The existing module you reuse (`policy.mojo`, `policy_synth.mojo`, `rng.mojo`).
 5. The fixtures you must pass. Do not read the source of qiskit-gym, twisterl or torch.
 
 ---------------------------------------------------------------------------------------------------------

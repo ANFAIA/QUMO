@@ -6,9 +6,9 @@ optimising for feature breadth.
 
 ## Start here
 
-1. Read the task-relevant documentation in `docs/`; for Mojo work, read `docs/MOJO_GUIDE.md`.
+1. Read the task-relevant documentation in `docs/`; for Mojo work, read `docs/guides/mojo-guide.md`.
    Before proposing to remove a duplication or a layering oddity, read
-   [Decisions on record](docs/ARCHITECTURE.md#8-decisions-on-record): several are deliberate.
+   [Decisions on record](docs/reference/architecture.md#8-decisions-on-record): several are deliberate.
 2. Inspect the smallest relevant module and its existing test before changing code.
 3. Keep the change scoped. Do not alter generated reports, benchmark artefacts, model weights, or
    unrelated local/untracked work.
@@ -20,11 +20,11 @@ optimising for feature breadth.
 
 ## Project invariants
 
-- Mojo is pinned by the root `Makefile`. Write to the dialect documented in `docs/MOJO_GUIDE.md`.
-- Preserve package layering from `docs/ARCHITECTURE.md`. In particular, low-level packages must not
+- Mojo is pinned by the root `Makefile`. Write to the dialect documented in `docs/guides/mojo-guide.md`.
+- Preserve package layering from `docs/reference/architecture.md`. In particular, low-level packages must not
   import compiler, QEC, algorithms, execution, or AI layers.
 - Public failures use stable `QM-Exxx` codes with actionable hints. Add codes in
-  `qumo/ai/diagnostics.mojo`; generated `docs/ERRORS.md` and `docs/PASSES.md` are not hand-edited.
+  `qumo/ai/diagnostics.mojo`; generated `docs/reference/errors.md` and `docs/reference/passes.md` are not hand-edited.
 - Compiler changes must retain unitary semantics (up to tracked global phase) and be independently
   tested. Numerical claims need an independent oracle or reference, not a previous QUMO output.
 - Never make a vendor the default. Keep provider-specific integration under `plugins/hardware`.
