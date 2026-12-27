@@ -49,7 +49,7 @@ These are the rules every workflow below applies. They come from [AGENTS.md](../
 | Research log | [Framework updates](../research/framework-updates.md) | What was reviewed, what was done, deferred or skipped, and why |
 | Work lanes | [AGENTS.md](../../AGENTS.md), `tools/lane.sh` | One worktree per session, so sessions do not collide |
 | Issue templates | `.github/ISSUE_TEMPLATE/` | `feature_request`, `bug_report`, `benchmark_result` |
-| CI | `.github/workflows/ci.yml` | Pull requests run a subset; the nightly runs everything; `provider-watch` follows provider APIs weekly |
+| CI | `.github/workflows/ci.yml` | CI runs on pull requests only (the nightly jobs were removed: no GPU, slow RL, example or macOS Mojo run happens by itself); `provider-watch` follows provider APIs weekly |
 
 ### Two kinds of agent
 
@@ -95,7 +95,7 @@ What went wrong before the rules existed, and the rule that fixes each:
 | Two pull requests changed the version, `CHANGELOG.md` and the same `.mojo` files | The prs lane moves the version and orders the changelog at merge |
 | The shared `.venv` was on Mojo 1.3 while the `Makefile` pinned 1.2 | One Mojo version per worktree; try another in a separate venv |
 | CI restored a cached `.venv` whose Python link was gone, so `uv venv` refused | `uv venv --clear` in the `setup` targets |
-| A nightly failed for two examples that take about 90 s alone | Slow examples carry an honest `timeout` in `example-meta` |
+| The old nightly failed for two examples that take about 90 s alone | Slow examples carry an honest `timeout` in `example-meta` |
 | A macOS job waited for a runner that did not come | Re-run only the failed jobs once; do not loop |
 
 ## 4. Adding a feature
@@ -298,7 +298,7 @@ Each is small enough to become an issue. They are proposals, not commitments.
 
 | # | Proposed issue | Why | Done when |
 |---|---|---|---|
-| 1 | Pull-request CI runs only the jobs a change needs | Documentation-only changes pay for the full Mojo shards | A path filter and one required `gate` job; docs alone run no Mojo shards; the nightly still runs everything |
+| 1 | Pull-request CI runs only the jobs a change needs | Documentation-only changes pay for the full Mojo shards | A path filter and one required `gate` job; docs alone run no Mojo shards |
 | 2 | Split the Mojo test shards by measured time | A round robin leaves one shard much slower | `tests/test_times.txt` and `make test-times`; the longest shard is within 20 % of the mean |
 | 3 | Build `build/qumo` once per pull request | Every job compiles it | One build job and an artifact; wall time per pull request drops, measured |
 | 4 | Fix the site deployment workflow | The last runs of `Site` fail with `CLOUDFLARE_API_TOKEN` empty; the site is deployed by hand | The two repository secrets set by the owner, or the workflow removed; one successful run on `main` |
@@ -312,6 +312,7 @@ Each is small enough to become an issue. They are proposals, not commitments.
 | 12 | A research board from `framework-updates.md` | The log is prose; it is hard to see what is `deferred` | A generated table of status by module |
 | 13 | A hardware-free test of every plugin path | Plugin tests need SDKs that move weekly | The `local` provider covers each code path; `provider-watch` covers the rest |
 | 14 | Decide the policy for a second Mojo version | One pin means upgrades land in one large pull request | Either one pin with a documented upgrade checklist, or a CI job on the next version that is allowed to fail |
+| 15 | Decide what covers what the removed nightly covered | GPU fallback, slow RL, the examples and the Mojo suite on macOS no longer run by themselves | A manual full run before each release, or a scheduled job, written down |
 
 ## 9. A session, end to end
 
