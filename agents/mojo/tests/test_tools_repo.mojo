@@ -31,6 +31,7 @@ from qumo_agent.native.fs import (
     symlink,
     write_text,
 )
+from qumo_agent.native.libc import is_macos
 from qumo_agent.native.sandbox import sandbox_kind
 from qumo_agent.native.spawn import STDIO_NULL, STDIO_PIPE, SpawnSpec, minimal_child_env, run_capture
 from qumo_agent.tools.repo import (
@@ -481,7 +482,9 @@ def test_confined_check(base: String) raises:
     assert_equal(tool_run_check(st, ["/usr/bin/touch", outside], 30), REFUSED_ABSOLUTE)
     write_text(sandbox + "/escape.sh", "touch " + outside + "\n")
     var denied = tool_run_check(st, ["/bin/sh", "escape.sh"], 30)
-    assert_true(denied.startswith("exit 1\n") and "Operation not permitted" in denied, denied)
+    # EPERM from sandbox-exec, EACCES from Landlock
+    var refusal = String("Operation not permitted") if is_macos() else String("Permission denied")
+    assert_true(denied.startswith("exit 1\n") and refusal in denied, denied)
     assert_false(exists(outside))
     var env_out = tool_run_check(st, ["/usr/bin/env"], 30)
     assert_true("MODULAR_CACHE_DIR=" + st.repo_root + "/build/agent-sandbox-cache" in env_out, env_out)

@@ -252,11 +252,12 @@ def test_broken_build(ts: Toolsmith, sandbox: String) raises:
 
 
 def probe_cases(root: String, outside_file: String) -> String:
-    # The repository lives under $HOME here, so CONF_TOOL must refuse to read it; when
-    # it does not, the read is allowed (only $HOME is protected).
+    # CONF_TOOL must refuse to read the repository when it lives under $HOME. When it does
+    # not, macOS allows the read (only $HOME is protected) and Linux still refuses it
+    # (Landlock allows only the listed directories).
     var home = getenv("HOME", "")
-    var under_home = home.byte_length() > 0 and root.startswith(home + "/")
-    var read_expect = "{\"is_error\": true, \"text_contains\": \"read failed\"}" if under_home else "{\"text_contains\": \"read \"}"
+    var refused = not is_macos() or (home.byte_length() > 0 and root.startswith(home + "/"))
+    var read_expect = "{\"is_error\": true, \"text_contains\": \"read failed\"}" if refused else "{\"text_contains\": \"read \"}"
     var socket_text = "connect failed errno 1" if is_macos() else "connect failed errno 101"
     return (
         "{\"schema\": \"qumo.tool_cases.v1\", \"tool\": \"gen_probe\", \"cases\": [\n"

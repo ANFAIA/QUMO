@@ -144,6 +144,7 @@ def test_errno_and_symbols() raises:
     assert_true(has_symbol("posix_spawn"))
     assert_false(has_symbol("qumo_no_such_symbol_xyz"))
     assert_equal(is_macos(), has_symbol("_NSGetEnviron"))
+    assert_true(c_environ() != 0)
     assert_equal(c_isatty(-1), 0)
     var missing = CStr("/nonexistent/qumo-agent-x")
     assert_equal(c_access(missing.addr(), X_OK), -1)

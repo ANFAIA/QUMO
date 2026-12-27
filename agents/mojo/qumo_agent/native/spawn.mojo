@@ -61,7 +61,7 @@ from qumo_agent.native.libc import (
     c_read,
     c_write,
     c_poll,
-    c_ns_get_environ,
+    c_environ,
     c_access,
     POSIX_SPAWN_SETPGROUP,
     POSIX_SPAWN_SETSIGDEF,
@@ -873,37 +873,19 @@ def run_capture(spec: SpawnSpec, timeout_ms: Int, max_bytes: Int, stdin_data: St
 # Environments
 # ---------------------------------------------------------------------------
 def environ_list() -> List[String]:
-    """This process's full environment ("NAME=value"): macOS `_NSGetEnviron()`,
-    Linux `/proc/self/environ` (the environment the process started with)."""
+    """This process's current environment ("NAME=value"), `setenv` changes included (the
+    redaction rules read it, so a key set after start-up must be in it)."""
     var out = List[String]()
-    if is_macos():
-        var pp = c_ns_get_environ()
-        if pp == 0:
-            return out^
-        var envp = load_i64(pp)
-        if envp == 0:
-            return out^
-        var i = 0
-        while True:
-            var s = load_i64(envp + 8 * i)
-            if s == 0:
-                break
-            out.append(c_string_at(s))
-            i += 1
+    var envp = c_environ()
+    if envp == 0:
         return out^
-    try:
-        with open("/proc/self/environ", "r") as f:
-            var data = f.read_bytes()
-            var start = 0
-            for i in range(len(data)):
-                if data[i] == 0:
-                    if i > start:
-                        out.append(String(from_utf8_lossy=Span(data)[start:i]))
-                    start = i + 1
-            if start < len(data):
-                out.append(String(from_utf8_lossy=Span(data)[start : len(data)]))
-    except:
-        pass
+    var i = 0
+    while True:
+        var s = load_i64(envp + 8 * i)
+        if s == 0:
+            break
+        out.append(c_string_at(s))
+        i += 1
     return out^
 
 
