@@ -115,9 +115,9 @@ def test_specs() raises:
         assert_equal(s.name, gt.at(i).get_string("name", ""))
         var f = parse_json(s.wire_json()).get("function")
         assert_equal(f.to_json(), for_this_platform(gt.at(i).to_json()), "wire function of " + s.name)
-    # the nine agents: their subset, in server order
+    # the ten agents: their subset, in server order
     var agents = golden.get("agents")
-    assert_equal(len(agents), 9)
+    assert_equal(len(agents), 10)
     var empty = 0
     for i in range(len(agents)):
         var name = agents.key_at(i)

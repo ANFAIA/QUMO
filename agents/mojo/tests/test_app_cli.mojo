@@ -170,7 +170,7 @@ def test_dry_run_all_agents() raises:
         for k in range(len(want)):
             assert_equal(wire[k], want[k], name + " wire tool " + String(k))
         checked += 1
-    assert_equal(checked, 9)
+    assert_equal(checked, 10)
 
     # The Mojo-only toolsmith: toolsmith tools, no run_check (K5).
     var r = run_app(["run", "mojo-toolsmith", "task", "--dry-run"], env, "", 60000)

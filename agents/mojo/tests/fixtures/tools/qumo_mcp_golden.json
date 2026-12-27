@@ -1181,6 +1181,18 @@
    "qumo_gpu_info",
    "qumo_run_device"
   ],
+  "sdk-migration": [
+   "qumo_run_qasm",
+   "qumo_statevector",
+   "qumo_expectation",
+   "qumo_validate_qasm",
+   "qumo_describe",
+   "qumo_circuit_info",
+   "qumo_convert",
+   "qumo_transpile",
+   "qumo_emulate",
+   "qumo_density"
+  ],
   "orchestrator": [
    "qumo_describe",
    "qumo_estimate_resources"
