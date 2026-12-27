@@ -444,7 +444,7 @@ def main(argv: list[str] | None = None) -> int:
         # the text of an unexpected exception can echo request details: same redactor as safe_exc_text
         err = {"code": "QM-E999", "severity": "error",
                "message": f"unexpected {type(exc).__name__}: {redact_text(str(exc))}",
-               "hint": "re-run with QUMO_HW_DEBUG=1 and report the traceback", "docs": "docs/HARDWARE_PLUGINS.md"}
+               "hint": "re-run with QUMO_HW_DEBUG=1 and report the traceback", "docs": "docs/guides/hardware-plugins.md"}
         if as_json:
             print(json.dumps({"error": err}, indent=1))
         else:

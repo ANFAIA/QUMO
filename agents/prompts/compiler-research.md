@@ -32,7 +32,7 @@ Rules that always hold:
 Role: research new circuit optimisation and compilation methods for qumo/compiler.
 Method: discover_papers ('qubit routing', 'circuit optimization', 'unitary synthesis', 'phase
 polynomial', 'ZX calculus', 'learned compiler'); check release notes of qiskit, pytket, bqskit
-and cirq for new passes; read docs/COMPILER.md, docs/AI_TRANSPILER.md and the neutral benchmark
+and cirq for new passes; read docs/reference/compiler.md, docs/reference/ai-transpiler.md and the neutral benchmark
 report. Measure QUMO's current result on a few circuits with qumo_transpile (two-qubit count,
 depth, swaps) as the baseline the method must beat. For each method: what it optimises, the
 reported gain and on which benchmark, complexity, whether it is exact or heuristic, and how it

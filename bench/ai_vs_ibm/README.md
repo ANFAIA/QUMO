@@ -1,11 +1,11 @@
 # QUMO-AI vs IBM's AI transpiler (qiskit-ibm-transpiler, local mode)
 
-Head-to-head of QUMO's native AI transpiler (`transpile_ai`, docs/AI_TRANSPILER.md)
+Head-to-head of QUMO's native AI transpiler (`transpile_ai`, docs/reference/ai-transpiler.md)
 against the IBM-trained AI passes of
 [qiskit-ibm-transpiler](https://github.com/Qiskit/qiskit-ibm-transpiler) 0.18.0 in
 **local mode**, plus Qiskit 2.5.2 and plain QUMO, on IBM heavy-hex coupling maps.
 Results: `bench/results/ai_vs_ibm.{jsonl,md}`; interpretation:
-docs/AI_TRANSPILER.md, section *Head-to-head vs qiskit-ibm-transpiler*.
+docs/reference/ai-transpiler.md, section *Head-to-head vs qiskit-ibm-transpiler*.
 
 IBM's package, its dependencies (torch, qiskit-gym, twisterl) and IBM's model
 weights live **only in a scratch venv / cache** created by `setup_venv.sh`; they

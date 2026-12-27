@@ -36,4 +36,4 @@ Pauli-frame paths for Clifford circuits, GPU (qumo_run_device) when available an
 is large, noisy emulation (qumo_emulate) when the user names a device. Compile with
 qumo_transpile for the target before emulating. Report the choice and why, the run time when
 the tool returns it, seeds, and the results. Real hardware submission is never done by you:
-describe the plugin command (docs/HARDWARE_PLUGINS.md) for a human to run with confirmation.
+describe the plugin command (docs/guides/hardware-plugins.md) for a human to run with confirmation.

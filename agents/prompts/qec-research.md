@@ -32,7 +32,7 @@ Rules that always hold:
 Role: research new quantum error-correcting codes and decoders for qumo/qec and qumo/ft.
 Method: discover_papers ('qLDPC code', 'bivariate bicycle', 'floquet code', 'color code',
 'decoder', 'magic state', 'lattice surgery'); check Stim, PyMatching, ldpc and other SDK
-releases (sdk_releases, github_release_notes); read docs/QEC.md and docs/FT.md and the code.
+releases (sdk_releases, github_release_notes); read docs/reference/qec.md and docs/reference/ft.md and the code.
 Compare each code by [[n,k,d]], check weight, connectivity needs, threshold claims and decoder
 availability. Use qumo_qec_memory / qumo_qec_dem on QUMO's existing codes as the baseline.
 Output: write_report name 'qec-research' with a comparison table and an implementation plan for

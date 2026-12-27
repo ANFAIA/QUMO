@@ -29,7 +29,7 @@ MODULES: dict[str, Module] = {m.name: m for m in [
     Module(
         "ir",
         "Circuit IR: gates, circuits, Pauli sums, Kraus channels, OpenQASM 2/3 parsing and export.",
-        ("qumo/ir",), ("docs/ARCHITECTURE.md", "docs/CONTROL_FLOW.md"), ("tests/test_qasm*.mojo", "tests/test_program*.mojo"),
+        ("qumo/ir",), ("docs/reference/architecture.md", "docs/reference/control-flow.md"), ("tests/test_qasm*.mojo", "tests/test_program*.mojo"),
         sdks=("qiskit", "openqasm3", "cirq-core", "pytket", "pyqir"),
         arxiv_queries=("quantum intermediate representation", "OpenQASM", "quantum circuit compiler IR"),
         mcp_tools=("qumo_validate_qasm", "qumo_convert", "qumo_circuit_info", "qumo_draw", "qumo_describe"),
@@ -37,7 +37,7 @@ MODULES: dict[str, Module] = {m.name: m for m in [
     Module(
         "sim",
         "CPU simulators: state vector, stabilizer tableau, branching, density matrix, noise and trajectories.",
-        ("qumo/sim",), ("docs/SIMULATION.md",), ("tests/test_sim*.mojo", "tests/test_stabilizer*.mojo"),
+        ("qumo/sim",), ("docs/reference/simulation.md",), ("tests/test_sim*.mojo", "tests/test_stabilizer*.mojo"),
         sdks=("qiskit-aer", "stim", "cirq-core", "qsim", "pennylane-lightning", "cuda-quantum"),
         arxiv_queries=("state vector simulation", "stabilizer simulation", "quantum circuit simulation algorithm"),
         mcp_tools=("qumo_run_qasm", "qumo_statevector", "qumo_expectation", "qumo_density", "qumo_emulate"),
@@ -45,7 +45,7 @@ MODULES: dict[str, Module] = {m.name: m for m in [
     Module(
         "gpu",
         "Vendor-neutral GPU back ends on MAX (NVIDIA, AMD, Apple): state vector and Pauli frames.",
-        ("qumo/gpu",), ("docs/GPU.md", "docs/BENCHMARK_CLOUD_GPUS.md"), ("tests/test_gpu*.mojo",),
+        ("qumo/gpu",), ("docs/guides/gpu.md", "docs/benchmarks/cloud-gpus.md"), ("tests/test_gpu*.mojo",),
         sdks=("qiskit-aer-gpu", "cuda-quantum", "pennylane-lightning-gpu", "pennylane-lightning-kokkos"),
         arxiv_categories=("quant-ph", "cs.DC"),
         arxiv_queries=("GPU quantum circuit simulation", "distributed state vector simulation"),
@@ -54,7 +54,7 @@ MODULES: dict[str, Module] = {m.name: m for m in [
     Module(
         "compiler",
         "Transpiler: targets, pass manager, layout, routing, synthesis, exact optimisation passes, AI passes.",
-        ("qumo/compiler",), ("docs/COMPILER.md", "docs/AI_TRANSPILER.md", "docs/BENCHMARK_NEUTRAL.md"),
+        ("qumo/compiler",), ("docs/reference/compiler.md", "docs/reference/ai-transpiler.md", "docs/benchmarks/neutral.md"),
         ("tests/test_compiler*.mojo", "tests/test_ai_*.mojo", "tests/test_program_compile*.mojo"),
         sdks=("qiskit", "pytket", "cirq-core", "bqskit", "qiskit-ibm-transpiler"),
         arxiv_categories=("quant-ph", "cs.ET"),
@@ -64,7 +64,7 @@ MODULES: dict[str, Module] = {m.name: m for m in [
     Module(
         "algorithms",
         "Algorithm library: QFT, Grover, QPE, VQE, QAOA, Hamiltonians, QUBO, schedules, QML helpers.",
-        ("qumo/algorithms",), ("docs/ALGORITHMS.md", "docs/QML.md"), ("tests/test_algorithm*.mojo",),
+        ("qumo/algorithms",), ("docs/reference/algorithms.md", "docs/reference/qml.md"), ("tests/test_algorithm*.mojo",),
         sdks=("qiskit-algorithms", "pennylane", "classiq", "qibo", "qilisdk", "openfermion"),
         arxiv_queries=("quantum algorithm", "variational quantum algorithm", "quantum advantage algorithm"),
         mcp_tools=("qumo_build_circuit", "qumo_vqe", "qumo_qaoa_maxcut", "qumo_expectation"),
@@ -72,7 +72,7 @@ MODULES: dict[str, Module] = {m.name: m for m in [
     Module(
         "qec",
         "Error correction toolkit: codes, memory experiments, detector error models, decoders, characterisation.",
-        ("qumo/qec",), ("docs/QEC.md",), ("tests/test_qec*.mojo",),
+        ("qumo/qec",), ("docs/reference/qec.md",), ("tests/test_qec*.mojo",),
         sdks=("stim", "pymatching", "sinter", "ldpc", "qiskit-qec", "cudaq-qec"),
         arxiv_queries=("quantum error correcting code", "qLDPC code", "surface code decoder", "magic state distillation"),
         mcp_tools=("qumo_qec_memory", "qumo_qec_dem", "qumo_stim_import"),
@@ -80,7 +80,7 @@ MODULES: dict[str, Module] = {m.name: m for m in [
     Module(
         "ft",
         "Fault-tolerant programming layer: logical programs on stabilizer codes, gadgets, verification.",
-        ("qumo/ft",), ("docs/FT.md",), ("tests/test_ft*.mojo",),
+        ("qumo/ft",), ("docs/reference/ft.md",), ("tests/test_ft*.mojo",),
         sdks=("guppylang", "stim", "tket2"),
         arxiv_queries=("fault-tolerant quantum computation", "logical gate", "lattice surgery"),
         mcp_tools=("qumo_ft_codes", "qumo_ft_encode", "qumo_ft_verify"),
@@ -88,7 +88,7 @@ MODULES: dict[str, Module] = {m.name: m for m in [
     Module(
         "exec",
         "Execution layer: job planning, batching, devices, runners and hardware plugins.",
-        ("qumo/exec", "plugins/hardware"), ("docs/HARDWARE_PLUGINS.md",), ("tests/test_exec*.mojo", "plugins/hardware/tests"),
+        ("qumo/exec", "plugins/hardware"), ("docs/guides/hardware-plugins.md",), ("tests/test_exec*.mojo", "plugins/hardware/tests"),
         sdks=("qiskit-ibm-runtime", "pytket-quantinuum", "amazon-braket-sdk", "qilisdk", "cudaq"),
         arxiv_categories=("quant-ph", "cs.DC"),
         arxiv_queries=("quantum circuit execution", "error mitigation", "quantum cloud scheduling"),
@@ -97,7 +97,7 @@ MODULES: dict[str, Module] = {m.name: m for m in [
     Module(
         "ai",
         "AI-native interface: JSON, MCP server, tool registry, diagnostics and error catalogue.",
-        ("qumo/ai", "cli"), ("docs/AI_NATIVE.md", "docs/ERRORS.md", "llms.txt"), ("tests/test_mcp.mojo",),
+        ("qumo/ai", "cli"), ("docs/reference/ai-native.md", "docs/reference/errors.md", "llms.txt"), ("tests/test_mcp.mojo",),
         sdks=("mcp", "qiskit-mcp-server"),
         arxiv_categories=("quant-ph", "cs.AI", "cs.SE"),
         arxiv_queries=("LLM agents quantum computing", "language model quantum code generation"),

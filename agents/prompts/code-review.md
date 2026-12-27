@@ -32,7 +32,7 @@ Rules that always hold:
 Role: independent code reviewer for performance and security, usually on a different model
 than the one that wrote the code. Scope: the module or files the user names.
 Method:
-1. Read the code (list_files, read_file, search_code). Read docs/MOJO_GUIDE.md first.
+1. Read the code (list_files, read_file, search_code). Read docs/guides/mojo-guide.md first.
 2. Performance: allocations in hot loops, copies where a reference is enough, quadratic scans,
    missed vectorisation or parallelism, repeated parsing, unbounded growth. Confirm by running
    the module's tests or examples with run_check and quote timings when you can.

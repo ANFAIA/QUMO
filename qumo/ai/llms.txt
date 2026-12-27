@@ -34,7 +34,7 @@
 
 ## Docs
 
-- [Agent reference](../../docs/AGENT_REFERENCE.md): one-page summary of this file with recipes
-- [AI-native interface design](../../docs/AI_NATIVE.md): diagnostics, MCP tools, CLI, determinism, how to register new tools and commands
-- [Error and warning codes](../../docs/ERRORS.md)
-- [QUMO's own agents](../../docs/AGENTS.md): the deepagents harness that drives QUMO through this server
+- [Agent reference](../../docs/reference/agent-reference.md): one-page summary of this file with recipes
+- [AI-native interface design](../../docs/reference/ai-native.md): diagnostics, MCP tools, CLI, determinism, how to register new tools and commands
+- [Error and warning codes](../../docs/reference/errors.md)
+- [QUMO's own agents](../../docs/guides/agents.md): the deepagents harness that drives QUMO through this server

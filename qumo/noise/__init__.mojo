@@ -10,5 +10,5 @@ Modules:
 `qumo.noise` imports `qumo.ir`, `qumo.core`, `qumo.device` (for `Target`) and the simulators (`qumo.sim.frame`,
 `qumo.sim.statevector`, and the samplers `emulate` picks from); the algorithms and the execution layer use it, and it imports neither them nor
 `qumo.qec` nor the compiler.
-Error codes QM-E709 and QM-E710 belong here. See docs/QEC.md (Characterization).
+Error codes QM-E709 and QM-E710 belong here. See docs/reference/qec.md (Characterization).
 """

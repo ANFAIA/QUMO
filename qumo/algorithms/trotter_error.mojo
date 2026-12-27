@@ -19,7 +19,7 @@ S(tau) = e^{-i tau H_m} ... e^{-i tau H_1} with tau = t / r (terms[0] first). Wi
   phase operator of arXiv:2611.33438 (eq. 16 and 19-20). It is NOT a bound: it is
   exact to leading order in tau, and the true error can exceed it (by up to 1.6x
   at tau ||H|| = 2 in a sample of 300 random Hamiltonians, and 4x in an outlier,
-  see docs/ALGORITHMS.md). estimate <= bound always (triangle inequality); they are
+  see docs/reference/algorithms.md). estimate <= bound always (triangle inequality); they are
   equal when m = 2.
 
 Norms (`norm`): "l1" is the sum of |coefficients| of the Pauli sum, an upper

@@ -15,7 +15,7 @@ var steane = SteaneBuilder().with_qec_policy(QECPolicy("knill", 2.0).with_cost("
 var ice = IcebergBuilder(4).build(2)          # [[6,4,2]] blocks
 ```
 
-Policies (all resolved at compile time, see docs/FT.md "static vs runtime"):
+Policies (all resolved at compile time, see docs/reference/ft.md "static vs runtime"):
 
 * `QECPolicy(style, threshold)`: every logical op adds `cost(op)` to the
   counter of each block it touches; at `threshold` a QEC cycle of `style`

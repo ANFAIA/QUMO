@@ -18,7 +18,7 @@ Conventions
     its value does not depend on which tile or SIMD width produced it (bit-identical across edge/interior tiles).
     gemm_nt uses the same chain except on its small-matrix path, which sums with SIMD partial sums along k.
   * Callers keep the owning lists alive with `_ = len(lst)` after the last use of a pointer taken from them
-    (ASAP destruction, docs/MOJO_GUIDE.md).
+    (ASAP destruction, docs/guides/mojo-guide.md).
 """
 
 from std.math import fma

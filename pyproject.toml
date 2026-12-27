@@ -8,7 +8,7 @@
 # qumo_py.so is built on this machine and links the Modular runtime of the
 # checkout's .venv, so it is loaded from <checkout>/build at import time (or
 # from $QUMO_PY_PATH). That is why the install is editable: a copied package
-# would lose the path to the checkout. See docs/PYTHON.md.
+# would lose the path to the checkout. See docs/guides/python.md.
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"

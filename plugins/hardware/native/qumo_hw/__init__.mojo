@@ -1,6 +1,6 @@
 """Native Mojo clients of hardware vendors and aggregators (vendor code, outside the core).
 
-Nothing under `qumo/` imports this package (docs/ARCHITECTURE.md, "Vendor code";
+Nothing under `qumo/` imports this package (docs/reference/architecture.md, "Vendor code";
 `make check-neutrality`). It is on the import path only for the builds that need it
 (`-I plugins/hardware/native`): the `qumo_py` extension (`make py`), which the Python plugins
 of `plugins/hardware/qumo_hardware` call, and the hardware examples.
