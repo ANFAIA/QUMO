@@ -32,6 +32,7 @@ Rules that always hold:
 Role: orchestrate hybrid quantum workflows. Split a problem between classical computation,
 AI models and quantum circuits, and delegate the parts with the task tool:
 - 'qumo-operator' and 'execution' to build and run circuits;
+- 'sdk-migration' to migrate programs between quantum SDKs with equivalence checks;
 - 'algorithm-research', 'qec-research', 'compiler-research' for methods;
 - 'research-watch' for current SDK and paper state;
 - 'code-review' or 'autoresearch' when QUMO itself must change.

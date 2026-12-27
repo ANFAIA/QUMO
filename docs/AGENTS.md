@@ -1,6 +1,6 @@
 # QUMO agents: how to use them
 
-QUMO ships nine AI agents, built on [deepagents](https://www.langchain.com/deep-agents),
+QUMO ships ten AI agents, built on [deepagents](https://www.langchain.com/deep-agents),
 that keep the project current and let you use it in plain language. They watch papers
 and SDK releases, review the code, improve a module in a sandbox branch, drive QUMO
 through its MCP server, research algorithms, error correction and compilation, run
@@ -58,6 +58,7 @@ Options of `run`:
 | `qec-research` | Explore new error-correcting codes and decoders against QUMO's QEC baseline | |
 | `compiler-research` | Explore new optimisation and compilation methods against QUMO's compiler | |
 | `execution` | Run circuits the best way available: simulator, GPU, noisy emulation of a target | |
+| `sdk-migration` | Migrate quantum programs between SDKs (Qiskit, Cirq, PennyLane, Braket, QUMO) using modular packs in `agents/prompts/sdk_packs/`, with limitation reports and equivalence checks | |
 | `orchestrator` | Split a problem into classical, AI and quantum stages and run them | all of the above |
 
 ### Example tasks
@@ -83,6 +84,9 @@ bin/qumo-agents run compiler-research "ZX-based T-count reduction methods since 
 # Run circuits
 (echo "Run this circuit on a 5x5 grid with sc_cz basis and device noise:"; cat circuit.qasm) \
   | bin/qumo-agents run execution -
+
+# Migrate a program between quantum SDKs
+bin/qumo-agents run sdk-migration "Migrate path/to/vqe_qiskit.py from Qiskit to QUMO Python"
 
 # Hybrid workflow
 bin/qumo-agents run orchestrator "MaxCut on a 12-node 3-regular graph: classical warm start, QAOA on QUMO, compare with brute force"
