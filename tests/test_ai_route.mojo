@@ -110,7 +110,7 @@ def expect_error(code: String, msg: String) raises:
     if not msg.startswith(code):
         print("expected", code, "got:", msg)
     assert_true(msg.startswith(code), "error code " + code)
-    assert_true(msg.find("Hint:") >= 0, "error has hint: " + msg)
+    assert_true("Hint:" in msg, "error has hint: " + msg)
 
 
 def route(c: Circuit, t: Target, ao: AIRouteOptions, model: RouteModel, mut out: Circuit,
@@ -147,7 +147,7 @@ def test_equivalence(model: RouteModel) raises:
                 var ok = route(c, t, ao, model, out, il, fl, note)
                 var lab = names[ti] + "/c" + String(ci) + "/" + pols[pi_]
                 assert_true(ok, lab + ": ai_route returned a result")
-                assert_true(note.find("ai_route: policy=") >= 0, lab + ": policy result (" + note + ")")
+                assert_true("ai_route: policy=" in note, lab + ": policy result (" + note + ")")
                 assert_true(conforms(out, t), lab + ": conforms")
                 assert_equal(out.num_qubits, t.num_qubits, lab + ": physical width")
                 routed_equiv(c, out, il, fl, lab)
@@ -224,7 +224,7 @@ def test_portfolio_and_determinism(model: RouteModel) raises:
             assert_true(ai_route_with_model(c, t, ro, ao, model, out, il, fl, note), "portfolio")
             var ca = routed_cost(out, t)
             assert_true(ca[0] < cs[0] or (ca[0] == cs[0] and ca[1] <= cs[1]), "portfolio never worse than SABRE: " + note)
-            if note.find("policy won") >= 0:
+            if "policy won" in note:
                 wins += 1
             routed_equiv(c, out, il, fl, "portfolio")
             # determinism: same seed -> identical circuit and layouts
@@ -302,14 +302,14 @@ def test_no_model_and_errors() raises:
     var note = String()
     # policy=auto without a model: SABRE result, said in the note
     assert_true(ai_route_with_model(c, t, RouteOptions(), ao, RouteModel(), out, il, fl, note), "no model")
-    assert_true(note.find("no router model found") >= 0 and note.find("SABRE") >= 0, note)
+    assert_true("no router model found" in note and "SABRE" in note, note)
     routed_equiv(c, out, il, fl, "no model -> SABRE")
     ao.portfolio = False
     assert_false(ai_route_with_model(c, t, RouteOptions(), ao, RouteModel(), out, il, fl, note), "no model, no portfolio: no proposal")
     ao.policy = "off"
     ao.portfolio = True
     assert_true(ai_route_with_model(c, t, RouteOptions(), ao, RouteModel(), out, il, fl, note), "policy=off")
-    assert_true(note.find("policy=off") >= 0, note)
+    assert_true("policy=off" in note, note)
     # explicit missing model -> QM-E617
     var ao2 = AIRouteOptions()
     ao2.policy = "no_such_router_model"
@@ -428,7 +428,7 @@ def test_committed_model() raises:
     var fl = List[Int]()
     var note = String()
     assert_true(ai_route(c, t, RouteOptions(), ao, out, il, fl, note), "ai_route with committed model")
-    assert_true(note.find(m.id) >= 0, "note names the model: " + note)
+    assert_true(m.id in note, "note names the model: " + note)
     routed_equiv(c, out, il, fl, "committed model on heavy_hex3")
 
 
@@ -452,7 +452,7 @@ def test_safety_regressions(model: RouteModel) raises:
             var fl = List[Int]()
             var note = String()
             assert_true(ai_route_with_model(c, t, RouteOptions(), ao, model, out, il, fl, note), "invalid seed_layout sanitized")
-            assert_true(note.find("invalid seed_layout") >= 0, "note reports invalid seed_layout: " + note)
+            assert_true("invalid seed_layout" in note, "note reports invalid seed_layout: " + note)
             assert_true(conforms(out, t), "sanitized seed_layout conforms")
             routed_equiv(c, out, il, fl, "sanitized seed_layout equiv")
 

@@ -69,9 +69,9 @@ def expect_error(src: String, code: String, loc: String = "") raises:
         var s = String(e)
         if not s.startswith(code):
             raise Error("expected " + code + " got:\n" + s)
-        if loc.byte_length() > 0 and s.find(loc) < 0:
+        if loc.byte_length() > 0 and loc not in s:
             raise Error("expected location '" + loc + "' in:\n" + s)
-        if s.find("Hint: ") < 0:
+        if "Hint: " not in s:
             raise Error("missing hint in:\n" + s)
         return
     raise Error("expected error " + code + " for:\n" + src)
@@ -267,8 +267,8 @@ rzz(-(phi - 1)) q[0], q[1];
     assert_same_state(bound, want, 1e-12)
     # symbolic params survive emission
     var text = to_qasm(c)
-    assert_true(text.find("input float[64] theta;") >= 0)
-    assert_true(text.find("ry(2*theta + pi/2) q[1];") >= 0, text)
+    assert_true("input float[64] theta;" in text)
+    assert_true("ry(2*theta + pi/2) q[1];" in text, text)
     var back = parse_qasm(text)
     assert_same_state(back, c, 0.0, vals)
 
@@ -422,7 +422,7 @@ measure q[2] -> c2[0];
     assert_equal(e.ops[1].cond_val, 0)
     assert_equal(e.ops[2].cond_val, 1)
     var t = to_qasm(tele3)
-    assert_true(t.find("if (c[1] == 1) x q[2];") >= 0)
+    assert_true("if (c[1] == 1) x q[2];" in t)
     assert_equal(len(parse_qasm(t).ops), len(tele3.ops))
 
 
@@ -445,9 +445,9 @@ def test_pragmas_roundtrip() raises:
     c.reset(2)
     c.barrier()
     var text = to_qasm(c)
-    assert_true(text.find("#pragma qumo depolarize1(0.01) q[0];") >= 0, text)
-    assert_true(text.find("#pragma qumo detector 0, 1") >= 0, text)
-    assert_true(text.find("#pragma qumo observable(0) 2") >= 0, text)
+    assert_true("#pragma qumo depolarize1(0.01) q[0];" in text, text)
+    assert_true("#pragma qumo detector 0, 1" in text, text)
+    assert_true("#pragma qumo observable(0) 2" in text, text)
     var back = parse_qasm(text)
     assert_equal(len(back.ops), len(c.ops))
     for i in range(len(c.ops)):
@@ -545,7 +545,7 @@ def test_emitted_definitions_are_exact() raises:
 
 def _warned(w: List[String], code: String) -> Bool:
     for x in w:
-        if x.find(code) >= 0:
+        if code in x:
             return True
     return False
 
@@ -606,7 +606,7 @@ def test_native_shadow_definition() raises:
         else:
             src.add(k, 0, 1 if nq > 1 else -1, 2 if nq > 2 else -1)
         var text = to_qasm(src)
-        assert_true(text.find("gate " + op_name(k)) >= 0, "definition emitted for " + op_name(k))
+        assert_true("gate " + op_name(k) in text, "definition emitted for " + op_name(k))
         w = List[String]()
         var back = parse_qasm_with_warnings(text, w)
         assert_equal(len(back.ops), 1, "one op back for " + op_name(k))
@@ -661,7 +661,7 @@ rr(θ/2, π/4) q[0];   // trailing
     assert_true(c.ops[0].p0 == Param(0.0, 0, 0.5))
     assert_equal(c.ops[1].p0.value(), pi / 4)
     var t = to_qasm(c)
-    assert_true(t.find("input float[64] p;") >= 0 or t.find("#pragma qumo param") >= 0, t)
+    assert_true("input float[64] p;" in t or "#pragma qumo param" in t, t)
     var back = parse_qasm(t)
     assert_equal(back.param_names[0], "θ")
 
@@ -755,7 +755,7 @@ def test_errors() raises:
         _ = parse_qasm("qubit[2] q;\ncx q[0], q[7];")
     except e:
         var s = String(e)
-        assert_true(s.find("(line 2, col 12)") >= 0 and s.find("\n 2 | cx q[0], q[7];\n   |            ^") >= 0, s)
+        assert_true("(line 2, col 12)" in s and "\n 2 | cx q[0], q[7];\n   |            ^" in s, s)
     # the source line in a snippet is input: control and invisible characters are written as escapes,
     # and the caret is padded by their width so it still points at the token
     var raw = List[Byte]()
@@ -774,27 +774,27 @@ def test_errors() raises:
         var la = String(lines[1])
         var lb = String(lines[2])
         assert_true(la.startswith(" 2 | /* \\xff\\x1b\\u202e\\U000e0041\t*/ cx q[0], q[7];"), la)
-        assert_true(la.find("\x1b") < 0 and la.find(chr(0x202E)) < 0 and la.find(chr(0xE0041)) < 0, la)
-        assert_equal(lb.find("^"), la.find("q[7]") + 2, s)
-        assert_true(lb.find("\t") > 0, lb)  # a tab stays a tab, so the caret lines up in a terminal too
+        assert_true("\x1b" not in la and chr(0x202E) not in la and chr(0xE0041) not in la, la)
+        assert_equal(lb.find("^").or_else(-1), la.find("q[7]").or_else(-1) + 2, s)
+        assert_true(lb.find("\t").or_else(-1) > 0, lb)  # a tab stays a tab, so the caret lines up in a terminal too
     # a NUL byte is refused anywhere, comments included (CPython ends an error text at the first NUL)
     expect_error("qubit[1] q;\nx q[0]; // a\x00b\n", "QM-E501", "(line 2, col 13)")
     try:
         _ = parse_qasm("qubit[1] q;\nx q[0]; // a\x00b\n")
     except e:
         var s = String(e)
-        assert_true(s.find("NUL byte in the source") >= 0 and s.find("\x00") < 0, s)
+        assert_true("NUL byte in the source" in s and "\x00" not in s, s)
         assert_true(s.endswith(" 2 | x q[0]; // a\\x00b\n   |             ^~~~"), s)
     expect_error("qubit[1] q;\n#pragma qumo param t \"a\x00. Hint: FORGED\"\n", "QM-E501")
     # suggestions
     try:
         _ = parse_qasm("qubit[2] q; cnto q[0], q[1];")
     except e:
-        assert_true(String(e).find("did you mean 'cnot'") >= 0, String(e))
+        assert_true("did you mean 'cnot'" in String(e), String(e))
     try:
         _ = parse_qasm("input float theta; qubit[1] q; rx(thetta) q[0];")
     except e:
-        assert_true(String(e).find("did you mean 'theta'") >= 0, String(e))
+        assert_true("did you mean 'theta'" in String(e), String(e))
     # warnings
     var w = List[String]()
     _ = parse_qasm_with_warnings("qubit[1] q; delay[100ns] q[0]; h q[0];", w)
@@ -925,7 +925,7 @@ def test_box_and_annotations() raises:
     var joined = String("")
     for x in w:
         joined += x + "\n"
-    assert_true(joined.find("QM-W052") >= 0 and joined.find("QM-W053") >= 0, "annotation and duration warnings: " + joined)
+    assert_true("QM-W052" in joined and "QM-W053" in joined, "annotation and duration warnings: " + joined)
     expect_error("qubit[1] q; box h q[0];", "QM-E500")
     expect_error("gate g a { box { h a; } } qubit[1] q; g q[0];", "QM-E504")
     print("  box, box[dur], annotations")
@@ -977,7 +977,7 @@ def test_safety_regressions() raises:
     ch.name = "bad\"\nx q[0];//"
     kc.apply_channel(ch, 0)
     var kt = to_qasm(kc)
-    assert_true(kt.find("\nx q[0];") < 0, "Kraus name must not inject QASM lines:\n" + kt)
+    assert_true(kt.find("\nx q[0];").or_else(-1) < 0, "Kraus name must not inject QASM lines:\n" + kt)
     # 3-bit sparse switch with default verified across all 8 values 0..7 (iterative cover oracle)
     for v in range(8):
         var s3 = String("OPENQASM 3.0; include \"stdgates.inc\"; bit[3] c; bit[1] r; qubit[4] q;\n")
@@ -1001,7 +1001,7 @@ def test_safety_regressions() raises:
     var pp = rc.parameter("popcount")
     rc.rx(pp, 0)
     var rt = to_qasm(rc)
-    assert_true(rt.find("input float[64] popcount_1;") >= 0, rt)
+    assert_true(rt.find("input float[64] popcount_1;").or_else(-1) >= 0, rt)
     print("  safety regressions ok")
 
 

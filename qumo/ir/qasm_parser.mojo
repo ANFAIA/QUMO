@@ -245,7 +245,7 @@ struct QasmParser(Movable):
     def text(self, t: Token) -> String:
         return String(unsafe_from_utf8=self.src.as_bytes()[t.start:t.end])
 
-    def is_word(self, t: Token, w: StringSlice) -> Bool:
+    def is_word(self, t: Token, w: StringSpan) -> Bool:
         return t.kind == TokenKind.IDENT and _span_eq(self.src.as_bytes(), t.start, t.end, w)
 
     def is_punct(self, t: Token, sub: Int) -> Bool:
@@ -480,7 +480,8 @@ struct QasmParser(Movable):
         var sug = suggest_names(nm, self.known_value_names())
         var hint = String("declare it, e.g. 'input float " + escape_text(nm) + ";' for a symbolic parameter or 'const float " + escape_text(nm) + " = 0.5;'")
         if len(sug) > 0:
-            hint = "did you mean " + _quote_list(sug) + "? Otherwise " + hint
+            var hint_next = "did you mean " + _quote_list(sug) + "? Otherwise " + hint
+            hint = hint_next^
         raise self.err("QM-E520", "undeclared identifier '" + nm + "'", t, hint)
 
     def p_add(self, a: Param, b: Param, t: Token) raises -> Param:
@@ -662,7 +663,8 @@ struct QasmParser(Movable):
         var sug = suggest_names(nm, cands)
         var hint = String("supported functions: sin cos tan arcsin arccos arctan exp ln sqrt abs floor ceil pow mod")
         if len(sug) > 0:
-            hint = "did you mean " + _quote_list(sug) + "? " + hint
+            var hint_next = "did you mean " + _quote_list(sug) + "? " + hint
+            hint = hint_next^
         raise self.err("QM-E534", "unknown function '" + nm + "'", f, hint)
 
     def parse_const_real(mut self, what: String) raises -> Float64:

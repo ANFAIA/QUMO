@@ -18,7 +18,7 @@ from qumo.ir.analog import AnalogProgram, Waveform, WaveformKind, E_ANALOG, c6_f
 
 def _num(v: Float64) -> String:
     var s = String(v)
-    if s.find(".") < 0 and s.find("e") < 0 and s.find("n") < 0:
+    if "." not in s and "e" not in s and "n" not in s:
         s += ".0"
     return s^
 
@@ -102,18 +102,25 @@ struct AnalogDevice(Copyable):
         self.layout_json = coords.to_json()
         self.trap_x = List[Float64]()
         self.trap_y = List[Float64]()
-        for i in range(len(coords)):
-            self.trap_x.append(coords.at(i).at(0).as_float())
-            self.trap_y.append(coords.at(i).at(1).as_float())
         self.rydberg_level = s.get_int("rydberg_level", 60)
-        var ch = s.get("channels")
-        var found = False
         self.max_amp = 0.0
         self.max_abs_detuning = 0.0
         self.clock_period = 4
         self.min_duration = 16
         self.max_duration = 0
         self.min_avg_amp = 0.0
+        self.max_sequence_duration = s.get_int("max_sequence_duration", 0)
+        self.max_runs = s.get_int("max_runs", 0)
+        self.max_atom_num = s.get_int("max_atom_num", 0)
+        self.min_atom_distance = s.get_float("min_atom_distance", 0.0)
+        self.max_radial_distance = s.get_float("max_radial_distance", 0.0)
+        self.min_layout_filling = s.get_float("min_layout_filling", 0.0)
+        self.virtual_json = String()
+        for i in range(len(coords)):
+            self.trap_x.append(coords.at(i).at(0).as_float())
+            self.trap_y.append(coords.at(i).at(1).as_float())
+        var ch = s.get("channels")
+        var found = False
         for i in range(len(ch)):
             var c = ch.at(i)
             if c.get_string("id", "") == "rydberg_global":
@@ -126,12 +133,6 @@ struct AnalogDevice(Copyable):
                 self.min_avg_amp = c.get_float("min_avg_amp", 0.0)
         if not found:
             raise Error(E_ANALOG + ": device '" + name + "' has no rydberg_global channel")
-        self.max_sequence_duration = s.get_int("max_sequence_duration", 0)
-        self.max_runs = s.get_int("max_runs", 0)
-        self.max_atom_num = s.get_int("max_atom_num", 0)
-        self.min_atom_distance = s.get_float("min_atom_distance", 0.0)
-        self.max_radial_distance = s.get_float("max_radial_distance", 0.0)
-        self.min_layout_filling = s.get_float("min_layout_filling", 0.0)
         # VirtualDevice (device-schema.json): the physical keys minus pre_calibrated_layouts, is_virtual = true
         var v = String("{")
         var first = True

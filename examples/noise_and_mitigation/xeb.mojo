@@ -109,10 +109,10 @@ def main() raises:
     var npairs = len(noisy)
     var m_u = List[Float64](length=npairs, fill=0.0)
     var failed = List[Int](length=1, fill=0)
-    var mp = m_u.unsafe_ptr().as_unsafe_any_origin()
-    var fp = failed.unsafe_ptr().as_unsafe_any_origin()
-    var cp = Pointer(to=noisy).as_unsafe_any_origin()
-    var ip = Pointer(to=ideal).as_unsafe_any_origin()
+    var mp = m_u.unsafe_ptr()
+    var fp = failed.unsafe_ptr()
+    var cp = Pointer(to=noisy)
+    var ip = Pointer(to=ideal)
 
     def task(k: Int) {imm mp, imm fp, imm cp, imm ip}:
         try:

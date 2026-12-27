@@ -618,7 +618,8 @@ def _sequence(body: List[Int]) -> Optional[List[String]]:
             var txt = String(abs(v))
             var pad = width - (1 if v < 0 else 0)
             while txt.byte_length() < pad:
-                txt = "0" + txt
+                var txt_next = "0" + txt
+                txt = txt_next^
             out.append(("-" + txt) if v < 0 else txt)
             v += step if x <= y else -step
             count += 1
@@ -722,7 +723,7 @@ def wc_glob_match(rel_path: String, pattern: String) raises -> Bool:
     for s in segs:
         if String(s) == "..":
             raise Error("Path traversal not allowed in glob pattern " + py_str_repr(pattern))
-    var anchored = pattern.find("/") >= 0
+    var anchored = "/" in pattern
     var stripped = pattern
     while stripped.startswith("/"):
         var cut = String(stripped[byte=1:])

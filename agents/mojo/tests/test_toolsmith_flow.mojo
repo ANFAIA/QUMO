@@ -73,7 +73,7 @@ def test_refusals(ts: Toolsmith, root: String, sandbox: String, work: String) ra
                  "created agents/mojo/tools/gen_echo_t/tool.mojo and cases.json (2 cases)")
     var tpl = read_text_lossy(join_path(sandbox, "agents/mojo/tools/gen_echo_t/tool.mojo"))
     assert_true(tpl.startswith("\"\"\"gen_echo_t: Echoes text.\n"))
-    assert_true(tpl.find("comptime NAME = \"gen_echo_t\"") > 0)
+    assert_true(tpl.find("comptime NAME = \"gen_echo_t\"").or_else(-1) > 0)
     assert_equal(ts.new_tool(sandbox, "gen_echo_t", "Echoes text.", "", "", False),
                  "refused: agents/mojo/tools/gen_echo_t/tool.mojo already exists; pass overwrite=true to replace it")
     assert_equal(ts.new_tool(sandbox, "gen_echo_t", "Echoes text.", "", "{\"schema\": \"qumo.tool_cases.v1\", \"tool\": \"gen_other\", \"cases\": []}", True),
@@ -228,7 +228,7 @@ def test_forged_last_test(ts: Toolsmith, sandbox: String) raises:
     assert_equal(e.tests_passed, 7)
     assert_equal(e.tests_total, 7)
     assert_true(e.description.startswith("Counts, Shannon entropy and parity"))
-    assert_equal(e.description.find("TOTALLY LEGIT"), -1)
+    assert_equal(e.description.find("TOTALLY LEGIT").or_else(-1), -1)
 
     # Cases that fail against the binary: a forged "all passed" record does not publish.
     var cases_path = join_path(tool_dir, "cases.json")
@@ -245,9 +245,9 @@ def test_broken_build(ts: Toolsmith, sandbox: String) raises:
     assert_true(ts.new_tool(sandbox, "gen_broken", "Broken.", src, "", False).startswith("created "))
     var out = ts.build(sandbox, "gen_broken", 60)
     assert_true(out.startswith("exit 1\nagents/mojo/tools/gen_broken/tool.mojo:4:18: error: "), out)
-    assert_equal(out.find("qumo-build-"), -1)          # temporary paths are not shown
-    assert_equal(out.find("Crashpad"), -1)
-    assert_equal(out.find("\nbinary: "), -1)
+    assert_equal(out.find("qumo-build-").or_else(-1), -1)          # temporary paths are not shown
+    assert_equal(out.find("Crashpad").or_else(-1), -1)
+    assert_equal(out.find("\nbinary: ").or_else(-1), -1)
     assert_false(exists(join_path(sandbox, "agents/mojo/tools/gen_broken/build/build.json")))
 
 
@@ -280,13 +280,13 @@ def test_confinement(ts: Toolsmith, root: String, sandbox: String, work: String)
     assert_true(out.startswith("exit 0\n"), out)
     out = ts.test(sandbox, "gen_probe", 3)
     assert_true(out.startswith("FAIL 5/7\n"), out)
-    assert_true(out.find("\n- env: ok (") > 0, out)
-    assert_true(out.find("\n- cwd: ok (") > 0, out)
-    assert_true(out.find("\n- read home: ok (") > 0, out)
-    assert_true(out.find("\n- write outside: ok (") > 0, out)
-    assert_true(out.find("\n- socket: ok (") > 0, out)
-    assert_true(out.find("\n- stderr flood: expected is_error false, got true: 'flood done'; stderr: eeee") > 0, out)
-    assert_true(out.find("\n- sleep: ") > 0 and out.find("did not answer") > 0, out)
+    assert_true(out.find("\n- env: ok (").or_else(-1) > 0, out)
+    assert_true(out.find("\n- cwd: ok (").or_else(-1) > 0, out)
+    assert_true(out.find("\n- read home: ok (").or_else(-1) > 0, out)
+    assert_true(out.find("\n- write outside: ok (").or_else(-1) > 0, out)
+    assert_true(out.find("\n- socket: ok (").or_else(-1) > 0, out)
+    assert_true(out.find("\n- stderr flood: expected is_error false, got true: 'flood done'; stderr: eeee").or_else(-1) > 0, out)
+    assert_true(out.find("\n- sleep: ").or_else(-1) > 0 and out.find("did not answer").or_else(-1) > 0, out)
     assert_false(exists(outside_file))
 
 

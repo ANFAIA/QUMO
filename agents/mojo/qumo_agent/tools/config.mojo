@@ -272,7 +272,7 @@ struct Registry(Copyable):
 
     def __init__(out self, root: String) raises:
         self.root = root
-        self.specs = List[AgentSpecData]()
+        var specs = List[AgentSpecData]()
         var doc: JsonValue
         try:
             doc = parse_json(_read_export(root, "agents/prompts/specs.json"))
@@ -289,9 +289,10 @@ struct Registry(Copyable):
             var name = agents.key_at(i)
             var prompt = _read_export(root, "agents/prompts/" + name + ".md")
             try:
-                self.specs.append(_spec_from_json(name, agents.at(i), prompt, False))
+                specs.append(_spec_from_json(name, agents.at(i), prompt, False))
             except:
                 raise _stale("agents/prompts/specs.json")
+        self.specs = specs^
         var explicit_cfg = getenv("QUMO_AGENTS_CONFIG", "")
         self.config_path = explicit_cfg if explicit_cfg.byte_length() > 0 else root + "/agents/agents.json"
         var base_cfg = parse_json(_read_text(self.config_path))

@@ -109,8 +109,8 @@ def test_table_is_whole() raises:
         assert_equal(pass_decl(i, True).name, d.name)
         assert_equal(pass_id_from_name(d.name), i, d.name)
         assert_equal(pass_id_from_name("  " + d.name.upper() + " "), i, "case and spaces: " + d.name)
-        assert_true(valid_pass_names().find(d.name) >= 0)
-        assert_true(describe_passes().find("\"" + d.name + "\"") >= 0)
+        assert_true(d.name in valid_pass_names())
+        assert_true("\"" + d.name + "\"" in describe_passes())
         for a in pass_aliases(i):
             assert_equal(pass_id_from_name(a), i, "alias " + a)
             names.append(a)
@@ -244,12 +244,12 @@ def test_every_argument() raises:
                     assert_equal(pw.get_text(a.name), String(w))
             # the description and the unknown-argument hint name it
             if not a.is_list() and a.form != ArgForm.BARE:
-                assert_true(pass_description(i).find(a.name + "=") >= 0 or pass_description(i).find(a.name + "=]") >= 0,
+                assert_true(a.name + "=" in pass_description(i) or a.name + "=]" in pass_description(i),
                             d.name + " description lists " + a.name)
                 var hint = error_of(d.name + "(no_such_key=1)")
                 assert_true(hint.startswith("QM-E602") or d.list_index() >= 0, hint)
                 if d.list_index() < 0:
-                    assert_true(hint.find(a.name + "=") >= 0, "hint of " + d.name + " lists " + a.name)
+                    assert_true(a.name + "=" in hint, "hint of " + d.name + " lists " + a.name)
     # reading what is not declared, or with the wrong accessor, is an error and not a silent default
     var pa = PassArgs(PassId.CANCEL, List[String]())
     var raised = 0
@@ -287,7 +287,7 @@ def test_rejections() raises:
     ]
     for s in bad602:
         assert_true(error_of(s).startswith("QM-E602"), s + " -> " + error_of(s))
-        assert_true(error_of(s).find("Hint:") > 0, s)
+        assert_true(error_of(s).find("Hint:").or_else(-1) > 0, s)
     for s in ["linear_synth(method=magic)", "clifford_synth(quantum)", "perm_synth(model=)", "route(sabre,policy=)"]:
         assert_true(error_of(s).startswith("QM-E616"), s + " -> " + error_of(s))
     assert_true(error_of("perm_synth(max_qubits=99)").startswith("QM-E618"))
@@ -310,7 +310,7 @@ def test_rejections() raises:
         assert_equal(error_of(s), "", s)
     # an unknown key is named, with every key the pass takes
     var m = error_of("route(sabre,speed=9)")
-    assert_true(m.find("'speed'") > 0, m)
+    assert_true(m.find("'speed'").or_else(-1) > 0, m)
     print("  bad arguments keep QM-E602 / E616 / E618 / E610,", len(ok), "accepted forms still parse")
 
 
@@ -328,9 +328,9 @@ def test_route_help_is_complete() raises:
     assert_equal(len(d.args), len(keys) + 1, "the keys the check took before the table, and the bare method")
     for k in keys:
         assert_true(d.keyed_index(k) >= 0, "route declares " + k)
-        assert_true(desc.find(k + "=") >= 0, "route description lists " + k)
-        assert_true(hint.find(k + "=") >= 0, "route hint lists " + k)
-    assert_true(desc.find("sabre|lightsabre") >= 0 and hint.find("sabre|lightsabre") >= 0)
+        assert_true(k + "=" in desc, "route description lists " + k)
+        assert_true(k + "=" in hint, "route hint lists " + k)
+    assert_true("sabre|lightsabre" in desc and "sabre|lightsabre" in hint)
     for a in d.args:
         if a.form != ArgForm.BARE:
             var found = False

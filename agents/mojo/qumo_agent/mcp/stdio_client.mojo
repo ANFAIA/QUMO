@@ -68,7 +68,7 @@ def redact_mcp_text(text: String) -> String:
         if n.byte_length() > 0:
             names.append(n)
     for entry in environ_list():
-        var eq = entry.find("=")
+        var eq = entry.find("=").or_else(-1)
         if eq <= 0:
             continue
         var name = String(entry[byte=0:eq])

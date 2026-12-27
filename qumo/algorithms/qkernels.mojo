@@ -66,9 +66,9 @@ def embedding_states(embed: Circuit, X: List[List[Float64]], weights: List[Float
         for i in range(nx):
             evolve_into(states[i], embed, sets[i])
         return states^
-    var sp = states.unsafe_ptr().as_unsafe_any_origin()
+    var sp = states.unsafe_ptr()
     var failed = List[Int](length=nx, fill=0)
-    var fp = failed.unsafe_ptr().as_unsafe_any_origin()
+    var fp = failed.unsafe_ptr()
 
     def task(i: Int) {imm embed, imm sets, imm sp, imm fp}:
         try:
@@ -89,7 +89,7 @@ def _overlaps(A: List[StateVector], B: List[StateVector], symmetric: Bool) -> Li
     var na = len(A)
     var nb = len(B)
     var out = List[Float64](length=na * nb, fill=0.0)
-    var op = out.unsafe_ptr().as_unsafe_any_origin()
+    var op = out.unsafe_ptr()
 
     def row(i: Int) {imm A, imm B, imm op, imm nb, imm symmetric}:
         var j0 = i + 1 if symmetric else 0
@@ -333,9 +333,8 @@ struct SVCModel(Copyable, Writable):
     var converged: Bool
 
     def __init__(out self, var alpha: List[Float64], var y: List[Float64], rho: Float64, C: Float64, iterations: Int, converged: Bool):
-        self.dual_coef = List[Float64](capacity=len(alpha))
-        for i in range(len(alpha)):
-            self.dual_coef.append(alpha[i] * y[i])
+        var n = len(alpha)
+        self.dual_coef = List[Float64](capacity=n)
         self.alpha = alpha^
         self.y = y^
         self.rho = rho
@@ -343,6 +342,8 @@ struct SVCModel(Copyable, Writable):
         self.C = C
         self.iterations = iterations
         self.converged = converged
+        for i in range(n):
+            self.dual_coef.append(self.alpha[i] * self.y[i])
 
     def num_support(self) -> Int:
         var k = 0

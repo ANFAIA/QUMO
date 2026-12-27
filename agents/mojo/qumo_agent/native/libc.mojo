@@ -6,7 +6,7 @@ conventions, lifetimes and platform constants are documented there and in DESIGN
 """
 
 from std.ffi import c_int, OwnedDLHandle, RTLD
-from std.memory import OpaquePointer
+from std.memory import OpaquePointer, Pointer
 
 from qumo.net.libc import *
 
@@ -14,7 +14,9 @@ comptime _VP = OpaquePointer[MutAnyOrigin]
 
 
 def _p(addr: Int) -> _VP:
-    return _VP(unsafe_from_address=addr)
+    """As `qumo.net.libc._p`: the address as a pointer argument, 0 for C NULL."""
+    var bits = addr
+    return Pointer(to=bits).unsafe_bitcast[_VP]()[]
 
 
 def fa_addchdir(fa: Int, path: Int) raises -> Int:

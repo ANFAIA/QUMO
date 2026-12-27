@@ -372,7 +372,7 @@ def _error_of(out_file: String, fallback: String) -> String:
     """The most informative line of a failed tool's output: the last line with a QM-E code, else the last line."""
     var lines = _last_lines(_read_file(out_file), 12)
     for i in range(len(lines) - 1, -1, -1):
-        if lines[i].find("QM-E") >= 0:
+        if "QM-E" in lines[i]:
             return lines[i]
     if len(lines) > 0:
         return lines[len(lines) - 1]
@@ -384,7 +384,7 @@ def kept_decision(output: String) -> Int:
     var lines = _last_lines(output, 6)
     for i in range(len(lines) - 1, -1, -1):
         var l = lines[i]
-        var at = l.find('"kept"')
+        var at = l.find('"kept"').or_else(-1)
         if at < 0:
             continue
         var rest = String(unsafe_from_utf8=l.as_bytes()[at + 6 :])

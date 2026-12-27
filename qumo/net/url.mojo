@@ -24,7 +24,7 @@ struct Url(Copyable):
 
     def host_part(self) -> String:
         """The host as written in a URL: IPv6 literals in brackets."""
-        if self.host.find(":") >= 0:
+        if ":" in self.host:
             return "[" + self.host + "]"
         return self.host
 
@@ -178,7 +178,7 @@ def parse_url(url: String) raises -> Url:
         raise _url_error(url, "no host")
     var tail = String(rest[byte=2:])
     rest = tail^
-    var hash = rest.find("#")
+    var hash = rest.find("#").or_else(-1)
     if hash >= 0:
         var cut = String(rest[byte=0:hash])
         rest = cut^
@@ -192,13 +192,13 @@ def parse_url(url: String) raises -> Url:
             break
     var authority = String(rest[byte=0:auth_end])
     var path_query = String(rest[byte=auth_end:])
-    if authority.find("@") >= 0:
+    if "@" in authority:
         raise _url_error(url, "user information in URLs is not supported")
     var host: String
     var port_text = String()
     var bracketed = False
     if authority.startswith("["):
-        var close = authority.find("]")
+        var close = authority.find("]").or_else(-1)
         if close < 0:
             raise _url_error(url, "unterminated IPv6 literal")
         host = String(authority[byte=1:close])
@@ -209,7 +209,7 @@ def parse_url(url: String) raises -> Url:
                 raise _url_error(url, "invalid authority")
             port_text = String(after[byte=1:])
     else:
-        var c2 = authority.find(":")
+        var c2 = authority.find(":").or_else(-1)
         if c2 >= 0:
             host = String(authority[byte=0:c2])
             port_text = String(authority[byte=c2 + 1:])
@@ -218,7 +218,7 @@ def parse_url(url: String) raises -> Url:
     host = _lower_ascii(host)
     if not _valid_host(host, bracketed):
         raise _url_error(url, "invalid host")
-    if bracketed and host.find(":") < 0:
+    if bracketed and ":" not in host:
         raise _url_error(url, "invalid IPv6 literal")
     var port = 443 if scheme == "https" else 80
     if port_text.byte_length() > 0:
@@ -237,7 +237,8 @@ def parse_url(url: String) raises -> Url:
     if path_query.byte_length() == 0:
         path_query = "/"
     elif path_query.startswith("?"):
-        path_query = "/" + path_query
+        var path_query_next = "/" + path_query
+        path_query = path_query_next^
     return Url(scheme, host, port, _encode_high_bytes(path_query))
 
 
@@ -290,7 +291,7 @@ def resolve_reference(base: Url, reference: String) raises -> Url:
     """RFC 3986 section 5.2: the target of `reference` (a redirect `Location`) relative to `base`."""
     _check_chars(reference)
     var r = reference.copy()
-    var hash = r.find("#")
+    var hash = r.find("#").or_else(-1)
     if hash >= 0:
         var cut = String(r[byte=0:hash])
         r = cut^
@@ -303,7 +304,7 @@ def resolve_reference(base: Url, reference: String) raises -> Url:
     var path = r.copy()
     var query = String()
     var has_query = False
-    var q = r.find("?")
+    var q = r.find("?").or_else(-1)
     if q >= 0:
         path = String(r[byte=0:q])
         query = String(r[byte=q + 1:])
@@ -311,7 +312,7 @@ def resolve_reference(base: Url, reference: String) raises -> Url:
     var base_path = base.path_query.copy()
     var base_query = String()
     var base_has_query = False
-    var bq = base_path.find("?")
+    var bq = base_path.find("?").or_else(-1)
     if bq >= 0:
         base_query = String(base.path_query[byte=bq + 1:])
         base_path = String(base.path_query[byte=0:bq])
@@ -325,11 +326,12 @@ def resolve_reference(base: Url, reference: String) raises -> Url:
     elif path.startswith("/"):
         target_path = _remove_dot_segments(path)
     else:
-        var slash = base_path.rfind("/")
+        var slash = base_path.rfind("/").or_else(-1)
         var merged = String(base_path[byte=0:slash + 1]) + path if slash >= 0 else "/" + path
         target_path = _remove_dot_segments(merged)
     if target_path.byte_length() == 0 or not target_path.startswith("/"):
-        target_path = "/" + target_path
+        var target_path_next = "/" + target_path
+        target_path = target_path_next^
     var pq = target_path
     if has_query:
         pq += "?" + query
@@ -338,12 +340,13 @@ def resolve_reference(base: Url, reference: String) raises -> Url:
 
 def _with_normalized_path(var u: Url) -> Url:
     var pq = u.path_query.copy()
-    var q = pq.find("?")
+    var q = pq.find("?").or_else(-1)
     var path = String(pq[byte=0:q]) if q >= 0 else pq.copy()
     var query = String(pq[byte=q:]) if q >= 0 else String()
     var norm = _remove_dot_segments(path)
     if not norm.startswith("/"):
-        norm = "/" + norm
+        var norm_next = "/" + norm
+        norm = norm_next^
     u.path_query = norm + query
     return u^
 
@@ -374,7 +377,7 @@ def quote(s: String, safe: String) -> String:
 
 def quote_plus(s: String) -> String:
     """urllib.parse.quote_plus(s): like quote with safe "", but a space becomes "+"."""
-    if s.find(" ") < 0:
+    if " " not in s:
         return quote(s, "")
     return quote(s, " ").replace(" ", "+")
 

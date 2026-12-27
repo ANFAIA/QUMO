@@ -1,6 +1,6 @@
 # Writing QUMO code
 
-> How to write correct, fast QUMO code in Mojo 1.2 and Python. Read this before generating code. Parent: [llms.txt](../llms.txt). Module APIs: [ir](ir/llms.txt), [sim](sim/llms.txt), [compiler](compiler/llms.txt), [qec](qec/llms.txt), [algorithms](algorithms/llms.txt), [ai](ai/llms.txt).
+> How to write correct, fast QUMO code in Mojo 1.3 and Python. Read this before generating code. Parent: [llms.txt](../llms.txt). Module APIs: [ir](ir/llms.txt), [sim](sim/llms.txt), [compiler](compiler/llms.txt), [qec](qec/llms.txt), [algorithms](algorithms/llms.txt), [ai](ai/llms.txt).
 
 ## Run and build
 
@@ -8,12 +8,13 @@
 - Entry point: `def main() raises:`. Imports: `from qumo import Circuit, sample_auto, evolve, expectation, parse_pauli_sum, transpile, parse_target`; deeper modules by absolute path (`from qumo.algorithms.gradients import gradient`).
 - Prefer the CLI or MCP for one-off questions; write Mojo when you loop, sweep parameters or combine modules.
 
-## Mojo 1.2 dialect (most common mistakes)
+## Mojo 1.3 dialect (most common mistakes)
 
 - `def` only (`fn` is removed); add `raises` explicitly. Constants: `comptime NAME = value` (`alias` is removed). Compile-time loops: `comptime for`.
 - Every variable needs `var`. Lists are not implicitly copied: `c.copy()`; move with `x^`.
 - `[1, 2]` is an `Array`; write `var p: List[Float64] = [0.3]` for a `List`.
-- Strings: `len(s)` is a compile error; use `s.byte_length()`. Out-of-range or negative slices abort.
+- Strings: `len(s)` is a compile error; use `s.byte_length()`. Out-of-range or negative slices abort. `s.find(x)` returns `Optional[Int]`: test with `x in s`, or take `s.find(x).or_else(-1)`.
+- `x = "0" + x` and `x = f(x)` are aliasing errors: build a temporary, then `x = tmp^`. `guard`, `enum`, `union` are keywords.
 - Builder methods return `None`: no chaining in Mojo (`c.h(0)` then `c.cx(0, 1)`). Python chains.
 - `Circuit(n)` then `measure_all()` adds n clbits. `Circuit(2, 2)` plus `measure_all()` gives 4 clbits.
 - Errors: `raise Error("QM-Exxx: message. Hint: fix")`; catch with `try: ... except e: String(e)`.

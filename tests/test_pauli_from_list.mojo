@@ -95,7 +95,7 @@ def _check_text_inputs() raises:
         _ = parse_pauli_sum("1.0 + X3 Z3")
     except e:
         named = String(e)
-    if named.find("qubit 3") < 0 or named.find("X3 Z3") < 0:
+    if "qubit 3" not in named or "X3 Z3" not in named:
         raise Error("FAIL: message must name the qubit and the term, got " + named)
     # a sign needs a term
     _raises("Z0 +", "QM-E301", "trailing sign")

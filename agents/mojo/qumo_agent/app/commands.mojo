@@ -193,7 +193,7 @@ def parse_cli(args: List[String], mut cli: Cli) -> String:
         var name = a
         var value = String()
         var has_value = False
-        var eq = a.find("=")
+        var eq = a.find("=").or_else(-1)
         if a.startswith("--") and eq > 0:
             name = String(a[byte=0:eq])
             value = String(a[byte=eq + 1:])
@@ -280,7 +280,7 @@ def resolve_self_binary(argv0: String, root: String) -> String:
     var env = getenv("QUMO_AGENT_BIN", "")
     if env.byte_length() > 0:
         return env
-    if argv0.find("/") >= 0:
+    if "/" in argv0:
         return resolve_nonstrict(argv0)
     var found = which(argv0, getenv("PATH", ""))
     if found.byte_length() > 0:
@@ -307,7 +307,8 @@ def read_task(cli: Cli, root: String) raises -> String:
         raise Error("usage: the task is empty")
     if cli.module.byte_length() > 0:
         try:
-            t = Modules(root).task_prefix(cli.module) + t
+            var t_next = Modules(root).task_prefix(cli.module) + t
+            t = t_next^
         except e:
             if error_code(e) == "QA-E140":
                 raise e^
@@ -602,7 +603,7 @@ def cmd_reports(cli: Cli, opts: AppOptions) raises -> Int:
     _sorted_desc(files)
     if cli.show.byte_length() > 0:
         for n in files:
-            if n.find(cli.show) >= 0:
+            if cli.show in n:
                 print(read_text_lossy(join_path(dir, n)))
                 return 0
         print("no report matches " + py_str_repr(cli.show), file=stderr)
@@ -615,7 +616,8 @@ def cmd_reports(cli: Cli, opts: AppOptions) raises -> Int:
         var size = stat(join_path(dir, n)).st_size
         var s = String(size)
         while s.byte_length() < 7:
-            s = " " + s
+            var s_next = " " + s
+            s = s_next^
         print(s + "  agents/reports/" + n)
     return 0
 

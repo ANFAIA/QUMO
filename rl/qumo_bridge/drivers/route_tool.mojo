@@ -154,8 +154,8 @@ def cmd_gen(jobs_path: String, out_path: String, model_arg: String, beta: Float6
         var nb = min(B, J - start)
         var buf = List[UInt8](length=nb * CAP * REC_BYTES, fill=0)
         var cnt = List[Int](length=nb, fill=0)
-        var bp = buf.unsafe_ptr().as_unsafe_any_origin()
-        var cp = cnt.unsafe_ptr().as_unsafe_any_origin()
+        var bp = buf.unsafe_ptr()
+        var cp = cnt.unsafe_ptr()
 
         def task(t: Int) {imm circs, imm targets, imm jc, imm jt, imm js, imm model, imm rmode, imm beta, imm seed, imm G, imm start, imm bp, imm cp, imm timing, imm cap}:
             var job = start + t
@@ -310,7 +310,7 @@ def cmd_eval(jobs_path: String, out_path: String, model_arg: String, level: Int)
         var rec = String("{\"circuit\":\"") + cnames[ci] + "\",\"target\":\"" + tnames[ti] + "\",\"n\":" + String(c.num_qubits) + ",\"seed\":" + String(sd)
         # SABRE O2 / O3 route options
         for lv in range(2):
-            if lv == 1 and configs.find("sabre_o3") < 0:
+            if lv == 1 and "sabre_o3" not in configs:
                 continue
             var ro = RouteOptions()
             ro.seed = sd
@@ -332,7 +332,7 @@ def cmd_eval(jobs_path: String, out_path: String, model_arg: String, level: Int)
             var p = pols[pi_]
             if (p == "policy" or p == "portfolio" or p == "scored") and not model.ok:
                 continue
-            if configs.find(p) < 0:
+            if p not in configs:
                 continue
             var ao = AIRouteOptions()
             ao.level = level
@@ -355,8 +355,8 @@ def cmd_eval(jobs_path: String, out_path: String, model_arg: String, level: Int)
                 rec += ",\"" + p + "\":null"
                 continue
             var rc = routed_cost(out, t)
-            var won = 1 if note.find("policy won") >= 0 else 0
-            var rejected = 1 if note.find("rejected by verification") >= 0 else 0
+            var won = 1 if ("policy won" in note) else 0
+            var rejected = 1 if ("rejected by verification" in note) else 0
             rec += ",\"" + p + "\":[" + String(rc[0]) + "," + String(rc[1]) + "," + String(ms) + "," + String(won) + "," + String(rejected) + "]"
         rec += "}\n"
         lines += rec

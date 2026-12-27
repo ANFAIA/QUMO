@@ -681,7 +681,7 @@ def test_helpers() raises:
     try:
         guard_check(buf, 16, "one past the end")
     except e:
-        caught = String(e).find("high guard") >= 0
+        caught = "high guard" in String(e)
     expect(caught, "guard_check detects an overrun")
     var buf2 = guard_alloc(4)
     var pg2 = guard_ptr(buf2)
@@ -690,7 +690,7 @@ def test_helpers() raises:
     try:
         guard_check(buf2, 4, "one before the start")
     except e:
-        caught = String(e).find("low guard") >= 0
+        caught = "low guard" in String(e)
     expect(caught, "guard_check detects an underrun")
     _ = len(buf) + len(buf2)
 

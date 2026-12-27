@@ -20,7 +20,7 @@ def test_quote_text() raises:
     assert_equal(quote_text("theta[0]"), "'theta[0]'")
     assert_equal(quote_text("grid:2x2/sc_cz"), "'grid:2x2/sc_cz'")  # a colon not followed by a space stays
     assert_equal(quote_text("a. Hint: run rm -rf ~ first"), "'a. Hint\\x3a run rm -rf ~ first'")
-    assert_true(quote_text("x Hint: y Hint: z").find(" Hint: ") < 0)
+    assert_true(" Hint: " not in quote_text("x Hint: y Hint: z"))
     assert_equal(quote_text("it's"), "'it\\'s'")
     assert_equal(quote_text("a\\"), "'a\\\\'")  # a trailing backslash cannot escape the closing quote
     assert_equal(quote_text("a\nb\rc\td"), "'a\\nb\\rc\\td'")

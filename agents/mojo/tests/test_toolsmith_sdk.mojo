@@ -88,7 +88,7 @@ def test_protocol() raises:
     assert_equal(result_text(r), "{\"a\": 1, \"b\": [true]}")
     assert_false(r.get("result").get("isError").as_bool())
     var pretty = handle_line(info(), handler, call_line(51, "gen_sdk_test", "{\"mode\":\"pretty\"}"))
-    assert_equal(pretty.find("\n"), -1)   # one message per line, whatever the tool returns
+    assert_equal(pretty.find("\n").or_else(-1), -1)   # one message per line, whatever the tool returns
     r = parse_json(pretty)
     assert_equal(r.get("result").get("structuredContent").to_json(), "{\"a\":1}")
     assert_equal(result_text(r), "{\n  \"a\": 1\n}")
@@ -181,7 +181,7 @@ def test_reference_binary(root: String, helper: String) raises:
     var res = hermetic_build(root, join_path(root, ".venv/bin/mojo"), src, "gen_bitstring_stats", 600,
                              helper if confined else String())
     var bin = res[2]
-    var tmp = String(bin[byte=0:bin.rfind("/")])
+    var tmp = String(bin[byte=0:bin.rfind("/").or_else(-1)])
     assert_equal(res[0], 0, res[1])
     assert_true(is_file(bin))
     var rec = res[3].copy()

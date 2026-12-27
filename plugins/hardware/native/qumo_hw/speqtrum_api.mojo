@@ -501,8 +501,8 @@ struct SpeQtrumAuth(Copyable):
 def checked_base(url: String) raises -> String:
     """https, or http only for a loopback host. No user information. Trailing '/' removed."""
     var text = String(url.strip())
-    var at = text.find("@")
-    var authority_end = text.find("/", text.find("//") + 2) if text.find("//") >= 0 else -1
+    var at = text.find("@").or_else(-1)
+    var authority_end = text.find("/", text.find("//").or_else(-1) + 2).or_else(-1) if ("//" in text) else -1
     if at >= 0 and (authority_end < 0 or at < authority_end):
         raise Error(E_CREDENTIALS + ": " + ENV_URL + " must not contain user information. Hint: put the username and "
                     + "API key in " + ENV_USERNAME + " and " + ENV_APIKEY)

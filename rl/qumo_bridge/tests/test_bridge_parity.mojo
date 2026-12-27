@@ -265,12 +265,12 @@ def test_json() raises:
     for _ in range(5000):
         var v = (r.uniform() - 0.5) * Float64(10 ** r.below(12)) / Float64(10 ** r.below(12))
         check(q_number(v) == u_number(v), "json_number " + String(v))
-    # whole numbers that Mojo's String(Float64) writes one ulp off: both copies must correct them
+    # whole numbers that Mojo 1.2's String(Float64) wrote one ulp off: both copies write them right
     var wrong: List[Float64] = [4.9973449272394984e16, 1.0000000000000001e23, 4.5035996273704964e38]
     for x in wrong:
         for v in [x, -x]:
             check(q_number(v) == u_number(v), "json_number " + u_number(v))
-            check(q_number(v) != String(v), "json_number keeps String(v) for " + u_number(v))
+            check(Float64(q_number(v)) == v, "json_number does not read back: " + u_number(v))
     for s in ["", "plain", 'quote " and \\ back', "tab\tnl\ncr\r", "\x01\x1f", "utf8 é ✓"]:
         check(q_quote(s) == u_quote(s), "json_quote")
     print("  JSON: " + String(len(files)) + " files pretty-printed and re-serialised identically, 5006 numbers")

@@ -63,7 +63,7 @@ def _put_cp(mut out: List[UInt8], cp: Int):
         out.append(UInt8(0x80 | (cp & 0x3F)))
 
 
-def _put_str(mut out: List[UInt8], s: StringSlice):
+def _put_str(mut out: List[UInt8], s: StringSpan):
     var bs = s.as_bytes()
     for i in range(len(bs)):
         out.append(bs[i])

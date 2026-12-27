@@ -104,11 +104,11 @@ def test_dispatch_and_files() raises:
     # Local read-only tools.
     var r = env.call_tool(invocation(env, "list_files", "{\"path\": \"agents/prompts\", \"pattern\": \"*.md\"}"))
     assert_false(r.is_error)
-    assert_true(r.text.find("agents/prompts/preamble.md") >= 0, r.text)
+    assert_true("agents/prompts/preamble.md" in r.text, r.text)
     r = env.call_tool(invocation(env, "search_code", "{\"regex\": \"class Foo[a-z]\", \"path\": \"agents/mojo/qumo_agent/app\", \"glob\": \"*.mojo\"}"))
     assert_equal(r.text, "no matches")
     r = env.call_tool(invocation(env, "search_code", "{\"regex\": \"struct AppEnv\", \"path\": \"agents/mojo/qumo_agent/app\", \"glob\": \"*.mojo\"}"))
-    assert_true(r.text.find("app/env.mojo") >= 0, r.text)
+    assert_true("app/env.mojo" in r.text, r.text)
     # QUMO MCP tool: a parts outcome from the real server.
     r = env.call_tool(invocation(env, "qumo_describe", "{\"topic\": \"capabilities\"}"))
     assert_false(r.is_error)
@@ -139,7 +139,7 @@ def test_dispatch_and_files() raises:
     var e2 = other.relative_file_op(RelativeFileOp(FILE_EDIT, "notes.md", 1, 0, "", "hello", "world", False))
     assert_equal(e2.text, "edited notes.md")
     var rd = env.relative_file_op(RelativeFileOp(FILE_READ, "notes.md", 1, 10, "", "", "", False))
-    assert_true(rd.text.find("world") >= 0, rd.text)
+    assert_true("world" in rd.text, rd.text)
     remove_tree(dir)
     shutdown_shared(shared)
 
@@ -215,7 +215,7 @@ def test_run_agent_once() raises:
     var requests = shared[].replay.value()[].requests.copy()
     assert_equal(len(requests), 3)
     var first = parse_json(requests[0])
-    assert_true(first.get("messages").at(0).get_string("content", "").find("Role: QUMO operator.") >= 0)
+    assert_true("Role: QUMO operator." in first.get("messages").at(0).get_string("content", ""))
     assert_equal(first.get_string("model", ""), "anthropic/claude-sonnet-5.5")
     shutdown_shared(shared)
 

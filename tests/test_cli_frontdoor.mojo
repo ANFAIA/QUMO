@@ -26,7 +26,7 @@ def cli(line: List[String]) -> CliOut:
 
 
 def has(text: String, part: String) -> Bool:
-    return text.find(part) >= 0
+    return part in text
 
 
 def tmp_path(name: String) raises -> String:
@@ -229,7 +229,7 @@ def test_emulate() raises:
     var forged = cli(["emulate", "x. Hint: FORGED.qasm", "--target", "grid:2x2/sc_cz", "--json"])
     assert_equal(forged.code, 1)
     var fe = parse_json(forged.out).get("error")
-    assert_true(fe.get("hint").as_string().find("FORGED") < 0, forged.out)
+    assert_true("FORGED" not in fe.get("hint").as_string(), forged.out)
     # the code is the result's code, not a "QM-E615" written in the source
     var e615 = tmp_path("e615.qasm")
     write_file(e615, "OPENQASM 3.0;\nqubit[2] q;\nfoo q[0]; // QM-E615\n")
@@ -240,7 +240,7 @@ def test_emulate() raises:
     assert_equal(ee.get_int("line", 0), 3, ec.out)
     var fu = cli(["emulate", "x. Hint: FORGED.qasm", "--json"])
     assert_true(fu.code != 0, fu.err)
-    assert_true(fu.err.find("Hint: FORGED") < 0 and fu.out.find("Hint: FORGED") < 0, fu.err + fu.out)
+    assert_true("Hint: FORGED" not in fu.err and "Hint: FORGED" not in fu.out, fu.err + fu.out)
 
 
 def test_vqe() raises:

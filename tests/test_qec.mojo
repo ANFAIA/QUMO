@@ -115,7 +115,7 @@ def main() raises:
     assert_true(with_obs >= 2, "last data qubit errors flip L0")
     assert_equal(rdem.num_detectors, 6)
     var txt = rdem.to_text()
-    assert_true(txt.find("L0") >= 0 and txt.find("error(") >= 0)
+    assert_true("L0" in txt and "error(" in txt)
     print(rdem)
 
     # 4. Surface code DEM / matching graph properties.
@@ -142,7 +142,7 @@ def main() raises:
                 assert_equal(lt.decode(e.dets), e.obs, "lookup failed on a single fault")
         print("d=" + String(d), g, "single faults corrected by UF/MWPM/sparse blossom")
     var stim_txt = surface_code_memory(3, 3, NoiseParams.uniform(0.001), "Z").to_stim()
-    assert_true(stim_txt.find("DETECTOR(") >= 0 and stim_txt.find("OBSERVABLE_INCLUDE(0)") >= 0 and stim_txt.find("DEPOLARIZE2(0.001)") >= 0)
+    assert_true("DETECTOR(" in stim_txt and "OBSERVABLE_INCLUDE(0)" in stim_txt and "DEPOLARIZE2(0.001)" in stim_txt)
 
     # 5. Exact matching: subset DP == blossom on random instances.
     var mr = Rng(9)
@@ -279,7 +279,7 @@ def test_noise_model_arity3() raises:
             raised = True
             var m = String(e)
             assert_true(m.startswith("QM-E739"), "error code QM-E739: " + m)
-            assert_true(m.find("Hint:") >= 0, "error has hint: " + m)
+            assert_true("Hint:" in m, "error has hint: " + m)
         assert_true(raised, "3-qubit gate with 2q gate error must raise QM-E739")
 
     # 1q gate error alone also counts as gate error.
@@ -941,6 +941,6 @@ def test_qec_safety_regressions() raises:
     er.code = "a\"b"
     er.num_edges = 42
     var js = er.to_json()
-    assert_true(js.find("a\\\"b") >= 0, "to_json escapes quotes: " + js)
-    assert_true(js.find("\"num_edges\":42") >= 0 or js.find("\"num_edges\": 42") >= 0, "to_json has num_edges: " + js)
+    assert_true("a\\\"b" in js, "to_json escapes quotes: " + js)
+    assert_true("\"num_edges\":42" in js or "\"num_edges\": 42" in js, "to_json has num_edges: " + js)
     print("qec safety regressions ok")

@@ -70,7 +70,7 @@ def test_qumo_server() raises:
     var r = s.call_tool("qumo_describe", "{}")
     assert_false(r.is_error)
     assert_equal(len(r.parts), 1)
-    assert_true(r.parts[0].find("qumo.capabilities.v1") >= 0)
+    assert_true("qumo.capabilities.v1" in r.parts[0])
     assert_true(r.structured_json.byte_length() > 0)
     # A tool failure is a result, not a raise; the session keeps working.
     var bad = s.call_tool("qumo_run_qasm", "{\"qasm\": \"OPENQASM 3.0; qubit[1] q; nope q[0];\"}")
@@ -112,7 +112,7 @@ def test_server_env() raises:
         var l = String(line)
         if l.byte_length() == 0:
             continue
-        var eq = l.find("=")
+        var eq = l.find("=").or_else(-1)
         assert_true(eq > 0, "unexpected env line: " + l)
         var name = String(l[byte=0:eq])
         var ok = False
@@ -120,8 +120,8 @@ def test_server_env() raises:
             if a == name:
                 ok = True
         assert_true(ok, "the MCP server saw " + name)
-    assert_true(text.find(SECRET_VALUE) < 0)
-    assert_true(text.find("ghp_test_m1") < 0)
+    assert_true(SECRET_VALUE not in text)
+    assert_true("ghp_test_m1" not in text)
     remove(envfile)
     _ = unsetenv("MY_SECRET")
     _ = unsetenv("GITHUB_TOKEN")
@@ -151,7 +151,7 @@ def test_scripted() raises:
     except e:
         err = String(e)
     assert_true(err.startswith("QA-E130: MCP error -32602 on tools/call: bad key "), err)
-    assert_true(err.find(SECRET_VALUE) < 0, "secret not redacted: " + err)
+    assert_true(SECRET_VALUE not in err, "secret not redacted: " + err)
     var eof = String()
     try:
         _ = s.call_tool("one", "{}")
@@ -178,7 +178,7 @@ def test_scripted() raises:
     assert_equal(String(lines[7]), "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"one\",\"arguments\":{}}}")
     remove(log)
     # redact_mcp_text hides any secret-looking variable of this process.
-    assert_true(redact_mcp_text("v=" + SECRET_VALUE).find(SECRET_VALUE) < 0)
+    assert_true(SECRET_VALUE not in redact_mcp_text("v=" + SECRET_VALUE))
     _ = unsetenv("QA_M1_TEST_API_KEY")
 
 
@@ -246,7 +246,7 @@ def test_stderr_pipe() raises:
     var tail = s.stderr_tail()
     assert_true(tail.byte_length() > 0)
     assert_true(tail.byte_length() <= 64 * 1024)
-    assert_true(tail.find("last-line") >= 0)
+    assert_true("last-line" in tail)
     assert_false(s.call_tool("qumo_describe", "{}").is_error)
     assert_equal(s.close(), 0)
     # Without STDIO_PIPE there is no tail.

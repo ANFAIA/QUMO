@@ -101,7 +101,7 @@ def _read_request(mut s: NetStream) raises -> Optional[Request]:
     var length = 0
     for i in range(1, len(lines)):
         var line = String(lines[i])
-        var c = line.find(":")
+        var c = line.find(":").or_else(-1)
         if c <= 0:
             continue
         var name = _lower(String(String(line[byte=0:c]).strip()))
@@ -149,8 +149,8 @@ def _matches(spec: JsonValue, req: Request) raises -> Bool:
     if path.is_defined():
         var want = path.as_string()
         var got = req.path.copy()
-        if want.find("?") < 0:
-            var q = got.find("?")
+        if "?" not in want:
+            var q = got.find("?").or_else(-1)
             if q >= 0:
                 got = String(req.path[byte=0:q])
         if want != got:

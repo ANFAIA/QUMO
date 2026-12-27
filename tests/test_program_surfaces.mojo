@@ -189,7 +189,7 @@ def test_json_refuses_what_a_shot_would_trust() raises:
     _reject(good.replace("\"user_params\":[", "\"user_params\":[99"), "QM-E587")
     # blocks cover the arena in order: the compiler and its verifier rely on it
     var two = program_to_json(parse_qasm_program(H + "h q[0]; c[0] = measure q[0]; if (c[0]) { x q[0]; } h q[1];"))
-    assert_true(two.find("{\"kind\":\"ops\",\"a\":0,\"b\":2") > 0, two)
+    assert_true(two.find("{\"kind\":\"ops\",\"a\":0,\"b\":2").or_else(-1) > 0, two)
     _reject(two.replace("{\"kind\":\"ops\",\"a\":0,\"b\":2", "{\"kind\":\"ops\",\"a\":0,\"b\":1,\"line\":1},{\"kind\":\"ops\",\"a\":1,\"b\":2"), "QM-E587")
     _reject(two.replace("{\"kind\":\"ops\",\"a\":0,\"b\":2", "{\"kind\":\"ops\",\"a\":1,\"b\":2"), "QM-E587")
     _reject(two.replace("\"statements\":[{\"kind\":\"ops\",\"a\":0,\"b\":2,\"line\":1},", "\"statements\":["), "QM-E587")
@@ -212,11 +212,11 @@ def test_json_refuses_what_a_shot_would_trust() raises:
 def test_json_checks_nodes_inside_expressions() raises:
     # an operand from another expression, or after its node, reads a stale result
     var good = program_to_json(parse_qasm_program(H + "output int r; int a = 1; a = a + 1; r = a;"))
-    assert_true(good.find("\"op\":\"add\"") > 0)
-    var head = good.find("\"op\":\"add\"")
-    var x_at = good.find("\"x\":", head)
-    var comma = good.find(",", x_at)
-    var end_at = good.find("}", x_at)
+    assert_true(good.find("\"op\":\"add\"").or_else(-1) > 0)
+    var head = good.find("\"op\":\"add\"").or_else(-1)
+    var x_at = good.find("\"x\":", head).or_else(-1)
+    var comma = good.find(",", x_at).or_else(-1)
+    var end_at = good.find("}", x_at).or_else(-1)
     var cut = comma if comma >= 0 and comma < end_at else end_at
     var forged = String(good[byte=0:x_at]) + "\"x\":999999" + String(good[byte=cut:])
     _reject(forged, "QM-E587")
@@ -246,11 +246,11 @@ def test_json_keeps_short_circuits_whole() raises:
         if i == end_at:
             text = "{\"op\":\"sc_end\",\"type\":\"bool\",\"x\":" + String(jump_at) + "}"
         cycle += ("," if i > 0 else "") + text
-    var start = good.find("\"nodes\":[")
-    var stop = good.find("],\"expressions\"")
+    var start = good.find("\"nodes\":[").or_else(-1)
+    var stop = good.find("],\"expressions\"").or_else(-1)
     _reject(String(good[byte=0:start]) + "\"nodes\":[" + cycle + String(good[byte=stop:]), "QM-E587")
     var loop = program_to_json(parse_qasm_program(H + "output int r = 0; int n = 2; n = n; for int i in {1, 2} { if (r > n) { break; } r += i; }"))
-    assert_true(loop.find("\"for_ranges\":[-1,-1,-1,") > 0, loop)
+    assert_true(loop.find("\"for_ranges\":[-1,-1,-1,").or_else(-1) > 0, loop)
     _reject(loop.replace("\"for_ranges\":[-1,-1,-1,", "\"for_ranges\":[4611686018427387904,-1,-1,"), "QM-E587")
 
 
@@ -276,7 +276,7 @@ def test_unassigned_read_in_json_is_refused() raises:
             dropped = True
             continue
         kept += ("," if kept.byte_length() > 0 else "") + s.to_json()
-    var at = good.find("\"statements\":[")
+    var at = good.find("\"statements\":[").or_else(-1)
     var message = String()
     try:
         _ = program_from_json(parse_json(String(good[byte=0:at]) + "\"statements\":[" + kept + "]}"))
@@ -396,7 +396,7 @@ def test_transpile_tool() raises:
     assert_equal(v.get("program").get("format").as_string(), "qumo.program.v1")
     assert_equal(_fail(reg, "qumo_transpile", _qasm_args(RUS, ",\"target\":\"line:4\",\"ai\":true")), "QM-E630")
     var spec = _call(reg, "qumo_transpile", _qasm_args(RUS, ",\"target\":\"line:4\",\"pipeline\":\"cancel,route(sabre),basis\""))
-    assert_true(spec.get("pipeline").as_string().find("route") >= 0)
+    assert_true("route" in spec.get("pipeline").as_string())
 
 
 def test_run_device_tool() raises:
@@ -415,12 +415,12 @@ def test_draw_tool_and_blocks() raises:
     var src = String(H + "output int r = 0; float a = 0.5; a = a * 2; for int i in [0:1] { rz(a) q[0]; switch (i) { case 0 { x q[0]; } default { r += 1; break; } } if (c[0]) { h q[1]; } else { continue; } }")
     var v = _call(reg, "qumo_draw", _qasm_args(src, ",\"width\":40"))
     var text = v.get("drawing").as_string()
-    assert_true(text.find("for int i in [0:1] {\n") >= 0, text)
-    assert_true(text.find("\n  q0: --RZ(a)--") >= 0, text)
-    assert_true(text.find("__qumo") < 0, text)
-    assert_true(text.find("\n  switch (i) {\n    case 0:\n      q0: --X--") >= 0, text)
-    assert_true(text.find("\n    default:\n      r = r + 1;\n      break;\n  }\n") >= 0, text)
-    assert_true(text.find("\n  if (c[0]) {\n    q0: -----\n    q1: --H--\n  } else {\n    continue;\n  }\n}\n") >= 0, text)
+    assert_true("for int i in [0:1] {\n" in text, text)
+    assert_true("\n  q0: --RZ(a)--" in text, text)
+    assert_true("__qumo" not in text, text)
+    assert_true("\n  switch (i) {\n    case 0:\n      q0: --X--" in text, text)
+    assert_true("\n    default:\n      r = r + 1;\n      break;\n  }\n" in text, text)
+    assert_true("\n  if (c[0]) {\n    q0: -----\n    q1: --H--\n  } else {\n    continue;\n  }\n}\n" in text, text)
     # a program that is one circuit draws as one
     var c = parse_qasm("qubit[2] q; h q[0]; cx q[0], q[1];")
     assert_equal(draw_program(Program.from_circuit(c), 80, "unicode"), c.draw(80, "unicode"))
@@ -491,18 +491,18 @@ def test_unknown_argument_is_refused() raises:
     # a misspelt key (shot for shots) is refused, not silently defaulted
     var e = _refusal(reg, "qumo_run_qasm", _qasm_args(RUS, ",\"shot\":500"))
     assert_equal(e.get("code").as_string(), "QM-E801")
-    assert_true(e.get("message").as_string().find("'shot'") >= 0, e.get("message").as_string())
-    assert_true(e.get("hint").as_string().find("shots") >= 0, e.get("hint").as_string())
+    assert_true("'shot'" in e.get("message").as_string(), e.get("message").as_string())
+    assert_true("shots" in e.get("hint").as_string(), e.get("hint").as_string())
     # every unknown key is named
     var two = _refusal(reg, "qumo_validate_qasm", _qasm_args(RUS, ",\"x\":1,\"y\":2"))
     assert_equal(two.get("code").as_string(), "QM-E801")
-    assert_true(two.get("message").as_string().find("'x'") >= 0 and two.get("message").as_string().find("'y'") >= 0, two.get("message").as_string())
+    assert_true("'x'" in two.get("message").as_string() and "'y'" in two.get("message").as_string(), two.get("message").as_string())
     # a tool without arguments takes only the empty object
     var none = _refusal(reg, "qumo_gpu_info", "{\"shots\":1}")
     assert_equal(none.get("code").as_string(), "QM-E801")
-    assert_true(none.get("hint").as_string().find("(none)") >= 0, none.get("hint").as_string())
+    assert_true("(none)" in none.get("hint").as_string(), none.get("hint").as_string())
     var empty = reg.call("qumo_gpu_info", parse_json("{}"))
-    assert_false(empty.is_error and empty.structured.find("QM-E801") >= 0, empty.structured)
+    assert_false(empty.is_error and "QM-E801" in empty.structured, empty.structured)
     # the declared arguments still work
     assert_equal(_call(reg, "qumo_run_qasm", _qasm_args(RUS, ",\"shots\":50")).get("shots").as_int(), 50)
 
@@ -513,7 +513,7 @@ def test_every_tool_refuses_an_unknown_argument_first() raises:
     for t in reg.tools:
         var bare = _refusal(reg, t.name, "{\"zz_not_an_argument\":1}")
         assert_equal(bare.get("code").as_string(), "QM-E801", t.name)
-        assert_true(bare.get("message").as_string().find("'zz_not_an_argument'") >= 0, t.name + ": " + bare.get("message").as_string())
+        assert_true("'zz_not_an_argument'" in bare.get("message").as_string(), t.name + ": " + bare.get("message").as_string())
         var with_qasm = _refusal(reg, t.name, _qasm_args(RUS, ",\"zz_not_an_argument\":1"))
         assert_equal(with_qasm.get("code").as_string(), "QM-E801", t.name)
 

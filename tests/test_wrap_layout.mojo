@@ -101,7 +101,7 @@ def test_spec_and_presets() raises:
     c.rzz(2.5, 0, 1)
     c.rzz(-0.7, 1, 2)
     var plain = parse_target("line:3/rz,sx,x,cz,rzz")
-    assert_true(preset_pipeline(2, plain).find("wrap_angles") < 0, "no bounds: pipeline unchanged")
+    assert_true("wrap_angles" not in preset_pipeline(2, plain), "no bounds: pipeline unchanged")
     for lvl in range(4):
         var r = transpile(c, t, lvl)
         assert_equal(conformance_error(r.circuit, t), "", "preset respects bounds, level " + String(lvl))
@@ -110,7 +110,7 @@ def test_spec_and_presets() raises:
     try:
         _ = compile_spec(c, t, "check")
     except e:
-        raised = String(e).startswith("QM-E615") and String(e).find("outside") >= 0
+        raised = String(e).startswith("QM-E615") and "outside" in String(e)
     assert_true(raised, "check sees the angle")
     var bad = False
     try:
@@ -127,7 +127,7 @@ def test_ai_presets_share_the_tail() raises:
     c.rzz(2.5, 0, 1)
     c.rzz(-0.7, 1, 2)
     for lvl in range(1, 4):
-        assert_true(preset_pipeline_ai(lvl, t).find("wrap_angles") >= 0, "ai preset wraps angles")
+        assert_true("wrap_angles" in preset_pipeline_ai(lvl, t), "ai preset wraps angles")
         var r = transpile_ai(c, t, lvl)
         assert_equal(conformance_error(r.circuit, t), "", "ai preset respects bounds, level " + String(lvl))
     print("  AI presets take the device tail")
@@ -243,7 +243,7 @@ def sample_dist(r: CompileResult, c: Circuit) raises -> Float64:
 def test_uniform_is_untouched() raises:
     var u = parse_target("grid:3x3/sc_cz")
     assert_true(not u.is_calibrated(), "presets are uniform")
-    assert_true(preset_pipeline(3, u).find("post_layout") < 0, "no noise pass on a uniform target")
+    assert_true("post_layout" not in preset_pipeline(3, u), "no noise pass on a uniform target")
     var c = quantum_volume(4, 3, 5)
     var wm = List[Int]()
     var r = transpile(c, u, 1, 7)

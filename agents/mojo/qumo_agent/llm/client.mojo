@@ -98,10 +98,10 @@ def _py_float(text: String) -> Optional[Float64]:
         i = 1
     var rest = String(t[byte=i:])
     if rest == "inf" or rest == "infinity":
-        var inf = Float64.MAX * 2.0
+        var inf = Float64.max * 2.0
         return -inf if neg else inf
     if rest == "nan":
-        return Float64.MAX * 2.0 - Float64.MAX * 2.0
+        return Float64.max * 2.0 - Float64.max * 2.0
     # digitpart ("." digitpart?)? | "." digitpart, then optional exponent.
     var clean = List[UInt8]()
     if neg:
@@ -237,7 +237,7 @@ def _retryable_network_error(e: Error) -> Bool:
     var permanent: List[String] = ["header injection refused", "invalid URL", "refusing", "redirect loop",
                                    "response body larger than"]
     for p in permanent:
-        if text.find(p) >= 0:
+        if p in text:
             return False
     return True
 

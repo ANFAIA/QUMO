@@ -500,7 +500,7 @@ def test_gumbel_argmax() raises:
         if gumbel_argmax(pt, 5, r) != 1:
             raise Error("tie must return the first maximum")
     # A NaN entry never wins unless it is element 0.
-    var nan = Float32.MAX * 2.0 - Float32.MAX * 2.0
+    var nan = Float32.max * 2.0 - Float32.max * 2.0
     var with_nan: List[Float32] = [0.0, nan, 0.5, nan, 1.0]
     var pn = with_nan.unsafe_ptr().as_unsafe_any_origin()
     for s in range(1000):
@@ -571,7 +571,7 @@ def exp64(x: Float64) -> Float64:
 
 
 def test_argmax_first() raises:
-    var nan = Float32.MAX * 2.0 - Float32.MAX * 2.0
+    var nan = Float32.max * 2.0 - Float32.max * 2.0
     var v: List[Float32] = [1.0, 3.0, 3.0, 2.0]
     if argmax_first(v.unsafe_ptr().as_unsafe_any_origin(), 4) != 1:
         raise Error("first maximum")
@@ -637,7 +637,7 @@ def test_sample_softmax() raises:
         if a < 0 or a > 4:
             raise Error("all-masked draw out of range")
     # Degenerate inputs consume one draw and return a valid index.
-    var inf = Float32.MAX * 2.0
+    var inf = Float32.max * 2.0
     var nan = inf - inf
     var bad: List[Float32] = [0.0, inf, 1.0]
     var bad2: List[Float32] = [nan, 1.0, 2.0]

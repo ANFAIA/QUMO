@@ -22,7 +22,7 @@ Errors carry the stable code `QM-E900` plus line/col/offset so agents can fix
 malformed tool arguments mechanically.
 """
 
-from std.memory import ArcPointer, bitcast
+from std.memory import ArcPointer
 from std.math import isnan, isinf
 
 
@@ -32,7 +32,7 @@ from std.math import isnan, isinf
 comptime _HEX = "0123456789abcdef"
 
 
-def json_escape_into(mut out: String, s: StringSlice):
+def json_escape_into(mut out: String, s: StringSpan):
     """Append `s` as a quoted JSON string (RFC 8259 escaping) to `out`."""
     out += "\""
     var bs = s.as_bytes()
@@ -44,7 +44,7 @@ def json_escape_into(mut out: String, s: StringSlice):
         if c >= 0x20 and c != 0x22 and c != 0x5C:
             continue
         if i > run:
-            out.write_string(StringSlice(unsafe_from_utf8=bs[run:i]))
+            out.write_string(StringSpan(unsafe_from_utf8=bs[run:i]))
         run = i + 1
         if c == 0x22:
             out += "\\\""
@@ -62,10 +62,10 @@ def json_escape_into(mut out: String, s: StringSlice):
             out += "\\f"
         else:
             out += "\\u00"
-            out.write_string(StringSlice(unsafe_from_utf8=hexb[c >> 4 : (c >> 4) + 1]))
-            out.write_string(StringSlice(unsafe_from_utf8=hexb[c & 15 : (c & 15) + 1]))
+            out.write_string(StringSpan(unsafe_from_utf8=hexb[c >> 4 : (c >> 4) + 1]))
+            out.write_string(StringSpan(unsafe_from_utf8=hexb[c & 15 : (c & 15) + 1]))
     if n > run:
-        out.write_string(StringSlice(unsafe_from_utf8=bs[run:n]))
+        out.write_string(StringSpan(unsafe_from_utf8=bs[run:n]))
     out += "\""
 
 
@@ -77,84 +77,14 @@ def json_quote(s: String) -> String:
 
 
 def float_text(v: Float64) -> String:
-    """`v` as the shortest decimal that reads back as `v`: `String(v)`, except where Mojo
-    1.2.0's `String(Float64)` gets it wrong. For some whole numbers with |v| from 2^54 to
-    below 2^129 and an odd significand its printer returns the midpoint between `v` and a
-    neighbour, which reads back as the neighbour: `4.9973449272394984e16` is written
-    `4.997344927239498e+16`, `1.0000000000000001e23` is written `1e+23`. Below 1e16 it is
-    right, so from 1e16 up the text is read back, and when it is another double the
-    decimal is built from the exact digits of `v` (`_whole_float_text`). NaN and the
-    infinities give `String(v)` (`nan`, `inf`, `-inf`)."""
-    var s = String(v)
-    if not (abs(v) >= 1e16) or isinf(v):  # NaN fails the comparison
-        return s^
-    try:
-        if bitcast[DType.uint64](Float64(s)) == bitcast[DType.uint64](v):
-            return s^
-    except:
-        pass
-    return _whole_float_text(v)
+    """`v` as the shortest decimal that reads back as `v`. NaN and the infinities give
+    `nan`, `inf`, `-inf`.
 
-
-def _whole_float_text(v: Float64) -> String:
-    """Shortest decimal `d[.ddd]e+XX` that reads back as `v`, a whole number with |v| >= 1e16.
-
-    The exact digits of |v| = m * 2^e (e >= 1 here) are those of the 53-bit significand m,
-    doubled e times. For p = 1, 2, ... 17 they are rounded half up to p significant digits;
-    the first text that reads back as `v` is returned (17 digits always do). The last line,
-    the exact digits as `ddd.0`, is never reached; it denotes `v` for any correctly rounded
-    reader."""
-    var bits = bitcast[DType.uint64](v)
-    var mag = bits & 0x7FFFFFFFFFFFFFFF
-    var m = (mag & 0xFFFFFFFFFFFFF) | 0x10000000000000
-    var e = Int(mag >> 52) - 1075
-    var d = List[Int]()  # decimal digits of |v|, least significant first
-    while m > 0:
-        d.append(Int(m % 10))
-        m //= 10
-    for _ in range(e):
-        var carry = 0
-        for i in range(len(d)):
-            var x = d[i] * 2 + carry
-            d[i] = x % 10
-            carry = x // 10
-        if carry > 0:
-            d.append(carry)
-    var n = len(d)
-    var sign = String("-") if v < 0 else String()
-    for p in range(1, 18):
-        var head = List[Int]()
-        for i in range(p):
-            head.append(d[n - 1 - i])
-        var exp10 = n - 1
-        if p < n and d[n - 1 - p] >= 5:
-            var i = p - 1
-            while i >= 0 and head[i] == 9:
-                head[i] = 0
-                i -= 1
-            if i >= 0:
-                head[i] += 1
-            else:  # 99..9 -> 100..0
-                head[0] = 1
-                exp10 += 1
-        var last = p - 1
-        while last > 0 and head[last] == 0:
-            last -= 1
-        var s = sign + String(head[0])
-        if last > 0:
-            s += "."
-            for i in range(1, last + 1):
-                s += String(head[i])
-        s += "e+" + String(exp10)
-        try:
-            if bitcast[DType.uint64](Float64(s)) == bits:
-                return s^
-        except:
-            pass
-    var s = sign
-    for i in range(n - 1, -1, -1):
-        s += String(d[i])
-    return s + ".0"
+    This is `String(v)` since Mojo 1.3, whose printer is shortest round-trip. Mojo 1.2 wrote
+    a neighbouring double for some whole numbers from 2^54 up (`4.9973449272394984e16` came
+    out as `4.997344927239498e+16`) and this function corrected them; tests/test_float_text.mojo
+    keeps those values pinned, so a printer regression fails there."""
+    return String(v)
 
 
 def json_number(v: Float64) -> String:
@@ -221,14 +151,14 @@ struct JsonWriter(Movable):
         _ = self._first.pop()
         self.out += "]"
 
-    def key(mut self, k: StringSlice):
+    def key(mut self, k: StringSpan):
         self._sep()
         json_escape_into(self.out, k)
         self.out += ":"
         self._after_key = True
 
     # scalar values
-    def string(mut self, s: StringSlice):
+    def string(mut self, s: StringSpan):
         self._sep()
         json_escape_into(self.out, s)
 
@@ -252,44 +182,44 @@ struct JsonWriter(Movable):
         self._sep()
         self.out += "null"
 
-    def raw(mut self, json_text: StringSlice):
+    def raw(mut self, json_text: StringSpan):
         """Insert already-serialized JSON (e.g. a nested document)."""
         self._sep()
         self.out += json_text
 
     # key/value shortcuts
-    def kv_string(mut self, k: StringSlice, v: StringSlice):
+    def kv_string(mut self, k: StringSpan, v: StringSpan):
         self.key(k)
         self.string(v)
 
-    def kv_int(mut self, k: StringSlice, v: Int):
+    def kv_int(mut self, k: StringSpan, v: Int):
         self.key(k)
         self.integer(v)
 
-    def kv_float(mut self, k: StringSlice, v: Float64):
+    def kv_float(mut self, k: StringSpan, v: Float64):
         self.key(k)
         self.number(v)
 
-    def kv_bool(mut self, k: StringSlice, v: Bool):
+    def kv_bool(mut self, k: StringSpan, v: Bool):
         self.key(k)
         self.boolean(v)
 
-    def kv_null(mut self, k: StringSlice):
+    def kv_null(mut self, k: StringSpan):
         self.key(k)
         self.null()
 
-    def kv_raw(mut self, k: StringSlice, json_text: StringSlice):
+    def kv_raw(mut self, k: StringSpan, json_text: StringSpan):
         self.key(k)
         self.raw(json_text)
 
-    def kv_string_list(mut self, k: StringSlice, items: List[String]):
+    def kv_string_list(mut self, k: StringSpan, items: List[String]):
         self.key(k)
         self.begin_array()
         for s in items:
             self.string(s)
         self.end_array()
 
-    def kv_int_list(mut self, k: StringSlice, items: List[Int]):
+    def kv_int_list(mut self, k: StringSpan, items: List[Int]):
         self.key(k)
         self.begin_array()
         for v in items:
@@ -420,7 +350,7 @@ struct JsonValue(Copyable, Sized, Writable):
             return String()
         return self.arena[].strs[ki]
 
-    def get(self, key: StringSlice) -> JsonValue:
+    def get(self, key: StringSpan) -> JsonValue:
         """Member `key` of an object (last one wins); undefined when missing."""
         if self.kind() != JsonKind.OBJECT:
             return JsonValue(self.arena, -1)
@@ -433,7 +363,7 @@ struct JsonValue(Copyable, Sized, Writable):
                 found = c
         return JsonValue(self.arena, found)
 
-    def has(self, key: StringSlice) -> Bool:
+    def has(self, key: StringSpan) -> Bool:
         return self.get(key).idx >= 0
 
     def keys(self) -> List[String]:
@@ -483,7 +413,7 @@ struct JsonValue(Copyable, Sized, Writable):
         return self._node().num != 0.0
 
     # defaulted member accessors (raise only on wrong type, not on absence)
-    def get_string(self, key: StringSlice, default: String) raises -> String:
+    def get_string(self, key: StringSpan, default: String) raises -> String:
         var v = self.get(key)
         if v.idx < 0 or v.is_null():
             return default
@@ -492,7 +422,7 @@ struct JsonValue(Copyable, Sized, Writable):
         except e:
             raise Error(_field_err(String(e), key))
 
-    def get_int(self, key: StringSlice, default: Int) raises -> Int:
+    def get_int(self, key: StringSpan, default: Int) raises -> Int:
         var v = self.get(key)
         if v.idx < 0 or v.is_null():
             return default
@@ -501,7 +431,7 @@ struct JsonValue(Copyable, Sized, Writable):
         except e:
             raise Error(_field_err(String(e), key))
 
-    def get_float(self, key: StringSlice, default: Float64) raises -> Float64:
+    def get_float(self, key: StringSpan, default: Float64) raises -> Float64:
         var v = self.get(key)
         if v.idx < 0 or v.is_null():
             return default
@@ -510,7 +440,7 @@ struct JsonValue(Copyable, Sized, Writable):
         except e:
             raise Error(_field_err(String(e), key))
 
-    def get_bool(self, key: StringSlice, default: Bool) raises -> Bool:
+    def get_bool(self, key: StringSpan, default: Bool) raises -> Bool:
         var v = self.get(key)
         if v.idx < 0 or v.is_null():
             return default
@@ -540,7 +470,7 @@ struct JsonValue(Copyable, Sized, Writable):
         w.write(self.to_json())
 
 
-def _field_err(err: String, key: StringSlice) -> String:
+def _field_err(err: String, key: StringSpan) -> String:
     """Prefix a QM-E911 message with the offending field name."""
     if err.startswith("QM-E911: "):
         return "QM-E911: field '" + String(key) + "': " + String(err[byte=9:])
@@ -900,7 +830,7 @@ def _parse_value(text: String, bs: Span[Byte, _], mut pos: Int, mut arena: JsonA
             arena.nodes[node].is_int = True
             arena.nodes[node].num = Float64(v)
         else:
-            arena.nodes[node].num = Float64(StringSlice(unsafe_from_utf8=bs[start:pos]))
+            arena.nodes[node].num = Float64(StringSpan(unsafe_from_utf8=bs[start:pos]))
             if is_int and fits and not neg:
                 arena.nodes[node].ival = Int(iv)
                 arena.nodes[node].is_uint = True

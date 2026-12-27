@@ -32,7 +32,7 @@ Needs macOS 15+ (Apple silicon) or Linux, and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone https://github.com/ANFAIA/QUMO.git && cd QUMO
-make setup        # Mojo 1.2 toolchain in .venv
+make setup        # Mojo 1.3 toolchain in .venv
 make cli          # build/qumo : CLI + MCP server
 build/qumo run examples/foundations/bell.qasm --shots 1000 --seed 7
 ```
@@ -119,17 +119,17 @@ Full install, update, GPU and hardware steps: [Getting started](docs/guides/gett
 | Optional | `examples/` (runnable, checked examples), `plugins/` (hardware providers), `agents/` (AI agents), `bench/` (benchmark harnesses and results) | learning by example, real devices, reproducing the numbers below |
 | Research | `rl/` (native Mojo reinforcement-learning stack that trains the AI-transpiler models), `models/` (the trained models, loaded only by the AI transpiler) | the AI transpiler ([AI transpiler](docs/reference/ai-transpiler.md)); nothing else depends on them |
 
-### New in 0.7.0
+### New in 0.8.0
 
 | Feature | Module | Doc | Example |
 |---|---|---|---|
-| `Circuit.to_qir()`: the QIR 1.0 Base Profile export from Python | `python/qumo` | [QUMO from Python](docs/guides/python.md) | |
-| Numbers in OpenQASM and JSON output read back as the same double | `qumo.core.json` | [Mojo guide](docs/guides/mojo-guide.md) | |
-| Error fields (code, hint, position, snippet) that input cannot set | `qumo.core.error_text` | [Error and warning codes](docs/reference/errors.md) | |
-| Stim and detector error model import refuse malformed text instead of stopping the process | `qumo.qec.stim_text` | [Error correction](docs/reference/qec.md) | |
-| Faster simulators with the same results: density matrix, stabilizer measurement, Pauli propagation, stabilizer branching, matrix product states and SVD, Rydberg | `qumo.sim`, `qumo.core.svd` | [Simulation](docs/reference/simulation.md) | |
-| Faster layout and routing with the same output; routing options are validated | `qumo.compiler` | [Compiler](docs/reference/compiler.md) | |
-| CPU benchmark notebook for Google Colab | `examples/colab` | [Benchmarking on cloud GPUs](docs/benchmarks/cloud-gpus.md) | [QUMO_CPU_Benchmark_Colab](examples/colab/QUMO_CPU_Benchmark_Colab.ipynb) |
+| Mojo 1.3.0 & MAX 26.8.0 migration: tracked pointer origins in parallel closures, `Optional`-based string search, shortest round-trip `Float64` formatting, updated GPU host APIs | `qumo/`, `cli/`, `rl/`, `agents/` | [Mojo guide](docs/guides/mojo-guide.md) | |
+| PyPI package (`pyqumo`) with macOS Apple silicon and Linux (`x86_64` AVX2, `aarch64`) wheels | `python/qumo` | [QUMO from Python](docs/guides/python.md) | |
+| Integer adders `cuccaro_adder` (one ancilla) and `gidney_adder` (measured uncomputation), and compute-act-uncompute circuits with `conjugate` and `controlled_conjugate` | `qumo.algorithms.arithmetic`, `qumo.ir.mc` | [Algorithms](docs/reference/algorithms.md) | [integer_adders](examples/algorithms/integer_adders.mojo) |
+| Complementary-gap calibration: logistic MLE slope fit (`fit_gap_slope`), `residual_risk`, risk-budget `gate_threshold`, and asymptotic limits | `qumo.qec.gap_calibration` | [Error correction](docs/reference/qec.md) | [gap_calibration](examples/error_correction/gap_calibration.mojo) |
+| Hot-path optimizations across compiler/routing (VF2++, `post_layout`, SABRE), OpenQASM 2/3 & QIR, QEC/stabilizer/frame paths, and RL GEMM/PPO (bit-exact where noted) | `qumo.compiler`, `qumo.ir`, `qumo.qec`, `qumo.sim`, `rl/qrl` | [Compiler](docs/reference/compiler.md) | |
+| Safety, bounds, NaN/overflow, and spec-compliance hardening across OpenQASM 2/3, QIR, Program IR, QEC/Stim/DEM, and routing | `qumo.ir`, `qumo.qec`, `qumo.compiler` | [Error and warning codes](docs/reference/errors.md) | |
+| Hardened paper-to-code example checks (SEM reporting, tightened tolerances) and parallelized PR test shards (`JOBS=4`) | `examples/`, `Makefile` | [Example catalog](examples/CATALOG.md) | [mipt_long_range_qcmi](examples/simulation/mipt_long_range_qcmi.mojo) |
 
 The full list is in the [changelog](CHANGELOG.md).
 
@@ -141,6 +141,7 @@ Recent examples that check selected formulas or small instances from a research 
 
 | Paper | Authors | Example |
 |---|---|---|
+| [Nishimori-Calibrated Decoding Cascades for Topological Quantum Codes](https://arxiv.org/abs/2612.20553) | Chen, Deng, Chen | [gap_calibration](examples/error_correction/gap_calibration.mojo) |
 | [Quantum computational advantage in random-circuit sampling on IBM superconducting quantum computers](https://arxiv.org/abs/2609.28657) | Sedrakyan et al. | [rcs_patch_xeb](examples/simulation/rcs_patch_xeb.mojo) |
 | [Benchmarking the computational power of quantum computers](https://arxiv.org/abs/2609.12146) | Proctor et al. | [quops_polarization_score](examples/noise_and_mitigation/quops_polarization_score.mojo) |
 | [Practical Streaming Decoding of Surface Codes on a Single CPU](https://arxiv.org/abs/2612.16049) | Riling Li | [window_paired_shots](examples/error_correction/window_paired_shots.mojo) |

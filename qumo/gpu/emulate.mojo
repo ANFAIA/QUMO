@@ -91,6 +91,7 @@ def emu_tile[dt: DType](re: GPtr[dt], im: GPtr[dt], ops: I32Ptr, mats: GPtr[dt],
     var nreg = 1 << nr
     var nseg = s1 - s0
 
+    @__allow_legacy_any_origin_fields
     def task(blk: Int) {imm re, imm im, imm ops, imm mats, imm hp, imm segs, imm s0, imm nseg, imm hoff,
                         imm nh, imm low, imm k, imm nr, imm fin, imm init_index, imm nthr, imm nreg,
                         imm o0, imm nops, imm m0, imm nm}:
@@ -182,6 +183,7 @@ def emu_expect[dt: DType](re: GPtr[dt], im: GPtr[dt], x: Int, zs: I64Ptr, zoff: 
     """Emulate gk_expect: load phase, LOG_TPB tree levels, block partials."""
     var nthreads = nb * TPB
 
+    @__allow_legacy_any_origin_fields
     def task(b: Int) {imm re, imm im, imm x, imm zs, imm zoff, imm nz, imm n, imm nb,
                       imm part_re, imm part_im, imm poff, imm nthreads}:
         var ar = List[Scalar[dt]](length=EXP_G * TPB, fill=0)
@@ -208,6 +210,7 @@ def emu_expect[dt: DType](re: GPtr[dt], im: GPtr[dt], x: Int, zs: I64Ptr, zoff: 
 def emu_segsum[dt: DType](re: GPtr[dt], im: GPtr[dt], seg: Int, nseg: Int, dst: GPtr[dt]):
     """Emulate gk_segsum (block per segment, shared-memory tree)."""
 
+    @__allow_legacy_any_origin_fields
     def task(b: Int) {imm re, imm im, imm seg, imm dst}:
         var sh = List[Scalar[dt]](length=TPB, fill=0)
         var p = sh.unsafe_ptr().as_unsafe_any_origin()
@@ -227,6 +230,7 @@ def emu_sample[dt: DType](re: GPtr[dt], im: GPtr[dt], seg: Int, bseg: I64Ptr, bl
                           resid: GPtr[dt], outs: I64Ptr, nblocks: Int):
     """Emulate gk_sample: load | chunk scan | offsets | add | search."""
 
+    @__allow_legacy_any_origin_fields
     def task(b: Int) {imm re, imm im, imm seg, imm bseg, imm blo, imm resid, imm outs}:
         var c = List[Scalar[dt]](length=seg, fill=0)
         var t = List[Scalar[dt]](length=TPB, fill=0)

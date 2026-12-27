@@ -25,7 +25,7 @@ def _is_header_value_char(c: Int) -> Bool:
     return _is_key_char(c) or c == 0x2E or c == 0x7E or c == 0x2B or c == 0x2F or c == 0x3D
 
 
-def _scheme_at(bs: Span[UInt8, _], i: Int, word: StringSlice) -> Bool:
+def _scheme_at(bs: Span[UInt8, _], i: Int, word: StringSpan) -> Bool:
     """True when `word` (lower case, ASCII) is at byte `i`, in any letter case."""
     var ws = word.as_bytes()
     var m = len(ws)
@@ -171,7 +171,7 @@ def redact_all(s: String, env_names: List[String]) -> String:
     for name in env_names:
         names.append(name)
     for entry in environ_list():
-        var eq = entry.find("=")
+        var eq = entry.find("=").or_else(-1)
         if eq > 0:
             var name = String(entry[byte=0:eq])
             if is_secret_env_name(name):

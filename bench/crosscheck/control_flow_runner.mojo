@@ -29,7 +29,7 @@ def main() raises:
         if not name.endswith(".qasm"):
             continue
         var path = dir + "/" + name
-        var out = String()
+        var out: String
         try:
             var text: String
             with open(path, "r") as f:

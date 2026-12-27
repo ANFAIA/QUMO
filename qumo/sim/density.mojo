@@ -186,8 +186,8 @@ def _apply_pauli1(mut rho: DensityMatrix, q: Int, px: Float64, py: Float64, pz: 
     var m1 = 1 << b1
     var lm0 = m0 - 1
     var lm1 = (1 << (b1 - 1)) - 1
-    var rp = rho.state.re.unsafe_ptr().as_unsafe_any_origin()
-    var ip = rho.state.im.unsafe_ptr().as_unsafe_any_origin()
+    var rp = rho.state.re.unsafe_ptr()
+    var ip = rho.state.im.unsafe_ptr()
     var pure_dephase = d_flip == 0.0 and o_flip == 0.0
 
     def body(
@@ -284,8 +284,8 @@ def _apply_reset(mut rho: DensityMatrix, q: Int):
     var m1 = 1 << (q + rho.num_qubits)
     var lm0 = m0 - 1
     var lm1 = (m1 >> 1) - 1
-    var rp = rho.state.re.unsafe_ptr().as_unsafe_any_origin()
-    var ip = rho.state.im.unsafe_ptr().as_unsafe_any_origin()
+    var rp = rho.state.re.unsafe_ptr()
+    var ip = rho.state.im.unsafe_ptr()
 
     def body(lo: Int, hi: Int) {imm rp, imm ip, imm m0, imm m1, imm lm0, imm lm1}:
         var zero = SIMD[DType.float64, _DMW](0.0)
@@ -343,8 +343,8 @@ def _apply_depolarize2(mut rho: DensityMatrix, q0: Int, q1: Int, p: Float64):
     var lm1 = (1 << (ps[1] - 1)) - 1
     var lm2 = (1 << (ps[2] - 2)) - 1
     var lm3 = (1 << (ps[3] - 3)) - 1
-    var rp = rho.state.re.unsafe_ptr().as_unsafe_any_origin()
-    var ip = rho.state.im.unsafe_ptr().as_unsafe_any_origin()
+    var rp = rho.state.re.unsafe_ptr()
+    var ip = rho.state.im.unsafe_ptr()
     # Precompute the 12 off-diagonal bit offsets for (q0, q1, q0+n, q1+n).
     var off: List[Int] = [
         m0, m1, m0 | m1,
@@ -352,7 +352,7 @@ def _apply_depolarize2(mut rho: DensityMatrix, q0: Int, q1: Int, p: Float64):
         m3, m0 | m3, m0 | m1 | m3,
         m2 | m3, m0 | m2 | m3, m1 | m2 | m3,
     ]
-    var offp = off.unsafe_ptr().as_unsafe_any_origin()
+    var offp = off.unsafe_ptr()
 
     def body(
         lo: Int, hi: Int
@@ -518,13 +518,13 @@ def _apply_channel(mut rho: DensityMatrix, ch: KrausChannel, q0: Int, q1: Int) r
     var lm1 = (1 << (ps[1] - 1)) - 1
     var lm2 = (1 << (ps[2] - 2)) - 1
     var lm3 = (1 << (ps[3] - 3)) - 1
-    var rp = rho.state.re.unsafe_ptr().as_unsafe_any_origin()
-    var ip = rho.state.im.unsafe_ptr().as_unsafe_any_origin()
-    var offp = offs.unsafe_ptr().as_unsafe_any_origin()
-    var rowp = row_ptr.unsafe_ptr().as_unsafe_any_origin()
-    var colp = col_idx.unsafe_ptr().as_unsafe_any_origin()
-    var vrp = val_re.unsafe_ptr().as_unsafe_any_origin()
-    var vip = val_im.unsafe_ptr().as_unsafe_any_origin()
+    var rp = rho.state.re.unsafe_ptr()
+    var ip = rho.state.im.unsafe_ptr()
+    var offp = offs.unsafe_ptr()
+    var rowp = row_ptr.unsafe_ptr()
+    var colp = col_idx.unsafe_ptr()
+    var vrp = val_re.unsafe_ptr()
+    var vip = val_im.unsafe_ptr()
 
     def body(lo: Int, hi: Int) {
         imm rp, imm ip, imm offp, imm rowp, imm colp, imm vrp, imm vip, imm lm0, imm lm1, imm lm2, imm lm3

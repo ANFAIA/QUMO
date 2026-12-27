@@ -36,7 +36,8 @@ def fmt_num(x: Float64, digits: Int = 3) -> String:
             var z = String()
             for _ in range(pad):
                 z += "0"
-            fs = z + fs
+            var fs_next = z + fs
+            fs = fs_next^
             # trim trailing zeros
             var bs = fs.as_bytes()
             var end = len(bs)

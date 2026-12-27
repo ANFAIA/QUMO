@@ -53,10 +53,10 @@ Contract.
   which are all in the next block.
 * Angles: `qir_double(v)`: `String(v)` with `.0` inserted before `e`, or appended when it
   has no `.` (`3.0`, `1.0e-07`, `5.0e-324`, `-0.0`; LLVM rejects `3`, `1e-07`, `inf`, `nan`).
-  When that text does not parse back to the same bits (Mojo 1.2's `String(Float64)` is one
-  ulp off for some whole numbers from 2^54 to below 2^129, such as 4.9973449272394984e16,
-  see `qumo.core.json.float_text`), the literal is LLVM's exact hex form,
-  `0x43663152CB82A09D`. Every literal denotes the double bit for bit.
+  The text is read back, and if it ever does not give the same bits the literal is LLVM's
+  exact hex form (`0x43663152CB82A09D`). Mojo 1.2 needed that for some whole numbers from
+  2^54 up; Mojo 1.3 prints them right and the hex form is a safety net that the tests
+  expect never to be used. Every literal denotes the double bit for bit.
 * Determinism: the text depends only on `ops`, `num_qubits`, `num_clbits` and
   `global_phase`, never on the circuit name, parameter names or Kraus channel names; comments
   hold only opcode names and numbers, so the module is printable ASCII and newlines. A
@@ -301,8 +301,8 @@ def qir_double(v: Float64) raises -> String:
     if isnan(v) or isinf(v):
         raise Error("QM-E591: QIR export: the angle " + String(v) + " is not finite and has no LLVM double literal. Hint: use a finite angle.")
     var s = String(v)
-    if s.find(".") < 0:
-        var e = s.find("e")
+    if "." not in s:
+        var e = s.find("e").or_else(-1)
         if e >= 0:
             var fixed = String(s[byte=0:e]) + ".0" + String(s[byte=e:])
             s = fixed^
@@ -604,7 +604,7 @@ def export_qir(c: Circuit) raises -> QirExport:
     var nc = c.num_clbits
     if nq < 0 or nq > QIR_MAX_QUBITS:
         raise Error("QM-E592: QIR export: the circuit has " + String(nq) + " qubits; a module takes 0 to " + String(QIR_MAX_QUBITS) + " (2^20)." + _HINT_SIZE)
-    if nc < 0 or nc > QIR_MAX_LINES - 2:  # no addition: nc may be near Int.MAX
+    if nc < 0 or nc > QIR_MAX_LINES - 2:  # no addition: nc may be near Int.max
         raise Error("QM-E592: QIR export: the circuit has " + String(nc) + " clbits; with one output record each, plus the array record and the initialize call, a module has at most " + String(QIR_MAX_LINES) + " (2^20) lines of calls and comments." + _HINT_SIZE)
     if isnan(c.global_phase) or isinf(c.global_phase):
         raise Error("QM-E591: QIR export: the global phase " + String(c.global_phase) + " is not finite. Hint: use a finite global phase.")

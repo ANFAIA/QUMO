@@ -206,7 +206,7 @@ def parse_args(c: Command, tokens: List[String]) raises -> CliArgs:
             only_positional = True
         elif s.startswith("--"):
             var body = String(s[byte=2:])
-            var eq = body.find("=")
+            var eq = body.find("=").or_else(-1)
             var name = body if eq < 0 else String(body[byte=0:eq])
             var kind = c.option_kind(name)
             if kind == 0:
@@ -857,10 +857,10 @@ def cmd_version(a: CliArgs) raises -> CliOut:
         w.kv_string("name", "qumo")
         w.kv_string("version", QUMO_VERSION)
         w.kv_string("mcp_protocol", MCP_PROTOCOL_VERSION)
-        w.kv_string("language", "Mojo 1.2")
+        w.kv_string("language", "Mojo 1.3")
         w.end_object()
         return _ok(w.finish())
-    return _ok("qumo " + String(QUMO_VERSION) + " (Mojo 1.2, MCP " + String(MCP_PROTOCOL_VERSION) + ")")
+    return _ok("qumo " + String(QUMO_VERSION) + " (Mojo 1.3, MCP " + String(MCP_PROTOCOL_VERSION) + ")")
 
 
 def cmd_noop(a: CliArgs) raises -> CliOut:
@@ -1017,7 +1017,7 @@ def command_help(c: Command) -> String:
             s += "  " + e + "\n"
     if c.notes.byte_length() > 0:
         s += "\n" + wrap_text(c.notes, 100, 0) + "\n"
-    if c.synopsis.find("file.qasm") >= 0:
+    if "file.qasm" in c.synopsis:
         s += "\nThe file is OpenQASM 3.0 or 2.0; '-' reads it from stdin."
     return String(s.strip())
 
@@ -1097,7 +1097,7 @@ def _command_index(table: List[Command], args: List[String]) -> Int:
             return -1
         if s.startswith("--"):
             var body = String(s[byte=2:])
-            if body.find("=") < 0 and _takes_value_somewhere(table, body):
+            if "=" not in body and _takes_value_somewhere(table, body):
                 i += 1
         elif s == "-o":
             i += 1
@@ -1121,7 +1121,7 @@ def _dispatch(table: List[Command], args: List[String]) raises -> CliOut:
     var wants_help = _has_flag(args, "--help", "-h")
     if ci < 0:
         if _has_flag(args, "--version", "") and not wants_help:
-            return _ok("qumo " + String(QUMO_VERSION) + " (Mojo 1.2, MCP " + String(MCP_PROTOCOL_VERSION) + ")")
+            return _ok("qumo " + String(QUMO_VERSION) + " (Mojo 1.3, MCP " + String(MCP_PROTOCOL_VERSION) + ")")
         for s in args:
             if s.startswith("-") and s != "--help" and s != "-h" and s != "--json" and s != "--pretty":
                 raise Error("QM-E921: no command given before option '" + s + "'. Hint: usage: qumo <command> [args] [options]; see 'qumo help'.")

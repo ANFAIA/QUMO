@@ -149,7 +149,8 @@ def _translate(g: Instruction, mut ctx: BasisCtx, mut out: List[Instruction],
         if not ok:
             var hint = String("include rz+sx, rz+ry, rz+rx, rx+ry or u in the basis")
             if not can_synthesize_1q(ctx.gs):
-                hint = "the basis cannot express arbitrary 1q unitaries; " + hint
+                var hint_next = "the basis cannot express arbitrary 1q unitaries; " + hint
+                hint = hint_next^
             raise Error("QM-E604: cannot express 1-qubit gate '" + String(g) + "' in basis " + ctx.basis_desc + ". Hint: " + hint + ".")
         for t in tmp:
             var x = t

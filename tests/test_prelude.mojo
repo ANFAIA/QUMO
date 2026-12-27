@@ -61,21 +61,21 @@ def test_prelude_is_the_same_code() raises:
 def test_statevector_prints_bitstrings() raises:
     var text = String(statevector(parse_qasm(BELL)))
     assert_true(text.startswith("StateVector(2 qubits)"), text)
-    assert_true(text.find("|00>: ") >= 0 and text.find("|11>: ") >= 0, text)
-    assert_false(text.find("|0>") >= 0 or text.find("|3>") >= 0, text)
+    assert_true("|00>: " in text and "|11>: " in text, text)
+    assert_false("|0>" in text or "|3>" in text, text)
     # leftmost character = highest qubit, as in the counts and the CLI: X on qubit 0 of 3 is |001>
     var c = Circuit(3, 0)
     c.x(0)
-    assert_true(String(statevector(c)).find("|001>: 1.0") >= 0, String(statevector(c)))
+    assert_true("|001>: 1.0" in String(statevector(c)), String(statevector(c)))
     var d = Circuit(3, 0)
     d.x(2)
-    assert_true(String(statevector(d)).find("|100>: 1.0") >= 0, String(statevector(d)))
+    assert_true("|100>: 1.0" in String(statevector(d)), String(statevector(d)))
     # long states are cut after 16 amplitudes, and say so
     var w = Circuit(5, 0)
     for q in range(5):
         w.h(q)
     var wt = String(statevector(w))
-    assert_true(wt.find("|01111>") >= 0 and wt.find("|10000>") < 0, wt)
+    assert_true("|01111>" in wt and "|10000>" not in wt, wt)
     assert_true(wt.endswith("... (first 16 nonzero amplitudes shown)"), wt)
     var g = Circuit(4, 0)
     for q in range(4):

@@ -76,7 +76,7 @@ comptime GPU_PRECISION_ENV = "QUMO_GPU_PRECISION"
 
 # Automatic dispatch sends static non-Clifford circuits with at least this many
 # qubits to the GPU. Device-specific, from `bench_gpu N R crossover` (end to
-# end: DeviceContext + allocation + evolve + 1000 shots vs the CPU sampler,
+# end: DeviceContext[] + allocation + evolve + 1000 shots vs the CPU sampler,
 # interleaved, medians):
 #   * Apple M5 (Metal, unified memory), measured: the GPU call costs ~2-6 ms
 #     regardless of size up to 18 qubits; the CPU wins up to 12 qubits
@@ -236,7 +236,7 @@ struct GpuProfile(Copyable, Writable):
         return p^
 
     @staticmethod
-    def of(ctx: DeviceContext, kl32: TileKernelLimits = TileKernelLimits.unknown(),
+    def of(ctx: DeviceContext[], kl32: TileKernelLimits = TileKernelLimits.unknown(),
            kl64: TileKernelLimits = TileKernelLimits.unknown()) -> GpuProfile:
         """Query the device behind `ctx` (never raises: missing facts are -1).
         kl32 / kl64: limits of the compiled tile kernels on this device
@@ -246,13 +246,16 @@ struct GpuProfile(Copyable, Writable):
         var p = GpuProfile(gpu_vendor())
         p.kl_fp32 = kl32
         p.kl_fp64 = kl64
-        p.name = ctx.name()
         p.api = ctx.api()
+        try:
+            p.name = ctx.device().get_name()  # raises since MAX 26.8: the name stays as GpuProfile set it
+        except:
+            pass
         try:
             if p.vendor == "nvidia":
                 p.arch = String(ctx.compute_capability())
             else:
-                p.arch = ctx.arch_name()
+                p.arch = ctx.device().get_arch()
         except:
             pass
         p.multiprocessors = _attr(ctx, DeviceAttribute.MULTIPROCESSOR_COUNT)
@@ -474,9 +477,9 @@ struct GpuProfile(Copyable, Writable):
                 self.source, ")")
 
 
-def _attr(ctx: DeviceContext, a: DeviceAttribute) -> Int:
+def _attr(ctx: DeviceContext[], a: DeviceAttribute) -> Int:
     try:
-        return ctx.get_attribute(a)
+        return ctx.device().get_attribute(a)
     except:
         return -1
 
@@ -552,7 +555,7 @@ def host_memory_bytes() -> Int:
     return pages * page
 
 
-def device_free_memory_bytes(ctx: DeviceContext) -> Int:
+def device_free_memory_bytes(ctx: DeviceContext[]) -> Int:
     """Free memory the device behind `ctx` reports now (MAX
     `DeviceContext.get_memory_info`), or -1 when the query fails."""
     try:
@@ -667,7 +670,7 @@ def gpu_available() raises -> Bool:
     comptime if GPU_COMPILED:
         try:
             var ctx = DeviceContext()
-            _ = ctx.name()
+            _ = ctx.device().get_name()
             return True
         except:
             return False
@@ -748,7 +751,7 @@ def query_gpu() -> GpuInfo:
     comptime if GPU_COMPILED:
         try:
             var ctx = DeviceContext()
-            info.name = ctx.name()
+            info.name = ctx.device().get_name()
             info.api = ctx.api()
             info.available = True
             info.profile = GpuProfile.of(ctx).to_json()

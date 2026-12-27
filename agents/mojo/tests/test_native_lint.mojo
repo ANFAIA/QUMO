@@ -34,7 +34,7 @@ def _has_word(text: String, word: String) -> Bool:
     var bs = text.as_bytes()
     var start = 0
     while True:
-        var i = text.find(word, start)
+        var i = text.find(word, start).or_else(-1)
         if i < 0:
             return False
         var j = i + word.byte_length()
@@ -75,7 +75,7 @@ def main() raises:
     for path in walk(_ROOT, False):
         if not path.endswith(".mojo") or not is_file(path):
             continue
-        var rel = String(path[byte = path.find(_ROOT) :])
+        var rel = String(path[byte = path.find(_ROOT).or_else(-1) :])
         if legacy:
             var skip = False
             for s in skipped:
@@ -85,23 +85,23 @@ def main() raises:
                 continue
         checked += 1
         var text = read_text_lossy(path)
-        if text.find("external_call") >= 0 and rel != _ROOT + "/native/libc.mojo" and rel != _ROOT + "/native/shutdown.mojo":
+        if "external_call" in text and rel != _ROOT + "/native/libc.mojo" and rel != _ROOT + "/native/shutdown.mojo":
             problems.append(rel + ": external_call outside native/libc.mojo")
-        if text.find("std.subprocess") >= 0:
+        if "std.subprocess" in text:
             problems.append(rel + ": uses std.subprocess")
-        if text.find("std.os.process") >= 0:
+        if "std.os.process" in text:
             problems.append(rel + ": uses std.os.process")
-        if text.find("/bin/sh") >= 0:
+        if "/bin/sh" in text:
             problems.append(rel + ": mentions /bin/sh")
         if _has_word(text, "curl"):
             problems.append(rel + ": mentions curl")
         if _has_word(text, "mktemp"):
             problems.append(rel + ": mentions mktemp")
-        if text.find('"date ') >= 0 or text.find("'date ") >= 0:
+        if '"date ' in text or "'date " in text:
             problems.append(rel + ": runs date")
         var ported = False
         for m in _markers():
-            if text.find(m) >= 0:
+            if m in text:
                 ported = True
                 break
         if ported:
@@ -109,7 +109,7 @@ def main() raises:
             var lines = text.split("\n")
             for i in range(min(len(lines), 20)):
                 head += String(lines[i]) + "\n"
-            if head.find(_HEADER_1) < 0 or head.find(_HEADER_2) < 0:
+            if _HEADER_1 not in head or _HEADER_2 not in head:
                 problems.append(rel + ": carries ported deepagents/langchain text without the MIT header (DESIGN.md 0.5)")
     assert_true(checked > 0, "no Mojo files found under " + _ROOT)
     if len(problems) > 0:

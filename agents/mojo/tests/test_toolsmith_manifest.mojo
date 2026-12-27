@@ -142,8 +142,8 @@ def test_round_trip_and_verify(store: String) raises:
 
     var text = read_text_lossy(m.path)
     assert_true(text.startswith("{\n \"schema\": \"qumo.agent_tools.v1\",\n \"tools\": {\n  \"gen_alpha\": {\n   \"name\": \"gen_alpha\",\n"))
-    assert_true(text.find("\"tests\": {\n    \"passed\": 2,\n    \"total\": 2\n   },") > 0)
-    assert_true(text.find("gen_alpha") < text.find("gen_zeta"))   # sorted by name
+    assert_true(text.find("\"tests\": {\n    \"passed\": 2,\n    \"total\": 2\n   },").or_else(-1) > 0)
+    assert_true(text.find("gen_alpha").or_else(-1) < text.find("gen_zeta").or_else(-1))   # sorted by name
     assert_true(text.endswith("}\n"))
 
     var back = load_manifest(store)

@@ -11,7 +11,7 @@ from qumo.ft.code import (
 
 def _expect_error(code: String, msg: String) raises:
     assert_true(msg.startswith(code), "expected " + code + ", got: " + msg)
-    assert_true(msg.find("Hint:") >= 0, "missing hint: " + msg)
+    assert_true("Hint:" in msg, "missing hint: " + msg)
 
 
 def test_pauli_algebra() raises:
@@ -90,7 +90,7 @@ def test_library() raises:
     assert_equal(identity_code(3).min_distance(1), 1)
     assert_equal(code_by_name("iceberg_4").n, 6)
     assert_equal(code_by_name("surface_3").name, "surface_3")
-    assert_true(st.to_json().find("\"css\":true") >= 0)
+    assert_true("\"css\":true" in st.to_json())
 
 
 def test_invalid_definitions() raises:
@@ -102,7 +102,7 @@ def test_invalid_definitions() raises:
         _ = StabilizerCode.from_strings("bad_comm", 2, 1, 1, g, xl, zl)
     except e:
         _expect_error("QM-E721", String(e))
-        assert_true(String(e).find("generators") >= 0)
+        assert_true("generators" in String(e))
         cases += 1
     try:
         var g: List[String] = ["XXXX"]

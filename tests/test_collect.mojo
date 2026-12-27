@@ -74,7 +74,7 @@ def expect_error(code: String, msg: String) raises:
     if not msg.startswith(code):
         print("expected", code, "got:", msg)
     assert_true(msg.startswith(code), "error code " + code)
-    assert_true(msg.find("Hint:") >= 0, "error has hint: " + msg)
+    assert_true("Hint:" in msg, "error has hint: " + msg)
 
 
 def total_cost(c: Circuit, gs: GateSet) -> Int:
@@ -862,7 +862,7 @@ def test_pauli_identity_and_strict_width() raises:
     var st2 = SynthStats()
     var w2 = w.copy()
     _ = resynthesize_blocks(w2, Target.line(7), True, ol, st2)
-    assert_true(st2.note.find("skipped_too_wide=") >= 0, "non-strict: skipped and reported: " + st2.note)
+    assert_true("skipped_too_wide=" in st2.note, "non-strict: skipped and reported: " + st2.note)
     assert_equiv(w, w2, "skipped block unchanged")
     ol.strict = True
     var w3 = w.copy()

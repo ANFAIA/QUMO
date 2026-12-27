@@ -172,7 +172,7 @@ def is_2q(kind: Int) -> Bool:
     return kind == OP_CX or kind == OP_CZ or kind == OP_SWAP or kind == OP_U2
 
 
-def tail_int(token: StringSlice) raises -> Int:
+def tail_int(token: StringSpan) raises -> Int:
     """Integer after the one-letter prefix of a name token, e.g. `d4` -> 4."""
     var t = String(token)
     return Int(String(t[byte=1:]))
@@ -418,8 +418,8 @@ def test_summarize() raises:
     check(got[2] == want_all, "summarize ALL policy line: '" + got[2] + "'")
     var md = summarize(OUT_DIR + "/ev.jsonl", String(), "sabre_o2", True)
     check(md.startswith("| family | config | jobs |"), "markdown header")
-    check(md.find("| grid | policy | 2 | 1.000 | 1.000 | 1.4x | 1/1 |  |") >= 0, "markdown policy row")
-    check(md.find("| ALL | portfolio | 1 | 1.000 | 0.800 | 1.5x | 0/0 | 1 |") >= 0, "markdown portfolio row")
+    check("| grid | policy | 2 | 1.000 | 1.000 | 1.4x | 1/1 |  |" in md, "markdown policy row")
+    check("| ALL | portfolio | 1 | 1.000 | 0.800 | 1.5x | 0/0 | 1 |" in md, "markdown portfolio row")
 
 
 # ------------------------------------------------------------------------------------------------ distribution drift

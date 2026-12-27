@@ -105,7 +105,7 @@ def parse_teacher_bytes(buf: List[UInt8], mut td: TeacherData, what: String, app
             var qv = _f32_at(buf, base + OFF_Q + 4 * k)
             if qv != qv:
                 raise _e646(what, "record " + String(r) + " has a NaN cost in valid slot " + String(k))
-            if qv < -Float32.MAX_FINITE:
+            if qv < -Float32.max_finite:
                 raise _e646(what, "record " + String(r) + " has a -inf cost in valid slot " + String(k))
             if k == 0:
                 mx = qv
