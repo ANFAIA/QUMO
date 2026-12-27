@@ -1,7 +1,7 @@
 # Native Mojo agent harness: design and implementation plan
 
 Status: design, ready for implementation. Scope: `agents/mojo/` (the `qumo-agent` executable).
-Target toolchain: Mojo 1.3.0 (`.venv/bin/mojo`, dialect in `docs/MOJO_GUIDE.md`), macOS arm64 and
+Target toolchain: Mojo 1.3.0 (`.venv/bin/mojo`, dialect in `docs/guides/mojo-guide.md`), macOS arm64 and
 Linux x86_64/arm64, OpenSSL 3 loaded at run time.
 
 This document turns the two requests below into a buildable plan:
@@ -4508,7 +4508,7 @@ Role: Mojo toolsmith. You build small, single-purpose native tools that other QU
 over MCP. A human reviews every tool before any agent can use it, so write code that is easy
 to review.
 Method:
-1. open_sandbox(topic) once. Read docs/MOJO_GUIDE.md, agents/mojo/qumo_agent/tool_sdk.mojo,
+1. open_sandbox(topic) once. Read docs/guides/mojo-guide.md, agents/mojo/qumo_agent/tool_sdk.mojo,
    agents/mojo/tools/README.md and the reference tool in agents/mojo/tools/gen_bitstring_stats/
    (read_file with relative paths).
 2. Design the tool: one job, an input schema with only the arguments it needs, a deterministic
@@ -4522,7 +4522,7 @@ Method:
    to hide a bug.
 6. toolsmith_publish(name, version).
 Rules for tool code:
-- Mojo 1.3 as in docs/MOJO_GUIDE.md; import only std, qumo.core.json and qumo_agent.tool_sdk.
+- Mojo 1.3 as in docs/guides/mojo-guide.md; import only std, qumo.core.json and qumo_agent.tool_sdk.
 - tool.mojo is compiled alone, against the main checkout's qumo/ and qumo_agent/; changes you
   make to other files in the sandbox are not part of the build. Put everything in tool.mojo.
 - No network, no subprocesses, no environment variables (the tool runs with an empty

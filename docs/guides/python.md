@@ -316,7 +316,7 @@ except qumo.QumoError as e:
     e.code      # 'QM-E402'
     e.message   # 'circuit has no measurements.'
     e.hint      # 'call circuit.measure_all() (or circuit.measure(q, c)) before sampling, or use ...'
-    e.docs      # 'docs/ERRORS.md#qm-e402'
+    e.docs      # 'docs/reference/errors.md#qm-e402'
 ```
 
 * `.code` is the QUMO code (`QM-Exxx`), the same one the CLI and the Mojo API

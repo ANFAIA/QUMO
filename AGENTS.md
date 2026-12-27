@@ -76,7 +76,7 @@ Rules:
 5. The prs lane moves the version (see `CONTRIBUTING.md`) and resolves `CHANGELOG.md` in merge
    order. If `examples/README.md` conflicts, regenerate it with `examples/run_examples.py
    --write-index`; do not edit it by hand.
-6. Use the Mojo version the `Makefile` pins. Test another version (for example 1.3) in a separate
+6. Use the Mojo version the `Makefile` pins. Test another version (for example a nightly) in a separate
    venv, never in the shared `.venv`.
 7. A session ends with its pull request: remove its worktree (`git worktree remove`) once the
    branch is merged.

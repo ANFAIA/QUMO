@@ -8,7 +8,7 @@ status: guide
 
 This page maps common [Amazon Braket](https://github.com/amazon-braket/amazon-braket-sdk-python) workflows to QUMO (Python, Mojo, and CLI) and shows how to move circuits across with OpenQASM 3. For a step-by-step introduction read [Tutorial: your first hour](tutorial.md); for Qiskit, Cirq and PennyLane see [From Qiskit, Cirq or PennyLane](from-qiskit.md) and [From Cirq](from-cirq.md).
 
-What was checked: `amazon-braket-sdk` is not installed in this project's Python environment, so the Braket column and Braket-side calls below are from Amazon Braket's documentation and were **not run here**. Every QUMO call and the four Braket-origin examples in [examples/origins/braket/](../../examples/origins/braket/) are verified in QUMO (Mojo 1.2.0).
+What was checked: `amazon-braket-sdk` is not installed in this project's Python environment, so the Braket column and Braket-side calls below are from Amazon Braket's documentation and were **not run here**. The QUMO imports, the noise calls and the Braket-origin examples ([examples/origins/braket/](../../examples/origins/braket/)) were run with Mojo 1.3.0.
 
 ## What is different
 
@@ -16,7 +16,7 @@ What was checked: `amazon-braket-sdk` is not installed in this project's Python 
 - **OpenQASM 3 is native to both.** Braket exports and imports OpenQASM 3 (`to_ir(IRType.OPENQASM)` / `Circuit.from_ir(...)`), and QUMO reads and writes OpenQASM 3 natively (`qumo.load`, `c.to_qasm()`, `parse_qasm`, `to_qasm`). QUMO silently skips `#pragma braket ...` directives on import.
 - **Gate argument order.** In Braket, rotations take target qubit first and angle second: `c.rx(0, 0.3)`. In QUMO (both Python and Mojo), angles come first and qubits second: `c.rx(0.3, 0)` (matching OpenQASM and Qiskit).
 - **Local simulators vs cloud devices.** Braket uses `LocalSimulator("braket_sv")` / `LocalSimulator("braket_dm")` or remote `AwsDevice` ARNs. In QUMO, there are no device objects in the core: `sample`, `statevector`, and `expectation` run directly in the compiled Mojo core (auto-selecting state vector or stabilizer tableau), and a `Target` is plain data (`"grid:4x4/sc_cz"`, `"trapped_ion:8"`). Remote hardware submission lives in [Hardware plugins](hardware-plugins.md).
-- **Noise lives in the circuit in both.** Like Braket's `Noise.Depolarizing(p)` / `apply_gate_noise`, QUMO attaches noise channels as circuit instructions (`c.depolarize1(p, q)`, `c.bit_flip(p, q)`, `c.phase_flip(p, q)`), or derives them from a `Target`'s error rates with `emulate(compiled, target, shots)`. Note that QUMO's trajectory sampler is Pauli-only (`NoiseModel` models T1/T2 via Pauli twirl; non-Pauli amplitude damping and general Kraus operators are not supported in trajectories).
+- **Noise lives in the circuit in both.** Like Braket's `Noise.Depolarizing(p)` / `apply_gate_noise`, QUMO attaches noise channels as circuit instructions (`c.depolarize1(p, q)`, `c.x_error(p, q)` for a bit flip, `c.z_error(p, q)` for a phase flip), or derives them from a `Target`'s error rates with `emulate(compiled, target, shots)`. Non-Pauli channels on one or two qubits, amplitude damping included, are Kraus channels and `sample` runs them as state-vector trajectories ([A custom noise channel](extending.md#2-a-custom-noise-channel)). `NoiseModel` represents T1/T2 by their Pauli twirl.
 - **Observables are text.** `"Z0 Z1 + 0.5*X2"` means $Z_0 Z_1 + 0.5 X_2$, equivalent to `Observable.Z() @ Observable.Z()` on qubits `0, 1` plus `0.5 * Observable.X()` on qubit `2`.
 - **Three ways in.** Use QUMO from Python (`import qumo`, [QUMO from Python](python.md)), from Mojo (`qumo.*`, the complete API), or from the CLI (`build/qumo`). Everything is seeded: same seed, same counts.
 
@@ -93,13 +93,13 @@ build/qumo transpile my_braket_circuit.qasm --target grid:2x2/sc_cz -o compiled.
 
 - **`#pragma braket ...` directives.** QUMO skips `#pragma braket ...` lines silently on import (including `verbatim` box pragmas and Braket result-type pragmas). Pass observables explicitly to `qumo.expectation` or `build/qumo expect`.
 - **`#pragma qumo ...` noise channels.** QUMO writes noise channels, detectors, and observables as `#pragma qumo ...` in OpenQASM 3, which Braket does not interpret. Transfer the noiseless circuit and attach noise on the target side.
-- **Non-Pauli noise channels.** Braket's `AmplitudeDamping`, `GeneralizedAmplitudeDamping`, `PhaseDamping`, and custom `Kraus` channels do not have direct equivalents in QUMO's Pauli-only trajectory engine (`NoiseModel` uses the Pauli twirl for T1/T2).
+- **Non-Pauli noise channels.** Braket writes them as `#pragma braket noise ...`, which QUMO skips. Add them again in QUMO: `amplitude_damping`, `phase_damping` or your own `KrausChannel` with `apply_channel` in Mojo, `#pragma qumo kraus1` / `kraus2` in OpenQASM, `c.kraus1(...)` in Python.
 - **Bitstring endianness.** Braket's `"10"` means `q0=1, q1=0`; QUMO's `"10"` means `q1=1, q0=0`. Reverse bitstrings when comparing measurement histograms across the two SDKs.
 - **Layouts.** After `qumo.transpile(...)`, the compiled circuit acts on physical qubits; keep `r.initial_layout` and `r.final_layout` to map results back to logical qubits.
 
 ## Amazon Braket examples in QUMO
 
-QUMO includes four runnable examples adapted from the Amazon Braket examples and algorithm library (Simon's algorithm, Deutsch-Jozsa & Bernstein-Vazirani, noise simulation, and ZNE error mitigation) verified against analytic and recorded reference outputs:
+QUMO includes runnable examples adapted from the Amazon Braket examples and algorithm library (among them Simon's algorithm, Deutsch-Jozsa & Bernstein-Vazirani, noise simulation, and ZNE error mitigation) verified against analytic and recorded reference outputs:
 
 ```bash
 bench/.venv/bin/python examples/run_examples.py --framework braket --list

@@ -19,7 +19,7 @@ How to add your own gate, noise channel, compiler pass, decoder or device target
 
 There is no plugin loader: QUMO does not discover passes or decoders at run time. Mojo compiles everything ahead of time, so "from your own code" means your Mojo file imports `qumo` and is compiled with `-I .`.
 
-Every snippet on this page was run on this repository (Mojo 1.2.0). Run Mojo snippets from the repository root with `.venv/bin/mojo run -I . my.mojo`; the first line Mojo prints (`Failed to initialize Crashpad...`) is harmless.
+Every complete script and command on this page was run on this repository with Mojo 1.3.0; the fragments that edit QUMO's own source (sections marked "core edit") were not. Run Mojo snippets from the repository root with `.venv/bin/mojo run -I . my.mojo`; the first line Mojo prints (`Failed to initialize Crashpad...`) is harmless.
 
 ## 1. A custom gate
 
@@ -112,7 +112,7 @@ q2: ----------------------+--M>c2--
 
 ### A new primitive gate (core edit)
 
-A gate that the simulators and the compiler treat as one operation (its own opcode, like `rzz` or `ecr`) is not something you can add from outside. It starts in `qumo/ir/gates.mojo` (opcode, name, arity, matrix) and continues through the OpenQASM reader and writers, the simulators, the GPU kernels and the compiler: `grep -rl 'Op.RZZ' qumo` shows every file that had to know about one existing two-qubit gate (36 files today). Run `build/qumo describe gates` to see what exists first: most gates you need are already there, and an arbitrary one- or two-qubit unitary can always be written as a composite gate.
+A gate that the simulators and the compiler treat as one operation (its own opcode, like `rzz` or `ecr`) is not something you can add from outside. It starts in `qumo/ir/gates.mojo` (opcode, name, arity, matrix) and continues through the OpenQASM reader and writers, the simulators, the GPU kernels and the compiler: `grep -rl 'Op.RZZ' qumo` shows every file that had to know about one existing two-qubit gate (33 files today). Run `build/qumo describe gates` to see what exists first: most gates you need are already there, and an arbitrary one- or two-qubit unitary can always be written as a composite gate.
 
 ## 2. A custom noise channel
 

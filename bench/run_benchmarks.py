@@ -472,7 +472,7 @@ def detect_apple():
     if sys.platform != "darwin" or platform.machine() != "arm64":
         return []
     g = {"vendor": "apple", "index": 0, "source": "system_profiler"}
-    # Mojo target of this chip: "metal:N" (normalised by Mojo to apple-mN; M1-M5 in Mojo 1.3)
+    # Mojo target of this chip: "metal:N" (normalised by Mojo to apple-mN; M1-M6 in Mojo 1.3)
     chip = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True).stdout.strip()
     m = re.search(r"\bApple M(\d+)\b", chip)
     if m:
@@ -893,8 +893,8 @@ def gpu_supported(gpu):
         if not gpu.get("metal_toolchain", True):
             return True, "Metal toolchain missing"
         m = re.match(r"metal:(\d+)", arch)
-        if m and int(m.group(1)) > 5:
-            return True, f"{arch} is newer than Mojo 1.3's Apple targets (metal:1..metal:5)"
+        if m and int(m.group(1)) > 6:
+            return True, f"{arch} is newer than Mojo 1.3's Apple targets (metal:1..metal:6)"
         return True, gpu.get("arch_note", "")
     return False, f"unknown vendor {v}"
 

@@ -24,7 +24,7 @@ The benchmark treats NVIDIA, AMD and Apple alike: presets are named after hardwa
 rule to every vendor, the same circuits and timing rules apply everywhere, and every vendor gets the strongest
 third-party baseline that runs on it.
 
-## 1. Support matrix (sources checked 2026-10-12)
+## 1. Support matrix (sources checked 2026-12-27)
 
 ### Where QUMO's GPU kernels run (Mojo 1.3 / MAX 26.8)
 
@@ -37,11 +37,12 @@ third-party baseline that runs on it.
 | AMD | MI355X (CDNA4, `gfx950`), MI300X (CDNA3, `gfx942`) | continuously tested | AMD GPU driver >= 6.3.3; ROCm >= 7.0 for MI355X |
 | AMD | MI325X (`gfx942`), MI250X (`gfx90a`), Radeon RX 9070/9060 (`gfx1201`/`gfx1200`), RX 7900/7800/7700/7600 (`gfx1100`-`gfx1102`), Radeon 780M/880M/890M/860M/8060S iGPUs (`gfx1103`, `gfx1150`-`gfx1152`), RX 6900 (`gfx1030`), Steam Deck (`gfx1033`) | known compatible | same |
 | Apple | M1-M5 (Metal) | known compatible | macOS 15+, Xcode 16+, `xcodebuild -downloadComponent MetalToolchain`; **fp32 only** (Metal has no double) |
+| Apple, AMD | M6 (`apple-m6`), MI455X (CDNA5, `gfx1250`) | not in Modular's table | Mojo 1.3 has these targets; QUMO has not been run on either, and the runner skips its GPU suites on `gfx1250` |
 
-Sources: [Mojo system requirements, GPU tables](https://mojolang.org/docs/requirements/) ("Pre-Turing GPUs (such as
+Sources: [MAX GPU compatibility](https://max.modular.com/gpu/hardware-compatibility/) ("Pre-Turing GPUs (such as
 Pascal-generation GTX 10XX and Tesla P100) are not supported out of the box") and the Mojo 1.3 target list
-(`_all_targets` in `std/_gpu/host/info.mojo`: `sm_52`, `sm_60`, `sm_61`, `sm_75` and newer; no `sm_70`;
-`apple-m1` ... `apple-m5`, which Mojo also accepts as `metal:1` ... `metal:5`). `bench/run_benchmarks.py`
+(`mojo build --print-supported-accelerators`: `sm_52`, `sm_60`, `sm_61`, `sm_75` and newer; no `sm_70`;
+`apple-m1` ... `apple-m6`, which Mojo also accepts as `metal:1` ... `metal:6`). `bench/run_benchmarks.py`
 encodes this table in `gpu_supported()` and stores the verdict for every detected GPU in the result JSON
 (`environment.gpus[].mojo_max_supported`, `support_note`).
 
@@ -49,7 +50,7 @@ encodes this table in `gpu_supported()` and stores the verdict for every detecte
 
 * The notebooks and `run_on_any_gpu.sh` install **pinned** versions into `.venv` (the ones QUMO is developed with):
   `uv pip install mojo==1.3.0 max-mojo-libs==26.8.0 max-core==26.8.0` (empty version fields = `make setup`, i.e.
-  the latest releases).
+  the versions pinned in the `Makefile`).
 * PyPI wheels (uploaded 2026-12-17): `mojo 1.3.0`, `mojo-compiler 1.3.0` and `max-core 26.8.0` for
   `manylinux_2_34_x86_64`, `manylinux_2_34_aarch64` and `macosx_13_0_arm64`; `max-mojo-libs 26.8.0` is pure Python.
   Linux therefore needs **glibc >= 2.34** (Ubuntu 22.04+). Modular lists Python 3.10-3.14, x86-64-v3 (Haswell or

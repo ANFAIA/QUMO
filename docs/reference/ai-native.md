@@ -666,7 +666,7 @@ in `qumo/ai/diagnostics.mojo`, then regenerate `docs/reference/errors.md`:
 
 ```bash
 QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo
-# or: build/qumo tool qumo_describe '{"topic":"errors","format":"markdown"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["markdown"], end="")' > docs/ERRORS.md
+# or: build/qumo tool qumo_describe '{"topic":"errors","format":"markdown"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["markdown"], end="")' > docs/reference/errors.md
 ```
 
 `make test` fails while a raised code is missing from the catalogue or the

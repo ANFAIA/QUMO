@@ -8,7 +8,7 @@ status: guide
 
 This page maps common [Cirq](https://quantumai.google/cirq) workflows to QUMO (Python, Mojo, and CLI) and shows how to move circuits back and forth via OpenQASM 2. For a step-by-step introduction read [Tutorial: your first hour](tutorial.md); for other SDK comparisons see [From Qiskit, Cirq or PennyLane](from-qiskit.md) and [From Amazon Braket](from-braket.md).
 
-What was checked: the Cirq round-trip snippet was verified against `cirq-core 1.7.0` and QUMO (Mojo 1.2.0).
+What was checked: the Cirq round-trip snippet was run against `cirq-core 1.7.0` and QUMO with Mojo 1.3.0, and the Mojo import list compiles there.
 
 ## What is different
 
@@ -49,7 +49,8 @@ from qumo.ir.circuit import Circuit
 from qumo.ir.pauli import parse_pauli_sum
 from qumo.ir.qasm import parse_qasm, load_qasm
 from qumo.ir.qasm2 import to_qasm2
-from qumo.sim.runner import sample, sample_auto, evolve, expectation
+from qumo.sim.runner import sample, evolve, expectation
+from qumo.gpu.dispatch import sample_auto
 from qumo.device.target import parse_target
 from qumo.compiler.pass_manager import transpile
 from qumo.noise.emulate import emulate
