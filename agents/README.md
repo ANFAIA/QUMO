@@ -1,6 +1,6 @@
 # QUMO agent layer
 
-Nine agents, built on [deepagents](https://www.langchain.com/deep-agents), keep QUMO
+Ten agents, built on [deepagents](https://www.langchain.com/deep-agents), keep QUMO
 moving: they watch new papers and SDK releases, review the code, improve modules in a
 sandbox, use QUMO through its MCP server, and orchestrate hybrid workflows. No agent
 merges or pushes to `main`. A person starts each run, or a schedule the owner set up does: the
@@ -17,6 +17,7 @@ weekly job that researches the nine modules and opens pull requests for at most 
 | `qec-research` | New error-correcting codes and decoders against QUMO's QEC baseline | |
 | `compiler-research` | New optimisation and compilation methods against QUMO's compiler baseline | |
 | `execution` | Runs circuits the best available way (simulator, GPU, noisy emulation) | |
+| `sdk-migration` | Migrates quantum programs between SDKs (Qiskit, Cirq, PennyLane, Braket, QUMO) using modular packs in `agents/prompts/sdk_packs/`, with limitation reports and equivalence checks | |
 | `orchestrator` | Splits a problem into classical, AI and quantum stages | every agent above |
 
 Modules the agents know (`qumo_agents/modules.py`): ir, sim, gpu, compiler, algorithms,

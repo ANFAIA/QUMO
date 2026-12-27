@@ -26,7 +26,7 @@ The pinned toolchain (`mojo==1.3.0`, `max-core==26.8.0`) is published on PyPI fo
 | Platform | Status |
 |---|---|
 | macOS on Apple silicon (arm64) | Supported. The wheels are tagged macOS 13+; QUMO is developed and tested on macOS 15 and later. |
-| Linux x86-64 and aarch64, glibc 2.34 or newer (Ubuntu 22.04+, Debian 12+) | Toolchain available. QUMO's GPU benchmarks ran on Linux (Colab, see [Benchmarking on cloud GPUs](../benchmarks/cloud-gpus.md)). On x86-64, CI runs `make cli` and the full `make test` suite on Ubuntu every night and on each push to `main`, and builds and tests the Python extension on pull requests (examples and GPU checks run on macOS only). aarch64 is not tested. |
+| Linux x86-64 and aarch64, glibc 2.34 or newer (Ubuntu 22.04+, Debian 12+) | Toolchain available. QUMO's GPU benchmarks ran on Linux (Colab, see [Benchmarking on cloud GPUs](../benchmarks/cloud-gpus.md)). On x86-64, CI runs `make cli`, the Mojo tests and the fast RL tests on Ubuntu on pull requests, and builds and tests the Python extension there (CI does not run the examples or the GPU checks). aarch64 is not tested. |
 | Windows, through WSL2 | Works: a user has run QUMO on Windows with WSL. Use a recent Ubuntu in WSL2 and follow the Linux row above. There is no native Windows wheel, and the full `make test` suite has not been run under WSL by the project. |
 
 ### How long things take
