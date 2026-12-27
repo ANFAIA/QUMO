@@ -155,6 +155,29 @@
    "generated_tools": [],
    "untrusted_subagents": []
   },
+  "sdk-migration": {
+   "description": "Migrates quantum programs between SDKs (Qiskit, Cirq, PennyLane, Braket, QUMO) with explicit limitation reports and equivalence checks.",
+   "tool_groups": [
+    "read",
+    "report"
+   ],
+   "mcp_tools": [
+    "qumo_describe",
+    "qumo_validate_qasm",
+    "qumo_circuit_info",
+    "qumo_convert",
+    "qumo_run_qasm",
+    "qumo_statevector",
+    "qumo_expectation",
+    "qumo_transpile",
+    "qumo_density",
+    "qumo_emulate"
+   ],
+   "subagents": [],
+   "writes_code": false,
+   "generated_tools": [],
+   "untrusted_subagents": []
+  },
   "orchestrator": {
    "description": "Splits a problem between classical, AI and quantum stages and delegates to every research and execution agent.",
    "tool_groups": [
@@ -168,6 +191,7 @@
    "subagents": [
     "qumo-operator",
     "execution",
+    "sdk-migration",
     "algorithm-research",
     "qec-research",
     "compiler-research",
