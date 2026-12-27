@@ -543,7 +543,7 @@
   },
   {
    "module": "ai",
-   "expected": "{\n \"module\": \"ai\",\n \"summary\": \"AI-native interface: JSON, MCP server, tool registry, diagnostics and error catalogue.\",\n \"sdks\": [\n  \"mcp\",\n  \"qiskit-mcp-server\"\n ],\n \"arxiv_categories\": [\n  \"quant-ph\",\n  \"cs.AI\",\n  \"cs.SE\"\n ],\n \"arxiv_queries\": [\n  \"LLM agents quantum computing\",\n  \"language model quantum code generation\"\n ],\n \"mcp_tools\": [\n  \"qumo_describe\",\n  \"qumo_validate_qasm\"\n ],\n \"docs\": [\n  \"docs/reference/ai-native.md\",\n  \"docs/ERRORS.md\",\n  \"llms.txt\"\n ]\n}"
+   "expected": "{\n \"module\": \"ai\",\n \"summary\": \"AI-native interface: JSON, MCP server, tool registry, diagnostics and error catalogue.\",\n \"sdks\": [\n  \"mcp\",\n  \"qiskit-mcp-server\"\n ],\n \"arxiv_categories\": [\n  \"quant-ph\",\n  \"cs.AI\",\n  \"cs.SE\"\n ],\n \"arxiv_queries\": [\n  \"LLM agents quantum computing\",\n  \"language model quantum code generation\"\n ],\n \"mcp_tools\": [\n  \"qumo_describe\",\n  \"qumo_validate_qasm\"\n ],\n \"docs\": [\n  \"docs/reference/ai-native.md\",\n  \"docs/reference/errors.md\",\n  \"llms.txt\"\n ]\n}"
   },
   {
    "module": "nope",

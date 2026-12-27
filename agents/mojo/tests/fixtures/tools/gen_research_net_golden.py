@@ -92,7 +92,7 @@ ARXIV_URL_CASES = [
 
 def run(fn):
     seen = []
-    research._get = lambda url, headers=None, hosts=None: (seen.append([url, headers]), fn())[1]
+    research._get = lambda url, headers=None, hosts=None, max_bytes=None: (seen.append([url, headers]), fn())[1]
     return seen
 
 
