@@ -193,7 +193,7 @@
   },
   {
    "name": "qumo_describe",
-   "description": "Use when you need facts about QUMO itself: gate list and syntax, an error code's meaning and fix, capabilities, compiler passes or AI models.\nInstead or first: call it before guessing a gate name, a pass name or what an error code means.\nWatch out: topic is required in practice: 'gates', 'gate'+name, 'errors', 'error'+name (e.g. QM-E506), 'capabilities', 'passes', 'models'.\n\nMachine-readable self-description: topic 'gates' (every gate: arity, params, Clifford/diagonal flags, QASM syntax, matrix), 'gate' + name, 'errors' (error-code catalog with fix hints; format 'markdown' returns docs/ERRORS.md), 'error' + name (one code), 'capabilities' (simulators, QASM subset, conventions, tools), 'passes' (compiler pass catalog incl. the AI synthesis passes, route AI keys and presets) or 'models' (installed AI-transpiler models from the INDEX.json registries; 'name' = optional model directory).",
+   "description": "Use when you need facts about QUMO itself: gate list and syntax, an error code's meaning and fix, capabilities, compiler passes or AI models.\nInstead or first: call it before guessing a gate name, a pass name or what an error code means.\nWatch out: topic is required in practice: 'gates', 'gate'+name, 'errors', 'error'+name (e.g. QM-E506), 'capabilities', 'passes', 'models'.\n\nMachine-readable self-description: topic 'gates' (every gate: arity, params, Clifford/diagonal flags, QASM syntax, matrix), 'gate' + name, 'errors' (error-code catalog with fix hints; format 'markdown' returns docs/reference/errors.md), 'error' + name (one code), 'capabilities' (simulators, QASM subset, conventions, tools), 'passes' (compiler pass catalog incl. the AI synthesis passes, route AI keys and presets) or 'models' (installed AI-transpiler models from the INDEX.json registries; 'name' = optional model directory).",
    "parameters": {
     "type": "object",
     "properties": {
@@ -221,7 +221,7 @@
        "markdown"
       ],
       "default": "json",
-      "description": "'markdown' (topic 'errors' only): the generated docs/ERRORS.md text"
+      "description": "'markdown' (topic 'errors' only): the generated docs/reference/errors.md text"
      }
     },
     "additionalProperties": false
@@ -795,7 +795,7 @@
   },
   {
    "name": "qumo_run_device",
-   "description": "Use when a specific simulator device or precision is required (CPU, NVIDIA, AMD, Apple GPU).\nInstead or first: call qumo_gpu_info first to see if a GPU exists.\n\nLike qumo_run_qasm but with an explicit simulator device (vendor-neutral: NVIDIA CUDA, AMD ROCm or Apple Metal through MAX). 'auto' (default) = qumo_run_qasm's dispatch: noisy Clifford circuits without feed-forward -> CPU Pauli frames, other wide/noisy/dynamic Clifford circuits -> stabilizer tableau, static non-Clifford circuits with >= 16 qubits -> GPU state vector when this build has GPU support (-D QUMO_GPU) and a usable device (CPU on any GPU failure), everything else -> CPU state vector. 'cpu' = the same choice restricted to CPU simulators. 'gpu' = Clifford circuits without parameters or classical feed-forward (noise, mid-circuit measurement and reset allowed) -> GPU Pauli frames ('gpu:pauli_frame'); other static, noiseless circuits -> GPU state vector in 'precision' ('gpu:statevector:fp32' or 'gpu:statevector:fp64'); dynamic or noisy non-Clifford circuits, builds without -D QUMO_GPU, or no usable device -> run on the CPU as with 'cpu' plus warning QM-W020 giving the reason. 'precision' (GPU state vector only): 'auto' (default: QUMO_GPU_PRECISION when set, else the build default, fp32 on every GPU as in CUDA-Q), 'fp32', or 'fp64' (NVIDIA/AMD; error QM-E472 on Apple GPUs, which have no fp64); CPU simulators are fp64 (warning QM-W021 when a requested precision did not apply). Returns counts, 'method' (the simulator that ran), 'device_used', 'precision_used' and structured 'warnings'.",
+   "description": "Use when a specific simulator device or precision is required (CPU, NVIDIA, AMD, Apple GPU).\nInstead or first: call qumo_gpu_info first to see if a GPU exists.\n\nLike qumo_run_qasm but with an explicit simulator device (vendor-neutral: NVIDIA CUDA, AMD ROCm or Apple Metal through MAX). 'auto' (default) = qumo_run_qasm's dispatch: noisy Clifford circuits without feed-forward -> CPU Pauli frames, other wide/noisy/dynamic Clifford circuits -> stabilizer tableau, static non-Clifford circuits with >= 20 qubits -> GPU state vector when this build has GPU support (-D QUMO_GPU) and a usable device (CPU on any GPU failure), everything else -> CPU state vector. 'cpu' = the same choice restricted to CPU simulators. 'gpu' = Clifford circuits without parameters or classical feed-forward (noise, mid-circuit measurement and reset allowed) -> GPU Pauli frames ('gpu:pauli_frame'); other static, noiseless circuits -> GPU state vector in 'precision' ('gpu:statevector:fp32' or 'gpu:statevector:fp64'); dynamic or noisy non-Clifford circuits, builds without -D QUMO_GPU, or no usable device -> run on the CPU as with 'cpu' plus warning QM-W020 giving the reason. 'precision' (GPU state vector only): 'auto' (default: QUMO_GPU_PRECISION when set, else the build default, fp32 on every GPU as in CUDA-Q), 'fp32', or 'fp64' (NVIDIA/AMD; error QM-E472 on Apple GPUs, which have no fp64); CPU simulators are fp64 (warning QM-W021 when a requested precision did not apply). Returns counts, 'method' (the simulator that ran), 'device_used', 'precision_used' and structured 'warnings'.",
    "parameters": {
     "type": "object",
     "properties": {
@@ -1180,6 +1180,18 @@
    "qumo_density",
    "qumo_gpu_info",
    "qumo_run_device"
+  ],
+  "sdk-migration": [
+   "qumo_run_qasm",
+   "qumo_statevector",
+   "qumo_expectation",
+   "qumo_validate_qasm",
+   "qumo_describe",
+   "qumo_circuit_info",
+   "qumo_convert",
+   "qumo_transpile",
+   "qumo_emulate",
+   "qumo_density"
   ],
   "orchestrator": [
    "qumo_describe",

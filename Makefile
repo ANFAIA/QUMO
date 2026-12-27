@@ -146,8 +146,9 @@ agents-mojo-fixtures:  ## test helper binaries (HTTP fixture server); the tests 
 test-agents-mojo: agents-mojo agents-mojo-fixtures  ## Mojo agent tests (offline: replayed model, real build/qumo MCP server)
 	@[ -x build/qumo ] || $(MAKE) cli
 	@fail=0; for t in $(AGENTS_MOJO_TESTS); do \
-		out=$$($(MOJO) run -I . -I agents/mojo $$t 2>&1 | grep -v Crashpad | tail -1); \
-		case "$$out" in *OK*) echo "PASS $$t";; *) echo "FAIL $$t: $$out"; fail=1;; esac; \
+		log=$$($(MOJO) run -I . -I agents/mojo $$t 2>&1 | grep -v Crashpad); \
+		out=$$(printf "%s\n" "$$log" | tail -1); \
+		case "$$out" in *OK*) echo "PASS $$t";; *) echo "FAIL $$t: $$out"; printf "%s\n" "$$log" | tail -25; fail=1;; esac; \
 	done; exit $$fail
 
 agents-mojo-live: agents-mojo  ## live checks (DESIGN.md 8.3; OPENROUTER_API_KEY, ALPHAXIV_API_KEY, GITHUB_TOKEN); each SKIPs without its keys
