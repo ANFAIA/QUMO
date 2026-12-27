@@ -104,7 +104,7 @@ def _py_str(x: PythonObject) raises -> String:
     first NUL, so a message that repeats an argument holding one would lose the hint QUMO wrote
     after it, and the argument's own text could pass for one."""
     var s = String(py=x)
-    var at = s.find("\x00")
+    var at = s.find("\x00").or_else(-1)
     if at >= 0:
         raise Error("QM-E913: a string argument holds a NUL character (at byte " + String(at) + "). Hint: remove it; QUMO takes text without NUL characters.")
     return s^
@@ -361,7 +361,10 @@ struct PyCircuit(Movable, Writable):
         if n == 0:
             return len(c.ops)
         var ip = Pointer[Int, MutAnyOrigin](unsafe_from_address=Int(py=ops_addr))
-        var fp = Pointer[Float64, MutAnyOrigin](unsafe_from_address=Int(py=params_addr))
+        # no parameters: NumPy may hand over address 0, which Mojo 1.3 refuses to wrap; fp is never read then
+        var fp = Pointer[Float64, MutAnyOrigin].unsafe_dangling()
+        if np_total > 0:
+            fp = Pointer[Float64, MutAnyOrigin](unsafe_from_address=Int(py=params_addr))
         var cur = 0
         var nq = c.num_qubits
         var declared = len(c.param_names)
@@ -1584,11 +1587,12 @@ def _fill_amplitudes(mut sv: StateVector, addr: Int, squared: Bool):
     `sv` is borrowed for the whole call, so its buffers outlive the worker tasks."""
     var total = sv.size()
     var dst = Pointer[Float64, MutAnyOrigin](unsafe_from_address=addr)
-    var rp = sv._rp()
-    var ip = sv._ip()
+    var rp = sv.re.unsafe_ptr()
+    var ip = sv.im.unsafe_ptr()
     var nw = max(1, parallelism_level()) if total >= (1 << 16) else 1
     var chunk = (total + nw - 1) // nw
 
+    @__allow_legacy_any_origin_fields
     def task(k: Int) {imm rp, imm ip, imm dst, imm chunk, imm total, imm squared}:
         var lo = k * chunk
         var hi = min(lo + chunk, total)

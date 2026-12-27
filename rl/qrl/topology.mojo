@@ -145,7 +145,7 @@ def parse_topology(spec: String) raises -> Topology:
     """`line:N`, `ring:N`, `grid:RxC`, `king:RxC`, `complete:N`, `star:N`, `heavyhex_frag:NAME`, `edges:a-b,c-d`.
 
     Edges are returned sorted with a < b and no duplicates. QM-E641 on a bad spec."""
-    var colon = spec.find(":")
+    var colon = spec.find(":").or_else(-1)
     if colon < 0:
         raise _bad(spec, "expected kind:arg")
     var kind = String(spec[byte=0:colon])
@@ -228,7 +228,7 @@ def topology_slug(spec: String) raises -> String:
 
     `edges:` specs get `edges` plus 8 hex digits of the FNV-1a hash of the normalised edge list (this replaces the
     SHA-1 prefix of the earlier helper and is only used for directory names)."""
-    var colon = spec.find(":")
+    var colon = spec.find(":").or_else(-1)
     if colon < 0:
         raise _bad(spec, "expected kind:arg")
     var kind = String(spec[byte=0:colon])

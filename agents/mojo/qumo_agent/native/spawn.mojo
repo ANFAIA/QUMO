@@ -200,7 +200,7 @@ def which(name: String, path_env: String) -> String:
     containing "/" is checked as is."""
     if name.byte_length() == 0:
         return String()
-    if name.find("/") >= 0:
+    if "/" in name:
         var c = CStr(name)
         var ok = c_access(c.addr(), X_OK) == 0
         c.keep()
@@ -230,12 +230,13 @@ def resolve_program(path: String, env: List[String], cwd: String) raises -> Stri
         raise Error("QA-E160: " + py_oserror(ENOENT, path))
     if path.startswith("/"):
         return path
-    if path.find("/") >= 0:
+    if "/" in path:
         var base = cwd
         if base.byte_length() == 0:
             base = _abs_cwd()
         elif not base.startswith("/"):
-            base = _abs_cwd() + "/" + base
+            var base_next = _abs_cwd() + "/" + base
+            base = base_next^
         return base + "/" + path if not base.endswith("/") else base + path
     var p = _env_value(env, "PATH")
     var path_env = p.value() if p else String(_DEFAULT_PATH)
@@ -246,7 +247,8 @@ def resolve_program(path: String, env: List[String], cwd: String) raises -> Stri
         var base = cwd
         if base.byte_length() == 0:
             base = _abs_cwd()
-        found = base + "/" + found
+        var found_next = base + "/" + found
+        found = found_next^
     return found^
 
 
@@ -936,7 +938,7 @@ def is_secret_env_name(name: String) -> Bool:
     `GOOGLE_APPLICATION_CREDENTIALS` are secrets here too."""
     var u = name.upper()
     for word in secret_env_substrings():
-        if u.find(word) >= 0:
+        if word in u:
             return True
     return False
 
@@ -956,7 +958,7 @@ def check_env_keeps(name: String) -> Bool:
 def minimal_child_env() -> List[String]:
     var out = List[String]()
     for e in env_subset(minimal_child_env_names()):
-        var eq = e.find("=")
+        var eq = e.find("=").or_else(-1)
         if not is_secret_env_name(String(e[byte=0:eq])):
             out.append(e)
     return out^
@@ -997,7 +999,7 @@ def harness_child_env(api_key_env: String) -> List[String]:
     for n in fixed:
         names.append(n)
     for e in env_subset(names):
-        var eq = e.find("=")
+        var eq = e.find("=").or_else(-1)
         var name = String(e[byte=0:eq])
         var dup = False
         for o in out:

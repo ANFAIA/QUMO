@@ -24,7 +24,7 @@ comptime HEAD = 'OPENQASM 3.0;\ninclude "stdgates.inc";\n'
 
 
 def _has(text: String, part: String) raises:
-    assert_true(text.find(part) >= 0, "missing '" + part + "' in:\n" + text)
+    assert_true(part in text, "missing '" + part + "' in:\n" + text)
 
 
 def _is_ident_byte(c: Int) -> Bool:
@@ -71,7 +71,7 @@ def _bare_integer_angles(text: String) -> List[String]:
                     known = True
             if not known:
                 continue
-            var e = line.find(")", i)
+            var e = line.find(")", i).or_else(-1)
             for arg in String(line[byte=i + 1:e]).split(","):
                 var s = String(String(arg).strip())
                 if s != "0" and _is_int_text(s):

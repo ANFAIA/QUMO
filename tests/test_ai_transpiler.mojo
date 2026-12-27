@@ -212,7 +212,7 @@ def expect_error(code: String, msg: String) raises:
     if not msg.startswith(code):
         print("expected", code, "got:", msg)
     assert_true(msg.startswith(code), "error code " + code)
-    assert_true(msg.find("Hint:") >= 0, "error has hint: " + msg)
+    assert_true("Hint:" in msg, "error has hint: " + msg)
 
 
 def expect_parse_error(spec: String, code: String) raises:
@@ -306,7 +306,7 @@ def test_spec_surface() raises:
     except e:
         var m = String(e)
         expect_error("QM-E600", m)
-        assert_true(m.find("linear_synth") >= 0)
+        assert_true("linear_synth" in m)
     try:
         _ = preset_pipeline_ai(0, Target.line(3))
         assert_true(False)
@@ -325,15 +325,15 @@ def test_spec_surface() raises:
             var p = preset_pipeline_ai(lvl, t)
             _ = parse_pipeline(p)
             if not t.full:
-                assert_true(p.find("policy=auto") >= 0, "policy routing in " + p)
+                assert_true("policy=auto" in p, "policy routing in " + p)
             if lvl >= 2:
-                assert_true(p.find("linear_synth") >= 0 and p.find("perm_synth") >= 0)
+                assert_true("linear_synth" in p and "perm_synth" in p)
             if lvl == 3:
-                assert_true(p.find("clifford_synth") >= 0 and p.find("pauli_network") >= 0)
+                assert_true("clifford_synth" in p and "pauli_network" in p)
     # describe catalog lists the new passes
     var d = describe_passes()
     for nm in ["clifford_synth", "linear_synth", "perm_synth", "pauli_network"]:
-        assert_true(d.find("\"" + nm + "\"") >= 0, "describe lists " + nm)
+        assert_true("\"" + nm + "\"" in d, "describe lists " + nm)
     print("  AI pass specs, options and error codes ok")
 
 
@@ -436,7 +436,7 @@ def test_all_to_all_and_synth_passes() raises:
     except e:
         var m = String(e)
         assert_true(m.startswith("QM-E616") or m.startswith("QM-E617") or m.startswith("QM-E620"), m)
-        assert_true(m.find("Hint:") >= 0)
+        assert_true("Hint:" in m)
     print("  all-to-all degraded mode + every synthesis pass/method exact")
 
 
@@ -455,9 +455,9 @@ def test_reports() raises:
     var c = snap_linear(6, 40, 401)
     var r = transpile_ai(c, t, 2, 7)
     var js = r.to_json()
-    assert_true(js.find("linear_synth(direction=forward,commute=0)") >= 0)
-    assert_true(js.find("blocks=") >= 0, "synthesis notes in the report")
-    assert_true(js.find("policy=auto") >= 0)
+    assert_true("linear_synth(direction=forward,commute=0)" in js)
+    assert_true("blocks=" in js, "synthesis notes in the report")
+    assert_true("policy=auto" in js)
     print("  reports carry the synthesis statistics")
 
 

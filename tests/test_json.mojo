@@ -13,7 +13,7 @@ def expect_json_error(text: String, frag: String) raises:
     except e:
         var s = String(e)
         assert_true(s.startswith("QM-E900"), "code: " + s)
-        assert_true(s.find(frag) >= 0, "expected '" + frag + "' in: " + s)
+        assert_true(frag in s, "expected '" + frag + "' in: " + s)
         return
     raise Error("expected JSON error for: " + text)
 

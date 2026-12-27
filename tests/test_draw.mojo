@@ -45,7 +45,7 @@ def test_noise_detectors_and_fold() raises:
     c.detector([0])
     c.barrier()
     var noisy = c.draw()
-    assert_true(noisy.find("DEPOLARIZE1(0.01)") >= 0 and noisy.find("DET[0]") >= 0, noisy)
+    assert_true("DEPOLARIZE1(0.01)" in noisy and "DET[0]" in noisy, noisy)
     var long = Circuit(1)
     for _ in range(50):
         long.h(0)
@@ -64,20 +64,20 @@ def test_side_table_noise() raises:
     c.pauli_channel_2(probs, 0, 1)
     c.apply_channel(amplitude_damping(0.3), 2)
     var s = c.draw()
-    assert_true(s.find("E(0.25):X") >= 0 and s.find("E(0.25):Z") >= 0, s)
-    assert_true(s.find("PC2") >= 0 and s.find(c.kraus[0].name) >= 0, s)
+    assert_true("E(0.25):X" in s and "E(0.25):Z" in s, s)
+    assert_true("PC2" in s and c.kraus[0].name in s, s)
     # the product spans its qubits, so an E never shares a column with a gate between them
     var d = Circuit(3)
     d.correlated_error(0.25, [0, 2], [1, 3])
     d.h(1)
-    assert_true(d.draw().find("E(0.25):X") >= 0, "column layered over the span")
+    assert_true("E(0.25):X" in d.draw(), "column layered over the span")
     print("  E, PAULI_CHANNEL_2, Kraus labels")
 
 
 def test_unicode() raises:
     var c = parse_qasm("OPENQASM 3.0; include \"stdgates.inc\"; qubit[2] q; cx q[0], q[1]; swap q[0], q[1];")
     var s = c.draw(style="unicode")
-    assert_true(s.find("●") >= 0 and s.find("⊕") >= 0 and s.find("×") >= 0, "glyphs")
+    assert_true("●" in s and "⊕" in s and "×" in s, "glyphs")
     var raised = False
     try:
         _ = c.draw(style="bogus")

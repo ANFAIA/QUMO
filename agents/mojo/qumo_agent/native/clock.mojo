@@ -46,7 +46,8 @@ def _two(v: Int) -> String:
 def _six(v: Int) -> String:
     var s = String(v)
     while s.byte_length() < 6:
-        s = "0" + s
+        var s_next = "0" + s
+        s = s_next^
     return s
 
 
@@ -228,7 +229,7 @@ def http_date_to_unix(value: String) -> Optional[Int]:
         i = 1
     var rest = len(toks) - i
     # RFC 850: 06-Nov-94 08:49:37 GMT
-    if rest == 3 and toks[i].find("-") >= 0:
+    if rest == 3 and "-" in toks[i]:
         var dparts = toks[i].split("-")
         if len(dparts) != 3:
             return None

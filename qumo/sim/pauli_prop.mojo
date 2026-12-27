@@ -441,9 +441,11 @@ def _apply_rotation(mut t: _Terms, gx: UInt64, gz: UInt64, theta: Float64) -> In
     var mask = UInt64(cap - 1)
     var sp = t.slots.unsafe_ptr()
     var ap = t.anti.unsafe_ptr()
+    var xp1 = t.xs.unsafe_ptr()  # taken again: _prepare_slots(t, ...) ends the lifetime of xp0 and zp0
+    var zp1 = t.zs.unsafe_ptr()
     for a in range(k):
         var i = Int(ap[unsafe_offset=a])
-        var h = _hash(xp0[unsafe_offset=i], zp0[unsafe_offset=i]) & mask
+        var h = _hash(xp1[unsafe_offset=i], zp1[unsafe_offset=i]) & mask
         while sp[unsafe_offset=Int(h)] >= 0:
             h = (h + 1) & mask
         sp[unsafe_offset=Int(h)] = Int32(i)

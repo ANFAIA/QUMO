@@ -29,25 +29,25 @@ def test_usage_and_exit_codes() raises:
     var none = List[String]()
     var r = run_app(none, env_with(none), "", 20000)
     assert_equal(r.exit_code, 2)
-    assert_true(r.stderr.find("missing command") >= 0, r.stderr)
-    assert_true(r.stderr.find("usage:") >= 0)
+    assert_true("missing command" in r.stderr, r.stderr)
+    assert_true("usage:" in r.stderr)
 
     r = run_app(["bogus"], env_with(none), "", 20000)
     assert_equal(r.exit_code, 2)
-    assert_true(r.stderr.find("unknown command bogus") >= 0, r.stderr)
+    assert_true("unknown command bogus" in r.stderr, r.stderr)
 
     r = run_app(["help"], env_with(none), "", 20000)
     assert_equal(r.exit_code, 0)
     assert_true(r.stdout.startswith("usage:"), r.stdout)
-    assert_true(r.stdout.find("qumo-agent tools list | show NAME") >= 0)
+    assert_true("qumo-agent tools list | show NAME" in r.stdout)
 
     r = run_app(["run", "qumo-operator"], env_with(none), "", 20000)
     assert_equal(r.exit_code, 2)
-    assert_true(r.stderr.find("run needs AGENT and TASK") >= 0, r.stderr)
+    assert_true("run needs AGENT and TASK" in r.stderr, r.stderr)
 
     r = run_app(["run", "qumo-operator", "x", "--nope"], env_with(none), "", 20000)
     assert_equal(r.exit_code, 2)
-    assert_true(r.stderr.find("unknown option --nope") >= 0, r.stderr)
+    assert_true("unknown option --nope" in r.stderr, r.stderr)
 
     r = run_app(["run", "qumo-operator", "x", "--recursion-limit", "0"], env_with(none), "", 20000)
     assert_equal(r.exit_code, 2)
@@ -55,12 +55,12 @@ def test_usage_and_exit_codes() raises:
     assert_equal(r.exit_code, 2)
     r = run_app(["run", "qumo-operator", "x", "--model"], env_with(none), "", 20000)
     assert_equal(r.exit_code, 2)
-    assert_true(r.stderr.find("--model needs a value") >= 0, r.stderr)
+    assert_true("--model needs a value" in r.stderr, r.stderr)
 
     # An option of another command is a usage error, not silently ignored.
     r = run_app(["list", "--model", "x"], env_with(none), "", 20000)
     assert_equal(r.exit_code, 2)
-    assert_true(r.stderr.find("does not apply to list") >= 0, r.stderr)
+    assert_true("does not apply to list" in r.stderr, r.stderr)
     r = run_app(["serve", "qumo-operator", "--dry-run"], env_with(none), "", 20000)
     assert_equal(r.exit_code, 2)
     r = run_app(["call", "qumo-operator", "x", "--stats-json", "f"], env_with(none), "", 20000)
@@ -71,23 +71,23 @@ def test_usage_and_exit_codes() raises:
     # The task must not be empty; `-` reads stdin.
     r = run_app(["run", "qumo-operator", "   ", "--replay", REPLAY_BELL], env_with(none), "", 20000)
     assert_equal(r.exit_code, 2)
-    assert_true(r.stderr.find("the task is empty") >= 0, r.stderr)
+    assert_true("the task is empty" in r.stderr, r.stderr)
     r = run_app(["run", "qumo-operator", "-", "--replay", REPLAY_BELL], env_with(none), "  \n", 20000)
     assert_equal(r.exit_code, 2)
     r = run_app(["run", "qumo-operator", "x", "--module", "nope", "--replay", REPLAY_BELL], env_with(none), "", 20000)
     assert_equal(r.exit_code, 2)
-    assert_true(r.stderr.find("unknown module 'nope'") >= 0, r.stderr)
+    assert_true("unknown module 'nope'" in r.stderr, r.stderr)
 
     # Configuration errors are exit code 3.
     r = run_app(["run", "no-such-agent", "x", "--replay", REPLAY_BELL], env_with(none), "", 20000)
     assert_equal(r.exit_code, 3)
-    assert_true(r.stderr.find("qumo-agent: error: QA-E140: unknown agent 'no-such-agent'") >= 0, r.stderr)
+    assert_true("qumo-agent: error: QA-E140: unknown agent 'no-such-agent'" in r.stderr, r.stderr)
     r = run_app(["call", "no-such-agent", "x"], env_with(none), "", 20000)
     assert_equal(r.exit_code, 3)
     r = run_app(["run", "qumo-operator", "x"], env_with(none), "", 20000)   # no key, no replay
     assert_equal(r.exit_code, 3)
-    assert_true(r.stderr.find("OPENROUTER_API_KEY") >= 0, r.stderr)
-    assert_true(r.stderr.find("--replay FILE") >= 0, r.stderr)
+    assert_true("OPENROUTER_API_KEY" in r.stderr, r.stderr)
+    assert_true("--replay FILE" in r.stderr, r.stderr)
 
     # A failing run is exit code 1: an exhausted replay.
     var dir = make_temp_dir("qumo-app-cli-")
@@ -96,7 +96,7 @@ def test_usage_and_exit_codes() raises:
         f.write("// nothing\n")
     r = run_app(["run", "qumo-operator", "x", "--replay", empty], env_with(none), "", 20000)
     assert_equal(r.exit_code, 1)
-    assert_true(r.stderr.find("QA-E170: replay file exhausted") >= 0, r.stderr)
+    assert_true("QA-E170: replay file exhausted" in r.stderr, r.stderr)
     remove_tree(dir)
 
 
@@ -114,12 +114,12 @@ def test_list() raises:
                 or l.startswith("execution ") or l.startswith("orchestrator ") or l.startswith("mojo-toolsmith "):
             agents += 1
     assert_equal(agents, 10)
-    assert_true(r.stdout.find("mojo-toolsmith") >= 0)
-    assert_true(r.stdout.find("[mojo-only]") >= 0)
-    assert_true(r.stdout.find("-> research-watch, code-review") >= 0)
-    assert_true(r.stdout.find("\nmodules: ir, sim, gpu, compiler, algorithms, qec, ft, exec, ai\n") >= 0, r.stdout)
-    assert_true(r.stdout.find("alphaXiv: off") >= 0)
-    assert_true(r.stdout.find("generated tools: 0/0 reviewed") >= 0)
+    assert_true("mojo-toolsmith" in r.stdout)
+    assert_true("[mojo-only]" in r.stdout)
+    assert_true("-> research-watch, code-review" in r.stdout)
+    assert_true("\nmodules: ir, sim, gpu, compiler, algorithms, qec, ft, exec, ai\n" in r.stdout, r.stdout)
+    assert_true("alphaXiv: off" in r.stdout)
+    assert_true("generated tools: 0/0 reviewed" in r.stdout)
     # Name column is 20 wide, model column 32 wide (Python's format).
     var first = String(lines[0])
     assert_equal(String(first[byte=0:20]), "research-watch      ")
@@ -135,7 +135,7 @@ def test_list() raises:
     # The model column honours QUMO_AGENTS_MODEL.
     var env2 = env_with(["QUMO_AGENT_TOOLS_DIR=" + dir, "QUMO_AGENTS_MODEL=vendor/model-x"])
     r = run_app(["list"], env2, "", 20000)
-    assert_true(r.stdout.find("vendor/model-x") >= 0)
+    assert_true("vendor/model-x" in r.stdout)
     remove_tree(dir)
 
 
@@ -206,12 +206,12 @@ def test_run_with_replay() raises:
     var r = run_app(["run", "qumo-operator", "Run a Bell state with seed 7", "--replay", REPLAY_BELL], env, "", 60000)
     assert_equal(r.exit_code, 0, r.stderr)
     assert_equal(r.stdout, BELL_ANSWER + "\n")
-    assert_true(r.stderr.find("[qumo-agent] qumo-operator turn 1: qumo_validate_qasm {\"qasm\":\"OPENQASM 2.0;") >= 0, r.stderr)
-    assert_true(r.stderr.find("turn 2: qumo_run_qasm") >= 0, r.stderr)
-    assert_true(r.stderr.find("[qumo-agent] qumo-operator model=anthropic/claude-sonnet-5.5 model_calls=3 tool_calls=2 tool_errors=0 mcp_calls=2") >= 0, r.stderr)
-    assert_true(r.stderr.find("prompt_tokens=600 completion_tokens=60") >= 0, r.stderr)
-    assert_false(r.stderr.find(SECRET) >= 0)
-    assert_false(r.stdout.find(SECRET) >= 0)
+    assert_true("[qumo-agent] qumo-operator turn 1: qumo_validate_qasm {\"qasm\":\"OPENQASM 2.0;" in r.stderr, r.stderr)
+    assert_true("turn 2: qumo_run_qasm" in r.stderr, r.stderr)
+    assert_true("[qumo-agent] qumo-operator model=anthropic/claude-sonnet-5.5 model_calls=3 tool_calls=2 tool_errors=0 mcp_calls=2" in r.stderr, r.stderr)
+    assert_true("prompt_tokens=600 completion_tokens=60" in r.stderr, r.stderr)
+    assert_false(SECRET in r.stderr)
+    assert_false(SECRET in r.stdout)
 
     # What the model saw: the system prompt, guided tools, and the real tool result.
     var reqs = read_text_lossy(log_dir + "/root.jsonl").split("\n")
@@ -222,7 +222,7 @@ def test_run_with_replay() raises:
     assert_equal(n, 3)
     var third = parse_json(String(reqs[2]))
     var msgs = third.get("messages")
-    assert_true(msgs.at(0).get_string("content", "").find("Role: QUMO operator.") >= 0)
+    assert_true("Role: QUMO operator." in msgs.at(0).get_string("content", ""))
     var last = msgs.at(len(msgs) - 1)
     assert_equal(last.get_string("role", ""), "tool")
     assert_equal(last.get_string("tool_call_id", ""), "call_2")
@@ -242,8 +242,8 @@ def test_run_with_replay() raises:
     # --quiet silences the per-turn lines but keeps the statistics line.
     r = run_app(["run", "qumo-operator", "Run a Bell state with seed 7", "--replay", REPLAY_BELL, "--quiet"], env, "", 60000)
     assert_equal(r.exit_code, 0, r.stderr)
-    assert_false(r.stderr.find(" turn 1: ") >= 0)
-    assert_true(r.stderr.find("model_calls=3") >= 0)
+    assert_false(" turn 1: " in r.stderr)
+    assert_true("model_calls=3" in r.stderr)
 
     # --stats-json writes {"agent", "model", "stats"}; the task can come from stdin.
     var stats_path = dir + "/stats.json"
@@ -280,11 +280,11 @@ def test_trampolines() raises:
     assert_equal(String(r.stdout.strip()), realpath_strict(dir))
     r = run_app(["__exec-in", dir + "/missing", "/bin/pwd"], env_with(none), "", 20000)
     assert_equal(r.exit_code, 127)
-    assert_true(r.stderr.find("QA-E160") >= 0, r.stderr)
+    assert_true("QA-E160" in r.stderr, r.stderr)
 
     r = run_app(["__confine", "not json", "/usr/bin/true"], env_with(none), "", 20000)
     assert_equal(r.exit_code, 125)
-    assert_true(r.stderr.find("QA-E163") >= 0, r.stderr)
+    assert_true("QA-E163" in r.stderr, r.stderr)
     var bin = realpath_strict(app_binary())
     if sandbox_kind(bin) != "none":
         var conf = Confinement(CONF_CHECK, List[String](), List[String](), List[String](), String(), 0, 0)

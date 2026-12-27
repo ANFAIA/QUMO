@@ -1,4 +1,4 @@
-"""Tests for net/guard.mojo: which addresses are globally routable, the IP literal spellings,
+"""Tests for net/url_guard.mojo: which addresses are globally routable, the IP literal spellings,
 and the URL rules of the research GETs. Pure: nothing here resolves a name or opens a socket.
 
 The address lists were written by agents/.venv's Python 3.12.13 with
@@ -11,7 +11,7 @@ multicast addresses not global.
 from std.testing import assert_equal, assert_true, assert_false
 
 from qumo.net.url import parse_url
-from qumo.net.guard import (
+from qumo.net.url_guard import (
     UrlGuard, no_guard, ipv4_is_global, ipv6_is_global, parse_ipv4_literal, parse_ipv6_literal,
     literal_is_global,
 )
@@ -100,10 +100,10 @@ def test_literals() raises:
         assert_equal(literal_is_global(a), -1, a)
 
 
-def _check(guard: UrlGuard, url: String) -> String:
+def _check(url_guard: UrlGuard, url: String) -> String:
     """"" when the guard lets `url` through, else the refusal."""
     try:
-        _ = guard.check(parse_url(url))
+        _ = url_guard.check(parse_url(url))
         return String()
     except e:
         return String(e)

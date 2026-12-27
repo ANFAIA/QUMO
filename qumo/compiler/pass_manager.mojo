@@ -222,17 +222,17 @@ def _choice_list(choices: String) -> List[String]:
 def _in_choices(choices: String, v: String) -> Bool:
     """Is `v` one of the words of "a|b|c"?"""
     var n = v.byte_length()
-    if n == 0 or v.find("|") >= 0:
+    if n == 0 or "|" in v:
         return False
     var total = choices.byte_length()
-    var at = choices.find(v)
+    var at = choices.find(v).or_else(-1)
     while at >= 0:
         var cb = choices.as_bytes()
         var left = at == 0 or Int(cb[at - 1]) == ord("|")
         var right = at + n == total or Int(cb[at + n]) == ord("|")
         if left and right:
             return True
-        at = choices.find(v, at + 1)
+        at = choices.find(v, at + 1).or_else(-1)
     return False
 
 
@@ -847,7 +847,7 @@ struct PassArgs(Movable):
             elif a.kind == ArgKind.BOUNDS:
                 var scratch = Target.all_to_all(1)
                 for it in items:
-                    if it.find("[") < 0 or it.find("]") < 0:
+                    if "[" not in it or "]" not in it:
                         raise Error("QM-E602: bad argument '" + it + "' for pass '" + pn + "'. Hint: use gate[min:max], e.g. " + a.example(pn) + ".")
                     parse_angle_bound(it, scratch)
             elif a.kind == ArgKind.PASSES:
@@ -929,7 +929,7 @@ def parse_pipeline(spec: String) raises -> List[PassSpec]:
     var out = List[PassSpec]()
     for item in split_top_level(spec):
         var bs = item.as_bytes()
-        var open = item.find("(")
+        var open = item.find("(").or_else(-1)
         var name: String
         var args = List[String]()
         if open >= 0:
@@ -1115,13 +1115,14 @@ struct _State(Movable):
     def __init__(out self, n: Int, seed: Int):
         self.exact = False
         self.init = List[Int](length=n, fill=0)
-        for i in range(n):
-            self.init[i] = i
-        self.final = self.init.copy()
+        self.final = List[Int](length=n, fill=0)
         self.dropped = False
         self.seed = seed
         self.routed = False
         self.synth_totals = List[Int](length=BlockKind.NUM * 6, fill=0)
+        for i in range(n):
+            self.init[i] = i
+            self.final[i] = i
 
 
 def _compose(prev: List[Int], route: List[Int]) -> List[Int]:

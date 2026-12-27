@@ -42,7 +42,7 @@ def _call(reg: ToolRegistry, args_json: String) raises -> JsonValue:
 def _err(reg: ToolRegistry, args_json: String, code: String) raises:
     var r = reg.call("qumo_build_circuit", parse_json(args_json))
     assert_true(r.is_error, "expected an error for " + args_json)
-    assert_true(r.structured.find(code) >= 0, "expected " + code + " for " + args_json + ", got " + r.structured)
+    assert_true(code in r.structured, "expected " + code + " for " + args_json + ", got " + r.structured)
 
 
 def _same_state(a: Circuit, b: Circuit, params: List[Float64], what: String) raises:
@@ -80,7 +80,7 @@ def test_every_kind_round_trips() raises:
     _ = _check_kind(reg, "{\"kind\":\"iqft\",\"args\":{\"n\":4}}", iqft(4), "iqft")
     var keys: List[String] = ["1011", "0110"]
     var gout = _check_kind(reg, "{\"kind\":\"grover\",\"args\":{\"marked\":[\"1011\",\"0110\"]}}", grover_bitstrings(keys, -1, False), "grover")
-    assert_true(gout.get("notes").at(0).as_string().find("iterations") >= 0)
+    assert_true("iterations" in gout.get("notes").at(0).as_string())
     _ = _check_kind(reg, "{\"kind\":\"bernstein_vazirani\",\"args\":{\"secret\":\"1011\"}}", bernstein_vazirani(4, 11), "bv")
     _ = _check_kind(reg, "{\"kind\":\"bernstein_vazirani\",\"args\":{\"secret\":5,\"n\":3}}", bernstein_vazirani(3, 5), "bv int")
     _ = _check_kind(reg, "{\"kind\":\"deutsch_jozsa\",\"args\":{\"n\":3,\"balanced_mask\":5}}", deutsch_jozsa(3, 5, 0), "dj")
@@ -161,7 +161,7 @@ def test_qml_kinds() raises:
     var reg = full_registry()
     # PennyLane data re-uploading demo circuit (1 qubit, 3 layers, 3 features) and a 2-qubit variant
     var r1 = _check_kind(reg, "{\"kind\":\"reuploading_classifier\"}", _reuploading_ref(1, 3, 3), "reuploading 1q")
-    assert_equal(r1.get("observable").as_string().find("Z0") >= 0, True)
+    assert_equal("Z0" in r1.get("observable").as_string(), True)
     _ = _check_kind(reg, "{\"kind\":\"reuploading_classifier\",\"args\":{\"n\":2,\"layers\":2,\"num_features\":2}}", _reuploading_ref(2, 2, 2), "reuploading 2q")
     # angle kernel: state equals the qkernels route; <|0..0><0..0|> = prod cos^2((a_i - b_i)/2) for RX
     var embed = Circuit(3, 0, "angle_embedding")

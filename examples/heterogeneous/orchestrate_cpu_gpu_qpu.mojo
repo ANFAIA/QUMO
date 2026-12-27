@@ -190,10 +190,10 @@ def main() raises:
                           "method=" + gpu_method)
         else:
             _ = log.check("gpu build: jobs on gpu0 fell back with a reason", on_gpu == 0 or
-                          rs[0].backend.find("fallback") >= 0 or rs[0].device != "gpu0", "backend=" + rs[0].backend)
+                          "fallback" in rs[0].backend or rs[0].device != "gpu0", "backend=" + rs[0].backend)
     else:
         _ = log.check("cpu build: gpu0 jobs fall back to the CPU and say why", on_gpu == 0 or
-                      _first_gpu_backend(rs).find("gpu fallback") >= 0, "backend=" + _first_gpu_backend(rs))
+                      "gpu fallback" in _first_gpu_backend(rs), "backend=" + _first_gpu_backend(rs))
     print("total", Float64(perf_counter_ns() - t_start) / 1e9, "s")
     log.finish()
 

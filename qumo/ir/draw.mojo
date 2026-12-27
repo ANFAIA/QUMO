@@ -29,7 +29,8 @@ def _angle(v: Float64) -> String:
     var scaled = Int(a * 1000.0 + 0.5)
     var frac = String(scaled % 1000)
     while frac.byte_length() < 3:
-        frac = "0" + frac
+        var frac_next = "0" + frac
+        frac = frac_next^
     while frac.byte_length() > 1 and frac[byte=frac.byte_length() - 1:] == "0":
         var shorter = String(frac[byte=0:frac.byte_length() - 1])
         frac = shorter^

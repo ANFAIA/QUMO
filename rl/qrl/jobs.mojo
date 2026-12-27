@@ -582,7 +582,8 @@ def fixed(x: Float64, decimals: Int) -> String:
     if decimals > 0:
         var fs = String(fp)
         while fs.byte_length() < decimals:
-            fs = String("0") + fs
+            var fs_next = String("0") + fs
+            fs = fs_next^
         out += "." + fs
     return out^
 

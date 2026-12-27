@@ -167,7 +167,7 @@ def shots_for_precision(observables: List[PauliSum], precision: Float64) raises 
     shots = ceil(max over observables of sum_g L_g^2 / precision^2) (at least 1).
     It is a bound, the reported std is usually smaller. QM-E913 past
     MAX_ESTIMATOR_SHOTS."""
-    if not (precision > 0.0 and precision < Float64.MAX):
+    if not (precision > 0.0 and precision < Float64.max):
         raise Error("QM-E913: argument 'precision' = " + String(precision) + " is out of range. Hint: pass a finite standard error > 0, or 0 for the exact value.")
     var worst = 0.0
     for o in range(len(observables)):

@@ -208,7 +208,7 @@ def _groups(part: String, v4_tail: Bool, mut out: List[Int]) -> Bool:
     var pieces = part.split(":")
     for i in range(len(pieces)):
         var p = String(pieces[i])
-        if p.find(".") >= 0:
+        if "." in p:
             if not v4_tail or i != len(pieces) - 1:
                 return False
             var q = _dotted_quad(p)
@@ -235,19 +235,19 @@ def parse_ipv6_literal(host: String) -> List[UInt8]:
     when `host` is not one."""
     var none = List[UInt8]()
     var text = host.copy()
-    var pct = text.find("%")
+    var pct = text.find("%").or_else(-1)
     if pct >= 0:
         var cut = String(text[byte=0:pct])
         text = cut^
     var g = List[Int]()
-    var gap = text.find("::")
+    var gap = text.find("::").or_else(-1)
     if gap < 0:
         if not _groups(text, True, g) or len(g) != 8:
             return none^
     else:
         var left = String(text[byte=0:gap])
         var right = String(text[byte=gap + 2:])
-        if right.find("::") >= 0:
+        if "::" in right:
             return none^
         var tail = List[Int]()
         if not _groups(left, False, g) or not _groups(right, True, tail) or len(g) + len(tail) > 7:
@@ -266,7 +266,7 @@ def parse_ipv6_literal(host: String) -> List[UInt8]:
 def literal_is_global(host: String) -> Int:
     """1 when `host` is an IP literal with a global address, 0 when it is an IP literal with
     any other address, -1 when it is not an IP literal (a name: judged after resolution)."""
-    if host.find(":") >= 0:
+    if ":" in host:
         var b = parse_ipv6_literal(host)
         if len(b) != 16:
             return -1

@@ -26,7 +26,7 @@ from qumo.ir.qasm2 import to_qasm2
 from qumo.testing.exact_decimal import number_denotes
 
 comptime HEAD = 'OPENQASM 3.0;\ninclude "stdgates.inc";\n'
-comptime PRINTER_FIXED = " (if Mojo's String(Float64) is now right here, the fallback of float_text can go)"
+comptime PRINTER_BROKEN = " (Mojo 1.2 wrote a neighbour here; 1.3 is right, and float_text relies on it)"
 
 
 def _bits(v: Float64) -> UInt64:
@@ -64,7 +64,7 @@ def _cut_one_digit(t: String, up: Bool) raises -> String:
     together they test that `t` is the shortest."""
     var neg = t.startswith("-")
     var bs = t.as_bytes()
-    var e = t.find("e")
+    var e = t.find("e").or_else(-1)
     var digits = List[Int]()
     for i in range(1 if neg else 0, e):
         var c = Int(bs[i])
@@ -102,7 +102,7 @@ def _assert_shortest(t: String, bits: UInt64) raises:
 
 
 def _has(text: String, part: String) raises:
-    assert_true(text.find(part) >= 0, "missing '" + part + "' in:\n" + text)
+    assert_true(part in text, "missing '" + part + "' in:\n" + text)
 
 
 def _hex(bits: UInt64) -> String:
@@ -154,12 +154,12 @@ def test_repr_table() raises:
         var bits = row[0]
         var want = row[1]
         var v = _f(bits)
-        assert_false(number_denotes(String(v), bits), "String(v) of " + want + " is right" + PRINTER_FIXED)
+        assert_true(number_denotes(String(v), bits), "String(v) of " + want + " is wrong" + PRINTER_BROKEN)
         assert_equal(float_text(v), want)
         assert_true(number_denotes(want, bits), want)
         _assert_shortest(want, bits)
         assert_equal(json_number(v), want)
-    print("  ", len(t), "values String(Float64) gets wrong: float_text writes repr's text")
+    print("  ", len(t), "values Mojo 1.2 wrote wrong: String(Float64) and float_text write repr's text")
 
 
 def test_families() raises:
@@ -180,17 +180,13 @@ def test_families() raises:
                 assert_true(number_denotes(t, bits), "float_text " + t + " of " + _hex(bits))
                 assert_true(_sig_digits(t) <= 17, t)
                 _assert_shortest(t, bits)
+                assert_true(number_denotes(s, bits), "String(v) of " + _hex(bits) + " is wrong" + PRINTER_BROKEN)
+                assert_equal(t, s)
                 if e2 <= top:
-                    assert_false(number_denotes(s, bits), "String(v) of " + _hex(bits) + " is right" + PRINTER_FIXED)
-                    # the wrong text is a well-formed neighbour, not garbage
-                    assert_true(number_denotes(s, bits + 1) or number_denotes(s, bits - 1), s)
-                    assert_true(t != s)
                     fallback += 1
-                else:
-                    assert_true(number_denotes(s, bits), "String(v) of " + _hex(bits) + " is wrong above the range: " + s)
                     assert_equal(t, s)
     assert_equal(fallback, 2 * (75 + 72))
-    print("   two significand families: fallback at exponents 54..128 and 54..125,", fallback, "values, exact and shortest; String(v) right above")
+    print("   two significand families at exponents 54..128 and 54..125:", fallback, "values Mojo 1.2 wrote wrong, exact and shortest")
 
 
 def test_random_whole_numbers() raises:
@@ -207,12 +203,10 @@ def test_random_whole_numbers() raises:
         assert_true(number_denotes(t, bits), "float_text " + t + " of " + _hex(bits))
         assert_true(_sig_digits(t) <= 17, t)
         _assert_shortest(t, bits)
-        if number_denotes(s, bits):
-            assert_equal(t, s)  # a right text is kept as it is
-        else:
-            hits += 1
-    assert_true(hits > 50, "too few values reached the fallback: " + String(hits))
-    print("   20000 random whole numbers in 2^54..2^129: all exact and shortest,", hits, "corrected, the rest unchanged")
+        assert_true(number_denotes(s, bits), "String(v) of " + _hex(bits) + " is wrong" + PRINTER_BROKEN)
+        assert_equal(t, s)
+        hits += 1
+    print("   20000 random whole numbers in 2^54..2^129: all exact and shortest,", hits, "checked")
 
 
 def test_below_1e16_unchanged() raises:

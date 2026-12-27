@@ -215,11 +215,11 @@ struct SlotBlock(Copyable):
         self.qubits = qubits^
         self.slots = List[Int](length=k, fill=-1)
         self.residual = List[XorExpr]()
-        for _ in range(k):
-            self.residual.append(XorExpr())
         self.live = True
         self.counter = 0.0
         self.logical_block = -1
+        for _ in range(k):
+            self.residual.append(XorExpr())
 
 
 struct Engine(Movable):
@@ -282,12 +282,6 @@ struct Engine(Movable):
         self.live_addressed = 0
         self.addr_stack = List[Int]()
         self.ice_pblock = List[Int](length=arch.n_blocks, fill=-1)
-        var total = arch.n_blocks * arch.code.k
-        # LIFO: pop gives (0, 0), (0, 1), ... first
-        var a = total - 1
-        while a >= 0:
-            self.addr_stack.append(a)
-            a -= 1
         self.out_expr = List[XorExpr]()
         self.out_written = List[Bool]()
         self.post = List[XorExpr]()
@@ -298,6 +292,12 @@ struct Engine(Movable):
         self.zchecks = List[List[Int]]()
         self.dec_flip = List[List[Int]]()
         self.stats = EncodeStats()
+        var total = arch.n_blocks * arch.code.k
+        # LIFO: pop gives (0, 0), (0, 1), ... first
+        var a = total - 1
+        while a >= 0:
+            self.addr_stack.append(a)
+            a -= 1
         self._build_decoder()
 
     # ------------------------------------------------------------ decoder

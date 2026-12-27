@@ -168,7 +168,7 @@ def test_staged_root(bin: String, work: String, mojo: String) raises:
     # models_verify on the staging root
     var vlog = work + "/verify.txt"
     sh("QUMO_MODEL_DIR=" + shell_quote(stage) + " " + bin + "/models_verify", vlog, "models_verify on the staging root")
-    expect(_read(vlog).find(" 0 problems") >= 0, "models_verify did not report 0 problems: " + _read(vlog))
+    expect(" 0 problems" in _read(vlog), "models_verify did not report 0 problems: " + _read(vlog))
     print("  A7 models_verify on the staging root: 0 problems")
 
     # both models load through the container loader
@@ -197,13 +197,13 @@ def test_staged_root(bin: String, work: String, mojo: String) raises:
         work + "/replay_policy.txt",
         "tests/test_policy.mojo on the staging root",
     )
-    expect(_tail(work + "/replay_policy.txt", 3).find("test_policy OK") >= 0, "test_policy did not print OK")
+    expect("test_policy OK" in _tail(work + "/replay_policy.txt", 3), "test_policy did not print OK")
     sh(
         "QUMO_TEST_MODEL_ROOT=" + shell_quote(stage) + " " + mojo + " run -I . tests/test_ai_route.mojo",
         work + "/replay_route.txt",
         "tests/test_ai_route.mojo on the staging root",
     )
-    expect(_tail(work + "/replay_route.txt", 3).find("test_ai_route OK") >= 0, "test_ai_route did not print OK")
+    expect("test_ai_route OK" in _tail(work + "/replay_route.txt", 3), "test_ai_route did not print OK")
     print("  A7 test_policy and test_ai_route pass with QUMO_TEST_MODEL_ROOT =", stage)
 
 

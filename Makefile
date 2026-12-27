@@ -30,8 +30,8 @@ help:  ## list the documented targets (* = the ones a new user needs)
 
 # Mojo changes dialect between releases and QUMO pins the one it is written in
 # (docs/MOJO_GUIDE.md); bump these together with the guide.
-MOJO_VERSION ?= 1.2.0
-MAX_VERSION ?= 26.7.0
+MOJO_VERSION ?= 1.3.0
+MAX_VERSION ?= 26.8.0
 
 setup:  ## create .venv, or update an existing one, to the pinned Mojo toolchain + MAX runtime (parallelize)
 	[ -x .venv/bin/python ] || uv venv .venv --clear --python 3.12

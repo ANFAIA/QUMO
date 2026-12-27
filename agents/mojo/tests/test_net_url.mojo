@@ -12,7 +12,7 @@ def _refused(url: String, part: String) raises:
         _ = parse_url(url)
     except e:
         got = String(e)
-    assert_true(got.startswith("QM-E959: invalid URL") and got.find(part) >= 0,
+    assert_true(got.startswith("QM-E959: invalid URL") and part in got,
                 "expected refusal '" + part + "' for " + url + ", got '" + got + "'")
 
 

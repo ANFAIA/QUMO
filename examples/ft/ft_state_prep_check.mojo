@@ -78,7 +78,7 @@ def main() raises:
     _ = log.check("encoder is not 1-fault tolerant", not rE.ok)
     _ = log.check("flagged preparation is 1-fault tolerant", rF.ok)
     _ = log.check("stabilizer flag is not 1-fault tolerant", not rN.ok)
-    _ = log.check("encoder witness is the initial X on qubit 3", rE.witness.find("init q3: X") >= 0, rE.witness)
+    _ = log.check("encoder witness is the initial X on qubit 3", "init q3: X" in rE.witness, rE.witness)
     _ = log.check("flagged CX count and depth", rF.operations == 12 and rF.cx_depth == 6)
     _ = log.check("fault-free check alone accepts the stabilizer flag",
                   valid_stabilizer_state_preparation(Circuit(1), stab, st, 1, 1).ok)

@@ -345,7 +345,7 @@ def test_kraus_trajectories_match_density() raises:
     c.measure_all()
     var exact = density_evolve(c).probabilities()
     var r = sample(c, 40000, 3)
-    assert_true(r.method.find("trajectories") >= 0, "non-Pauli noise runs trajectories")
+    assert_true("trajectories" in r.method, "non-Pauli noise runs trajectories")
     for i in range(4):
         var key = String("1" if i & 2 else "0") + ("1" if i & 1 else "0")
         assert_true(abs(r.probability(key) - exact[i]) < 0.012, "trajectories agree with rho for " + key)
@@ -445,7 +445,7 @@ def test_ptsbe_deterministic_and_cap() raises:
     for kv in a.counts.items():
         assert_equal(kv.value, b.counts.get(kv.key, -1), "bit-identical counts")
     var capped = sample_ptsbe(c, 5000, 11, max_trajectories=8)
-    assert_true(capped.method.find("biased") >= 0, "a cap is reported")
+    assert_true("biased" in capped.method, "a cap is reported")
     assert_equal(capped.shots, 5000, "shots kept")
     print("  ptsbe seeded, cap reported")
 

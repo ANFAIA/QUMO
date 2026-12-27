@@ -74,17 +74,17 @@ struct AlphaXiv(Movable):
         self.url = url^
         self.key_env = key_env^
         self.read_tools = List[String]()
+        self.guide_names = List[String]()
+        self.guide_texts = List[String]()
+        self.description_suffix = cfg.get_string("description_suffix", "")
+        self.sessions = 0
         var rt = cfg.get("read_tools")
         for i in range(len(rt)):
             self.read_tools.append(rt.at(i).as_string())
-        self.guide_names = List[String]()
-        self.guide_texts = List[String]()
         var g = cfg.get("guide")
         for i in range(len(g)):
             self.guide_names.append(g.key_at(i))
             self.guide_texts.append(g.at(i).as_string())
-        self.description_suffix = cfg.get_string("description_suffix", "")
-        self.sessions = 0
 
     def _guide(self, name: String) -> String:
         for i in range(len(self.guide_names)):

@@ -118,6 +118,8 @@ struct QAOADiagObjective(Objective, Movable):
                 grid = False
         self.low = lo
         self.level = List[Int]()
+        self.cs = List[Float64]()
+        self.sn = List[Float64]()
         var levels = 0
         if grid and hi - lo < Float64(QAOA_DIAG_MAX_LEVELS):
             levels = Int(hi - lo + 0.5) + 1
@@ -590,16 +592,16 @@ def qaoa_maxcut(graph: Graph, p: Int = 1, method: String = "bfgs", restarts: Int
         var hists = List[Float64](length=nr * hcap, fill=0.0)
         var counts = List[Int](length=nr * 3, fill=0)  # nfev, engine evaluations, history length
         var failed = List[Int](length=nr, fill=0)
-        var fp = funs.unsafe_ptr().as_unsafe_any_origin()
-        var xp = xs.unsafe_ptr().as_unsafe_any_origin()
-        var hp = hists.unsafe_ptr().as_unsafe_any_origin()
-        var cp = counts.unsafe_ptr().as_unsafe_any_origin()
-        var bp = failed.unsafe_ptr().as_unsafe_any_origin()
+        var fp = funs.unsafe_ptr()
+        var xp = xs.unsafe_ptr()
+        var hp = hists.unsafe_ptr()
+        var cp = counts.unsafe_ptr()
+        var bp = failed.unsafe_ptr()
 
         def task(r: Int) {imm ansatz, imm h, imm starts, imm method, imm maxiter, imm seed, imm grad_method, imm np_, imm hcap, imm fp, imm xp, imm hp, imm cp, imm bp, imm use_diag, imm nq, imm p, imm cuts}:
             try:
-                var opt = OptimizeResult(method)
-                var ev = 0
+                var opt: OptimizeResult
+                var ev: Int
                 if use_diag:
                     var o = QAOADiagObjective(nq, p, cuts)
                     opt = minimize(o, starts[r], method, maxiter, 1e-8, 0.05, seed + UInt64(r))

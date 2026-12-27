@@ -179,7 +179,7 @@ def sample_and_decode[D: Decoder](prog: FrameProgram, dec: D, shots: Int, seed: 
         return RunStats(0, 0, 0.0)
     var total_batches = (shots + BATCH - 1) // BATCH
     var errs = List[Int](length=max(1, total_batches), fill=0)
-    var eptr = errs.unsafe_ptr().as_unsafe_any_origin()
+    var eptr = errs.unsafe_ptr()
     var t0 = perf_counter_ns()
     var done_batches = 0
     var nd = prog.num_detectors

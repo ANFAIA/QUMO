@@ -107,21 +107,21 @@ struct BCWorkspace(Movable):
     var w1_t: List[Float32]  # [hidden, ROUTER_SLOTS] pre-transposed W1 for gemm_nn
 
     def __init__(out self, hidden: Int, params: Int, max_rows: Int):
+        var nch = (max_rows + BC_CHUNK_ROWS - 1) // BC_CHUNK_ROWS + 1
         self.hidden = hidden
         self.params = params
         self.caches = List[RouterCache]()
-        for _ in range(BC_VW):
-            self.caches.append(RouterCache(BC_CHUNK_ROWS, hidden))
         self.vw_grad = List[Float32](length=BC_VW * params, fill=0.0)
         self.grad = List[Float32](length=params, fill=0.0)
         self.p_sign = List[Int8](length=BC_VW * BC_CHUNK_ROWS * ROUTER_OBS, fill=0)
         self.p_q = List[Float32](length=BC_VW * BC_CHUNK_ROWS * ROUTER_SLOTS, fill=0.0)
         self.p_valid = List[Int8](length=BC_VW * BC_CHUNK_ROWS * ROUTER_SLOTS, fill=0)
-        var nch = (max_rows + BC_CHUNK_ROWS - 1) // BC_CHUNK_ROWS + 1
         self.chunk_loss = List[Float64](length=nch, fill=0.0)
         self.chunk_a = List[Float64](length=nch, fill=0.0)
         self.chunk_b = List[Float64](length=nch, fill=0.0)
         self.w1_t = List[Float32](length=hidden * ROUTER_SLOTS, fill=0.0)
+        for _ in range(BC_VW):
+            self.caches.append(RouterCache(BC_CHUNK_ROWS, hidden))
 
     def ensure_chunks(mut self, rows: Int):
         var nch = (rows + BC_CHUNK_ROWS - 1) // BC_CHUNK_ROWS + 1
@@ -184,15 +184,18 @@ def _run_batch(
     net.prepare_w1_t(ws.w1_t)
     var nchunks = (rows + BC_CHUNK_ROWS - 1) // BC_CHUNK_ROWS
     var P = ws.params
-    var pg = ws.vw_grad.unsafe_ptr().as_unsafe_any_origin()
-    var wsign = ws.p_sign.unsafe_ptr().as_unsafe_any_origin()
-    var wq = ws.p_q.unsafe_ptr().as_unsafe_any_origin()
-    var wvalid = ws.p_valid.unsafe_ptr().as_unsafe_any_origin()
-    var pl = ws.chunk_loss.unsafe_ptr().as_unsafe_any_origin()
-    var pw1t = ws.w1_t.unsafe_ptr().as_unsafe_any_origin()
+    var pg = ws.vw_grad.unsafe_ptr()
+    var wsign = ws.p_sign.unsafe_ptr()
+    var wq = ws.p_q.unsafe_ptr()
+    var wvalid = ws.p_valid.unsafe_ptr()
+    var pl = ws.chunk_loss.unsafe_ptr()
+    var pw1t = ws.w1_t.unsafe_ptr()
+    var caches = ws.caches.unsafe_ptr()
 
-    def task(w: Int) {imm net, mut ws, imm nchunks, imm P, imm pg, imm wsign, imm wq, imm wvalid, imm pl, imm pw1t, imm rows, imm tau, imm inv_b, imm gather, imm p_sign, imm p_q, imm p_valid, imm t_sign, imm t_q, imm t_a, imm order, imm bstart, imm perm}:
-        var gw = pg.unsafe_offset(w * P)
+    # the p_*, t_*, order and perm pointers come from the caller, which keeps their buffers alive
+    @__allow_legacy_any_origin_fields
+    def task(w: Int) {imm net, imm caches, imm nchunks, imm P, imm pg, imm wsign, imm wq, imm wvalid, imm pl, imm pw1t, imm rows, imm tau, imm inv_b, imm gather, imm p_sign, imm p_q, imm p_valid, imm t_sign, imm t_q, imm t_a, imm order, imm bstart, imm perm}:
+        var gw = pg.unsafe_offset(w * P).as_unsafe_any_origin()
         fill_f32(gw, P, 0.0)
         var c = w
         while c < nchunks:
@@ -202,9 +205,9 @@ def _run_batch(
             var qq = p_q.unsafe_offset(lo * ROUTER_SLOTS)
             var vv = p_valid.unsafe_offset(lo * ROUTER_SLOTS)
             if gather:
-                sgn = wsign.unsafe_offset(w * BC_CHUNK_ROWS * ROUTER_OBS)
-                qq = wq.unsafe_offset(w * BC_CHUNK_ROWS * ROUTER_SLOTS)
-                vv = wvalid.unsafe_offset(w * BC_CHUNK_ROWS * ROUTER_SLOTS)
+                sgn = wsign.unsafe_offset(w * BC_CHUNK_ROWS * ROUTER_OBS).as_unsafe_any_origin()
+                qq = wq.unsafe_offset(w * BC_CHUNK_ROWS * ROUTER_SLOTS).as_unsafe_any_origin()
+                vv = wvalid.unsafe_offset(w * BC_CHUNK_ROWS * ROUTER_SLOTS).as_unsafe_any_origin()
                 for r in range(n):
                     var src = Int(order[unsafe_offset = bstart + lo + r])
                     permute_slots_row(
@@ -216,11 +219,11 @@ def _run_batch(
                         qq.unsafe_offset(r * ROUTER_SLOTS),
                         vv.unsafe_offset(r * ROUTER_SLOTS),
                     )
-            net.forward_chunk_t(sgn, n, ws.caches[w], pw1t)
-            var zp = ws.caches[w].z.unsafe_ptr().as_unsafe_any_origin()
-            var dzp = ws.caches[w].dz.unsafe_ptr().as_unsafe_any_origin()
+            net.forward_chunk_t(sgn, n, caches[unsafe_offset=w], pw1t.as_unsafe_any_origin())
+            var zp = caches[unsafe_offset=w].z.unsafe_ptr().as_unsafe_any_origin()
+            var dzp = caches[unsafe_offset=w].dz.unsafe_ptr().as_unsafe_any_origin()
             pl[unsafe_offset=c] = bc_soft_ce_chunk(zp, qq, vv, n, ROUTER_SLOTS, tau, inv_b, dzp)
-            net.backward_chunk(sgn, n, ws.caches[w], gw)
+            net.backward_chunk(sgn, n, caches[unsafe_offset=w], gw)
             c += BC_VW
 
     parallelize(task, BC_VW, threads)
@@ -234,7 +237,7 @@ def _run_batch(
     var g = ws.grad.unsafe_ptr().as_unsafe_any_origin()
     fill_f32(g, P, 0.0)
     for w in range(BC_VW):
-        add_inplace(g, pg.unsafe_offset(w * P), P)
+        add_inplace(g, pg.unsafe_offset(w * P).as_unsafe_any_origin(), P)
     var total = 0.0
     for c in range(nchunks):
         total += ws.chunk_loss[c]
@@ -289,16 +292,19 @@ def bc_evaluate(
     ws.ensure_chunks(n)
     net.prepare_w1_t(ws.w1_t)
     var nchunks = (n + BC_CHUNK_ROWS - 1) // BC_CHUNK_ROWS
-    var pa = ws.chunk_a.unsafe_ptr().as_unsafe_any_origin()
-    var pb = ws.chunk_b.unsafe_ptr().as_unsafe_any_origin()
-    var pw1t = ws.w1_t.unsafe_ptr().as_unsafe_any_origin()
+    var pa = ws.chunk_a.unsafe_ptr()
+    var pb = ws.chunk_b.unsafe_ptr()
+    var pw1t = ws.w1_t.unsafe_ptr()
+    var caches = ws.caches.unsafe_ptr()
 
-    def task(w: Int) {imm net, mut ws, imm nchunks, imm pa, imm pb, imm pw1t, imm n, imm sign, imm q, imm a}:
+    # sign, q and a come from the caller, which keeps their buffers alive
+    @__allow_legacy_any_origin_fields
+    def task(w: Int) {imm net, imm caches, imm nchunks, imm pa, imm pb, imm pw1t, imm n, imm sign, imm q, imm a}:
         var c = w
         while c < nchunks:
             var lo = c * BC_CHUNK_ROWS
             var m = min(BC_CHUNK_ROWS, n - lo)
-            net.forward_chunk_t(sign.unsafe_offset(lo * ROUTER_OBS), m, ws.caches[w], pw1t)
+            net.forward_chunk_t(sign.unsafe_offset(lo * ROUTER_OBS), m, caches[unsafe_offset=w], pw1t.as_unsafe_any_origin())
             var agree = 0.0
             var regret = 0.0
             for r in range(m):
@@ -307,10 +313,10 @@ def bc_evaluate(
                 if av <= 0:
                     continue
                 var pick = 0
-                var best = ws.caches[w].z[r * ROUTER_SLOTS]
+                var best = caches[unsafe_offset=w].z[r * ROUTER_SLOTS]
                 var qmin = q[unsafe_offset = row * ROUTER_SLOTS]
                 for k in range(1, av):
-                    var zk = ws.caches[w].z[r * ROUTER_SLOTS + k]
+                    var zk = caches[unsafe_offset=w].z[r * ROUTER_SLOTS + k]
                     if zk > best:
                         best = zk
                         pick = k

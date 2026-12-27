@@ -118,7 +118,7 @@ sandbox applies.
 * **Tool trust.** A reviewed tool is trusted code of your own review: the confinement limits
   what a mistake can do, not what you decide to approve. On Linux the confined build and
   `run_check` profiles can still read non-sensitive files under `$HOME`.
-* **Mojo 1.2 is pinned** (`docs/MOJO_GUIDE.md`); a new Mojo release needs a pass over the FFI
+* **Mojo 1.3 is pinned** (`docs/MOJO_GUIDE.md`); a new Mojo release needs a pass over the FFI
   layer (`qumo_agent/native/libc.mojo`).
 
 ## Layout

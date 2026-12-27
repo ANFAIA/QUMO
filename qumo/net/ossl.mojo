@@ -69,7 +69,7 @@ def _not_found_hint() -> String:
 
 def _crypto_for(libssl: String) -> String:
     """The libcrypto path next to `libssl`: `libssl` replaced by `libcrypto` in the file name."""
-    var slash = libssl.rfind("/")
+    var slash = libssl.rfind("/").or_else(-1)
     var dir = String(libssl[byte=0:slash + 1]) if slash >= 0 else String()
     var name = String(libssl[byte=slash + 1:]) if slash >= 0 else libssl.copy()
     return dir + name.replace("libssl", "libcrypto")
@@ -95,7 +95,7 @@ def find_openssl() raises -> Tuple[String, String]:
             env_crypto = _crypto_for(env_ssl)
         if exists(env_ssl) and exists(env_crypto):
             return (env_ssl, env_crypto)
-        if env_ssl.find("/") < 0 and _dlopen_ok(env_crypto) and _dlopen_ok(env_ssl):
+        if "/" not in env_ssl and _dlopen_ok(env_crypto) and _dlopen_ok(env_ssl):
             return (env_ssl, env_crypto)
         tried.append(env_ssl + " (QUMO_LIBSSL)")
     else:

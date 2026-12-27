@@ -56,10 +56,10 @@ def run_args(qasm: String, shots: Int, seed: Int) -> String:
 
 def strip_timing(s: String) -> String:
     """Drops the `"timing_ms":{...}` member, the only part of a result that varies per run."""
-    var i = s.find("\"timing_ms\":{")
+    var i = s.find("\"timing_ms\":{").or_else(-1)
     if i < 0:
         return s
-    var j = s.find("}", i)
+    var j = s.find("}", i).or_else(-1)
     var h_end = i
     var t_start = j + 1
     if i > 0 and s.as_bytes()[i - 1] == 0x2C and s.as_bytes()[t_start] == 0x7D:

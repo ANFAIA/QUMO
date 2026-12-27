@@ -8,7 +8,7 @@ results too. Results are `json.dumps(obj, indent=1, ensure_ascii=False)`.
 
 `research_get` is the one HTTP GET: a byte cap, TLS EOFs accepted as urllib does, and the
 outbound rules of Python's `_check_url`, applied to the URL and to every redirect target
-before a connection is opened (net/guard.mojo): https only, port 443 only, no address that is
+before a connection is opened (net/url_guard.mojo): https only, port 443 only, no address that is
 not globally routable (loopback, private, link-local, metadata; a name is refused when any
 address it resolves to is one), the API tools limited to `api_hosts()`, at most
 `MAX_REDIRECTS` redirects, `Authorization` dropped on every redirect. Its errors are raised with the text Python's `f"{type(e).__name__}: {e}"` would give,
@@ -35,7 +35,7 @@ from qumo_agent.core.guard_rules import MAX_REDIRECTS, api_hosts
 from qumo.net.http import (
     HttpClient, HttpRequest, HttpResponse, HttpOptions, REDIRECT_URLLIB,
 )
-from qumo.net.guard import UrlGuard, REFUSED
+from qumo.net.url_guard import UrlGuard, REFUSED
 from qumo.net.url import quote, urlencode
 from qumo_agent.tools.atom import parse_arxiv_atom, arxiv_entries_json
 from qumo_agent.tools.config import LocalToolsCatalog, Modules
@@ -71,7 +71,7 @@ def _drop_code(msg: String) -> String:
 def py_net_error(e: Error) -> String:
     """`<Type>: <message>` as Python would report the failure of a urllib GET."""
     var msg = _drop_code(net_text(String(e)))
-    if msg.find("read timed out") >= 0 or msg.find("write timed out") >= 0:
+    if "read timed out" in msg or "write timed out" in msg:
         return "TimeoutError: timed out"
     if msg.startswith("body truncated"):
         return "IncompleteRead: " + msg
@@ -81,14 +81,14 @@ def py_net_error(e: Error) -> String:
         return "ValueError: " + String(msg[byte=REFUSED.byte_length():msg.byte_length()])
     if msg.startswith("response body larger than"):
         return "ValueError: " + msg
-    if msg.find("timed out") >= 0:
+    if "timed out" in msg:
         return "URLError: <urlopen error timed out>"
     return "URLError: <urlopen error " + msg + ">"
 
 
 def _error_type(py_text: String) -> String:
     """`TimeoutError: timed out` -> `TimeoutError`."""
-    var i = py_text.find(":")
+    var i = py_text.find(":").or_else(-1)
     if i < 0:
         return py_text
     return String(py_text[byte=0:i])
@@ -139,10 +139,10 @@ def research_get_prefixed(mut http: HttpClient, url: String, header_names: List[
             names.append(header_names[i])
             values.append(header_values[i])
     var opts = HttpOptions(timeout_s * 1000, timeout_s * 1000, max_bytes, True, REDIRECT_URLLIB, MAX_REDIRECTS, plain, True)
-    var guard = UrlGuard(True, hosts.copy(), plain_prefix)
+    var url_guard = UrlGuard(True, hosts.copy(), plain_prefix)
     var resp: HttpResponse
     try:
-        resp = http.request_guarded(HttpRequest("GET", url, names^, values^, String()), opts, guard)
+        resp = http.request_guarded(HttpRequest("GET", url, names^, values^, String()), opts, url_guard)
     except e:
         raise Error(_redact(py_net_error(e)))
     if resp.status < 200 or resp.status >= 300:
@@ -171,7 +171,7 @@ def _clamp(v: Int, lo: Int, hi: Int) -> Int:
 
 def _arxiv_url(base: String, query: String, categories: List[String], max_results: Int) -> String:
     var terms: String
-    if query.find(" ") >= 0:
+    if " " in query:
         terms = "all:\"" + query + "\""
     else:
         terms = "all:" + query
@@ -225,13 +225,13 @@ def _ascii_lower(s: String) -> String:
 def _matches_changelog_key(key: String) -> Bool:
     """re.search("change|release|news", key, re.I), ASCII case folding."""
     var k = _ascii_lower(key)
-    return k.find("change") >= 0 or k.find("release") >= 0 or k.find("news") >= 0
+    return "change" in k or "release" in k or "news" in k
 
 
 def _json_error(e: Error) -> String:
     """`JSONDecodeError: <parser message>`; the parser's wording is this port's own."""
     var msg = String(e)
-    var nl = msg.find("\n")
+    var nl = msg.find("\n").or_else(-1)
     if nl >= 0:
         var first = String(msg[byte=0:nl])
         msg = first^
@@ -309,7 +309,7 @@ def pypi_info_json(package: String, doc_text: String) raises -> String:
             raise Error("AttributeError: 'project_urls' is a " + urls.kind_name() + ", not an object")
         for i in range(len(urls)):
             var u = urls.at(i)
-            if not src_found and u.is_string() and u.as_string().find("github.com") >= 0:
+            if not src_found and u.is_string() and "github.com" in u.as_string():
                 src = u.to_json()
                 src_found = True
             if not chg_found and _matches_changelog_key(urls.key_at(i)):

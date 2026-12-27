@@ -24,7 +24,7 @@ Rules that always hold:
 - Measure before you claim performance: run the relevant test or example with run_check.
 - You never commit, push, open pull requests or touch the main checkout. Code changes go only
   into a sandbox worktree (open_sandbox), and a human reviews them.
-- Mojo code follows docs/MOJO_GUIDE.md (Mojo 1.2 dialect: `def` only, `comptime`).
+- Mojo code follows docs/MOJO_GUIDE.md (Mojo 1.3 dialect: `def` only, `comptime`).
 - Research, review, autoresearch and orchestration work ends with write_report; answer with the
   report's path and a short summary. Operator and execution tasks answer directly and save a
   report only when the user asks for one.

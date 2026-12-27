@@ -66,7 +66,7 @@ def _model(root: String, name: String, old: String, new: String) raises -> Strin
     makedirs(d)
     var man = _read(String(FX) + "/manifest.json")
     if old.byte_length() > 0:
-        assert_true(man.find(old) >= 0, "fixture manifest has: " + old)
+        assert_true(old in man, "fixture manifest has: " + old)
         man = man.replace(old, new)
     _write(d + "/manifest.json", man)
     _copy_weights(d)
@@ -83,8 +83,8 @@ def _expect_e617(dir: String, what: String, needle: String) raises:
     if not msg.startswith("QM-E617"):
         print("  ", what, "->", msg)
     assert_true(msg.startswith("QM-E617"), what + ": expected QM-E617, got: " + msg)
-    assert_true(msg.find("Hint:") >= 0, what + ": error has a hint")
-    assert_true(msg.find(needle) >= 0, what + ": error names the cause (" + needle + "): " + msg)
+    assert_true("Hint:" in msg, what + ": error has a hint")
+    assert_true(needle in msg, what + ": error names the cause (" + needle + "): " + msg)
 
 
 def test_crafted_manifests() raises:
@@ -213,7 +213,7 @@ def test_shipped_models_still_load() raises:
     var fl = List[Int]()
     var note = String()
     assert_true(ai_route(_line_circuit(), Target.line(5), RouteOptions(), ao, out, il, fl, note), "routes")
-    assert_true(note.find("warning") < 0, "valid index: no warning in the note: " + note)
+    assert_true("warning" not in note, "valid index: no warning in the note: " + note)
     print("  routed digest:", len(out.ops), "ops;", note)
     print("  ROUTED " + _ops_text(out))
     print("  shipped models load (", len(rows), "synth,", len(rrows), "route ); valid index gives no warning OK")
@@ -230,17 +230,17 @@ def test_unreadable_index_is_visible() raises:
     _write(root + "/synth/INDEX.json", "[{\"id\":\"s0\",\"kind\":\"permutation\",\"num_qubits\":\"three\",\"edges\":[],\"dir\":\"s0\"}]")
     var problem = String()
     assert_equal(len(read_model_index_checked(root, "route", problem)), 0)
-    assert_true(problem.find(root + "/route/INDEX.json") >= 0 and problem.find("row 1") >= 0, problem)
-    assert_true(problem.find("\"") < 0 and problem.find("\n") < 0, "problem text is safe inside a JSON note: " + problem)
+    assert_true(root + "/route/INDEX.json" in problem and "row 1" in problem, problem)
+    assert_true("\"" not in problem and "\n" not in problem, "problem text is safe inside a JSON note: " + problem)
     assert_equal(len(read_model_index(root, "route")), 0)  # unchanged result
     assert_equal(len(read_model_index_checked(root, "synth", problem)), 0)
-    assert_true(problem.find("row 0") >= 0, problem)
+    assert_true("row 0" in problem, problem)
     _write(root + "/synth/INDEX.json", "{\"not\": \"an array\"}")
     assert_equal(len(read_model_index_checked(root, "synth", problem)), 0)
-    assert_true(problem.find("not a JSON array") >= 0, problem)
+    assert_true("not a JSON array" in problem, problem)
     _write(root + "/synth/INDEX.json", "[{\"id\": ")
     assert_equal(len(read_model_index_checked(root, "synth", problem)), 0)
-    assert_true(problem.find("is unreadable") >= 0, problem)
+    assert_true("is unreadable" in problem, problem)
     # absent index: no rows and no problem
     assert_equal(len(read_model_index_checked(root, "nothing", problem)), 0)
     assert_equal(problem, "")
@@ -259,22 +259,22 @@ def test_unreadable_index_is_visible() raises:
     # the committed models root is searched after `root`, so auto may still find
     # the committed router model; the warning must be in the note either way
     assert_true(ai_route(_line_circuit(), Target.line(5), RouteOptions(), ao, out, il, fl, note), "auto still routes")
-    assert_true(note.find("warning: model index " + root + "/route/INDEX.json is unreadable (row 1)") >= 0, note)
+    assert_true("warning: model index " + root + "/route/INDEX.json is unreadable (row 1)" in note, note)
     # router, explicit id: QM-E617 with the real cause
     var msg = String()
     try:
         _ = find_route_model("r1", dirs)
     except e:
         msg = String(e)
-    assert_true(msg.startswith("QM-E617") and msg.find("Hint:") >= 0, msg)
-    assert_true(msg.find("route/INDEX.json is unreadable (row 1)") >= 0, "explicit id names the index: " + msg)
+    assert_true(msg.startswith("QM-E617") and "Hint:" in msg, msg)
+    assert_true("route/INDEX.json is unreadable (row 1)" in msg, "explicit id names the index: " + msg)
     # heuristic / off need no model: no warning
     ao.policy = "heuristic"
     assert_equal(route_index_warning(ao), "")
 
     # synthesis, explicit id: QM-E616 with the real cause
     var sess = PolicySession(dirs)
-    assert_true(sess.index_problem.find("synth/INDEX.json is unreadable") >= 0, sess.index_problem)
+    assert_true("synth/INDEX.json is unreadable" in sess.index_problem, sess.index_problem)
     var edges: List[Int] = [0, 1, 1, 2]
     var g = SubGraph(3, edges)
     msg = String()
@@ -282,8 +282,8 @@ def test_unreadable_index_is_visible() raises:
         _ = sess.match(BlockKind.PERM, g, "fx_perm_line3")
     except e:
         msg = String(e)
-    assert_true(msg.startswith("QM-E616") and msg.find("Hint:") >= 0, msg)
-    assert_true(msg.find("synth/INDEX.json is unreadable") >= 0, "explicit synthesis id names the index: " + msg)
+    assert_true(msg.startswith("QM-E616") and "Hint:" in msg, msg)
+    assert_true("synth/INDEX.json is unreadable" in msg, "explicit synthesis id names the index: " + msg)
     assert_false(sess.match(BlockKind.PERM, g, "auto").ok, "auto: no model, no raise")
     # synthesis, model=auto through the pass: the note carries the warning
     var c = Circuit(3)
@@ -299,28 +299,28 @@ def test_unreadable_index_is_visible() raises:
     o.model_dir = root
     var st = SynthStats()
     _ = resynthesize_blocks(c, Target.line(3), True, o, st)
-    assert_true(st.note.find("model_index_warning(") >= 0 and st.note.find("synth/INDEX.json is unreadable") >= 0, st.note)
+    assert_true("model_index_warning(" in st.note and "synth/INDEX.json is unreadable" in st.note, st.note)
     # a valid index: no warning in the pass note
     var o2 = o.copy()
     o2.model_dir = "tests/fixtures/ai/policy"
     var st2 = SynthStats()
     var c2 = c.copy()
     _ = resynthesize_blocks(c2, Target.line(3), True, o2, st2)
-    assert_true(st2.note.find("model_index_warning") < 0, st2.note)
+    assert_true("model_index_warning" not in st2.note, st2.note)
     # the same through the pass manager: the report of a text pipeline says it,
     # whichever of SABRE / the policy is kept; an explicit id fails with the cause
     var t5 = parse_target("line:5/sc_cx")
     var rep = compile_spec(_line_circuit(), t5, "route(sabre,policy=auto,model_dir=" + root + "),basis,check", 3).to_json()
-    assert_true(rep.find("route/INDEX.json is unreadable (row 1)") >= 0, "pipeline report carries the warning: " + rep)
+    assert_true("route/INDEX.json is unreadable (row 1)" in rep, "pipeline report carries the warning: " + rep)
     _ = parse_json(rep)  # the note keeps the report valid JSON
     var ok_rep = compile_spec(_line_circuit(), t5, "route(sabre,policy=auto,model_dir=models/ai_transpiler),basis,check", 3).to_json()
-    assert_true(ok_rep.find("unreadable") < 0, "valid index: no warning in the report")
+    assert_true("unreadable" not in ok_rep, "valid index: no warning in the report")
     msg = String()
     try:
         _ = compile_spec(_line_circuit(), t5, "route(sabre,policy=r1,model_dir=" + root + "),basis,check", 3)
     except e:
         msg = String(e)
-    assert_true(msg.startswith("QM-E617") and msg.find("is unreadable (row 1)") >= 0, "pipeline, explicit id: " + msg)
+    assert_true(msg.startswith("QM-E617") and "is unreadable (row 1)" in msg, "pipeline, explicit id: " + msg)
     print("  unreadable INDEX.json: warning in the notes for auto, cause in the error for an explicit id OK")
 
 

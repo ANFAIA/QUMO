@@ -7,14 +7,14 @@ Everything runs from the repository root. For the map of all documentation see [
 | | Minimum |
 |---|---|
 | OS / CPU | macOS 15+ on Apple silicon, or Linux x86-64 / aarch64 |
-| Toolchain | Mojo 1.2 + MAX 26.7 Mojo libs/runtime (installed into `.venv` by `make setup`, needs [uv](https://docs.astral.sh/uv/)) |
+| Toolchain | Mojo 1.3 + MAX 26.8 Mojo libs/runtime (installed into `.venv` by `make setup`, needs [uv](https://docs.astral.sh/uv/)) |
 | Python (optional) | 3.12 for the `qumo` package (and the `qumo_py` extension under it) and the benchmark harnesses (`bench/.venv`); NumPy is the package's only dependency |
 | GPU (optional) | NVIDIA (CUDA driver) or AMD (ROCm) on Linux; Apple silicon needs Xcode + Metal Toolchain, see [GPU setup](#gpu-setup) |
 | Disk | about 850 MB for `.venv` (Mojo + MAX), about 11 MB for `build/qumo` and `build/qumo_py.so` together; `make setup-py` adds about 1.5 GB in `bench/.venv` |
 
 ### Platforms
 
-The pinned toolchain (`mojo==1.2.0`, `max-core==26.7.0`) is published on PyPI for three platforms only. Checked against the PyPI file lists on 2026-11-10:
+The pinned toolchain (`mojo==1.3.0`, `max-core==26.8.0`) is published on PyPI for three platforms only. Checked against the PyPI file lists on 2026-12-18:
 
 | Platform | Status |
 |---|---|
@@ -39,7 +39,7 @@ Measured on an Apple M5 (10 cores), November 2026. Slower machines take longer.
 ```bash
 git clone https://github.com/ANFAIA/QUMO.git
 cd QUMO
-make setup        # .venv with Mojo 1.2.0 + MAX 26.7.0 runtime (pinned in the Makefile)
+make setup        # .venv with Mojo 1.3.0 + MAX 26.8.0 runtime (pinned in the Makefile)
 make setup-py     # optional: bench/.venv with NumPy, pytest, Qiskit, Aer, TKET, Cirq, Stim (examples, benchmarks, test-py)
 make test         # every Mojo test suite (tests/test_*.mojo); prints PASS/FAIL per suite
 make cli          # build/qumo     : CLI + MCP server
@@ -53,7 +53,7 @@ Run one suite: `.venv/bin/mojo run -I . tests/test_sim.mojo`. Dialect notes for 
 
 ### Updating an existing clone
 
-QUMO needs Mojo 1.2.0 + MAX 26.7.0. A `.venv` created before that keeps Mojo 1.1, which cannot build this tree; the build stops with `module 'file_descriptor' does not contain 'RawFileDescriptor'`. After every pull that changes the pins in the Makefile:
+QUMO needs Mojo 1.3.0 + MAX 26.8.0. A `.venv` created before that keeps Mojo 1.2, which cannot build this tree; the build stops with `'Int' value has no attribute 'or_else'`. After every pull that changes the pins in the Makefile:
 
 ```bash
 git pull
@@ -248,6 +248,8 @@ xcodebuild -runFirstLaunch                                    # with sudo
 xcodebuild -downloadComponent MetalToolchain
 xcrun metal --version                                         # must print a version
 ```
+
+Without the Metal Toolchain, `MODULAR_METAL_INTREE_METALLIB=1 make test-gpu` makes Mojo 1.3 package the kernels itself; the GPU tests pass that way on an Apple M5.
 
 ## Quantum hardware
 

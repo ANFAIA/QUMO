@@ -426,8 +426,8 @@ struct Workflow(Movable):
             results.append(JobResult())
         var done = List[Bool](length=n, fill=False)
         var remaining = n
-        var rp = results.unsafe_ptr().as_unsafe_any_origin()
-        var jp = self.jobs.unsafe_ptr().as_unsafe_any_origin()
+        var rp = results.unsafe_ptr()
+        var jp = self.jobs.unsafe_ptr()
         var dev_names = List[String]()
         var dev_is_qpu = List[Bool]()
         var dev_is_gpu = List[Bool]()
@@ -437,10 +437,10 @@ struct Workflow(Movable):
             dev_is_qpu.append(devices[sch.device_of[j]].kind == DeviceKind.QPU)
             dev_is_gpu.append(devices[sch.device_of[j]].kind == DeviceKind.GPU_SV)
             job_prec.append(job_precision(self.jobs[j], devices[sch.device_of[j]].precision))
-        var np_ = dev_names.unsafe_ptr().as_unsafe_any_origin()
-        var qp = dev_is_qpu.unsafe_ptr().as_unsafe_any_origin()
-        var gp = dev_is_gpu.unsafe_ptr().as_unsafe_any_origin()
-        var pp = job_prec.unsafe_ptr().as_unsafe_any_origin()
+        var np_ = dev_names.unsafe_ptr()
+        var qp = dev_is_qpu.unsafe_ptr()
+        var gp = dev_is_gpu.unsafe_ptr()
+        var pp = job_prec.unsafe_ptr()
         while remaining > 0:
             var wave = List[Int]()
             var small = True
@@ -455,7 +455,7 @@ struct Workflow(Movable):
                     wave.append(j)
                     if self.jobs[j].circuit.num_qubits > 14 or dev_is_gpu[j]:
                         small = False  # GPU jobs share one device: run them in order
-            var wp = wave.unsafe_ptr().as_unsafe_any_origin()
+            var wp = wave.unsafe_ptr()
 
             def exec_one(k: Int) {imm wp, imm rp, imm jp, imm np_, imm qp, imm gp, imm pp}:
                 var j = wp[unsafe_offset=k]

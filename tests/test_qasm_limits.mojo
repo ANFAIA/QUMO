@@ -57,7 +57,7 @@ def _refused(src: String, code: String, what: String) raises:
         _ = parse_qasm(src)
     except e:
         var s = String(e)
-        assert_true(s.find("(line ") > 0 and s.find("Hint: ") > 0, what + ": " + s)
+        assert_true(s.find("(line ").or_else(-1) > 0 and s.find("Hint: ").or_else(-1) > 0, what + ": " + s)
 
 
 def _operands(name: String) -> String:

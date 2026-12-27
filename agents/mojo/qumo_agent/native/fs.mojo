@@ -94,7 +94,7 @@ def write_text(path: String, text: String) raises:
 
 def _dirname(path: String) -> String:
     """os.path.dirname (POSIX)."""
-    var i = path.rfind("/")
+    var i = path.rfind("/").or_else(-1)
     if i < 0:
         return String()
     var head = String(path[byte=0 : i + 1])
@@ -113,7 +113,7 @@ def _dirname(path: String) -> String:
 
 
 def _basename(path: String) -> String:
-    var i = path.rfind("/")
+    var i = path.rfind("/").or_else(-1)
     if i < 0:
         return path
     return String(path[byte = i + 1 :])
@@ -345,7 +345,7 @@ def _py_join(a: String, b: String) -> String:
 
 def _py_split(path: String) -> Tuple[String, String]:
     """posixpath.split."""
-    var i = path.rfind("/") + 1
+    var i = path.rfind("/").or_else(-1) + 1
     var head = String(path[byte=0:i])
     var tail = String(path[byte=i:])
     var hb = head.as_bytes()
@@ -382,7 +382,7 @@ def _join_realpath(var path: String, var rest: String, mut seen: List[_Seen]) ->
         rest = rest_cut^
         path = "/"
     while rest.byte_length() > 0:
-        var i = rest.find("/")
+        var i = rest.find("/").or_else(-1)
         var name: String
         if i < 0:
             name = rest

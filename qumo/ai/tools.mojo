@@ -701,7 +701,7 @@ def _code_of_line(source: String, line: Int) -> String:
     if sp[0] < 0:
         return String()
     var text = String(source[byte=sp[0]:sp[1]])
-    var c = text.find("//")
+    var c = text.find("//").or_else(-1)
     if c >= 0:
         var head = String(text[byte=0:c])
         text = head^
@@ -727,13 +727,13 @@ def _skippable_statement(source: String, line: Int) -> Bool:
     var code = _code_of_line(source, line)
     if not code.endswith(";") or _count_byte(code, ord(";")) != 1:
         return False
-    if code.find("{") >= 0 or code.find("}") >= 0 or code.startswith("#") or code.find("/*") >= 0 or code.find("*/") >= 0:
+    if "{" in code or "}" in code or code.startswith("#") or "/*" in code or "*/" in code:
         return False
     var bs = code.as_bytes()
     var e = 0
     while e < len(bs) and ((Int(bs[e]) >= ord("a") and Int(bs[e]) <= ord("z")) or (Int(bs[e]) >= ord("A") and Int(bs[e]) <= ord("Z")) or Int(bs[e]) == ord("_")):
         e += 1
-    if e > 0 and String(_NOT_SKIPPABLE).find(" " + String(code[byte=0:e]) + " ") >= 0:
+    if e > 0 and String(_NOT_SKIPPABLE).find(" " + String(code[byte=0:e]) + " ").or_else(-1) >= 0:
         return False
     var prev = line - 1
     while prev >= 1:

@@ -14,7 +14,7 @@ from std.testing import assert_equal, assert_true, assert_false
 from std.time import perf_counter_ns
 
 from qumo.net.errors import E_NETWORK, E_TLS_SETUP
-from qumo.net.guard import UrlGuard, no_guard, literal_is_global
+from qumo.net.url_guard import UrlGuard, no_guard, literal_is_global
 from qumo.net.http import (
     HttpClient, HttpOptions, HttpRequest, HttpResponse, request_head, read_response,
     MAX_INTERIM_RESPONSES, REDIRECT_NONE,
@@ -126,7 +126,7 @@ def _read_request(mut peer: NetStream) raises -> String:
     var buf = List[UInt8]()
     while True:
         var text = String(from_utf8_lossy=Span(buf))
-        if text.find("\r\n\r\n") >= 0:
+        if "\r\n\r\n" in text:
             return text
         if peer.read_some(buf, 2000) == 0:
             return text
@@ -143,7 +143,7 @@ def test_exchange_over_a_socket() raises:
     stream.write_all(request_head(req, url), 2000)
     var seen = _read_request(peer)
     assert_true(seen.startswith("GET /v1/jobs?x=1 HTTP/1.1\r\n"), seen)
-    assert_true(seen.find("Authorization: apiKey k\r\n") >= 0, seen)
+    assert_true("Authorization: apiKey k\r\n" in seen, seen)
     # A redirect is the response under REDIRECT_NONE: status and Location, no second request.
     peer.write_all("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/elsewhere\r\nContent-Length: 4\r\n\r\nmove", 2000)
     var r = read_response(stream, "GET", _hw_opts(2000))

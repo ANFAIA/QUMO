@@ -100,7 +100,7 @@ struct SseParser(Movable):
             return
         var field: String
         var value: String
-        var colon = line.find(":")
+        var colon = line.find(":").or_else(-1)
         if colon < 0:
             field = line.copy()
             value = String()
@@ -118,7 +118,7 @@ struct SseParser(Movable):
             self._data += value
             self._data_lines += 1
         elif field == "id":
-            if value.find("\0") < 0:
+            if "\0" not in value:
                 self._last_id = value^
                 self._block_has_id = True
         elif field == "retry":

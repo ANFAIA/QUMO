@@ -67,7 +67,7 @@ def _evolve_error(s: AnalogSchedule, psi: StateVector, steps: Int) -> String:
 
 def _expect_code(msg: String, code: String, what: String) raises:
     assert_true(msg.startswith(code), what + " should raise " + code + ", got: '" + msg + "'")
-    assert_true(msg.find("Hint: ") > 0, what + " error has no Hint: " + msg)
+    assert_true(msg.find("Hint: ").or_else(-1) > 0, what + " error has no Hint: " + msg)
 
 
 def test_constant_schedule_matches_exact_evolve() raises:

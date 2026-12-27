@@ -61,7 +61,7 @@ def test_precision_is_the_standard_error() raises:
     with assert_raises(contains="QM-E913"):
         _ = _shots_run(c, "10 * Z0", 1e-5, 3)
     with assert_raises(contains="QM-E913"):
-        _ = _shots_run(c, "Z0", Float64.MAX, 3)
+        _ = _shots_run(c, "Z0", Float64.max, 3)
 
 
 def test_observable_wider_than_circuit() raises:

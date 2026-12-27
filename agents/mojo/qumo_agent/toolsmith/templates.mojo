@@ -50,10 +50,10 @@ def _summary(description: String) -> String:
     """First line of the description without triple double quotes; backslashes are
     doubled so the docstring has no invalid escape."""
     var first = description
-    var nl = description.find("\n")
+    var nl = description.find("\n").or_else(-1)
     if nl >= 0:
         first = String(description[byte=0:nl])
-    var cr = first.find("\r")
+    var cr = first.find("\r").or_else(-1)
     if cr >= 0:
         var head = String(first[byte=0:cr])
         first = head^

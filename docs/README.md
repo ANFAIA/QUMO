@@ -86,7 +86,7 @@ Proposals that are not implemented, all named `PLAN_*.md`.
 ## Contributing
 
 - [CONTRIBUTING](../CONTRIBUTING.md): setup, tests, adding an example, reporting benchmark results.
-- [Mojo guide](MOJO_GUIDE.md): the Mojo 1.2 dialect QUMO uses.
+- [Mojo guide](MOJO_GUIDE.md): the Mojo 1.3 dialect QUMO uses.
 - [Extending QUMO](EXTENDING.md): where the extension points are and which ones need core edits.
 - [CHANGELOG](../CHANGELOG.md): what changed, by pull request.
 - Tests: `make test` (Mojo), `make test-python` (the Python package), `make test-py` (every Python test); examples: `make examples`; all targets: `make help`.
