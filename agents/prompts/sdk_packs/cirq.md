@@ -1,7 +1,7 @@
 # SDK Knowledge Pack: Cirq <-> QUMO
 
 Checked against: `cirq-core 1.7.0`, QUMO (Mojo 1.3.0 / `pyqumo`).
-Reference doc: `docs/FROM_QISKIT.md`.
+Reference docs: `docs/guides/from-cirq.md`, `docs/guides/from-qiskit.md`.
 
 ## Conventions (silent-bug hazards)
 

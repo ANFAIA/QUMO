@@ -1,4 +1,4 @@
-"""The Python gaps of docs/PYTHON.md: qumo.emulate, complex coefficients in expectation,
+"""The Python gaps of docs/guides/python.md: qumo.emulate, complex coefficients in expectation,
 Kraus channels in the Circuit builder."""
 
 import math

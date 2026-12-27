@@ -1,6 +1,7 @@
 # SDK Knowledge Pack: Amazon Braket <-> QUMO
 
-Status: Reference pack from Amazon Braket SDK documentation and QUMO's four Braket-origin examples (`examples/origins/braket/`). `amazon-braket-sdk` is **not installed** in this repository's Python environment; Braket-side calls were not executed here.
+Status: Reference pack from Amazon Braket SDK documentation and QUMO's Braket-origin examples (`examples/origins/braket/`). `amazon-braket-sdk` is **not installed** in this repository's Python environment; Braket-side calls were not executed here.
+Reference doc: `docs/guides/from-braket.md`.
 
 ## Conventions (silent-bug hazards)
 
@@ -22,5 +23,5 @@ Status: Reference pack from Amazon Braket SDK documentation and QUMO's four Brak
 ## Unmappable or partial constructs (must be reported, never dropped)
 
 - **`#pragma braket verbatim` / result-type pragmas**: Skipped on QASM 3 import; pass observables explicitly and document as `approximated` / `not_migrated`.
-- **Non-Pauli channels (`AmplitudeDamping`, `PhaseDamping`, custom `Kraus`)**: QUMO's trajectory engine is Pauli-only (`NoiseModel` uses Pauli twirl for T1/T2); report as `approximated` or `not_migrated`.
+- **Non-Pauli channels (`AmplitudeDamping`, `PhaseDamping`, custom `Kraus`)**: Braket writes them as `#pragma braket noise ...`, which QUMO skips on QASM 3 import. Re-attach them explicitly in QUMO: `amplitude_damping`, `phase_damping`, or a custom `KrausChannel` with `apply_channel` in Mojo (`docs/guides/extending.md#2-a-custom-noise-channel`), `#pragma qumo kraus1`/`kraus2` in OpenQASM, or `c.kraus1(...)` in Python (`NoiseModel` uses the Pauli twirl for T1/T2).
 - **Analog Hamiltonian Simulation (`AnalogHamiltonianSimulation`)**: Map global-drive Rydberg programs to `qumo.ir.analog` / `qumo.sim.rydberg` only if within scope; report local detuning / Aquila-specific fields as `not_migrated`.

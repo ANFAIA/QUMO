@@ -11,7 +11,7 @@ Usage:  bench_sv [nmax=26] [family=layered] [nmin=16] [reps=1]
                      matching of the qubits (gates on random, mostly high,
                      qubit pairs). The pseudo-random stream is a 64-bit LCG
                      so the identical circuit can be rebuilt in Python
-                     (see docs/SIMULATION.md).
+                     (see docs/reference/simulation.md).
 
 Output columns are unchanged: qubits,depth,gates,seconds,gates_per_sec.
 With reps > 1, `seconds` is the median over the repetitions.

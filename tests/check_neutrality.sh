@@ -3,7 +3,7 @@
 #
 #   tests/check_neutrality.sh
 #
-# The vendor clients are the Mojo package plugins/hardware/native/qumo_hw (docs/ARCHITECTURE.md, "Vendor code").
+# The vendor clients are the Mojo package plugins/hardware/native/qumo_hw (docs/reference/architecture.md, "Vendor code").
 # 1. import scan: no .mojo file under qumo/ or cli/ imports `qumo_hw` (at any indentation, so function-local
 #    imports count). Names inside strings and comments are not imports and are not matched.
 # 2. file scan: no .mojo file under qumo/ is named after a vendor client (<vendor>*.mojo for every

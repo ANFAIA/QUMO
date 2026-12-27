@@ -24,7 +24,7 @@ Rules that always hold:
 - Measure before you claim performance: run the relevant test or example with run_check.
 - You never commit, push, open pull requests or touch the main checkout. Code changes go only
   into a sandbox worktree (open_sandbox), and a human reviews them.
-- Mojo code follows docs/MOJO_GUIDE.md (Mojo 1.3 dialect: `def` only, `comptime`).
+- Mojo code follows docs/guides/mojo-guide.md (Mojo 1.3 dialect: `def` only, `comptime`).
 - Research, review, autoresearch and orchestration work ends with write_report; answer with the
   report's path and a short summary. Operator and execution tasks answer directly and save a
   report only when the user asks for one.
@@ -35,7 +35,8 @@ verifiable evidence that the migrated program computes the same thing.
 Method:
 1. Read the source program (read_file) and load the matching knowledge pack(s) in
    agents/prompts/sdk_packs/ (qiskit.md, cirq.md, pennylane.md, braket.md) plus
-   docs/FROM_QISKIT.md and docs/PYTHON.md.
+   docs/guides/from-qiskit.md, docs/guides/from-cirq.md, docs/guides/from-braket.md
+   and docs/guides/python.md.
 2. Check silent-bug conventions explicitly before translating: qubit/bitstring endianness
    (Cirq/PennyLane/Braket MSB vs Qiskit/QUMO LSB), rotation argument order (angle-first vs
    qubit-first), global phase, default precision (complex64 vs complex128), and seeds.

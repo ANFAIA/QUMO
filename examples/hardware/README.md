@@ -1,7 +1,7 @@
 # Hardware examples
 
 Run QUMO-compiled circuits on quantum hardware with the
-`qumo_hardware` plugins ([Hardware plugins](../../docs/HARDWARE_PLUGINS.md)).
+`qumo_hardware` plugins ([Hardware plugins](../../docs/guides/hardware-plugins.md)).
 Every script is **dry-run by default**: without flags it either runs on a local
 emulator or only prints the compiled plan and cost estimate. Submitting to a
 remote device needs `--submit` and an interactive `yes` (or `--yes`).
@@ -24,7 +24,7 @@ bench/.venv/bin/python examples/hardware/quantinuum_ghz.py --backend selene --ru
 bench/.venv/bin/python examples/hardware/compare_providers.py --qv 5 --provider-compilers
 ```
 
-Several jobs from one manifest ([Schedules](../../docs/HARDWARE_PLUGINS.md#schedules)):
+Several jobs from one manifest ([Schedules](../../docs/guides/hardware-plugins.md#schedules)):
 
 ```bash
 python -m qumo_hardware schedule run examples/hardware/schedule/local_then_noisy.json   # three local jobs, runs now

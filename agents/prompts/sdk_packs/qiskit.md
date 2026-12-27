@@ -1,7 +1,7 @@
 # SDK Knowledge Pack: Qiskit <-> QUMO
 
 Checked against: `qiskit 2.6.1`, `qiskit-aer 0.18.2`, QUMO (Mojo 1.3.0 / `pyqumo`).
-Reference doc: `docs/FROM_QISKIT.md`.
+Reference doc: `docs/guides/from-qiskit.md`.
 
 ## Conventions (silent-bug hazards)
 
@@ -31,5 +31,5 @@ Reference doc: `docs/FROM_QISKIT.md`.
 
 - **Pulse-level `cal` / `defcal` / `ScheduleBlock`**: No equivalent in QUMO. Report as `not_migrated` and keep the logical gate only if explicitly requested.
 - **Non-Pauli Kraus / amplitude-damping channels in trajectory mode**: QUMO's trajectory engine is Pauli-only (`NoiseModel` uses Pauli twirl for T1/T2); exact non-Pauli channels require `density_matrix` for small circuits. Report as `approximated` or `not_migrated`.
-- **Vendor-specific runtime sessions / Qiskit Functions / `SamplerV2` cloud options**: Keep QUMO vendor-neutral; point to `docs/HARDWARE_PLUGINS.md` for hardware submission.
+- **Vendor-specific runtime sessions / Qiskit Functions / `SamplerV2` cloud options**: Keep QUMO vendor-neutral; point to `docs/guides/hardware-plugins.md` for hardware submission.
 - **Custom Python `Instruction` subclasses**: Decompose to standard gates or report as `not_migrated`.

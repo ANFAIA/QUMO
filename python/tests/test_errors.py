@@ -18,7 +18,7 @@ def test_error_carries_code_hint_and_message():
     assert isinstance(err, Exception) and err.code == "QM-E404"
     assert err.message.startswith("state vector for 40 qubits") and "Hint" not in err.message
     assert err.hint and str(err).startswith("QM-E404: state vector for 40 qubits")
-    assert "\n  Hint: " in str(err) and err.docs == "docs/ERRORS.md#qm-e404"
+    assert "\n  Hint: " in str(err) and err.docs == "docs/reference/errors.md#qm-e404"
     back = pickle.loads(pickle.dumps(err))
     assert (back.code, back.hint, back.message) == (err.code, err.hint, err.message)
 

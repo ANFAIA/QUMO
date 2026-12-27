@@ -1,6 +1,6 @@
 # SDK Knowledge Pack: PennyLane <-> QUMO
 
-Status: Reference pack from PennyLane 0.45.1 documentation and QUMO's QML examples (`docs/QML.md`). PennyLane is **not installed** in this repository's Python environment; PennyLane-side calls were not executed here.
+Status: Reference pack from PennyLane 0.45.1 documentation and QUMO's QML examples (`docs/reference/qml.md`). PennyLane is **not installed** in this repository's Python environment; PennyLane-side calls were not executed here.
 
 ## Conventions (silent-bug hazards)
 

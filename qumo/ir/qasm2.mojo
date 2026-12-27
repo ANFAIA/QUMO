@@ -6,7 +6,7 @@ Cirq, Braket, staq), so benchmark harnesses, hardware plugins and legacy tools
 use this emitter.
 
 Portability contract (tests/test_qasm2_export.mojo checks it in Mojo; the
-cross-check against Qiskit and pytket is described in docs/AI_NATIVE.md):
+cross-check against Qiskit and pytket is described in docs/reference/ai-native.md):
 
 * Without a definition, the output only uses the gates of the *original*
   qelib1.inc from the OpenQASM 2.0 paper (Cross et al., 2017):

@@ -7,7 +7,7 @@
 #   bash run_on_any_gpu.sh --fp64                # GPU engines in fp32 AND fp64 (default: fp32 only)
 #   bash run_on_any_gpu.sh --config colab_a100 --suites sv_gpu,baseline_cudaq --label "lambda A100"
 #   bash run_on_any_gpu.sh --ref 0dc37a7 --dir ~/src/QUMO --no-baselines
-#   bash run_on_any_gpu.sh --mojo-version "" --max-version ""   # latest Mojo/MAX instead of the pinned ones
+#   bash run_on_any_gpu.sh --mojo-version V --max-version V   # another Mojo/MAX instead of the pinned ones
 #
 # Options:
 #   --config NAME|PATH   preset from bench/configs/ or a JSON path (default: auto, picked from the GPU)
@@ -21,7 +21,7 @@
 #   --dir PATH           checkout to use or clone into (default: this checkout, else ./QUMO)
 #   --out PATH           result .json or directory (default: bench/results/cloud/)
 #   --no-baselines       do not install the vendor GPU baselines (their suites record a skip)
-#   --mojo-version V / --max-version V   pinned toolchain (default 1.3.0 / 26.8.0; "" = latest)
+#   --mojo-version V / --max-version V   pinned toolchain (default 1.3.0 / 26.8.0; "" = the Makefile pins)
 #
 # Inside an existing QUMO checkout it uses that checkout (no clone). GPU vendor
 # detection: nvidia-smi -> NVIDIA, rocminfo / amd-smi / rocm-smi -> AMD,
@@ -145,7 +145,7 @@ if [ ! -x .venv/bin/mojo ]; then
     uv venv -q .venv --python 3.12
     uv pip install -q --python .venv/bin/python "mojo==$MOJO_VERSION" "max-mojo-libs==$MAX_VERSION" "max-core==$MAX_VERSION"
   else
-    log "make setup (latest Mojo + MAX into .venv)"
+    log "make setup (the Mojo + MAX pinned in the Makefile, into .venv)"
     make setup
   fi
 fi
