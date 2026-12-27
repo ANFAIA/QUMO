@@ -116,6 +116,7 @@ def use_every_wrapper() raises:
     assert_equal(c_prctl(-1, 0, 0, 0, 0), -1)
     assert_equal(c_syscall4(-1, 0, 0, 0), -1)
     _ = c_ns_get_environ()
+    _ = c_environ()
     ignore_sigpipe_signal()
     assert_true(strerror_text(EPIPE).byte_length() > 0)
     # fds.

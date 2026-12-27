@@ -30,8 +30,7 @@ limit stops shells and C programs but not a busy Mojo tool on macOS; there the
 caller's timeout and process-group kill are what end it. On Linux soft == hard
 makes the kernel send SIGKILL, which cannot be caught.
 
-The Linux branch is compile-checked only (no Linux host was available while it was
-written); `sandbox_kind` probes it for real before anything relies on it.
+On Linux `sandbox_kind` probes the confinement for real before anything relies on it.
 """
 
 from std.os import getenv, listdir
@@ -583,7 +582,8 @@ def _linux_confine(c: Confinement) raises:
     var rx = _LL_EXECUTE | _LL_READ_FILE | _LL_READ_DIR
     var reads = List[String]()
     if c.profile == CONF_TOOL:
-        var base: List[String] = ["/usr", "/lib", "/lib64", "/bin", "/etc", "/proc", "/sys/devices/system/cpu", "/dev/urandom", "/dev/random"]
+        # The allocator of the Mojo runtime reads the NUMA nodes at start-up and aborts on EACCES.
+        var base: List[String] = ["/usr", "/lib", "/lib64", "/bin", "/etc", "/proc", "/sys/devices/system/cpu", "/sys/devices/system/node", "/dev/urandom", "/dev/random"]
         for b in base:
             reads.append(b)
         for r in c.read_allow:

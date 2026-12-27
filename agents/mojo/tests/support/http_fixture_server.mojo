@@ -34,6 +34,7 @@ from std.os.path import exists
 from qumo.core.json import JsonValue, JsonWriter, parse_json
 from qumo_agent.native.libc import CStr, c_rename
 from qumo_agent.native.clock import sleep_ms
+from qumo_agent.native.shutdown import ignore_sigpipe_signal
 from qumo.net.socket import TcpListener, NetStream
 
 comptime ACCEPT_TIMEOUT_MS = 60000
@@ -220,6 +221,8 @@ def _write_port(path: String, port: Int) raises:
 
 
 def main() raises:
+    # A client that stops reading early must not end the server (Linux has no SO_NOSIGPIPE).
+    ignore_sigpipe_signal()
     var args = List[String]()
     for a in argv():
         args.append(String(a))

@@ -476,7 +476,9 @@ Behaviour:
 - `is_secret_env_name(n)`: upper-cased `n` contains `TOKEN`, `SECRET`, `KEY`, `PASSWORD`,
   `CREDENTIAL` or `COOKIE` (`lists.env.secret_name_substrings` of `agents/spec/guard_rules.json`,
   the rule of the Python harness).
-- `environ_list()`: macOS `_NSGetEnviron()` (verified), Linux `/proc/self/environ` split on NUL.
+- `environ_list()`: the current environment, `setenv` changes included: macOS `_NSGetEnviron()`, Linux the
+  libc variable `environ` (`/proc/self/environ` only holds what the process started with, so redaction missed
+  keys set later).
 
 #### 2.1.3 `native/clock.mojo`
 
@@ -632,8 +634,8 @@ def confine_main(args: List[String]) -> Int              # body of `qumo-agent _
     `unshare(CLONE_NEWUSER | CLONE_NEWNET)` (the new network namespace has only a down
     loopback, so no network), `prctl(PR_SET_NO_NEW_PRIVS, 1)`, a Landlock ruleset handling every
     file-system right of the running ABI (>= 1) with `LANDLOCK_RULE_PATH_BENEATH` rules: read and
-    execute on `/usr /lib /lib64 /bin /etc /proc /sys/devices/system/cpu` plus `read_allow`
-    (`CONF_TOOL`), or (`CONF_CHECK`, `CONF_BUILD`) on every entry of `/` and of each ancestor of
+    execute on `/usr /lib /lib64 /bin /etc /proc /sys/devices/system/cpu /sys/devices/system/node` plus `read_allow`
+    (`CONF_TOOL`; the allocator of the Mojo runtime aborts when it may not read the NUMA nodes), or (`CONF_CHECK`, `CONF_BUILD`) on every entry of `/` and of each ancestor of
     `home` except the next ancestor and `home` itself (Landlock has no deny rule, so "everything
     outside `home`" is spelled out; symbolic links are skipped; `/` when `home` is empty) plus
     `read_allow`, and `READ_DIR` alone on `list_dirs` (a Landlock rule covers the subtree, so on
@@ -2754,6 +2756,7 @@ All wrappers return `Int` (C `int`, `ssize_t`, `size_t`, pointers) and take `Int
 | `int poll(struct pollfd*, nfds_t, int)` | `def c_poll(fds: Int, n: Int, timeout_ms: Int) -> Int` | `pollfd` 8 bytes `{int fd; short events; short revents}`; `nfds_t` passed as `UInt` (64-bit is safe for macOS `unsigned int`) |
 | `void (*signal(int, void (*)(int)))(int)` | called only in `native/shutdown.mojo` with `abi("C")` handler functions | a no-op handler stands in for `SIG_IGN` on SIGPIPE; a program may declare `signal` with one signature only |
 | `char ***_NSGetEnviron(void)` | `def c_ns_get_environ() -> Int` | macOS only (comptime) |
+| `extern char **environ` | `def c_environ() -> Int` | macOS through `_NSGetEnviron`, Linux through dlsym |
 | `int access(const char*, int)` | `def c_access(path: Int, mode: Int) -> Int` | `which` |
 | `char *realpath(const char*, char*)` | `def c_realpath(path: Int, out_buf: Int) -> Int` | out buffer of 4096 bytes (PATH_MAX 1024 macOS, 4096 Linux) |
 | `char *mkdtemp(char*)` | `def c_mkdtemp(template: Int) -> Int` | |
@@ -2920,7 +2923,7 @@ and child-process pipes raise SIGPIPE on macOS too); macOS sockets also get `SO_
 |---|---|---|
 | spawn chdir | `addchdir_np` (also non-`_np` since macOS 26) | `addchdir_np` since glibc 2.29; else `__exec-in` trampoline |
 | fd hygiene in children | `POSIX_SPAWN_CLOEXEC_DEFAULT` | `FD_CLOEXEC` on our fds + `addclosefrom_np(3)` when glibc >= 2.34 |
-| full environment | `_NSGetEnviron()` | `/proc/self/environ` |
+| full environment | `_NSGetEnviron()` | `environ` (dlsym) |
 | OpenSSL | Homebrew `openssl@3` paths | system `libssl.so.3` |
 | default CA file | Homebrew `.../etc/openssl@3/cert.pem`, else `/etc/ssl/cert.pem` | distro default dir/file |
 | regex/fnmatch flags | `REG_NOSUB=4`, `FNM_NOESCAPE=1` | `REG_NOSUB=8`, `FNM_NOESCAPE=2` |

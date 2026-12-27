@@ -306,7 +306,9 @@ def test_confined_runs(tramp: String, work: String) raises:
     var bad = Confinement(CONF_TOOL, ["/a\x01b"], List[String](), List[String](), home, 0, 0)
     r = run_capture(_spec(tramp, [tramp, "__confine", bad.to_json(), "/bin/true"], env), 20000, 4000, "")
     assert_equal(r.exit_code, 125)
-    assert_true(r.stderr.startswith("QA-E163: OS confinement failed: path with a control character"), r.stderr)
+    # macOS refuses the path when it writes the profile; Landlock takes any path, and this one does not exist
+    var why = String("path with a control character") if is_macos() else String("open(/a\x01b, O_PATH): [Errno 2]")
+    assert_true(r.stderr.startswith("QA-E163: OS confinement failed: " + why), r.stderr)
 
     # __exec-in (the chdir trampoline for old glibc)
     r = run_capture(_spec(tramp, [tramp, "__exec-in", inside, "/bin/pwd", "-P"], env), 20000, 4000, "")
