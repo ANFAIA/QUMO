@@ -16,7 +16,7 @@ bench/.venv/bin/python examples/heterogeneous/ai_gpu_qpu.py --offline --problem 
 | Stage | Device | Why this device |
 |---|---|---|
 | Goemans-Williamson warm start | CPU (NumPy) | MaxCut SDP by a Burer-Monteiro factorisation (rank 6), best of 10 random hyperplanes: an upper bound and a good cut (21.201 of 21.739 here). |
-| Exact training | GPU: `qumo_py.value_and_gradient(device="gpu")`, fp32 (CPU fp64 fallback) | Exact energy and adjoint gradient of the full state per optimiser step: no shot noise, no QPU time. GPU adjoint via a doubled register (see docs/GPU.md). |
+| Exact training | GPU: `qumo_py.value_and_gradient(device="gpu")`, fp32 (CPU fp64 fallback) | Exact energy and adjoint gradient of the full state per optimiser step: no shot noise, no QPU time. GPU adjoint via a doubled register (see docs/guides/gpu.md). |
 | Sampling | QPU: `local:qumo-sim:grid:3x4/sc_cz+noise:superconducting` (emulated) | 4000 cheap shots of the trained circuit; the grid needs SWAPs (85 CZ). |
 | Verification | QPU: `local:qumo-sim:all:16/ion_zz+noise:trapped_ion` (emulated) | 400 high-fidelity shots (29 ZZ, no SWAPs): confirms the superconducting top-k candidates and estimates <cut> closer to the ideal value. |
 | Local search | CPU | One-flip polish of the confirmed candidates. |

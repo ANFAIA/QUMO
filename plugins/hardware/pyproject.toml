@@ -50,7 +50,7 @@ all = ["qumo-hardware[ibm,quantinuum,ionq,test]"]
 [project.scripts]
 qumo-hardware = "qumo_hardware.cli:main"
 
-# Third-party providers register here (see docs/HARDWARE_PLUGINS.md):
+# Third-party providers register here (see docs/guides/hardware-plugins.md):
 # [project.entry-points."qumo_hardware.providers"]
 # braket = "qumo_braket:BraketProvider"
 

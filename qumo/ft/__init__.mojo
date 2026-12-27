@@ -16,5 +16,5 @@
     qumo.ai.ft_tools   JSON + MCP tools (qumo_ft_codes, qumo_ft_encode, qumo_ft_verify);
                        in `qumo/ai`, so that `qumo.ft` does not import `qumo.ai`
 
-See docs/FT.md. Guppy FT: https://github.com/Quantinuum/guppyft (Apache-2.0).
+See docs/reference/ft.md. Guppy FT: https://github.com/Quantinuum/guppyft (Apache-2.0).
 """

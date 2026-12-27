@@ -12,7 +12,7 @@ Mojo, built with `make py`); every heavy step runs natively.
     e = qumo.expectation(qumo.ghz(3), "Z0 Z1")
     r = qumo.transpile(bell, "grid:2x2/sc_cz")            # r.circuit, r.initial_layout, r.metrics
 
-Reference: docs/PYTHON.md. `qumo.native` is the low-level module, for what
+Reference: docs/guides/python.md. `qumo.native` is the low-level module, for what
 this package does not wrap (hardware clients, programs with control flow).
 """
 

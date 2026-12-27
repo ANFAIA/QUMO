@@ -8,7 +8,7 @@ deliberately small and stable: build/load circuits, compile them for any target
 statistics, simulate. A `Program` adds classical variables and control flow at
 run time: `load_program`, `sample_program`, `transpile_program`. Used by the
 Benchpress `qumo_gym`, the hardware plugins and the `qumo` Python package
-(python/qumo, docs/PYTHON.md), which gives these functions keyword arguments,
+(python/qumo, docs/guides/python.md), which gives these functions keyword arguments,
 defaults and `QumoError`.
 
 Conventions: every function and method is registered with a docstring whose

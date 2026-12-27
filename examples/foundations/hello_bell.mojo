@@ -1,7 +1,7 @@
 """Hello, QUMO: build a Bell pair, look at it, sample it, compile it.
 
 Reproduces: QUMO - a Bell pair, the standard first quantum circuit (step 1 of the tutorial)
-Source: https://github.com/ANFAIA/QUMO/blob/main/docs/TUTORIAL.md
+Source: https://github.com/ANFAIA/QUMO/blob/main/docs/guides/tutorial.md
 Framework: QUMO - https://github.com/ANFAIA/QUMO
 
 The first Mojo program to read. Five short steps, each printing what it found:

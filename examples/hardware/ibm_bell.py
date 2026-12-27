@@ -5,7 +5,7 @@
     python examples/hardware/ibm_bell.py --backend ibm_fez --submit   # asks you to type 'yes' before submitting
 
 Real backends need IBM Quantum credentials (QISKIT_IBM_TOKEN + QISKIT_IBM_INSTANCE,
-or QiskitRuntimeService.save_account); see docs/HARDWARE_PLUGINS.md.
+or QiskitRuntimeService.save_account); see docs/guides/hardware-plugins.md.
 
 Framework: QUMO - https://github.com/ANFAIA/QUMO
 """
