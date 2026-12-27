@@ -6,6 +6,10 @@ QUMO is a research prototype. Its version string is `0.8.0` (`build/qumo version
 
 ## [Unreleased]
 
+### Added
+
+- [Agentic workflow](docs/guides/agentic-workflow.md): how features, issues, component improvements, research and new agents are run with the project's skills, agents, MCP tools, lanes and CI, with the incidents behind each lane rule and 14 proposed issues to discuss. Documentation only.
+
 ### Removed
 
 - CI: the two nightly full-suite jobs (`macos-15` and `ubuntu-latest`), with their schedule and their runs on each push to `main`. CI now runs on pull requests only. It no longer runs the Mojo tests on macOS, `make test-gpu-fallback`, `make gpu-check`, `make test-rl-slow`, `make examples`, the examples runner and hardware plugin tests of `make test-py`, or `make test-agents`: run them locally. `CONTRIBUTING.md` lists them.
