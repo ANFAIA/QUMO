@@ -5,10 +5,12 @@
 #   checks    (pull requests, blocking, macos-15 and ubuntu-latest): build, smoke test, independence, neutrality, documentation links, example index,
 #             Python static check (ruff, error rules only), Python package tests
 #   tests     (pull requests, blocking, ubuntu-latest): the Mojo test files, split over 6 parallel shards, 4 files at a time
-#   rl        (pull requests, blocking, ubuntu-latest): the fast RL tests (make test-rl)
-#   nightly   (nightly, push to main, manual): the full Mojo suite, the GPU test files on the CPU, the slow RL
-#             tests, GPU cross-compilation, the examples, every Python test (make test-py: package, examples
-#             runner, hardware plugins) and the agent layer tests (make test-agents). Runs only when the change is merged or on schedule.
+#   rl           (pull requests, blocking, ubuntu-latest): the fast RL tests (make test-rl)
+#   agents-mojo  (pull requests, blocking, ubuntu-latest): the native Mojo agent harness tests (make test-agents-mojo)
+#   nightly      (nightly, push to main, manual): the full Mojo suite, the GPU test files on the CPU, the slow RL
+#                tests, GPU cross-compilation, the examples, every Python test (make test-py: package, examples
+#                runner, hardware plugins), the Python agent layer tests (make test-agents), and the native Mojo
+#                agent harness tests (make test-agents-mojo). Runs only when the change is merged or on schedule.
 #   nightly-linux (nightly, push to main, manual): make cli and the full Mojo suite (make test) on
 #             ubuntu-latest (x86-64). A failure fails the run. It does not run make py, make test-py,
 #             the GPU checks or the examples, which run on macOS only.
@@ -161,6 +163,32 @@ jobs:
       - name: make test-rl (fast RL tests)
         run: make test-rl
 
+  agents-mojo:
+    name: agents-mojo (pull request gate)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Cache the Mojo toolchain (.venv)
+        uses: actions/cache@v4
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile') }}
+
+      - name: make setup (pinned Mojo toolchain into .venv)
+        run: make setup
+
+      - name: make cli (build/qumo, needed by the native agent harness)
+        run: make cli
+
+      - name: make test-agents-mojo (native Mojo agent harness, offline)
+        run: make test-agents-mojo
+
   nightly:
     name: nightly (full suite, macos-15)
     if: github.event_name != 'pull_request'
@@ -186,6 +214,9 @@ jobs:
 
       - name: make test (every Mojo test file and the fast RL tests)
         run: make test
+
+      - name: make test-agents-mojo (native Mojo agent harness, offline)
+        run: make test-agents-mojo
 
       - name: make test-gpu-fallback (GPU test files on the CPU)
         run: make test-gpu-fallback
@@ -215,6 +246,9 @@ jobs:
         run: |
           make setup-agents
           make test-agents
+
+      - name: make test-agents-mojo (native Mojo agent harness, offline)
+        run: make test-agents-mojo
 
       - name: Upload the examples report
         if: always()
@@ -249,3 +283,6 @@ jobs:
 
       - name: make test (every Mojo test file and the fast RL tests)
         run: make test
+
+      - name: make test-agents-mojo (native Mojo agent harness, offline)
+        run: make test-agents-mojo
