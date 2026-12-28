@@ -173,7 +173,7 @@ bell = (qumo.Circuit(2)
         .h(0).cx(0, 1)
         .measure_all())
 print(qumo.sample(bell,
-      shots=1000, seed=7))</pre><p>The <a href="https://pypi.org/project/pyqumo/">PyPI wheel</a> (currently 0.7.3; build from source for 0.8.0) covers macOS 13+ on Apple silicon and Linux on x86_64 (AVX2) or aarch64 with glibc 2.34+.</p></div>
+      shots=1000, seed=7))</pre><p>The <a href="https://pypi.org/project/pyqumo/">PyPI wheel</a> (0.8.0) covers macOS 13+ on Apple silicon and Linux on x86_64 (AVX2) or aarch64 with glibc 2.34+.</p></div>
     <div class="card" data-ai="1"><h3>AI agent (MCP)</h3><pre data-lang="shell">claude mcp add qumo -- \
   /abs/path/to/QUMO/build/qumo mcp</pre><p>JSON results and stable <code>QM-Exxx</code> error codes, each with a hint.</p></div>
   </div>
@@ -198,11 +198,12 @@ print(qumo.sample(bell,
   <div class="scroll"><table>
     <tr><th>Area</th><th>What changed</th><th>Doc</th></tr>
     <tr><td>Mojo 1.3.0 &amp; MAX 26.8.0</td><td>Migrated ~190 Mojo files to the pinned Mojo 1.3.0 / MAX 26.8.0 toolchain: tracked pointer origins in parallel closures, <code>Optional</code> string search, shortest round-trip <code>Float64</code> formatting, and updated GPU host APIs.</td><td><a href="../../read#d-docs-guides-mojo-guide">Mojo guide</a></td></tr>
-    <tr><td>Python &amp; QIR 1.0</td><td>Published <a href="https://pypi.org/project/pyqumo/">pyqumo</a> wheels (currently 0.7.3 on PyPI; build from source for 0.8.0) for macOS Apple silicon and Linux (<code>x86_64</code> AVX2, <code>aarch64</code>) and added <code>Circuit.to_qir()</code> for QIR 1.0 Base Profile export from Python.</td><td><a href="../../read#d-docs-guides-python">Python</a></td></tr>
+    <tr><td>Python &amp; QIR 1.0</td><td>Published <a href="https://pypi.org/project/pyqumo/">pyqumo</a> wheels (0.8.0) for macOS Apple silicon and Linux (<code>x86_64</code> AVX2, <code>aarch64</code>) and added <code>Circuit.to_qir()</code> for QIR 1.0 Base Profile export from Python.</td><td><a href="../../read#d-docs-guides-python">Python</a></td></tr>
     <tr><td>Arithmetic &amp; conjugation</td><td>Added <code>cuccaro_adder</code> (1 ancilla) and <code>gidney_adder</code> (measured uncomputation) in <code>qumo.algorithms.arithmetic</code>, plus <code>conjugate</code> and <code>controlled_conjugate</code> in <code>qumo.ir.mc</code>.</td><td><a href="../../read#d-docs-reference-algorithms">Algorithms</a></td></tr>
     <tr><td>QEC gap calibration</td><td>Added <code>qumo.qec.gap_calibration</code>: logistic MLE slope fit (<code>fit_gap_slope</code>), <code>residual_risk</code>, risk-budget <code>gate_threshold</code>, and fixed-threshold limits.</td><td><a href="../../read#d-docs-reference-qec">QEC</a></td></tr>
     <tr><td>Hot-path performance</td><td>Speedups (bit-exact where noted) across compiler/routing (VF2++ 6.5x, <code>post_layout</code> 6.9x, SABRE 1.5x), OpenQASM 2/3 &amp; QIR (up to 2.6x), QEC/stabilizer/Pauli-frame (~2x fewer distance-search nodes), and RL (GEMM +15.3%, collector +22.4%, PPO update +5.8%).</td><td><a href="../../read#d-changelog">Changelog</a></td></tr>
     <tr><td>Safety &amp; diagnostics</td><td>Unforgeable <code>QM-Exxx</code> diagnostics, strict ASCII and target validation on Stim/DEM import, bounds and NaN/overflow checks across OpenQASM, QIR, and routing, plus security parity between the Python and native Mojo agent harnesses.</td><td><a href="../../read#d-docs-reference-errors">Error codes</a></td></tr>
+    <tr><td>SDK migration agent</td><td>New <code>sdk-migration</code> agent: moves programs between Qiskit, Cirq, PennyLane, Braket and QUMO, with limitation reports and equivalence checks.</td><td><a href="../../read#d-docs-guides-agents">Agents</a></td></tr>
     <tr><td>Docs &amp; SDK guides</td><td>Reorganized documentation into topic directories with automated link and anchor checks (<code>make check-docs</code>), and added dedicated <a href="../../read#d-docs-guides-from-cirq">From Cirq</a> and <a href="../../read#d-docs-guides-from-braket">From Amazon Braket</a> guides.</td><td><a href="../../read#d-docs-readme">Docs</a></td></tr>
   </table></div>
 </section>
