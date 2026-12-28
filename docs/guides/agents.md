@@ -17,7 +17,9 @@ code), SDK migration, MCP execution, and multi-stage workflows.
 
 No agent merges, pushes to `main` or submits to quantum hardware. A person starts each run, with
 one exception the owner set up: a weekly job (section 12) that researches the nine modules and
-opens pull requests for at most two small changes. A person reviews and merges them.
+opens pull requests for at most two small changes. A person reviews and merges them. For the
+two-gate engineering loop, worktree lanes (`tools/lane.sh`), work orders, and oracle discipline,
+see [Agentic workflow](agentic-workflow.md).
 
 ## 1. Quick start
 

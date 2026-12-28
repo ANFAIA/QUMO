@@ -26,16 +26,16 @@ More agents without the first item produce more changes that nobody can rank.
 | [Research a direction](#6-research-a-component) | sota | The research agent of that area | The primary source, not only the abstract |
 | [Turn a paper into code](#7-paper-to-code) | sota, then research | A claim sheet | One published number reproduced |
 
-Facts about the repository were checked on 2026-12-27 at `d0b6b79`. "PR 236" marks what exists only in
-[that open pull request](https://github.com/ANFAIA/QUMO/pull/236); "proposed" marks what does not exist.
+Facts about the repository were checked on 2026-12-27 at `d0b6b79` and updated with the native Mojo
+and Python workflow runner; "proposed" marks what does not exist yet.
 
 ## 1. What QUMO has
 
 | Piece | Where | Use it for |
 |---|---|---|
 | Project skills (8) | `skills/qumo-*/SKILL.md` | The procedure for each kind of work; read the matching one first |
-| QUMO agents (10) | [QUMO agents](agents.md), `bin/qumo-agents` | Research, review, execution and orchestration on OpenRouter, a local model, the native Mojo harness, Claude Code or Codex |
-| Agent workflows, five more agents | PR 236: `qumo-agent workflow list` | Chains such as `feature`, `improve`, `research` and `paper-to-code` |
+| QUMO agents (15 + `mojo-toolsmith`) | [QUMO agents](agents.md), `build/qumo-agent`, `bin/qumo-agents` | Research, review, feature building, component improvement, paper-to-code, execution and orchestration on OpenRouter, a local model, the native Mojo harness, Claude Code or Codex |
+| Agent workflows (6) | `build/qumo-agent workflow list`, `bin/qumo-agents workflow list` | Multi-stage pipelines (`feature`, `improve`, `research`, `paper-to-code`, `migrate`, `full-cycle`) with `UNTRUSTED-DATA` handoff wrapping |
 | MCP tools | `qumo mcp`, [Agent reference](../reference/agent-reference.md) | Build, simulate, compile, estimate and run QEC through the real CLI instead of guessing |
 | Work lanes (8) | [AGENTS.md](../../AGENTS.md), `tools/lane.sh` | One worktree per session |
 | Validation targets | `make help`, the validation map in [AGENTS.md](../../AGENTS.md) | The narrowest check that covers a change |
@@ -179,6 +179,12 @@ starting text can be trusted.
 | M | Amplitude estimation in the algorithm library | Research brief, work order, one pull request |
 | L | A registry for compiler passes and decoders | Decision note first, then several S or M work orders |
 
+```bash
+build/qumo-agent workflow run feature "Add controlled_swap helper in qumo/ir/mc.mojo" --module ir
+# or from an approved issue text on stdin:
+cat issue.md | build/qumo-agent workflow run feature - --module ir
+```
+
 ## 5. Improve a component
 
 Pick one quality per run. A change that claims to be faster, safer and cleaner at once cannot be judged.
@@ -196,6 +202,7 @@ needs first. A rename or a move is its own pull request, never mixed with a fix:
 leftovers, compile every target and run every example.
 
 ```bash
+build/qumo-agent workflow run improve "Reduce SWAP count on heavy-hex without slowing compile time" --module compiler --focus performance
 bin/qumo-agents run code-review "Review the routing pass for hot loops and unchecked indices" --module compiler
 bin/qumo-agents run autoresearch "Reduce SWAP count on heavy-hex without slowing compile time" --module compiler
 ```
@@ -235,12 +242,16 @@ Most of the first questions below are rows that Framework updates lists as defer
 
 | Area | Read first | Agent | Good first questions | Oracle | Main measure |
 |---|---|---|---|---|---|
-| IR | [Control flow](../reference/control-flow.md) | `ir-research` (PR 236) | QIR Adaptive Profile and QIR 2.0; `delay`, `stretch` and scheduling | `pyqir` and `llvm-as` for QIR; a reference SDK for OpenQASM | Round trips that keep the meaning; parse time |
+| IR | [Control flow](../reference/control-flow.md) | `ir-research` | QIR Adaptive Profile and QIR 2.0; `delay`, `stretch` and scheduling | `pyqir` and `llvm-as` for QIR; a reference SDK for OpenQASM | Round trips that keep the meaning; parse time |
 | Circuit optimisation | [Compiler](../reference/compiler.md), [passes](../reference/passes.md) | `compiler-research` | TODD for T count; error-aware routing; PCOAST-style synthesis | State vector up to 14 qubits; Stim for larger Clifford circuits | Two-qubit count, T count, compile time |
-| Orchestration | [Architecture](../reference/architecture.md) (`exec`) | `heterogeneous-research` (PR 236) | An agent tool for `Workflow`; how good are HEFT schedules on small graphs? | The best schedule by brute force on small graphs | Total time and cost against that schedule |
+| Orchestration | [Architecture](../reference/architecture.md) (`exec`) | `heterogeneous-research` | An agent tool for `Workflow`; how good are HEFT schedules on small graphs? | The best schedule by brute force on small graphs | Total time and cost against that schedule |
 | Algorithms | [Algorithms](../reference/algorithms.md) | `algorithm-research` | Amplitude estimation and iterative QPE; `order_finding` on the new adders; QROM | Closed form, full enumeration or another SDK | Gates, T count and qubits at equal error |
 | Error correction | [QEC](../reference/qec.md), [FT](../reference/ft.md) | `qec-research` | BP+OSD with bivariate bicycle codes; parallel-window decoding; colour codes | Stim and PyMatching | Logical error rate with its interval; shots per second |
-| Heterogeneous computing | [GPU](gpu.md), [hardware plugins](hardware-plugins.md) | `heterogeneous-research` (PR 236) | Noisy trajectories and control flow on a GPU; when does a GPU beat a CPU? | The CPU state vector in double precision | Throughput; the size where the GPU wins |
+| Heterogeneous computing | [GPU](gpu.md), [hardware plugins](hardware-plugins.md) | `heterogeneous-research` | Noisy trajectories and control flow on a GPU; when does a GPU beat a CPU? | The CPU state vector in double precision | Throughput; the size where the GPU wins |
+
+```bash
+build/qumo-agent workflow run research "QIR Adaptive Profile and delay/stretch" --area ir
+```
 
 GPU questions need a real device; [cloud GPUs](../benchmarks/cloud-gpus.md) says how to run them and what
 has been run. The plugin's `local` provider works offline. A real hardware submission is always a
@@ -264,17 +275,21 @@ This is the most proven workflow: 32 papers have a runnable example in the
 A paper that cannot be reproduced still gets its row. The Trotter error work is the model: its row says
 that the second-order bound is exceeded in tests as printed, and that one equation could not be reproduced.
 
+```bash
+build/qumo-agent workflow run paper-to-code "arXiv:2612.20553" --area qec
+```
+
 ## 8. Agents
 
 | Role in the loop | Agent | State | Note |
 |---|---|---|---|
 | Scan papers and releases | `research-watch` | main | |
 | Research one area | `algorithm-research`, `qec-research`, `compiler-research` | main | |
-| Research IR and heterogeneous computing | `ir-research`, `heterogeneous-research` | PR 236 | |
-| Build a feature | `feature-builder` | PR 236 | Can reach web text through the researchers it calls; with an approved work order it should not need them |
-| Improve one quality | `component-improver` | PR 236 | No web access in its delegation closure |
+| Research IR and heterogeneous computing | `ir-research`, `heterogeneous-research` | main | |
+| Build a feature | `feature-builder` | main | Can reach web text through the researchers it calls; with an approved work order it should not need them |
+| Improve one quality | `component-improver` | main | No web access in its delegation closure |
 | Explore improvements step by step | `autoresearch` | main | Overlaps with `component-improver`; decide what each is for |
-| Turn a paper into an example | `paper-to-code` | PR 236 | |
+| Turn a paper into an example | `paper-to-code` | main | |
 | Review the code | `code-review` | main | Reads for performance and security; does not check the claim |
 | **Test the claim** | `verifier` | proposed | Builds from source, runs the oracle, tries to break the change. Never fixes it |
 | **Write the work order** | `triage` | proposed | Reads and reports only |
@@ -378,8 +393,8 @@ Each row can become a GitHub issue as it stands. None has been filed from here.
 
 1. **Trust the signal.** Sandbox build, benchmark gate, required checks. Done when a deliberately worse
    compiler change fails.
-2. **Close the loop once.** Settle PR 236, then add `verifier` and the experiment log. Done when one small
-   feature goes from work order to merge with only the two approvals.
+2. **Close the loop once.** Add `verifier` and the experiment log on top of the agent workflows. Done
+   when one small feature goes from work order to merge with only the two approvals.
 3. **Open the entrances.** `triage`, the templates and `paper-to-code`. Done when one issue and one paper
    complete the loop.
 4. **Widen research.** Use `ir-research` and `heterogeneous-research`. Done when each has produced one
