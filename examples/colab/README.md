@@ -29,6 +29,7 @@ preset from [`bench/configs/`](../../bench/configs).
    preset (`colab_t4`, `colab_l4`, `colab_a100`, `colab_h100`, `colab_g4`, `nvidia_generic` for any other
    NVIDIA GPU). Override it in the form, tick `QUICK` for a smoke test (16-20 qubits for every engine,
    one repetition), or set `SUITES` to run and build only some suites (e.g. `sv_gpu,baseline_cudaq`).
+   `GPU_ONLY` (on by default) skips every CPU benchmark; untick it for the CPU references.
    Every GPU engine runs in **fp32** (CUDA-Q's default and QUMO's); tick `INCLUDE_FP64` to add the fp64
    series of every GPU engine.
 4. Step 6 shows the tables and plots; step 7 downloads a zip with the JSON, CSV, report and plots

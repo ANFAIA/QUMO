@@ -346,7 +346,7 @@ QUMO's real MCP server.
 
 ## 11. Mojo agents (native harness)
 
-All ten agents (the nine above and `mojo-toolsmith`) also exist as one native Mojo
+All eleven agents (the ten above and `mojo-toolsmith`) also exist as one native Mojo
 executable, `build/qumo-agent`, with no Python, `curl` or shell at run time. It ports the
 minimum of deepagents (virtual file system, large-result eviction, subagents, summarization,
 tool-call patching) to Mojo and calls the same QUMO MCP server. Models, prompts and tool

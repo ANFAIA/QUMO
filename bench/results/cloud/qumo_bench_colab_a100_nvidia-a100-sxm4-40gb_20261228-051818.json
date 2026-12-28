@@ -1,0 +1,5190 @@
+{
+ "schema": "qumo-bench/1",
+ "label": "",
+ "config": {
+  "name": "colab_a100",
+  "path": "bench/configs/colab_a100.json",
+  "quick": false,
+  "gpu_only": true,
+  "content": {
+   "name": "colab_a100",
+   "description": "Google Colab NVIDIA A100 40/80 GB (Ampere sm_80, full-rate fp64). Colab Pro / pay-as-you-go.",
+   "hardware": {
+    "vendor": "nvidia",
+    "gpu": "NVIDIA A100-SXM4-40GB or -80GB",
+    "arch": "sm_80",
+    "memory_gib": 39.5,
+    "colab_runtime": "A100 GPU (40 or 80 GB; widths sized for 40 GB)",
+    "host_ram_gib": "varies (High-RAM: more)"
+   },
+   "memory_fraction": 0.6,
+   "gpu_precisions": [
+    "fp32"
+   ],
+   "gpu_precisions_note": "GPU engines (QUMO GPU, CUDA-Q, Aer GPU, Lightning GPU, QUMO probe) run in these precisions; fp32 by default, CUDA-Q's and QUMO's default. Add fp64 with run_benchmarks.py --fp64 or [\"fp32\", \"fp64\"] here. CPU references keep their own precisions (precisions_cpu).",
+   "suites": {
+    "gpu_check": {
+     "enabled": false,
+     "targets": [
+      "host"
+     ],
+     "timeout_s": 2400
+    },
+    "sv_cpu": {
+     "enabled": false,
+     "families": [
+      "layered",
+      "qft",
+      "random"
+     ],
+     "qubits": [
+      16,
+      28
+     ],
+     "reps": 3,
+     "timeout_s": 2400,
+     "quick": {
+      "qubits": [
+       16,
+       20
+      ],
+      "reps": 1,
+      "families": [
+       "layered"
+      ]
+     }
+    },
+    "sv_gpu": {
+     "enabled": true,
+     "qubits_fp32": [
+      16,
+      30
+     ],
+     "qubits_fp64": [
+      16,
+      30
+     ],
+     "reps": 3,
+     "timeout_s": 3600,
+     "build_timeout_s": 2400,
+     "quick": {
+      "qubits_fp32": [
+       16,
+       20
+      ],
+      "qubits_fp64": [
+       16,
+       20
+      ],
+      "reps": 1
+     },
+     "cpu_max": 20,
+     "variants": [
+      {
+       "label": "REG_BITS=4",
+       "defines": [
+        "QUMO_GPU_REG_BITS=4"
+       ],
+       "precisions": [
+        "fp32"
+       ],
+       "note": "diagnostic A/B of 16 amplitudes per thread (GPU plan step 3); default stays REG_BITS=3"
+      }
+     ]
+    },
+    "sv_gpu_probe": {
+     "enabled": true,
+     "qubits": [
+      24,
+      26
+     ],
+     "reps": 3,
+     "args": [],
+     "timeout_s": 1800,
+     "build_timeout_s": 2400,
+     "quick": {
+      "qubits": [
+       18,
+       20
+      ],
+      "reps": 1
+     }
+    },
+    "baseline_aer": {
+     "enabled": true,
+     "devices": [
+      "gpu"
+     ],
+     "precisions_cpu": [
+      "fp64",
+      "fp32"
+     ],
+     "families_cpu": [
+      "layered",
+      "qft",
+      "random"
+     ],
+     "qubits": [
+      16,
+      28
+     ],
+     "qubits_gpu": [
+      16,
+      30
+     ],
+     "reps": 3,
+     "timeout_s": 3600,
+     "python": null,
+     "gpu_python": null,
+     "quick": {
+      "qubits": [
+       16,
+       20
+      ],
+      "qubits_gpu": [
+       16,
+       20
+      ],
+      "reps": 1,
+      "families_cpu": [
+       "layered"
+      ]
+     },
+     "variants": [
+      {
+       "label": "fusion<=2q",
+       "options": {
+        "fusion_max_qubit": 2
+       },
+       "devices": [
+        "gpu"
+       ],
+       "qubits": [
+        20,
+        40
+       ],
+       "note": "diagnostic: narrower Aer fusion"
+      },
+      {
+       "label": "cuStateVec",
+       "options": {
+        "cuStateVec_enable": true
+       },
+       "devices": [
+        "gpu"
+       ],
+       "qubits": [
+        20,
+        40
+       ],
+       "note": "diagnostic: Aer on cuStateVec (records a variant problem if this qiskit-aer-gpu build lacks it)"
+      }
+     ]
+    },
+    "baseline_cudaq": {
+     "enabled": true,
+     "qubits_fp32": [
+      16,
+      30
+     ],
+     "qubits_fp64": [
+      16,
+      30
+     ],
+     "reps": 3,
+     "cpu": false,
+     "qubits_cpu": [
+      16,
+      22
+     ],
+     "timeout_s": 3600,
+     "python": null,
+     "quick": {
+      "qubits_fp32": [
+       16,
+       20
+      ],
+      "qubits_fp64": [
+       16,
+       20
+      ],
+      "reps": 1
+     },
+     "variants": [
+      {
+       "label": "no fusion",
+       "env": {
+        "CUDAQ_FUSION_MAX_QUBITS": "0",
+        "CUDAQ_FUSION_DIAGONAL_GATE_MAX_QUBITS": "0"
+       },
+       "qubits": [
+        20,
+        40
+       ],
+       "note": "diagnostic: one cuStateVec call per gate (unfused execution model); the default series stays primary"
+      }
+     ]
+    },
+    "baseline_lightning": {
+     "enabled": true,
+     "devices": [
+      "lightning.gpu"
+     ],
+     "precisions_cpu": [
+      "fp64"
+     ],
+     "qubits": [
+      16,
+      28
+     ],
+     "qubits_gpu": [
+      16,
+      30
+     ],
+     "reps": 3,
+     "timeout_s": 3600,
+     "python": null,
+     "quick": {
+      "qubits": [
+       16,
+       20
+      ],
+      "qubits_gpu": [
+       16,
+       20
+      ],
+      "reps": 1
+     }
+    },
+    "baseline_polypus": {
+     "enabled": false,
+     "families": [
+      "layered",
+      "qft",
+      "random"
+     ],
+     "qubits": [
+      16,
+      28
+     ],
+     "reps": 3,
+     "timeout_s": 2400,
+     "python": null,
+     "note": "Polypus native Rust simulator: CPU fp64 only (no GPU back end); compare with the QUMO CPU and Aer CPU fp64 series",
+     "quick": {
+      "qubits": [
+       16,
+       20
+      ],
+      "reps": 1,
+      "families": [
+       "layered"
+      ]
+     }
+    },
+    "neutral": {
+     "enabled": false,
+     "sdks": [
+      "qumo",
+      "qiskit",
+      "tket"
+     ],
+     "targets": [
+      "sc_grid",
+      "ion_all_to_all",
+      "neutral_atom"
+     ],
+     "levels": [
+      "default"
+     ],
+     "filter": "qb_small__",
+     "max_qubits": 6,
+     "job_timeout_s": 120,
+     "timeout_s": 1800,
+     "python": null,
+     "quick": {
+      "targets": [
+       "sc_grid"
+      ],
+      "max_qubits": 4
+     }
+    },
+    "qec": {
+     "enabled": false,
+     "args": [
+      "--part",
+      "A",
+      "--shots",
+      "20000"
+     ],
+     "timeout_s": 2400,
+     "python": null,
+     "quick": {
+      "args": [
+       "--part",
+       "A",
+       "--shots",
+       "2000"
+      ]
+     }
+    },
+    "tests": {
+     "enabled": true,
+     "targets": [
+      "test-gpu"
+     ],
+     "timeout_s": 3600,
+     "quick": {
+      "targets": [
+       "test"
+      ],
+      "files": [
+       "tests/test_json.mojo"
+      ]
+     }
+    }
+   }
+  }
+ },
+ "precision_policy": {
+  "gpu_precisions": [
+   "fp32"
+  ],
+  "source": "config",
+  "note": "GPU engines run in the listed precisions (fp32 by default, CUDA-Q's and QUMO's default); CPU references keep their own (QUMO CPU fp64, Aer CPU fp64 + fp32). Compare fp32 with fp32 and fp64 with fp64 only."
+ },
+ "gpu_use_check": {
+  "enabled": true,
+  "tool": "nvidia-smi",
+  "interval_ms": 500,
+  "min_growth_mib": 16,
+  "note": "GPU memory next to every GPU run; see each suite's gpu_use"
+ },
+ "environment": {
+  "timestamp_utc": "2026-12-28T05:18:17+00:00",
+  "loadavg_start": [
+   2.44,
+   1.07,
+   0.42
+  ],
+  "os": {
+   "system": "Linux",
+   "release": "6.6.159+",
+   "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+   "distro": "Ubuntu 24.04.5 LTS",
+   "libc": "glibc-2.39"
+  },
+  "cpu": {
+   "logical_cores": 12,
+   "machine": "x86_64",
+   "model": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+   "usable_cores": 12,
+   "x86_64_v3": true
+  },
+  "ram": {
+   "total_bytes": 89629184000,
+   "available_bytes": 87439118336
+  },
+  "python": {
+   "version": "3.12.3",
+   "implementation": "CPython"
+  },
+  "toolchain": {
+   "mojo_path": ".venv/bin/mojo",
+   "mojo_cli": "Mojo 1.3.0 (421b1046)",
+   "mojo": "1.3.0",
+   "mojo-compiler": "1.3.0",
+   "max-core": "26.8.0",
+   "max-mojo-libs": "26.8.0"
+  },
+  "git": {
+   "commit": "5c794525f8e1387b6459f6f04975e5bc9c3265ff",
+   "branch": "claude/project-thread-2h1nq9",
+   "describe": "5c79452",
+   "dirty_files": 0,
+   "remote": "https://github.com/ANFAIA/QUMO"
+  },
+  "sources": {
+   "gpu_engine_sha256": "970e8cb1280f03f2",
+   "cpu_engine_sha256": "4243898e209e2cff",
+   "harness_sha256": "da544fb2100d6a37"
+  },
+  "gpus": [
+   {
+    "vendor": "nvidia",
+    "index": 0,
+    "name": "NVIDIA A100-SXM4-40GB",
+    "source": "nvidia-smi",
+    "memory_bytes": 42949672960,
+    "driver": "580.82.07",
+    "compute_capability": "8.0",
+    "arch": "sm_80",
+    "cuda_driver_api": "13.0",
+    "mojo_max_supported": true,
+    "support_note": ""
+   }
+  ],
+  "cloud": {
+   "provider": "google-colab",
+   "colab_release": "release-colab-external-images_20261217-060052_RC01",
+   "env": {
+    "MODULAR_NVPTX_COMPILER_PATH_set": false
+   }
+  },
+  "machine_state": {
+   "loadavg": [
+    2.44,
+    1.07,
+    0.42
+   ],
+   "gpu": {
+    "clocks.sm": "1410",
+    "clocks.mem": "1215",
+    "clocks.max.sm": "1410",
+    "temperature.gpu": "31",
+    "power.draw": "62.69",
+    "pstate": "P0",
+    "event_reasons": "0x0000000000000001"
+   }
+  },
+  "package_freshness": {
+   "main": {
+    "qiskit": {
+     "installed": "2.6.3",
+     "latest": "2.6.3",
+     "stale": false
+    },
+    "qiskit-aer": {
+     "installed": "0.18.4",
+     "latest": "0.18.4",
+     "stale": false
+    },
+    "pytket": {
+     "installed": "2.18.6",
+     "latest": "2.18.6",
+     "stale": false
+    },
+    "pytket-qiskit": {
+     "installed": "0.79.0",
+     "latest": "0.79.0",
+     "stale": false
+    },
+    "stim": {
+     "installed": "1.16.0",
+     "latest": "1.16.0",
+     "stale": false
+    },
+    "pymatching": {
+     "installed": "2.4.0",
+     "latest": "2.4.0",
+     "stale": false
+    }
+   },
+   "QUMO_AER_GPU_PYTHON": {
+    "qiskit": {
+     "installed": "2.6.3",
+     "latest": "2.6.3",
+     "stale": false
+    },
+    "qiskit-aer-gpu": {
+     "installed": "0.18.4",
+     "latest": "0.18.4",
+     "stale": false
+    }
+   },
+   "QUMO_CUDAQ_PYTHON": {
+    "cuda-quantum-cu13": {
+     "installed": "0.17.0",
+     "latest": "0.17.0",
+     "stale": false
+    }
+   },
+   "QUMO_LIGHTNING_PYTHON": {
+    "pennylane": {
+     "installed": "0.45.1",
+     "latest": "0.45.1",
+     "stale": false
+    },
+    "pennylane-lightning": {
+     "installed": "0.45.0",
+     "latest": "0.45.0",
+     "stale": false
+    },
+    "pennylane-lightning-gpu": {
+     "installed": "0.45.0",
+     "latest": "0.45.0",
+     "stale": false
+    }
+   }
+  }
+ },
+ "suites": {
+  "sv_gpu": {
+   "status": "ok",
+   "rows": [
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 16,
+     "gates": 395,
+     "seconds": 0.000370051,
+     "gates_per_sec": 1067420.4366425169,
+     "cpu_seconds": 0.006266036,
+     "speedup_vs_qumo_cpu": 16.932898438323367,
+     "expect_seconds": 0.000100978,
+     "sample10k_seconds": 0.000956667,
+     "abs_err_expect": 1.1153298329347194e-06,
+     "fidelity": 0.9999999269438632,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.000543941,
+      0.000365486,
+      0.000370051
+     ],
+     "launches": 10,
+     "transposes": null,
+     "gates_per_launch": 39.5,
+     "bytes_model": 9961472,
+     "effective_gbs": 26.92,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.000406348,
+     "variant": null,
+     "defines": [
+      "QUMO_GPU"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 18,
+     "gates": 445,
+     "seconds": 0.00049327,
+     "gates_per_sec": 902142.8426622337,
+     "cpu_seconds": 0.088530844,
+     "speedup_vs_qumo_cpu": 179.47745453808258,
+     "expect_seconds": 0.000141693,
+     "sample10k_seconds": 0.000940734,
+     "abs_err_expect": 5.033129312437268e-06,
+     "fidelity": 0.9999996579316519,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.00049327,
+      0.000499963,
+      0.000470388
+     ],
+     "launches": 5,
+     "transposes": null,
+     "gates_per_launch": 89.0,
+     "bytes_model": 18874368,
+     "effective_gbs": 38.26,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.000535224,
+     "variant": null,
+     "defines": [
+      "QUMO_GPU"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 20,
+     "gates": 495,
+     "seconds": 0.001018684,
+     "gates_per_sec": 485921.0510815916,
+     "cpu_seconds": 0.02612434,
+     "speedup_vs_qumo_cpu": 25.645185356793668,
+     "expect_seconds": 0.000179418,
+     "sample10k_seconds": 0.000951907,
+     "abs_err_expect": 3.2861602639044918e-06,
+     "fidelity": 0.9999999278302152,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.001038125,
+      0.000999888,
+      0.001018684
+     ],
+     "launches": 8,
+     "transposes": null,
+     "gates_per_launch": 61.88,
+     "bytes_model": 125829120,
+     "effective_gbs": 123.52,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.001084008,
+     "variant": null,
+     "defines": [
+      "QUMO_GPU"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 22,
+     "gates": 545,
+     "seconds": 0.002741132,
+     "gates_per_sec": 198822.96802926675,
+     "cpu_seconds": null,
+     "speedup_vs_qumo_cpu": null,
+     "expect_seconds": 0.000282482,
+     "sample10k_seconds": 0.000998506,
+     "abs_err_expect": null,
+     "fidelity": null,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.002775362,
+      0.002740959,
+      0.002741132
+     ],
+     "launches": 9,
+     "transposes": null,
+     "gates_per_launch": 60.56,
+     "bytes_model": 570425344,
+     "effective_gbs": 208.1,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.002774683,
+     "variant": null,
+     "defines": [
+      "QUMO_GPU"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 24,
+     "gates": 595,
+     "seconds": 0.010146192,
+     "gates_per_sec": 58642.6907750218,
+     "cpu_seconds": null,
+     "speedup_vs_qumo_cpu": null,
+     "expect_seconds": 0.000658408,
+     "sample10k_seconds": 0.001257679,
+     "abs_err_expect": null,
+     "fidelity": null,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.010141171,
+      0.010162513,
+      0.010146192
+     ],
+     "launches": 10,
+     "transposes": null,
+     "gates_per_launch": 59.5,
+     "bytes_model": 2550136832,
+     "effective_gbs": 251.34,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.01018672,
+     "variant": null,
+     "defines": [
+      "QUMO_GPU"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 26,
+     "gates": 645,
+     "seconds": 0.042793776,
+     "gates_per_sec": 15072.285278120818,
+     "cpu_seconds": null,
+     "speedup_vs_qumo_cpu": null,
+     "expect_seconds": 0.002726955,
+     "sample10k_seconds": 0.001861011,
+     "abs_err_expect": null,
+     "fidelity": null,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.042793776,
+      0.042796151,
+      0.042778922
+     ],
+     "launches": 12,
+     "transposes": null,
+     "gates_per_launch": 53.75,
+     "bytes_model": 12348030976,
+     "effective_gbs": 288.55,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.042794033,
+     "variant": null,
+     "defines": [
+      "QUMO_GPU"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 28,
+     "gates": 695,
+     "seconds": 0.180486406,
+     "gates_per_sec": 3850.705520724924,
+     "cpu_seconds": null,
+     "speedup_vs_qumo_cpu": null,
+     "expect_seconds": 0.010076238,
+     "sample10k_seconds": 0.003305248,
+     "abs_err_expect": null,
+     "fidelity": null,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.180096652,
+      0.180497602,
+      0.180486406
+     ],
+     "launches": 14,
+     "transposes": null,
+     "gates_per_launch": 49.64,
+     "bytes_model": 57982058496,
+     "effective_gbs": 321.25,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.180508515,
+     "variant": null,
+     "defines": [
+      "QUMO_GPU"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 30,
+     "gates": 745,
+     "seconds": 0.778237134,
+     "gates_per_sec": 957.291765519891,
+     "cpu_seconds": null,
+     "speedup_vs_qumo_cpu": null,
+     "expect_seconds": 0.039515137,
+     "sample10k_seconds": 0.008878692,
+     "abs_err_expect": null,
+     "fidelity": null,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.778163009,
+      0.778237134,
+      0.77824482
+     ],
+     "launches": 16,
+     "transposes": null,
+     "gates_per_launch": 46.56,
+     "bytes_model": 266287972352,
+     "effective_gbs": 342.17,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.778174268,
+     "variant": null,
+     "defines": [
+      "QUMO_GPU"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 16,
+     "gates": 395,
+     "seconds": 0.000520894,
+     "gates_per_sec": 758311.6718564621,
+     "cpu_seconds": 0.00657049,
+     "speedup_vs_qumo_cpu": 12.613871536243458,
+     "expect_seconds": 0.000137735,
+     "sample10k_seconds": 0.000957463,
+     "abs_err_expect": 1.0258864859835626e-06,
+     "fidelity": 0.9999999368729757,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.000812554,
+      0.000520894,
+      0.000431233
+     ],
+     "launches": 10,
+     "transposes": null,
+     "gates_per_launch": 39.5,
+     "bytes_model": 9961472,
+     "effective_gbs": 19.12,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.000477436,
+     "variant": "REG_BITS=4",
+     "defines": [
+      "QUMO_GPU",
+      "QUMO_GPU_REG_BITS=4"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32 (REG_BITS=4)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 18,
+     "gates": 445,
+     "seconds": 0.000553637,
+     "gates_per_sec": 803775.7592068448,
+     "cpu_seconds": 0.08362596,
+     "speedup_vs_qumo_cpu": 151.04835840090166,
+     "expect_seconds": 0.000159806,
+     "sample10k_seconds": 0.000933188,
+     "abs_err_expect": 4.6896222585246505e-06,
+     "fidelity": 0.9999996804095396,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.000625635,
+      0.000553637,
+      0.000547547
+     ],
+     "launches": 5,
+     "transposes": null,
+     "gates_per_launch": 89.0,
+     "bytes_model": 18874368,
+     "effective_gbs": 34.09,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.000608444,
+     "variant": "REG_BITS=4",
+     "defines": [
+      "QUMO_GPU",
+      "QUMO_GPU_REG_BITS=4"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32 (REG_BITS=4)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 20,
+     "gates": 495,
+     "seconds": 0.001146675,
+     "gates_per_sec": 431682.90928118257,
+     "cpu_seconds": 0.027214516,
+     "speedup_vs_qumo_cpu": 23.733417053655135,
+     "expect_seconds": 0.000192442,
+     "sample10k_seconds": 0.000934854,
+     "abs_err_expect": 2.1827453755562942e-06,
+     "fidelity": 0.9999999918447431,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.001146675,
+      0.001149094,
+      0.001134296
+     ],
+     "launches": 8,
+     "transposes": null,
+     "gates_per_launch": 61.88,
+     "bytes_model": 125829120,
+     "effective_gbs": 109.73,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.001150888,
+     "variant": "REG_BITS=4",
+     "defines": [
+      "QUMO_GPU",
+      "QUMO_GPU_REG_BITS=4"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32 (REG_BITS=4)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 22,
+     "gates": 545,
+     "seconds": 0.003083366,
+     "gates_per_sec": 176754.88411041698,
+     "cpu_seconds": null,
+     "speedup_vs_qumo_cpu": null,
+     "expect_seconds": 0.000284336,
+     "sample10k_seconds": 0.000978253,
+     "abs_err_expect": null,
+     "fidelity": null,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.003111133,
+      0.003083366,
+      0.003061592
+     ],
+     "launches": 9,
+     "transposes": null,
+     "gates_per_launch": 60.56,
+     "bytes_model": 570425344,
+     "effective_gbs": 185.0,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.00310876,
+     "variant": "REG_BITS=4",
+     "defines": [
+      "QUMO_GPU",
+      "QUMO_GPU_REG_BITS=4"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32 (REG_BITS=4)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 24,
+     "gates": 595,
+     "seconds": 0.011393185,
+     "gates_per_sec": 52224.2024508511,
+     "cpu_seconds": null,
+     "speedup_vs_qumo_cpu": null,
+     "expect_seconds": 0.000687294,
+     "sample10k_seconds": 0.001256674,
+     "abs_err_expect": null,
+     "fidelity": null,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.011387134,
+      0.011393185,
+      0.011402666
+     ],
+     "launches": 10,
+     "transposes": null,
+     "gates_per_launch": 59.5,
+     "bytes_model": 2550136832,
+     "effective_gbs": 223.83,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.011417998,
+     "variant": "REG_BITS=4",
+     "defines": [
+      "QUMO_GPU",
+      "QUMO_GPU_REG_BITS=4"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32 (REG_BITS=4)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 26,
+     "gates": 645,
+     "seconds": 0.047653777,
+     "gates_per_sec": 13535.128600614386,
+     "cpu_seconds": null,
+     "speedup_vs_qumo_cpu": null,
+     "expect_seconds": 0.002735984,
+     "sample10k_seconds": 0.001775444,
+     "abs_err_expect": null,
+     "fidelity": null,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.047638664,
+      0.047678436,
+      0.047653777
+     ],
+     "launches": 12,
+     "transposes": null,
+     "gates_per_launch": 53.75,
+     "bytes_model": 12348030976,
+     "effective_gbs": 259.12,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.047652287,
+     "variant": "REG_BITS=4",
+     "defines": [
+      "QUMO_GPU",
+      "QUMO_GPU_REG_BITS=4"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32 (REG_BITS=4)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 28,
+     "gates": 695,
+     "seconds": 0.201382882,
+     "gates_per_sec": 3451.1374209055166,
+     "cpu_seconds": null,
+     "speedup_vs_qumo_cpu": null,
+     "expect_seconds": 0.010098036,
+     "sample10k_seconds": 0.003343498,
+     "abs_err_expect": null,
+     "fidelity": null,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.201333456,
+      0.201429581,
+      0.201382882
+     ],
+     "launches": 14,
+     "transposes": null,
+     "gates_per_launch": 49.64,
+     "bytes_model": 57982058496,
+     "effective_gbs": 287.92,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.201385974,
+     "variant": "REG_BITS=4",
+     "defines": [
+      "QUMO_GPU",
+      "QUMO_GPU_REG_BITS=4"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32 (REG_BITS=4)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 30,
+     "gates": 745,
+     "seconds": 0.86349971,
+     "gates_per_sec": 862.7680951971599,
+     "cpu_seconds": null,
+     "speedup_vs_qumo_cpu": null,
+     "expect_seconds": 0.039481398,
+     "sample10k_seconds": 0.008908698,
+     "abs_err_expect": null,
+     "fidelity": null,
+     "method": "gpu:statevector:fp32",
+     "reps": 3,
+     "times": [
+      0.863415475,
+      0.863504017,
+      0.86349971
+     ],
+     "launches": 16,
+     "transposes": null,
+     "gates_per_launch": 46.56,
+     "bytes_model": 266287972352,
+     "effective_gbs": 308.38,
+     "reported_gbs": null,
+     "seconds_incl_alloc": 0.863371673,
+     "variant": "REG_BITS=4",
+     "defines": [
+      "QUMO_GPU",
+      "QUMO_GPU_REG_BITS=4"
+     ],
+     "env": null,
+     "fusion": {
+      "dense_max_qubits": 1,
+      "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+     },
+     "timed_region": "reset + evolve(c) + synchronize in Mojo on a preallocated GpuStateVector: plan build, tile scheduling, table upload, all launches; the state stays on the device (no read-back); one warm-up evolve per width; EXCLUDES device allocation and DeviceContext creation (`seconds_incl_alloc` includes the allocation when bench_gpu reports it)",
+     "emulated": false,
+     "series": "QUMO GPU fp32 (REG_BITS=4)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "qec_frames",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "code": "surface_z",
+     "d": 3,
+     "rounds": 3,
+     "shots": 1000000,
+     "cpu_s": 0.006631984,
+     "gpu_s": 0.002488311,
+     "speedup": 2.665255267528858,
+     "cpu_shots_per_s": 150784440.97573215,
+     "gpu_shots_per_s": 401879025.57196426,
+     "cpu_events": 295365,
+     "gpu_events": 293330,
+     "method": "gpu:pauli_frame",
+     "series": "QUMO Pauli frames GPU vs CPU"
+    },
+    {
+     "kind": "qec_frames",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "code": "surface_z",
+     "d": 5,
+     "rounds": 5,
+     "shots": 1000000,
+     "cpu_s": 0.025796993,
+     "gpu_s": 0.025509184,
+     "speedup": 1.0112825639581415,
+     "cpu_shots_per_s": 38764207.90593694,
+     "gpu_shots_per_s": 39201567.56092237,
+     "cpu_events": 1764105,
+     "gpu_events": 1766296,
+     "method": "gpu:pauli_frame",
+     "series": "QUMO Pauli frames GPU vs CPU"
+    },
+    {
+     "kind": "qec_frames",
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "code": "surface_z",
+     "d": 7,
+     "rounds": 7,
+     "shots": 1000000,
+     "cpu_s": 0.080502995,
+     "gpu_s": 0.07461974,
+     "speedup": 1.0788431452588818,
+     "cpu_shots_per_s": 12421898.092114462,
+     "gpu_shots_per_s": 13401279.60778207,
+     "cpu_events": 5336284,
+     "gpu_events": 5340392,
+     "method": "gpu:pauli_frame",
+     "series": "QUMO Pauli frames GPU vs CPU"
+    }
+   ],
+   "commands": [
+    "build/gpu/bench_gpu_fp32 30 3 default 20",
+    "build/gpu/bench_gpu_fp32_reg_bits_4 30 3 default 20"
+   ],
+   "builds": [
+    {
+     "binary": "build/gpu/bench_gpu_fp32",
+     "built": false,
+     "defines": [
+      "QUMO_GPU"
+     ],
+     "precision": "fp32",
+     "variant": null,
+     "precision_policy": "fp32-default (QUMO_GPU_FP64 opt-in)"
+    },
+    {
+     "binary": "build/gpu/bench_gpu_fp32_reg_bits_4",
+     "built": false,
+     "defines": [
+      "QUMO_GPU",
+      "QUMO_GPU_REG_BITS=4"
+     ],
+     "precision": "fp32",
+     "variant": "REG_BITS=4",
+     "precision_policy": "fp32-default (QUMO_GPU_FP64 opt-in)"
+    }
+   ],
+   "notes": [
+    {
+     "precision": "fp32",
+     "variant": null,
+     "device_info": "GPU: NVIDIA A100-SXM4-40GB (api=cuda, vendor=nvidia, precision=fp32, fp64=True)"
+    },
+    {
+     "precision": "fp32",
+     "variant": null,
+     "bench_gpu_timed": "timed: reset + evolve + synchronize on a preallocated GpuStateVector (device allocation and DeviceContext / module load excluded, one warm-up evolve per width); gpu_runs = launches of one evolve; gpu_alloc_s = state allocation on the same context + evolve + synchronize (freeing excluded)"
+    },
+    {
+     "precision": "fp32",
+     "variant": "REG_BITS=4",
+     "device_info": "GPU: NVIDIA A100-SXM4-40GB (api=cuda, vendor=nvidia, precision=fp32, fp64=True)"
+    },
+    {
+     "precision": "fp32",
+     "variant": "REG_BITS=4",
+     "bench_gpu_timed": "timed: reset + evolve + synchronize on a preallocated GpuStateVector (device allocation and DeviceContext / module load excluded, one warm-up evolve per width); gpu_runs = launches of one evolve; gpu_alloc_s = state allocation on the same context + evolve + synchronize (freeing excluded)"
+    }
+   ],
+   "skipped": [],
+   "failures": [],
+   "not_applicable": [],
+   "variant_problems": [],
+   "gpu_use": [
+    {
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": null,
+     "tool": "nvidia-smi",
+     "interval_ms": 500,
+     "seconds": 9.95,
+     "gpu_index": 0,
+     "samples": 20,
+     "memory_before_mib": 0.0,
+     "memory_peak_mib": 8630.0,
+     "memory_growth_mib": 8630.0,
+     "utilization_peak_pct": 100.0,
+     "verdict": "confirmed"
+    },
+    {
+     "engine": "qumo",
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": "REG_BITS=4",
+     "tool": "nvidia-smi",
+     "interval_ms": 500,
+     "seconds": 10.66,
+     "gpu_index": 0,
+     "samples": 22,
+     "memory_before_mib": 0.0,
+     "memory_peak_mib": 8630.0,
+     "memory_growth_mib": 8630.0,
+     "utilization_peak_pct": 100.0,
+     "verdict": "confirmed"
+    }
+   ],
+   "gpu_precisions": {
+    "requested": [
+     "fp32"
+    ],
+    "source": "config"
+   },
+   "engine_settings": {
+    "bench_gpu_features": {
+     "cpu_max": true,
+     "probe": true,
+     "probe_precisions": true,
+     "probe_file": false
+    },
+    "compile_time_knobs": {
+     "QUMO_GPU_MIN_QUBITS": {
+      "constant": "GPU_MIN_QUBITS",
+      "default": "16 if gpu_target_is_apple() else 20",
+      "file": "qumo/gpu/device.mojo"
+     },
+     "QUMO_GPU_LOG_TPB": {
+      "constant": "LOG_TPB",
+      "default": "8",
+      "file": "qumo/gpu/kernels.mojo"
+     },
+     "LOW_BITS": {
+      "constant": "LOW_BITS",
+      "default": "5",
+      "file": "qumo/gpu/kernels.mojo"
+     },
+     "LOW_MIN": {
+      "constant": "LOW_MIN",
+      "default": "3",
+      "file": "qumo/gpu/kernels.mojo"
+     },
+     "QUMO_GPU_TILE_LOG2_BYTES": {
+      "constant": "TILE_LOG2_BYTES",
+      "default": "14",
+      "file": "qumo/gpu/kernels.mojo"
+     },
+     "QUMO_GPU_TILE_SMEM_DYNAMIC": {
+      "constant": "TILE_SMEM_DYNAMIC",
+      "default": "0 if gpu_target_is_apple() else 1",
+      "file": "qumo/gpu/kernels.mojo"
+     },
+     "QUMO_GPU_REG_BITS": {
+      "constant": "REG_BITS",
+      "default": "4 if gpu_target_is_apple() else 3",
+      "file": "qumo/gpu/kernels.mojo"
+     },
+     "QUMO_GPU_TILE_LAUNCH_BOUND": {
+      "constant": "TILE_LAUNCH_BOUND",
+      "default": "256 if gpu_target_is_amd() else 0",
+      "file": "qumo/gpu/kernels.mojo"
+     }
+    },
+    "builds": {
+     "fp32": {
+      "default": {
+       "defines": [
+        "QUMO_GPU"
+       ],
+       "env": {}
+      },
+      "REG_BITS=4": {
+       "defines": [
+        "QUMO_GPU",
+        "QUMO_GPU_REG_BITS=4"
+       ],
+       "env": {}
+      }
+     }
+    },
+    "fusion": {
+     "dense_max_qubits": 1,
+     "plan": "the CPU plan (1-qubit runs -> 2x2); the GPU then applies many plan ops per state sweep (tile runs; `launches` = sweeps per evolve) instead of building wider fused matrices"
+    },
+    "precision_policy": "fp32-default (QUMO_GPU_FP64 opt-in)"
+   },
+   "duration_s": 21.28,
+   "loadavg_before": [
+    2.44,
+    1.07,
+    0.42
+   ],
+   "loadavg_after": [
+    2.03,
+    1.06,
+    0.43
+   ],
+   "machine_state_before": {
+    "loadavg": [
+     2.44,
+     1.07,
+     0.42
+    ],
+    "gpu": {
+     "clocks.sm": "1410",
+     "clocks.mem": "1215",
+     "clocks.max.sm": "1410",
+     "temperature.gpu": "32",
+     "power.draw": "65.65",
+     "pstate": "P0",
+     "event_reasons": "0x0000000000000001"
+    }
+   },
+   "machine_state_after": {
+    "loadavg": [
+     2.03,
+     1.06,
+     0.43
+    ],
+    "gpu": {
+     "clocks.sm": "1410",
+     "clocks.mem": "1215",
+     "clocks.max.sm": "1410",
+     "temperature.gpu": "37",
+     "power.draw": "66.04",
+     "pstate": "P0",
+     "event_reasons": "0x0000000000000000"
+    }
+   },
+   "config": {
+    "enabled": true,
+    "qubits_fp32": [
+     16,
+     30
+    ],
+    "qubits_fp64": [
+     16,
+     30
+    ],
+    "reps": 3,
+    "timeout_s": 3600,
+    "build_timeout_s": 2400,
+    "quick": {
+     "qubits_fp32": [
+      16,
+      20
+     ],
+     "qubits_fp64": [
+      16,
+      20
+     ],
+     "reps": 1
+    },
+    "cpu_max": 20,
+    "variants": [
+     {
+      "label": "REG_BITS=4",
+      "defines": [
+       "QUMO_GPU_REG_BITS=4"
+      ],
+      "precisions": [
+       "fp32"
+      ],
+      "note": "diagnostic A/B of 16 amplitudes per thread (GPU plan step 3); default stays REG_BITS=3"
+     }
+    ]
+   }
+  },
+  "baseline_aer": {
+   "status": "ok",
+   "rows": [
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 16,
+     "gates": 395,
+     "seconds": 0.01432261100001142,
+     "gates_per_sec": 27578.770379205653,
+     "reps": 3,
+     "times": [
+      0.014289155000028586,
+      0.01432261100001142,
+      0.014396392999969976
+     ],
+     "aer_internal_seconds": 0.005540787,
+     "aer_internal_times": [
+      0.005540787,
+      0.00553788,
+      0.005704282
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 5,
+      "threshold": 14,
+      "time_taken": 0.004474417,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": false,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {},
+     "variant": null,
+     "fusion": {
+      "configured": "Aer defaults",
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 5,
+       "threshold": 14,
+       "time_taken": 0.004474417,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": false,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 18,
+     "gates": 445,
+     "seconds": 0.016296688000011272,
+     "gates_per_sec": 27306.16184096377,
+     "reps": 3,
+     "times": [
+      0.016296688000011272,
+      0.016222469000013007,
+      0.01767772200003037
+     ],
+     "aer_internal_seconds": 0.006445713,
+     "aer_internal_times": [
+      0.006445713,
+      0.006390751,
+      0.007446435
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 5,
+      "threshold": 14,
+      "time_taken": 0.005885984,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": false,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {},
+     "variant": null,
+     "fusion": {
+      "configured": "Aer defaults",
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 5,
+       "threshold": 14,
+       "time_taken": 0.005885984,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": false,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 20,
+     "gates": 495,
+     "seconds": 0.018712079000010817,
+     "gates_per_sec": 26453.500971202284,
+     "reps": 3,
+     "times": [
+      0.018915042999992693,
+      0.018596484999989116,
+      0.018712079000010817
+     ],
+     "aer_internal_seconds": 0.007931516,
+     "aer_internal_times": [
+      0.007978347,
+      0.00784196,
+      0.007931516
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 5,
+      "threshold": 14,
+      "time_taken": 0.00556272,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": false,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {},
+     "variant": null,
+     "fusion": {
+      "configured": "Aer defaults",
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 5,
+       "threshold": 14,
+       "time_taken": 0.00556272,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": false,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 22,
+     "gates": 545,
+     "seconds": 0.024819501000024502,
+     "gates_per_sec": 21958.539778840113,
+     "reps": 3,
+     "times": [
+      0.024819501000024502,
+      0.024987821999957305,
+      0.024769074000005276
+     ],
+     "aer_internal_seconds": 0.013001354,
+     "aer_internal_times": [
+      0.012963946,
+      0.013108501,
+      0.013001354
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 5,
+      "threshold": 14,
+      "time_taken": 0.006103683,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": false,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {},
+     "variant": null,
+     "fusion": {
+      "configured": "Aer defaults",
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 5,
+       "threshold": 14,
+       "time_taken": 0.006103683,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": false,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 24,
+     "gates": 595,
+     "seconds": 0.04485912900003086,
+     "gates_per_sec": 13263.74393046264,
+     "reps": 3,
+     "times": [
+      0.045213618999980554,
+      0.04485912900003086,
+      0.04432530299999371
+     ],
+     "aer_internal_seconds": 0.031842521,
+     "aer_internal_times": [
+      0.03211689,
+      0.031842521,
+      0.031425396
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 5,
+      "threshold": 14,
+      "time_taken": 0.006688548,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": false,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {},
+     "variant": null,
+     "fusion": {
+      "configured": "Aer defaults",
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 5,
+       "threshold": 14,
+       "time_taken": 0.006688548,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": false,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 26,
+     "gates": 645,
+     "seconds": 0.12127839900000481,
+     "gates_per_sec": 5318.341974484462,
+     "reps": 3,
+     "times": [
+      0.1215836609999883,
+      0.12123257100000728,
+      0.12127839900000481
+     ],
+     "aer_internal_seconds": 0.107228818,
+     "aer_internal_times": [
+      0.10736481,
+      0.107204277,
+      0.107228818
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 5,
+      "threshold": 14,
+      "time_taken": 0.007327745,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": false,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {},
+     "variant": null,
+     "fusion": {
+      "configured": "Aer defaults",
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 5,
+       "threshold": 14,
+       "time_taken": 0.007327745,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": false,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 28,
+     "gates": 695,
+     "seconds": 0.44851144199998316,
+     "gates_per_sec": 1549.5702782985547,
+     "reps": 3,
+     "times": [
+      0.44908459399999856,
+      0.44851144199998316,
+      0.44845300699995505
+     ],
+     "aer_internal_seconds": 0.433197504,
+     "aer_internal_times": [
+      0.433278189,
+      0.433197504,
+      0.43310922
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 5,
+      "threshold": 14,
+      "time_taken": 0.008018596,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": false,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {},
+     "variant": null,
+     "fusion": {
+      "configured": "Aer defaults",
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 5,
+       "threshold": 14,
+       "time_taken": 0.008018596,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": false,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 30,
+     "gates": 745,
+     "seconds": 1.8440212030000112,
+     "gates_per_sec": 404.00836974540766,
+     "reps": 3,
+     "times": [
+      1.8440212030000112,
+      1.843751396000016,
+      1.8447117029999731
+     ],
+     "aer_internal_seconds": 1.827689289,
+     "aer_internal_times": [
+      1.827689289,
+      1.827325922,
+      1.827995007
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 5,
+      "threshold": 14,
+      "time_taken": 0.008723953,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": false,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {},
+     "variant": null,
+     "fusion": {
+      "configured": "Aer defaults",
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 5,
+       "threshold": 14,
+       "time_taken": 0.008723953,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": false,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 20,
+     "gates": 495,
+     "seconds": 0.018216616000017893,
+     "gates_per_sec": 27172.99414992959,
+     "reps": 3,
+     "times": [
+      0.018216616000017893,
+      0.018146279999996295,
+      0.018588013999988107
+     ],
+     "aer_internal_seconds": 0.007575566,
+     "aer_internal_times": [
+      0.007575566,
+      0.007538612,
+      0.007811964
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 2,
+      "threshold": 14,
+      "time_taken": 0.005632119,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": false,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {
+      "fusion_max_qubit": 2
+     },
+     "variant": "fusion<=2q",
+     "fusion": {
+      "configured": {
+       "fusion_max_qubit": 2
+      },
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 2,
+       "threshold": 14,
+       "time_taken": 0.005632119,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": false,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32 (fusion<=2q)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 22,
+     "gates": 545,
+     "seconds": 0.024098413000047003,
+     "gates_per_sec": 22615.59713492075,
+     "reps": 3,
+     "times": [
+      0.024205427999959284,
+      0.024098413000047003,
+      0.024097126000015123
+     ],
+     "aer_internal_seconds": 0.012332415,
+     "aer_internal_times": [
+      0.012359284,
+      0.012307882,
+      0.012332415
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 2,
+      "threshold": 14,
+      "time_taken": 0.005987211,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": false,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {
+      "fusion_max_qubit": 2
+     },
+     "variant": "fusion<=2q",
+     "fusion": {
+      "configured": {
+       "fusion_max_qubit": 2
+      },
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 2,
+       "threshold": 14,
+       "time_taken": 0.005987211,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": false,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32 (fusion<=2q)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 24,
+     "gates": 595,
+     "seconds": 0.044293472999981987,
+     "gates_per_sec": 13433.130429854575,
+     "reps": 3,
+     "times": [
+      0.044360430000040196,
+      0.044293472999981987,
+      0.044174726999983704
+     ],
+     "aer_internal_seconds": 0.031373408,
+     "aer_internal_times": [
+      0.031228183,
+      0.031373408,
+      0.031386004
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 2,
+      "threshold": 14,
+      "time_taken": 0.006510961,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": false,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {
+      "fusion_max_qubit": 2
+     },
+     "variant": "fusion<=2q",
+     "fusion": {
+      "configured": {
+       "fusion_max_qubit": 2
+      },
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 2,
+       "threshold": 14,
+       "time_taken": 0.006510961,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": false,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32 (fusion<=2q)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 26,
+     "gates": 645,
+     "seconds": 0.1209833369999842,
+     "gates_per_sec": 5331.312691433567,
+     "reps": 3,
+     "times": [
+      0.12157730100000208,
+      0.1209833369999842,
+      0.12094294899998204
+     ],
+     "aer_internal_seconds": 0.106998795,
+     "aer_internal_times": [
+      0.107247084,
+      0.106988967,
+      0.106998795
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 2,
+      "threshold": 14,
+      "time_taken": 0.007152252,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": false,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {
+      "fusion_max_qubit": 2
+     },
+     "variant": "fusion<=2q",
+     "fusion": {
+      "configured": {
+       "fusion_max_qubit": 2
+      },
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 2,
+       "threshold": 14,
+       "time_taken": 0.007152252,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": false,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32 (fusion<=2q)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 28,
+     "gates": 695,
+     "seconds": 0.44822341700000834,
+     "gates_per_sec": 1550.566020516476,
+     "reps": 3,
+     "times": [
+      0.44822341700000834,
+      0.44824287899996307,
+      0.4481961500000011
+     ],
+     "aer_internal_seconds": 0.432983502,
+     "aer_internal_times": [
+      0.43295092,
+      0.433040088,
+      0.432983502
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 2,
+      "threshold": 14,
+      "time_taken": 0.007837224,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": false,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {
+      "fusion_max_qubit": 2
+     },
+     "variant": "fusion<=2q",
+     "fusion": {
+      "configured": {
+       "fusion_max_qubit": 2
+      },
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 2,
+       "threshold": 14,
+       "time_taken": 0.007837224,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": false,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32 (fusion<=2q)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 30,
+     "gates": 745,
+     "seconds": 1.843770276999976,
+     "gates_per_sec": 404.0633528446937,
+     "reps": 3,
+     "times": [
+      1.843770276999976,
+      1.8433848739999803,
+      1.843896081999958
+     ],
+     "aer_internal_seconds": 1.827551534,
+     "aer_internal_times": [
+      1.827551534,
+      1.82710433,
+      1.827563906
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 2,
+      "threshold": 14,
+      "time_taken": 0.008457928,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": false,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {
+      "fusion_max_qubit": 2
+     },
+     "variant": "fusion<=2q",
+     "fusion": {
+      "configured": {
+       "fusion_max_qubit": 2
+      },
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 2,
+       "threshold": 14,
+       "time_taken": 0.008457928,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": false,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32 (fusion<=2q)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 20,
+     "gates": 495,
+     "seconds": 0.019155804000035914,
+     "gates_per_sec": 25840.73213523546,
+     "reps": 3,
+     "times": [
+      0.019356356999992386,
+      0.019052063999993152,
+      0.019155804000035914
+     ],
+     "aer_internal_seconds": 0.00856294,
+     "aer_internal_times": [
+      0.008703935,
+      0.008507583,
+      0.00856294
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 5,
+      "threshold": 14,
+      "time_taken": 0.005488153,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": true,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {
+      "cuStateVec_enable": true
+     },
+     "variant": "cuStateVec",
+     "fusion": {
+      "configured": {
+       "cuStateVec_enable": true
+      },
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 5,
+       "threshold": 14,
+       "time_taken": 0.005488153,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": true,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32 (cuStateVec)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 22,
+     "gates": 545,
+     "seconds": 0.02509236400004511,
+     "gates_per_sec": 21719.755061700056,
+     "reps": 3,
+     "times": [
+      0.025133470000014313,
+      0.025045961999978772,
+      0.02509236400004511
+     ],
+     "aer_internal_seconds": 0.013419337,
+     "aer_internal_times": [
+      0.0134867,
+      0.013393009,
+      0.013419337
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 5,
+      "threshold": 14,
+      "time_taken": 0.006087042,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": true,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {
+      "cuStateVec_enable": true
+     },
+     "variant": "cuStateVec",
+     "fusion": {
+      "configured": {
+       "cuStateVec_enable": true
+      },
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 5,
+       "threshold": 14,
+       "time_taken": 0.006087042,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": true,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32 (cuStateVec)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 24,
+     "gates": 595,
+     "seconds": 0.04565773199999512,
+     "gates_per_sec": 13031.746736786303,
+     "reps": 3,
+     "times": [
+      0.04565773199999512,
+      0.04548459900001944,
+      0.04570986799996035
+     ],
+     "aer_internal_seconds": 0.032828821,
+     "aer_internal_times": [
+      0.032828821,
+      0.032781993,
+      0.032906689
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 5,
+      "threshold": 14,
+      "time_taken": 0.006749445,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": true,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {
+      "cuStateVec_enable": true
+     },
+     "variant": "cuStateVec",
+     "fusion": {
+      "configured": {
+       "cuStateVec_enable": true
+      },
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 5,
+       "threshold": 14,
+       "time_taken": 0.006749445,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": true,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32 (cuStateVec)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 26,
+     "gates": 645,
+     "seconds": 0.12435563999997612,
+     "gates_per_sec": 5186.737006862929,
+     "reps": 3,
+     "times": [
+      0.12435116300002846,
+      0.12435563999997612,
+      0.12545895399995288
+     ],
+     "aer_internal_seconds": 0.110470043,
+     "aer_internal_times": [
+      0.110413748,
+      0.110470043,
+      0.111108427
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 5,
+      "threshold": 14,
+      "time_taken": 0.007868432,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": true,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {
+      "cuStateVec_enable": true
+     },
+     "variant": "cuStateVec",
+     "fusion": {
+      "configured": {
+       "cuStateVec_enable": true
+      },
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 5,
+       "threshold": 14,
+       "time_taken": 0.007868432,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": true,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32 (cuStateVec)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 28,
+     "gates": 695,
+     "seconds": 0.45766421900003706,
+     "gates_per_sec": 1518.5805906315427,
+     "reps": 3,
+     "times": [
+      0.4576115160000427,
+      0.45766421900003706,
+      0.45779494600003545
+     ],
+     "aer_internal_seconds": 0.442698588,
+     "aer_internal_times": [
+      0.442698588,
+      0.442562126,
+      0.442797246
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 5,
+      "threshold": 14,
+      "time_taken": 0.008015296,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": true,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {
+      "cuStateVec_enable": true
+     },
+     "variant": "cuStateVec",
+     "fusion": {
+      "configured": {
+       "cuStateVec_enable": true
+      },
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 5,
+       "threshold": 14,
+       "time_taken": 0.008015296,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": true,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32 (cuStateVec)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 30,
+     "gates": 745,
+     "seconds": 1.8828453670000158,
+     "gates_per_sec": 395.67774022092266,
+     "reps": 3,
+     "times": [
+      1.8834056120000469,
+      1.878702101999977,
+      1.8828453670000158
+     ],
+     "aer_internal_seconds": 1.866871262,
+     "aer_internal_times": [
+      1.867253158,
+      1.862601744,
+      1.866871262
+     ],
+     "aer_fusion": {
+      "enabled": true,
+      "applied": true,
+      "max_fused_qubits": 5,
+      "threshold": 14,
+      "time_taken": 0.008561849,
+      "parallelization": 1,
+      "device": "GPU",
+      "method": "statevector",
+      "cuStateVec_enable": true,
+      "parallel_state_update": 12,
+      "batched_shots_optimization": false
+     },
+     "aer_options": {
+      "cuStateVec_enable": true
+     },
+     "variant": "cuStateVec",
+     "fusion": {
+      "configured": {
+       "cuStateVec_enable": true
+      },
+      "reported": {
+       "enabled": true,
+       "applied": true,
+       "max_fused_qubits": 5,
+       "threshold": 14,
+       "time_taken": 0.008561849,
+       "parallelization": 1,
+       "device": "GPU",
+       "method": "statevector",
+       "cuStateVec_enable": true,
+       "parallel_state_update": 12,
+       "batched_shots_optimization": false
+      }
+     },
+     "timed_region": "AerSimulator.run(c).result() wall time from Python: circuit conversion, job thread, state allocation + init, Aer fusion, simulation, save_amplitudes([0]) (state stays on the device for GPU); one warm-up run per width; `aer_internal_seconds` = Aer's own results[0].time_taken",
+     "series": "Aer GPU fp32 (cuStateVec)",
+     "gpu_use": "confirmed"
+    }
+   ],
+   "commands": [
+    "/content/venvs/aer-gpu/bin/python bench/run_benchmarks.py --worker aer '{\"qubits\": [16, 18, 20, 22, 24, 26, 28, 30], \"reps\": 3, \"depth\": 10, \"precision\": \"fp32\", \"device\": \"gpu\", \"clamp\": null, \"verify_qubits\": 8, \"families\": [\"layered\"]}'",
+    "/content/venvs/aer-gpu/bin/python bench/run_benchmarks.py --worker aer '{\"qubits\": [20, 22, 24, 26, 28, 30], \"reps\": 3, \"depth\": 10, \"precision\": \"fp32\", \"device\": \"gpu\", \"clamp\": null, \"verify_qubits\": 8, \"families\": [\"layered\"], \"aer_options\": {\"fusion_max_qubit\": 2}, \"variant\": \"fusion<=2q\"}'",
+    "/content/venvs/aer-gpu/bin/python bench/run_benchmarks.py --worker aer '{\"qubits\": [20, 22, 24, 26, 28, 30], \"reps\": 3, \"depth\": 10, \"precision\": \"fp32\", \"device\": \"gpu\", \"clamp\": null, \"verify_qubits\": 8, \"families\": [\"layered\"], \"aer_options\": {\"cuStateVec_enable\": true}, \"variant\": \"cuStateVec\"}'"
+   ],
+   "versions": [
+    {
+     "engine": "aer",
+     "versions": {
+      "qiskit-aer-gpu": "0.18.4",
+      "qiskit": "2.6.3",
+      "qiskit_aer_module": "0.18.4"
+     },
+     "available_devices": [
+      "CPU",
+      "GPU"
+     ],
+     "verify": {
+      "qubits": 8,
+      "fidelity": 1.000000285957361,
+      "order": "little-endian"
+     },
+     "aer_options": {},
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": null
+    },
+    {
+     "engine": "aer",
+     "versions": {
+      "qiskit-aer-gpu": "0.18.4",
+      "qiskit": "2.6.3",
+      "qiskit_aer_module": "0.18.4"
+     },
+     "available_devices": [
+      "CPU",
+      "GPU"
+     ],
+     "verify": {
+      "qubits": 8,
+      "fidelity": 1.000000285957361,
+      "order": "little-endian"
+     },
+     "aer_options": {
+      "fusion_max_qubit": 2
+     },
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": "fusion<=2q"
+    },
+    {
+     "engine": "aer",
+     "versions": {
+      "qiskit-aer-gpu": "0.18.4",
+      "qiskit": "2.6.3",
+      "qiskit_aer_module": "0.18.4"
+     },
+     "available_devices": [
+      "CPU",
+      "GPU"
+     ],
+     "verify": {
+      "qubits": 8,
+      "fidelity": 1.0000021350370494,
+      "order": "little-endian"
+     },
+     "aer_options": {
+      "cuStateVec_enable": true
+     },
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": "cuStateVec"
+    }
+   ],
+   "skipped": [],
+   "clamps": [],
+   "variant_problems": [],
+   "gpu_use": [
+    {
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": null,
+     "tool": "nvidia-smi",
+     "interval_ms": 500,
+     "seconds": 13.04,
+     "gpu_index": 0,
+     "samples": 27,
+     "memory_before_mib": 0.0,
+     "memory_peak_mib": 8640.0,
+     "memory_growth_mib": 8640.0,
+     "utilization_peak_pct": 100.0,
+     "verdict": "confirmed"
+    },
+    {
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": "fusion<=2q",
+     "tool": "nvidia-smi",
+     "interval_ms": 500,
+     "seconds": 11.24,
+     "gpu_index": 0,
+     "samples": 23,
+     "memory_before_mib": 0.0,
+     "memory_peak_mib": 8640.0,
+     "memory_growth_mib": 8640.0,
+     "utilization_peak_pct": 100.0,
+     "verdict": "confirmed"
+    },
+    {
+     "engine": "aer",
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": "cuStateVec",
+     "tool": "nvidia-smi",
+     "interval_ms": 500,
+     "seconds": 11.49,
+     "gpu_index": 0,
+     "samples": 23,
+     "memory_before_mib": 0.0,
+     "memory_peak_mib": 8666.0,
+     "memory_growth_mib": 8666.0,
+     "utilization_peak_pct": 100.0,
+     "verdict": "confirmed"
+    }
+   ],
+   "gpu_precisions": {
+    "requested": [
+     "fp32"
+    ],
+    "source": "config"
+   },
+   "duration_s": 36.77,
+   "loadavg_before": [
+    2.03,
+    1.06,
+    0.43
+   ],
+   "loadavg_after": [
+    1.66,
+    1.08,
+    0.47
+   ],
+   "machine_state_before": {
+    "loadavg": [
+     2.03,
+     1.06,
+     0.43
+    ],
+    "gpu": {
+     "clocks.sm": "1410",
+     "clocks.mem": "1215",
+     "clocks.max.sm": "1410",
+     "temperature.gpu": "37",
+     "power.draw": "66.04",
+     "pstate": "P0",
+     "event_reasons": "0x0000000000000000"
+    }
+   },
+   "machine_state_after": {
+    "loadavg": [
+     1.66,
+     1.08,
+     0.47
+    ],
+    "gpu": {
+     "clocks.sm": "1410",
+     "clocks.mem": "1215",
+     "clocks.max.sm": "1410",
+     "temperature.gpu": "43",
+     "power.draw": "69.21",
+     "pstate": "P0",
+     "event_reasons": "0x0000000000000000"
+    }
+   },
+   "config": {
+    "enabled": true,
+    "devices": [
+     "gpu"
+    ],
+    "precisions_cpu": [
+     "fp64",
+     "fp32"
+    ],
+    "families_cpu": [
+     "layered",
+     "qft",
+     "random"
+    ],
+    "qubits": [
+     16,
+     28
+    ],
+    "qubits_gpu": [
+     16,
+     30
+    ],
+    "reps": 3,
+    "timeout_s": 3600,
+    "python": null,
+    "gpu_python": null,
+    "quick": {
+     "qubits": [
+      16,
+      20
+     ],
+     "qubits_gpu": [
+      16,
+      20
+     ],
+     "reps": 1,
+     "families_cpu": [
+      "layered"
+     ]
+    },
+    "variants": [
+     {
+      "label": "fusion<=2q",
+      "options": {
+       "fusion_max_qubit": 2
+      },
+      "devices": [
+       "gpu"
+      ],
+      "qubits": [
+       20,
+       40
+      ],
+      "note": "diagnostic: narrower Aer fusion"
+     },
+     {
+      "label": "cuStateVec",
+      "options": {
+       "cuStateVec_enable": true
+      },
+      "devices": [
+       "gpu"
+      ],
+      "qubits": [
+       20,
+       40
+      ],
+      "note": "diagnostic: Aer on cuStateVec (records a variant problem if this qiskit-aer-gpu build lacks it)"
+     }
+    ]
+   }
+  },
+  "sv_gpu_probe": {
+   "status": "ok",
+   "rows": [
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": null,
+     "qubits": 0,
+     "metric": "device_name",
+     "value": "NVIDIA A100-SXM4-40GB",
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": null,
+     "qubits": 0,
+     "metric": "api",
+     "value": "cuda",
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": null,
+     "qubits": 0,
+     "metric": "compute_capability",
+     "value": 80,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": null,
+     "qubits": 0,
+     "metric": "arch_name",
+     "value": "sm_80",
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": null,
+     "qubits": 0,
+     "metric": "MULTIPROCESSOR_COUNT",
+     "value": 108,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": null,
+     "qubits": 0,
+     "metric": "MAX_SHARED_MEMORY_PER_MULTIPROCESSOR",
+     "value": 167936,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": null,
+     "qubits": 0,
+     "metric": "MAX_SHARED_MEMORY_PER_BLOCK",
+     "value": 49152,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": null,
+     "qubits": 0,
+     "metric": "MAX_SHARED_MEMORY_PER_BLOCK_OPTIN",
+     "value": 166912,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": null,
+     "qubits": 0,
+     "metric": "WARP_SIZE",
+     "value": 32,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": null,
+     "qubits": 0,
+     "metric": "MAX_THREADS_PER_MULTIPROCESSOR",
+     "value": 2048,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": null,
+     "qubits": 0,
+     "metric": "MAX_REGISTERS_PER_MULTIPROCESSOR",
+     "value": 65536,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": null,
+     "qubits": 0,
+     "metric": "MAX_BLOCKS_PER_MULTIPROCESSOR",
+     "value": 32,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": null,
+     "qubits": 0,
+     "metric": "CLOCK_RATE",
+     "value": 1410000,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 0,
+     "metric": "profile",
+     "value": "{\"vendor\":\"nvidia\";\"name\":\"NVIDIA A100-SXM4-40GB\";\"api\":\"cuda\";\"arch\":\"80\";\"multiprocessors\":108;\"smem_per_block\":49152;\"smem_per_block_optin\":166912;\"smem_per_multiprocessor\":167936;\"warp\":32;\"low_bits_fp32\":5;\"low_bits_fp64\":5;\"tile_bits_fp32\":12;\"tile_bits_fp64\":11;\"tile_threads_fp32\":512;\"tile_threads_fp64\":256;\"tile_kernel_max_threads_fp32\":640;\"tile_kernel_max_threads_fp64\":-1;\"tile_kernel_two_block_threads_fp32\":512;\"tile_kernel_two_block_threads_fp64\":-1;\"tile_kernel_regs_fp32\":96;\"tile_kernel_regs_fp64\":-1;\"tile_kernel_local_bytes_fp32\":0;\"tile_kernel_local_bytes_fp64\":-1;\"tile_launch_bound\":0;\"diag_width\":6;\"split_1q_fp32\":false;\"split_1q_fp64\":false;\"weak_fp64\":false;\"precision_build_default\":\"fp32\";\"fp64_supported\":true;\"precision_note\":\"fp32 by default on every GPU; like CUDA-Q's nvidia target; precision 'fp64' (or -D QUMO_GPU_FP64 at build time) selects fp64\";\"source\":\"defaults\"}",
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "sweep_ms",
+     "value": 0.21037787500000002,
+     "unit": "empty tile run (read + write of the state)"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "sweep_GBps",
+     "value": 1275.9680931276635,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "op_G1_us",
+     "value": 18.123650568181816,
+     "unit": "slope 32->120 ops"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "op_G1R_us",
+     "value": 11.864365056818183,
+     "unit": "slope 32->120 ops"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "op_XC_us",
+     "value": 18.83655965909091,
+     "unit": "slope 32->120 ops"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "op_DG_us",
+     "value": 20.734230113636357,
+     "unit": "slope 32->120 ops"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "op_DGF_us",
+     "value": 4.209322443181819,
+     "unit": "slope 32->120 gates"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "op_SW_us",
+     "value": 19.08612784090909,
+     "unit": "slope 32->120 ops"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "op_G2_us",
+     "value": 33.77669318181819,
+     "unit": "slope 8->30 ops"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "transpose_us",
+     "value": 64.38167187500002,
+     "unit": "16 transposes over 64 dense 1q ops"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "stream_32B_GBps",
+     "value": 666.2442117751301,
+     "unit": "chunk 8 amplitudes"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "stream_64B_GBps",
+     "value": 1081.056250591502,
+     "unit": "chunk 16 amplitudes"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "stream_128B_GBps",
+     "value": 1253.8483646423165,
+     "unit": "chunk 32 amplitudes"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "stream_tile_GBps",
+     "value": 1309.0341710809444,
+     "unit": "chunk 4096 amplitudes"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 0,
+     "metric": "gk_tile_light_NUM_REGS",
+     "value": 55,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 0,
+     "metric": "gk_tile_light_LOCAL_SIZE_BYTES",
+     "value": 0,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 0,
+     "metric": "gk_tile_light_SHARED_SIZE_BYTES",
+     "value": 0,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 0,
+     "metric": "gk_tile_light_MAX_THREADS_PER_BLOCK",
+     "value": 1024,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 0,
+     "metric": "gk_tile_light_blocks_per_sm",
+     "value": 2,
+     "unit": "at 512 threads, 38144 B dynamic shared memory (typical run)"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 0,
+     "metric": "gk_tile_heavy_NUM_REGS",
+     "value": 64,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 0,
+     "metric": "gk_tile_heavy_LOCAL_SIZE_BYTES",
+     "value": 0,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 0,
+     "metric": "gk_tile_heavy_SHARED_SIZE_BYTES",
+     "value": 0,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 0,
+     "metric": "gk_tile_heavy_MAX_THREADS_PER_BLOCK",
+     "value": 1024,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 0,
+     "metric": "gk_tile_heavy_blocks_per_sm",
+     "value": 2,
+     "unit": "at 512 threads, 38144 B dynamic shared memory (typical run)"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "layered_evolve_ms",
+     "value": 10.160397,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "layered_runs",
+     "value": 10,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "layered_transposes",
+     "value": 77,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "layered_ops",
+     "value": 347,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "layered_evolve_over_sweep_floor",
+     "value": 4.829593891467912,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "qft_evolve_ms",
+     "value": 4.123623,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "qft_runs",
+     "value": 6,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "qft_transposes",
+     "value": 17,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "qft_ops",
+     "value": 110,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "qft_evolve_over_sweep_floor",
+     "value": 3.2668383022691905,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "random_evolve_ms",
+     "value": 11.150689,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "random_runs",
+     "value": 13,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "random_transposes",
+     "value": 96,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "random_ops",
+     "value": 360,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 24,
+     "metric": "random_evolve_over_sweep_floor",
+     "value": 4.077164995094221,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "sweep_ms",
+     "value": 0.8081801249999999,
+     "unit": "empty tile run (read + write of the state)"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "sweep_GBps",
+     "value": 1328.5922169887563,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "op_G1_us",
+     "value": 72.406375,
+     "unit": "slope 32->120 ops"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "op_G1R_us",
+     "value": 47.316039772727294,
+     "unit": "slope 32->120 ops"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "op_XC_us",
+     "value": 75.28817045454547,
+     "unit": "slope 32->120 ops"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "op_DG_us",
+     "value": 82.73517329545456,
+     "unit": "slope 32->120 ops"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "op_DGF_us",
+     "value": 16.968507102272728,
+     "unit": "slope 32->120 gates"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "op_SW_us",
+     "value": 76.34316335227271,
+     "unit": "slope 32->120 ops"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "op_G2_us",
+     "value": 134.52126136363634,
+     "unit": "slope 8->30 ops"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "transpose_us",
+     "value": 254.79725781249996,
+     "unit": "16 transposes over 64 dense 1q ops"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "stream_32B_GBps",
+     "value": 630.0984701033971,
+     "unit": "chunk 8 amplitudes"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "stream_64B_GBps",
+     "value": 1092.960996645513,
+     "unit": "chunk 16 amplitudes"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "stream_128B_GBps",
+     "value": 1279.3701983411254,
+     "unit": "chunk 32 amplitudes"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "stream_tile_GBps",
+     "value": 1339.9945544952168,
+     "unit": "chunk 4096 amplitudes"
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "layered_evolve_ms",
+     "value": 42.767998,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "layered_runs",
+     "value": 12,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "layered_transposes",
+     "value": 84,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "layered_ops",
+     "value": 377,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "layered_evolve_over_sweep_floor",
+     "value": 4.4099077954105015,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "qft_evolve_ms",
+     "value": 16.081067,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "qft_runs",
+     "value": 7,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "qft_transposes",
+     "value": 18,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "qft_ops",
+     "value": 127,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "qft_evolve_over_sweep_floor",
+     "value": 2.842553552915306,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "random_evolve_ms",
+     "value": 46.079466,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "random_runs",
+     "value": 14,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "random_transposes",
+     "value": 102,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "random_ops",
+     "value": 390,
+     "unit": null
+    },
+    {
+     "kind": "gpu_probe",
+     "engine": "qumo",
+     "device": "gpu",
+     "variant": null,
+     "precision": "fp32",
+     "qubits": 26,
+     "metric": "random_evolve_over_sweep_floor",
+     "value": 4.072595114327302,
+     "unit": null
+    }
+   ],
+   "commands": [
+    "build/gpu/bench_gpu_fp32 26 3 probe fp32"
+   ],
+   "builds": [
+    {
+     "binary": "build/gpu/bench_gpu_fp32",
+     "built": false,
+     "defines": [
+      "QUMO_GPU"
+     ],
+     "precision": "fp32",
+     "variant": null,
+     "precision_policy": "fp32-default (QUMO_GPU_FP64 opt-in)"
+    }
+   ],
+   "notes": [
+    {
+     "variant": null,
+     "comments": [
+      "GPU: NVIDIA A100-SXM4-40GB (api=cuda, vendor=nvidia, precision=fp32, fp64=True)"
+     ]
+    }
+   ],
+   "clamp": null,
+   "variant_problems": [],
+   "not_applicable": [],
+   "gpu_use": [
+    {
+     "engine": "qumo probe",
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": null,
+     "tool": "nvidia-smi",
+     "interval_ms": 500,
+     "seconds": 4.49,
+     "gpu_index": 0,
+     "samples": 9,
+     "memory_before_mib": 0.0,
+     "memory_peak_mib": 948.0,
+     "memory_growth_mib": 948.0,
+     "utilization_peak_pct": 100.0,
+     "verdict": "confirmed"
+    }
+   ],
+   "gpu_precisions": {
+    "requested": [
+     "fp32"
+    ],
+    "source": "config",
+    "passed_to_probe": "fp32"
+   },
+   "engine_settings": {
+    "compile_time_knobs": {
+     "QUMO_GPU_MIN_QUBITS": {
+      "constant": "GPU_MIN_QUBITS",
+      "default": "16 if gpu_target_is_apple() else 20",
+      "file": "qumo/gpu/device.mojo"
+     },
+     "QUMO_GPU_LOG_TPB": {
+      "constant": "LOG_TPB",
+      "default": "8",
+      "file": "qumo/gpu/kernels.mojo"
+     },
+     "LOW_BITS": {
+      "constant": "LOW_BITS",
+      "default": "5",
+      "file": "qumo/gpu/kernels.mojo"
+     },
+     "LOW_MIN": {
+      "constant": "LOW_MIN",
+      "default": "3",
+      "file": "qumo/gpu/kernels.mojo"
+     },
+     "QUMO_GPU_TILE_LOG2_BYTES": {
+      "constant": "TILE_LOG2_BYTES",
+      "default": "14",
+      "file": "qumo/gpu/kernels.mojo"
+     },
+     "QUMO_GPU_TILE_SMEM_DYNAMIC": {
+      "constant": "TILE_SMEM_DYNAMIC",
+      "default": "0 if gpu_target_is_apple() else 1",
+      "file": "qumo/gpu/kernels.mojo"
+     },
+     "QUMO_GPU_REG_BITS": {
+      "constant": "REG_BITS",
+      "default": "4 if gpu_target_is_apple() else 3",
+      "file": "qumo/gpu/kernels.mojo"
+     },
+     "QUMO_GPU_TILE_LAUNCH_BOUND": {
+      "constant": "TILE_LAUNCH_BOUND",
+      "default": "256 if gpu_target_is_amd() else 0",
+      "file": "qumo/gpu/kernels.mojo"
+     }
+    },
+    "binary_precision": "fp32"
+   },
+   "duration_s": 4.62,
+   "loadavg_before": [
+    1.66,
+    1.08,
+    0.47
+   ],
+   "loadavg_after": [
+    1.61,
+    1.08,
+    0.47
+   ],
+   "machine_state_before": {
+    "loadavg": [
+     1.66,
+     1.08,
+     0.47
+    ],
+    "gpu": {
+     "clocks.sm": "1410",
+     "clocks.mem": "1215",
+     "clocks.max.sm": "1410",
+     "temperature.gpu": "43",
+     "power.draw": "69.21",
+     "pstate": "P0",
+     "event_reasons": "0x0000000000000000"
+    }
+   },
+   "machine_state_after": {
+    "loadavg": [
+     1.61,
+     1.08,
+     0.47
+    ],
+    "gpu": {
+     "clocks.sm": "1410",
+     "clocks.mem": "1215",
+     "clocks.max.sm": "1410",
+     "temperature.gpu": "44",
+     "power.draw": "69.69",
+     "pstate": "P0",
+     "event_reasons": "0x0000000000000000"
+    }
+   },
+   "config": {
+    "enabled": true,
+    "qubits": [
+     24,
+     26
+    ],
+    "reps": 3,
+    "args": [],
+    "timeout_s": 1800,
+    "build_timeout_s": 2400,
+    "quick": {
+     "qubits": [
+      18,
+      20
+     ],
+     "reps": 1
+    }
+   }
+  },
+  "baseline_cudaq": {
+   "status": "ok",
+   "rows": [
+    {
+     "kind": "statevector",
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 16,
+     "gates": 395,
+     "seconds": 0.004332932000011169,
+     "gates_per_sec": 91162.28918408639,
+     "reps": 3,
+     "times": [
+      0.004411163000042961,
+      0.004332932000011169,
+      0.004311664999988807
+     ],
+     "variant": null,
+     "timed_region": "cudaq.get_state(kernel, args) from Python + one amplitude read: argument marshalling, state allocation (CUDA mem pool) + |0> init, gate queue + cuStateVecEx fusion, simulation, synchronisation; the state stays on the device (no full copy); one warm-up call per width",
+     "fusion": {
+      "mode": "auto",
+      "dense_max_qubits": "auto",
+      "diagonal_max_qubits": "auto",
+      "host_threads": "library default",
+      "env": {
+       "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+      }
+     },
+     "series": "CUDA-Q GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 18,
+     "gates": 445,
+     "seconds": 0.0052309079999872665,
+     "gates_per_sec": 85071.27252115373,
+     "reps": 3,
+     "times": [
+      0.0052309079999872665,
+      0.005279504000043289,
+      0.005182052999998632
+     ],
+     "variant": null,
+     "timed_region": "cudaq.get_state(kernel, args) from Python + one amplitude read: argument marshalling, state allocation (CUDA mem pool) + |0> init, gate queue + cuStateVecEx fusion, simulation, synchronisation; the state stays on the device (no full copy); one warm-up call per width",
+     "fusion": {
+      "mode": "auto",
+      "dense_max_qubits": "auto",
+      "diagonal_max_qubits": "auto",
+      "host_threads": "library default",
+      "env": {
+       "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+      }
+     },
+     "series": "CUDA-Q GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 20,
+     "gates": 495,
+     "seconds": 0.005457358999990447,
+     "gates_per_sec": 90703.21377077566,
+     "reps": 3,
+     "times": [
+      0.005591855000034229,
+      0.005457358999990447,
+      0.005424324000045999
+     ],
+     "variant": null,
+     "timed_region": "cudaq.get_state(kernel, args) from Python + one amplitude read: argument marshalling, state allocation (CUDA mem pool) + |0> init, gate queue + cuStateVecEx fusion, simulation, synchronisation; the state stays on the device (no full copy); one warm-up call per width",
+     "fusion": {
+      "mode": "auto",
+      "dense_max_qubits": "auto",
+      "diagonal_max_qubits": "auto",
+      "host_threads": "library default",
+      "env": {
+       "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+      }
+     },
+     "series": "CUDA-Q GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 22,
+     "gates": 545,
+     "seconds": 0.006551033000050666,
+     "gates_per_sec": 83192.9865100336,
+     "reps": 3,
+     "times": [
+      0.006551033000050666,
+      0.006497755999987476,
+      0.006682049000005463
+     ],
+     "variant": null,
+     "timed_region": "cudaq.get_state(kernel, args) from Python + one amplitude read: argument marshalling, state allocation (CUDA mem pool) + |0> init, gate queue + cuStateVecEx fusion, simulation, synchronisation; the state stays on the device (no full copy); one warm-up call per width",
+     "fusion": {
+      "mode": "auto",
+      "dense_max_qubits": "auto",
+      "diagonal_max_qubits": "auto",
+      "host_threads": "library default",
+      "env": {
+       "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+      }
+     },
+     "series": "CUDA-Q GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 24,
+     "gates": 595,
+     "seconds": 0.0089770199999748,
+     "gates_per_sec": 66280.34693045913,
+     "reps": 3,
+     "times": [
+      0.008974733999991713,
+      0.008997808000003715,
+      0.0089770199999748
+     ],
+     "variant": null,
+     "timed_region": "cudaq.get_state(kernel, args) from Python + one amplitude read: argument marshalling, state allocation (CUDA mem pool) + |0> init, gate queue + cuStateVecEx fusion, simulation, synchronisation; the state stays on the device (no full copy); one warm-up call per width",
+     "fusion": {
+      "mode": "auto",
+      "dense_max_qubits": "auto",
+      "diagonal_max_qubits": "auto",
+      "host_threads": "library default",
+      "env": {
+       "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+      }
+     },
+     "series": "CUDA-Q GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 26,
+     "gates": 645,
+     "seconds": 0.029405167999982496,
+     "gates_per_sec": 21934.91973929154,
+     "reps": 3,
+     "times": [
+      0.02941251600003625,
+      0.029405167999982496,
+      0.029359499000008782
+     ],
+     "variant": null,
+     "timed_region": "cudaq.get_state(kernel, args) from Python + one amplitude read: argument marshalling, state allocation (CUDA mem pool) + |0> init, gate queue + cuStateVecEx fusion, simulation, synchronisation; the state stays on the device (no full copy); one warm-up call per width",
+     "fusion": {
+      "mode": "auto",
+      "dense_max_qubits": "auto",
+      "diagonal_max_qubits": "auto",
+      "host_threads": "library default",
+      "env": {
+       "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+      }
+     },
+     "series": "CUDA-Q GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 28,
+     "gates": 695,
+     "seconds": 0.11806589000002532,
+     "gates_per_sec": 5886.543522433541,
+     "reps": 3,
+     "times": [
+      0.1178393370000208,
+      0.11806589000002532,
+      0.11808636000000661
+     ],
+     "variant": null,
+     "timed_region": "cudaq.get_state(kernel, args) from Python + one amplitude read: argument marshalling, state allocation (CUDA mem pool) + |0> init, gate queue + cuStateVecEx fusion, simulation, synchronisation; the state stays on the device (no full copy); one warm-up call per width",
+     "fusion": {
+      "mode": "auto",
+      "dense_max_qubits": "auto",
+      "diagonal_max_qubits": "auto",
+      "host_threads": "library default",
+      "env": {
+       "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+      }
+     },
+     "series": "CUDA-Q GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 30,
+     "gates": 745,
+     "seconds": 0.4966849870000374,
+     "gates_per_sec": 1499.9446721749694,
+     "reps": 3,
+     "times": [
+      0.4966849870000374,
+      0.49613977799998565,
+      0.4967968340000084
+     ],
+     "variant": null,
+     "timed_region": "cudaq.get_state(kernel, args) from Python + one amplitude read: argument marshalling, state allocation (CUDA mem pool) + |0> init, gate queue + cuStateVecEx fusion, simulation, synchronisation; the state stays on the device (no full copy); one warm-up call per width",
+     "fusion": {
+      "mode": "auto",
+      "dense_max_qubits": "auto",
+      "diagonal_max_qubits": "auto",
+      "host_threads": "library default",
+      "env": {
+       "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+      }
+     },
+     "series": "CUDA-Q GPU fp32",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 20,
+     "gates": 495,
+     "seconds": 0.0076736400000072535,
+     "gates_per_sec": 64506.544482088306,
+     "reps": 3,
+     "times": [
+      0.007752749000019321,
+      0.0076736400000072535,
+      0.007631851999974515
+     ],
+     "variant": "no fusion",
+     "timed_region": "cudaq.get_state(kernel, args) from Python + one amplitude read: argument marshalling, state allocation (CUDA mem pool) + |0> init, gate queue + cuStateVecEx fusion, simulation, synchronisation; the state stays on the device (no full copy); one warm-up call per width",
+     "fusion": {
+      "mode": "disabled",
+      "dense_max_qubits": "0",
+      "diagonal_max_qubits": "0",
+      "host_threads": "library default",
+      "env": {
+       "CUDAQ_FUSION_MAX_QUBITS": "0",
+       "CUDAQ_FUSION_DIAGONAL_GATE_MAX_QUBITS": "0",
+       "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+      }
+     },
+     "series": "CUDA-Q GPU fp32 (no fusion)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 22,
+     "gates": 545,
+     "seconds": 0.02784397400000671,
+     "gates_per_sec": 19573.355441283944,
+     "reps": 3,
+     "times": [
+      0.02789601199998515,
+      0.027825808999978108,
+      0.02784397400000671
+     ],
+     "variant": "no fusion",
+     "timed_region": "cudaq.get_state(kernel, args) from Python + one amplitude read: argument marshalling, state allocation (CUDA mem pool) + |0> init, gate queue + cuStateVecEx fusion, simulation, synchronisation; the state stays on the device (no full copy); one warm-up call per width",
+     "fusion": {
+      "mode": "disabled",
+      "dense_max_qubits": "0",
+      "diagonal_max_qubits": "0",
+      "host_threads": "library default",
+      "env": {
+       "CUDAQ_FUSION_MAX_QUBITS": "0",
+       "CUDAQ_FUSION_DIAGONAL_GATE_MAX_QUBITS": "0",
+       "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+      }
+     },
+     "series": "CUDA-Q GPU fp32 (no fusion)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 24,
+     "gates": 595,
+     "seconds": 0.11332556799999338,
+     "gates_per_sec": 5250.359742296061,
+     "reps": 3,
+     "times": [
+      0.11340062100003934,
+      0.11332556799999338,
+      0.11331457800002909
+     ],
+     "variant": "no fusion",
+     "timed_region": "cudaq.get_state(kernel, args) from Python + one amplitude read: argument marshalling, state allocation (CUDA mem pool) + |0> init, gate queue + cuStateVecEx fusion, simulation, synchronisation; the state stays on the device (no full copy); one warm-up call per width",
+     "fusion": {
+      "mode": "disabled",
+      "dense_max_qubits": "0",
+      "diagonal_max_qubits": "0",
+      "host_threads": "library default",
+      "env": {
+       "CUDAQ_FUSION_MAX_QUBITS": "0",
+       "CUDAQ_FUSION_DIAGONAL_GATE_MAX_QUBITS": "0",
+       "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+      }
+     },
+     "series": "CUDA-Q GPU fp32 (no fusion)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 26,
+     "gates": 645,
+     "seconds": 0.46719653700000663,
+     "gates_per_sec": 1380.5753016529547,
+     "reps": 3,
+     "times": [
+      0.4673380909999878,
+      0.46719653700000663,
+      0.46710625999998
+     ],
+     "variant": "no fusion",
+     "timed_region": "cudaq.get_state(kernel, args) from Python + one amplitude read: argument marshalling, state allocation (CUDA mem pool) + |0> init, gate queue + cuStateVecEx fusion, simulation, synchronisation; the state stays on the device (no full copy); one warm-up call per width",
+     "fusion": {
+      "mode": "disabled",
+      "dense_max_qubits": "0",
+      "diagonal_max_qubits": "0",
+      "host_threads": "library default",
+      "env": {
+       "CUDAQ_FUSION_MAX_QUBITS": "0",
+       "CUDAQ_FUSION_DIAGONAL_GATE_MAX_QUBITS": "0",
+       "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+      }
+     },
+     "series": "CUDA-Q GPU fp32 (no fusion)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 28,
+     "gates": 695,
+     "seconds": 1.9852588620000233,
+     "gates_per_sec": 350.0802909399086,
+     "reps": 3,
+     "times": [
+      1.9852321580000307,
+      1.9852978710000002,
+      1.9852588620000233
+     ],
+     "variant": "no fusion",
+     "timed_region": "cudaq.get_state(kernel, args) from Python + one amplitude read: argument marshalling, state allocation (CUDA mem pool) + |0> init, gate queue + cuStateVecEx fusion, simulation, synchronisation; the state stays on the device (no full copy); one warm-up call per width",
+     "fusion": {
+      "mode": "disabled",
+      "dense_max_qubits": "0",
+      "diagonal_max_qubits": "0",
+      "host_threads": "library default",
+      "env": {
+       "CUDAQ_FUSION_MAX_QUBITS": "0",
+       "CUDAQ_FUSION_DIAGONAL_GATE_MAX_QUBITS": "0",
+       "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+      }
+     },
+     "series": "CUDA-Q GPU fp32 (no fusion)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 30,
+     "gates": 745,
+     "seconds": 8.485849873000006,
+     "gates_per_sec": 87.79321000839481,
+     "reps": 3,
+     "times": [
+      8.485849873000006,
+      8.476719703000015,
+      8.48655990200001
+     ],
+     "variant": "no fusion",
+     "timed_region": "cudaq.get_state(kernel, args) from Python + one amplitude read: argument marshalling, state allocation (CUDA mem pool) + |0> init, gate queue + cuStateVecEx fusion, simulation, synchronisation; the state stays on the device (no full copy); one warm-up call per width",
+     "fusion": {
+      "mode": "disabled",
+      "dense_max_qubits": "0",
+      "diagonal_max_qubits": "0",
+      "host_threads": "library default",
+      "env": {
+       "CUDAQ_FUSION_MAX_QUBITS": "0",
+       "CUDAQ_FUSION_DIAGONAL_GATE_MAX_QUBITS": "0",
+       "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+      }
+     },
+     "series": "CUDA-Q GPU fp32 (no fusion)",
+     "gpu_use": "confirmed"
+    }
+   ],
+   "commands": [
+    "/content/venvs/cudaq/bin/python bench/run_benchmarks.py --worker cudaq '{\"qubits\": [16, 18, 20, 22, 24, 26, 28, 30], \"reps\": 3, \"depth\": 10, \"precision\": \"fp32\", \"device\": \"gpu\", \"clamp\": null, \"verify_qubits\": 8, \"families\": [\"layered\"], \"target\": \"nvidia\"}'",
+    "CUDAQ_FUSION_MAX_QUBITS=0 CUDAQ_FUSION_DIAGONAL_GATE_MAX_QUBITS=0 /content/venvs/cudaq/bin/python bench/run_benchmarks.py --worker cudaq '{\"qubits\": [20, 22, 24, 26, 28, 30], \"reps\": 3, \"depth\": 10, \"precision\": \"fp32\", \"device\": \"gpu\", \"clamp\": null, \"verify_qubits\": 8, \"families\": [\"layered\"], \"target\": \"nvidia\", \"env\": {\"CUDAQ_FUSION_MAX_QUBITS\": \"0\", \"CUDAQ_FUSION_DIAGONAL_GATE_MAX_QUBITS\": \"0\"}, \"variant\": \"no fusion\"}'"
+   ],
+   "versions": [
+    {
+     "engine": "cudaq",
+     "versions": {
+      "cuda-quantum-cu13": "0.17.0"
+     },
+     "cudaq_version": "CUDA-Q Version 0.17.0 (https://github.com/NVIDIA/cuda-quantum 1750574c92c613ff76c52fdbaa9289d864a3d640)",
+     "target": "nvidia",
+     "precision_actual": "fp32",
+     "num_gpus": 1,
+     "cudaq_env": {
+      "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+     },
+     "verify": {
+      "qubits": 8,
+      "fidelity": 1.0000017346030101,
+      "order": "little-endian"
+     },
+     "kernel_style": "kernel",
+     "state_on_gpu": true,
+     "completion": "state[0]",
+     "compiled_gate_count": {
+      "qubits": 8,
+      "layered_ops": 195,
+      "cudaq": {
+       "ry": 80,
+       "cx": 35,
+       "rz": 80
+      }
+     },
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": null
+    },
+    {
+     "engine": "cudaq",
+     "versions": {
+      "cuda-quantum-cu13": "0.17.0"
+     },
+     "cudaq_version": "CUDA-Q Version 0.17.0 (https://github.com/NVIDIA/cuda-quantum 1750574c92c613ff76c52fdbaa9289d864a3d640)",
+     "target": "nvidia",
+     "precision_actual": "fp32",
+     "num_gpus": 1,
+     "cudaq_env": {
+      "CUDAQ_FUSION_MAX_QUBITS": "0",
+      "CUDAQ_FUSION_DIAGONAL_GATE_MAX_QUBITS": "0",
+      "CUDAQ_DYNLIBS": "/content/venvs/cudaq/lib/python3.12/site-packages/cutensor/lib/libcutensor.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustatevec.so.1:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcutensornet.so.2:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcudensitymat.so.0:/content/venvs/cudaq/lib/python3.12/site-packages/cuquantum/lib/libcustabilizer.so.0"
+     },
+     "verify": {
+      "qubits": 8,
+      "fidelity": 1.0000011273477496,
+      "order": "little-endian"
+     },
+     "kernel_style": "kernel",
+     "state_on_gpu": true,
+     "completion": "state[0]",
+     "compiled_gate_count": {
+      "qubits": 8,
+      "layered_ops": 195,
+      "cudaq": {
+       "ry": 80,
+       "cx": 35,
+       "rz": 80
+      }
+     },
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": "no fusion"
+    }
+   ],
+   "skipped": [],
+   "clamps": [],
+   "variant_problems": [],
+   "gpu_use": [
+    {
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": null,
+     "tool": "nvidia-smi",
+     "interval_ms": 500,
+     "seconds": 4.33,
+     "gpu_index": 0,
+     "samples": 9,
+     "memory_before_mib": 0.0,
+     "memory_peak_mib": 8650.0,
+     "memory_growth_mib": 8650.0,
+     "utilization_peak_pct": 100.0,
+     "verdict": "confirmed"
+    },
+    {
+     "engine": "cudaq",
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": "no fusion",
+     "tool": "nvidia-smi",
+     "interval_ms": 500,
+     "seconds": 45.52,
+     "gpu_index": 0,
+     "samples": 91,
+     "memory_before_mib": 0.0,
+     "memory_peak_mib": 8650.0,
+     "memory_growth_mib": 8650.0,
+     "utilization_peak_pct": 100.0,
+     "verdict": "confirmed"
+    }
+   ],
+   "gpu_precisions": {
+    "requested": [
+     "fp32"
+    ],
+    "source": "config"
+   },
+   "duration_s": 50.16,
+   "loadavg_before": [
+    1.61,
+    1.08,
+    0.47
+   ],
+   "loadavg_after": [
+    1.32,
+    1.08,
+    0.51
+   ],
+   "machine_state_before": {
+    "loadavg": [
+     1.61,
+     1.08,
+     0.47
+    ],
+    "gpu": {
+     "clocks.sm": "1410",
+     "clocks.mem": "1215",
+     "clocks.max.sm": "1410",
+     "temperature.gpu": "43",
+     "power.draw": "69.69",
+     "pstate": "P0",
+     "event_reasons": "0x0000000000000000"
+    }
+   },
+   "machine_state_after": {
+    "loadavg": [
+     1.32,
+     1.08,
+     0.51
+    ],
+    "gpu": {
+     "clocks.sm": "1410",
+     "clocks.mem": "1215",
+     "clocks.max.sm": "1410",
+     "temperature.gpu": "45",
+     "power.draw": "70.36",
+     "pstate": "P0",
+     "event_reasons": "0x0000000000000000"
+    }
+   },
+   "config": {
+    "enabled": true,
+    "qubits_fp32": [
+     16,
+     30
+    ],
+    "qubits_fp64": [
+     16,
+     30
+    ],
+    "reps": 3,
+    "cpu": false,
+    "qubits_cpu": [
+     16,
+     22
+    ],
+    "timeout_s": 3600,
+    "python": null,
+    "quick": {
+     "qubits_fp32": [
+      16,
+      20
+     ],
+     "qubits_fp64": [
+      16,
+      20
+     ],
+     "reps": 1
+    },
+    "variants": [
+     {
+      "label": "no fusion",
+      "env": {
+       "CUDAQ_FUSION_MAX_QUBITS": "0",
+       "CUDAQ_FUSION_DIAGONAL_GATE_MAX_QUBITS": "0"
+      },
+      "qubits": [
+       20,
+       40
+      ],
+      "note": "diagnostic: one cuStateVec call per gate (unfused execution model); the default series stays primary"
+     }
+    ]
+   }
+  },
+  "baseline_lightning": {
+   "status": "ok",
+   "rows": [
+    {
+     "kind": "statevector",
+     "engine": "lightning",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 16,
+     "gates": 395,
+     "seconds": 0.021834296000008635,
+     "gates_per_sec": 18090.80540081731,
+     "reps": 3,
+     "times": [
+      0.02258469899999227,
+      0.02154844200003936,
+      0.021834296000008635
+     ],
+     "timed_region": "QNode call returning <Z0> from Python: tape construction, state allocation + init, gates, reduction; one warm-up call per width",
+     "fusion": {
+      "dense_max_qubits": null,
+      "plan": "no gate-fusion option exposed by PennyLane Lightning; unknown"
+     },
+     "series": "Lightning GPU fp32 (lightning.gpu)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "lightning",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 18,
+     "gates": 445,
+     "seconds": 0.02491329899999073,
+     "gates_per_sec": 17861.945943014838,
+     "reps": 3,
+     "times": [
+      0.02491329899999073,
+      0.025011477000020932,
+      0.02444488700001557
+     ],
+     "timed_region": "QNode call returning <Z0> from Python: tape construction, state allocation + init, gates, reduction; one warm-up call per width",
+     "fusion": {
+      "dense_max_qubits": null,
+      "plan": "no gate-fusion option exposed by PennyLane Lightning; unknown"
+     },
+     "series": "Lightning GPU fp32 (lightning.gpu)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "lightning",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 20,
+     "gates": 495,
+     "seconds": 0.02934290399997508,
+     "gates_per_sec": 16869.49594356511,
+     "reps": 3,
+     "times": [
+      0.029452088000027743,
+      0.02920161999998072,
+      0.02934290399997508
+     ],
+     "timed_region": "QNode call returning <Z0> from Python: tape construction, state allocation + init, gates, reduction; one warm-up call per width",
+     "fusion": {
+      "dense_max_qubits": null,
+      "plan": "no gate-fusion option exposed by PennyLane Lightning; unknown"
+     },
+     "series": "Lightning GPU fp32 (lightning.gpu)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "lightning",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 22,
+     "gates": 545,
+     "seconds": 0.05187276099997007,
+     "gates_per_sec": 10506.477571153664,
+     "reps": 3,
+     "times": [
+      0.052179934000037065,
+      0.051642133999962425,
+      0.05187276099997007
+     ],
+     "timed_region": "QNode call returning <Z0> from Python: tape construction, state allocation + init, gates, reduction; one warm-up call per width",
+     "fusion": {
+      "dense_max_qubits": null,
+      "plan": "no gate-fusion option exposed by PennyLane Lightning; unknown"
+     },
+     "series": "Lightning GPU fp32 (lightning.gpu)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "lightning",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 24,
+     "gates": 595,
+     "seconds": 0.13977794699997048,
+     "gates_per_sec": 4256.751603313544,
+     "reps": 3,
+     "times": [
+      0.13977794699997048,
+      0.13886137899999085,
+      0.18781516699999656
+     ],
+     "timed_region": "QNode call returning <Z0> from Python: tape construction, state allocation + init, gates, reduction; one warm-up call per width",
+     "fusion": {
+      "dense_max_qubits": null,
+      "plan": "no gate-fusion option exposed by PennyLane Lightning; unknown"
+     },
+     "series": "Lightning GPU fp32 (lightning.gpu)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "lightning",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 26,
+     "gates": 645,
+     "seconds": 0.49470549799997343,
+     "gates_per_sec": 1303.806007023667,
+     "reps": 3,
+     "times": [
+      0.4940157089999957,
+      0.49470549799997343,
+      0.49480383899998515
+     ],
+     "timed_region": "QNode call returning <Z0> from Python: tape construction, state allocation + init, gates, reduction; one warm-up call per width",
+     "fusion": {
+      "dense_max_qubits": null,
+      "plan": "no gate-fusion option exposed by PennyLane Lightning; unknown"
+     },
+     "series": "Lightning GPU fp32 (lightning.gpu)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "lightning",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 28,
+     "gates": 695,
+     "seconds": 2.0088910659999897,
+     "gates_per_sec": 345.9620144480266,
+     "reps": 3,
+     "times": [
+      2.008207608999953,
+      2.0088910659999897,
+      2.0100501900000154
+     ],
+     "timed_region": "QNode call returning <Z0> from Python: tape construction, state allocation + init, gates, reduction; one warm-up call per width",
+     "fusion": {
+      "dense_max_qubits": null,
+      "plan": "no gate-fusion option exposed by PennyLane Lightning; unknown"
+     },
+     "series": "Lightning GPU fp32 (lightning.gpu)",
+     "gpu_use": "confirmed"
+    },
+    {
+     "kind": "statevector",
+     "engine": "lightning",
+     "device": "gpu",
+     "precision": "fp32",
+     "precision_requested": "fp32",
+     "family": "layered",
+     "qubits": 30,
+     "gates": 745,
+     "seconds": 8.47010531999996,
+     "gates_per_sec": 87.95640335674169,
+     "reps": 3,
+     "times": [
+      8.47010531999996,
+      8.470567463999998,
+      8.467843001999995
+     ],
+     "timed_region": "QNode call returning <Z0> from Python: tape construction, state allocation + init, gates, reduction; one warm-up call per width",
+     "fusion": {
+      "dense_max_qubits": null,
+      "plan": "no gate-fusion option exposed by PennyLane Lightning; unknown"
+     },
+     "series": "Lightning GPU fp32 (lightning.gpu)",
+     "gpu_use": "confirmed"
+    }
+   ],
+   "commands": [
+    "/content/venvs/lightning/bin/python bench/run_benchmarks.py --worker lightning '{\"qubits\": [16, 18, 20, 22, 24, 26, 28, 30], \"reps\": 3, \"depth\": 10, \"precision\": \"fp32\", \"device\": \"gpu\", \"clamp\": null, \"verify_qubits\": 8, \"families\": [\"layered\"], \"pl_device\": \"lightning.gpu\"}'"
+   ],
+   "versions": [
+    {
+     "engine": "lightning",
+     "versions": {
+      "pennylane": "0.45.1",
+      "pennylane-lightning": "0.45.0",
+      "pennylane-lightning-gpu": "0.45.0"
+     },
+     "pl_device": "lightning.gpu",
+     "verify": {
+      "qubits": 8,
+      "fidelity": 1.0000020639418592,
+      "order": "big-endian"
+     },
+     "precision_actual": "fp32",
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": null
+    }
+   ],
+   "skipped": [],
+   "clamps": [],
+   "variant_problems": [],
+   "gpu_use": [
+    {
+     "engine": "lightning",
+     "device": "gpu",
+     "precision": "fp32",
+     "variant": null,
+     "tool": "nvidia-smi",
+     "interval_ms": 500,
+     "seconds": 51.03,
+     "gpu_index": 0,
+     "samples": 102,
+     "memory_before_mib": 0.0,
+     "memory_peak_mib": 8692.0,
+     "memory_growth_mib": 8692.0,
+     "utilization_peak_pct": 100.0,
+     "verdict": "confirmed"
+    }
+   ],
+   "not_applicable": [],
+   "gpu_precisions": {
+    "requested": [
+     "fp32"
+    ],
+    "source": "config"
+   },
+   "duration_s": 51.11,
+   "loadavg_before": [
+    1.32,
+    1.08,
+    0.51
+   ],
+   "loadavg_after": [
+    1.31,
+    1.12,
+    0.55
+   ],
+   "machine_state_before": {
+    "loadavg": [
+     1.32,
+     1.08,
+     0.51
+    ],
+    "gpu": {
+     "clocks.sm": "1410",
+     "clocks.mem": "1215",
+     "clocks.max.sm": "1410",
+     "temperature.gpu": "45",
+     "power.draw": "70.36",
+     "pstate": "P0",
+     "event_reasons": "0x0000000000000000"
+    }
+   },
+   "machine_state_after": {
+    "loadavg": [
+     1.31,
+     1.12,
+     0.55
+    ],
+    "gpu": {
+     "clocks.sm": "1410",
+     "clocks.mem": "1215",
+     "clocks.max.sm": "1410",
+     "temperature.gpu": "45",
+     "power.draw": "70.62",
+     "pstate": "P0",
+     "event_reasons": "0x0000000000000000"
+    }
+   },
+   "config": {
+    "enabled": true,
+    "devices": [
+     "lightning.gpu"
+    ],
+    "precisions_cpu": [
+     "fp64"
+    ],
+    "qubits": [
+     16,
+     28
+    ],
+    "qubits_gpu": [
+     16,
+     30
+    ],
+    "reps": 3,
+    "timeout_s": 3600,
+    "python": null,
+    "quick": {
+     "qubits": [
+      16,
+      20
+     ],
+     "qubits_gpu": [
+      16,
+      20
+     ],
+     "reps": 1
+    }
+   }
+  },
+  "tests": {
+   "status": "ok",
+   "rows": [
+    {
+     "kind": "test",
+     "target": "test-gpu",
+     "file": "tests/test_gpu_adjoint.mojo",
+     "status": "PASS",
+     "detail": null
+    },
+    {
+     "kind": "test",
+     "target": "test-gpu",
+     "file": "tests/test_gpu_frame.mojo",
+     "status": "PASS",
+     "detail": null
+    },
+    {
+     "kind": "test",
+     "target": "test-gpu",
+     "file": "tests/test_gpu.mojo",
+     "status": "PASS",
+     "detail": null
+    },
+    {
+     "kind": "test",
+     "target": "test-gpu",
+     "file": "tests/test_gpu.mojo",
+     "status": "PASS",
+     "detail": "(emulation, QUMO_GPU_REG_BITS=2)"
+    },
+    {
+     "kind": "test",
+     "target": "test-gpu",
+     "file": "tests/test_gpu.mojo",
+     "status": "PASS",
+     "detail": "(emulation, QUMO_GPU_REG_BITS=3)"
+    },
+    {
+     "kind": "test",
+     "target": "test-gpu",
+     "file": "tests/test_gpu.mojo",
+     "status": "PASS",
+     "detail": "(emulation, QUMO_GPU_REG_BITS=4)"
+    }
+   ],
+   "commands": [
+    "make MOJO=.venv/bin/mojo test-gpu"
+   ],
+   "summary": {
+    "test-gpu": {
+     "pass": 6,
+     "fail": 0
+    }
+   },
+   "duration_s": 726.22,
+   "loadavg_before": [
+    1.31,
+    1.12,
+    0.55
+   ],
+   "loadavg_after": [
+    4.0,
+    3.31,
+    2.08
+   ],
+   "machine_state_before": {
+    "loadavg": [
+     1.31,
+     1.12,
+     0.55
+    ],
+    "gpu": {
+     "clocks.sm": "1410",
+     "clocks.mem": "1215",
+     "clocks.max.sm": "1410",
+     "temperature.gpu": "44",
+     "power.draw": "70.62",
+     "pstate": "P0",
+     "event_reasons": "0x0000000000000000"
+    }
+   },
+   "machine_state_after": {
+    "loadavg": [
+     4.0,
+     3.31,
+     2.08
+    ],
+    "gpu": {
+     "clocks.sm": "210",
+     "clocks.mem": "1215",
+     "clocks.max.sm": "1410",
+     "temperature.gpu": "31",
+     "power.draw": "43.57",
+     "pstate": "P0",
+     "event_reasons": "0x0000000000000001"
+    }
+   },
+   "config": {
+    "enabled": true,
+    "targets": [
+     "test-gpu"
+    ],
+    "timeout_s": 3600,
+    "quick": {
+     "targets": [
+      "test"
+     ],
+     "files": [
+      "tests/test_json.mojo"
+     ]
+    }
+   }
+  }
+ },
+ "started_utc": "2026-12-28T05:18:18+00:00",
+ "checks": [],
+ "finished_utc": "2026-12-28T05:33:09+00:00",
+ "loadavg_end": [
+  4.0,
+  3.31,
+  2.08
+ ]
+}

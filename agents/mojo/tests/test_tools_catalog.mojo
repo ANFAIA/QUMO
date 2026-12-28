@@ -1,6 +1,6 @@
 """Tests for tools/catalog.mojo (DESIGN.md 2.8.2, 5.1, 5.3, 8.2).
 
-The wire tool names of the nine Python agents equal the first request each one sends in
+The wire tool names of the ten Python agents equal the first request each one sends in
 Python (tests/fixtures/tools/wire_tool_names.json, written by gen_wire_names.py with deepagents
 and the real QUMO MCP server), with a fake MCP list in that server's order. deepagents' eight
 slots come first; the harness adds them, so the test prepends them."""

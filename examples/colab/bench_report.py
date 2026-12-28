@@ -672,7 +672,7 @@ def plot_series_across_runs(docs, prefix="QUMO GPU", family="layered", out=None)
     mixed = len(engines) > 1 or any(not ok for _, ok in engines)
     ax.set_title(f"{prefix} across machines ({family} circuit)" + (
         "\nDIFFERENT or unidentified QUMO engines: not a hardware comparison" if mixed and k > 1 else ""),
-        fontsize=11, loc="left", color="#b3261e" if mixed and k > 1 else None)
+        fontsize=11, loc="left", color="#b3261e" if mixed and k > 1 else "black")
     fig.tight_layout()
     if out:
         fig.savefig(out, dpi=130, bbox_inches="tight")
