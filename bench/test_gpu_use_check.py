@@ -220,3 +220,19 @@ def test_run_cmd_streams_and_returns_the_same_output():
     code = "import sys; print('a'); print('b'); print('e', file=sys.stderr)"
     r = rb.run_cmd([sys.executable, "-c", code], timeout=30, on_line=seen.append)
     assert seen == ["a", "b"] and r["stdout"] == "a\nb\n" and r["stderr"] == "e\n" and r["rc"] == 0
+
+
+def test_the_report_of_one_run_with_an_identified_engine_is_plotted(tmp_path):
+    """matplotlib rejects a title colour of None, so step 6 of the notebook failed for such a run."""
+    pytest.importorskip("matplotlib")
+    report = os.path.join(rb.ROOT, "examples", "colab", "compare_results.py")
+    rows = [{"kind": "statevector", "engine": "qumo", "device": "gpu", "precision": "fp32", "family": "layered",
+             "series": "QUMO GPU fp32", "qubits": n, "gates": 395, "seconds": 0.001 * n} for n in (16, 18)]
+    doc = {"schema": rb.SCHEMA, "config": {"name": "test"}, "suites": {"sv_gpu": {"status": "ok", "rows": rows}},
+           "environment": {"gpus": [{"name": "GPU", "vendor": "nvidia"}], "loadavg_start": None,
+                           "git": {"commit": "0" * 40, "dirty_files": 0}}}
+    (tmp_path / "run.json").write_text(json.dumps(doc))
+    r = rb.run_cmd([sys.executable, report, str(tmp_path / "run.json"), "--out", str(tmp_path / "r.md"),
+                    "--plot", str(tmp_path / "r.png")], timeout=120, env=dict(os.environ, MPLBACKEND="Agg"))
+    assert r["rc"] == 0, r["stderr"]
+    assert (tmp_path / "r_qumo_gpu.png").exists()
