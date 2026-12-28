@@ -8,6 +8,7 @@ check's pseudo-terminal exists for.
     bench/.venv/bin/python -m pytest -q bench/test_gpu_use_check.py
 """
 import importlib.util
+import json
 import os
 import stat
 import sys
@@ -182,3 +183,39 @@ def test_qumo_and_qiskit_run_first():
     order = list(rb.SUITES)
     assert order.index("sv_gpu") < order.index("baseline_aer") < order.index("sv_gpu_probe")
     assert all(order.index("baseline_aer") < order.index(k) for k in order if k.startswith("baseline_") and k != "baseline_aer")
+
+
+def test_gpu_only_drops_the_cpu_work_of_every_preset():
+    for name in ("colab_l4", "colab_a100", "colab_h100", "colab_t4", "colab_g4", "nvidia_generic"):
+        cfg = rb.load_config(os.path.join(rb.CONFIG_DIR, name + ".json"))
+        before = json.dumps(cfg)
+        out = rb.gpu_only_config(cfg)["suites"]
+        on = {k for k, s in out.items() if s.get("enabled", True)}
+        assert not on & set(rb.CPU_SUITES) and {"sv_gpu", "baseline_aer", "baseline_cudaq"} <= on
+        assert out["baseline_aer"]["devices"] == ["gpu"] and out["baseline_lightning"]["devices"] == ["lightning.gpu"]
+        assert out["sv_gpu"]["cpu_max"] == rb.GPU_ONLY_CHECK_QUBITS and not out["baseline_cudaq"]["cpu"]
+        assert json.dumps(cfg) == before  # the caller's config is not changed
+
+
+def test_rows_are_checkpointed_while_the_worker_runs(tmp_path, monkeypatch, capsys):
+    """A row must be on disk and in the log before the worker ends: here the worker is killed by its
+    timeout after its first row."""
+    worker = tmp_path / "worker.py"
+    worker.write_text("import json, time\n"
+                      f"print({rb.WORKER_TAG!r} + json.dumps({{'type': 'row', 'row': {{'series': 's', 'qubits': 16, "
+                      "'seconds': 0.5}}), flush=True)\ntime.sleep(60)\n")
+    monkeypatch.setattr(rb, "__file__", str(worker))
+    ctx = rb.Ctx.__new__(rb.Ctx)
+    ctx.out_json = str(tmp_path / "result.json")
+    msgs, info = rb.run_worker(ctx, "x", sys.executable, {}, timeout=2)
+    assert info["timed_out"] and [m["row"]["qubits"] for m in msgs] == [16]
+    rows = [json.loads(line) for line in (tmp_path / "result_rows.jsonl").read_text().splitlines()]
+    assert rows == [{"series": "s", "qubits": 16, "seconds": 0.5}]
+    assert 'CHECKPOINT {"series": "s", "qubits": 16, "seconds": 0.5}' in capsys.readouterr().out
+
+
+def test_run_cmd_streams_and_returns_the_same_output():
+    seen = []
+    code = "import sys; print('a'); print('b'); print('e', file=sys.stderr)"
+    r = rb.run_cmd([sys.executable, "-c", code], timeout=30, on_line=seen.append)
+    assert seen == ["a", "b"] and r["stdout"] == "a\nb\n" and r["stderr"] == "e\n" and r["rc"] == 0

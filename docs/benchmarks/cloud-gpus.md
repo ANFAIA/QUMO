@@ -139,7 +139,13 @@ encodes this table in `gpu_supported()` and stores the verdict for every detecte
 ### Suites (`bench/run_benchmarks.py --list`)
 
 The suites run in the order of this table. QUMO and Qiskit Aer come first, so a session that is cut short
-keeps that comparison (the result file is rewritten after every suite).
+keeps that comparison (the result file is rewritten after every suite). Within a suite every row is a checkpoint
+as soon as its engine reports it: a line in `<result>_rows.jsonl` and a `CHECKPOINT {...}` line in the log, which
+stays in a notebook page after the machine is gone.
+
+`--gpu-only` (`GPU_ONLY` in the Colab notebook, on by default there) times GPU engines only. It drops `gpu_check`,
+`sv_cpu`, `baseline_polypus`, `neutral` and `qec`, and the CPU series of the baselines. QUMO's fp64 CPU reference
+then runs only up to 20 qubits, to check the GPU state. The report has no speed-up against the CPU in this mode.
 
 | Suite | What runs | Rows |
 |---|---|---|

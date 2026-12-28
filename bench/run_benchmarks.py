@@ -11,6 +11,7 @@
     python bench/run_benchmarks.py --select-config "" --gpu-vendor amd --gpu-arch gfx942 --gpu-memory-gib 192
     python bench/run_benchmarks.py --config colab_t4 --fp64                # GPU suites in fp32 AND fp64
     python bench/run_benchmarks.py --config colab_t4 --gpu-precisions fp64 # GPU suites in fp64 only
+    python bench/run_benchmarks.py --config colab_l4 --gpu-only            # GPU engines only, no CPU timings
 
 GPU precision: every GPU engine (QUMO GPU, CUDA-Q, Aer GPU, Lightning GPU, the
 QUMO probe) runs in fp32 by default, CUDA-Q's default and QUMO's. fp64 is one
@@ -23,7 +24,14 @@ reference; Lightning CPU fp64). Rows record `precision` (what ran) and
 A run executes the suites enabled in a JSON config (bench/configs/*.json) one
 after the other and writes ONE result JSON (environment metadata, per-suite
 status, commands, timing rows) plus a CSV with the rows. The JSON is rewritten
-after every suite, so an interrupted cloud session keeps what finished.
+after every suite, so an interrupted cloud session keeps what finished. Within a
+suite, every row is a checkpoint as soon as its engine reports it: one line in
+`<result>_rows.jsonl` and one `CHECKPOINT {...}` line in the log, which survives
+in a notebook page even when the machine and its files are gone.
+
+`--gpu-only` times GPU engines only: it drops the CPU suites (gpu_check, sv_cpu,
+baseline_polypus, neutral, qec) and the CPU series of the baselines, and runs QUMO's fp64 CPU
+reference only up to 20 qubits, where it checks the GPU state in milliseconds.
 
 Suites, in execution order: QUMO and Qiskit Aer first, so an interrupted session
 keeps that comparison (each optional; failures and timeouts are recorded, never fatal):
@@ -147,8 +155,10 @@ def tail(text, n=40):
     return "\n".join(lines[-n:])
 
 
-def run_cmd(cmd, timeout=None, cwd=ROOT, env=None):
+def run_cmd(cmd, timeout=None, cwd=ROOT, env=None, on_line=None):
     """Run a command in its own process group; kill the whole group on timeout.
+
+    `on_line(line)` is called for every stdout line while the command runs.
 
     Returns {cmd, rc, stdout, stderr, seconds, timed_out}. Never raises for a
     failing command (rc != 0); raises BenchError only when the executable is
@@ -160,15 +170,39 @@ def run_cmd(cmd, timeout=None, cwd=ROOT, env=None):
     except FileNotFoundError as e:
         raise BenchError(err(E_TOOL, f"cannot execute {cmd[0]!r} ({e})"))
     timed_out = False
-    try:
-        out, errs = p.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        timed_out = True
+
+    def kill():
         try:
             os.killpg(p.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             p.kill()
-        out, errs = p.communicate()
+    if on_line is None:
+        try:
+            out, errs = p.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            kill()
+            out, errs = p.communicate()
+    else:
+        chunks = {"out": [], "err": []}
+
+        def pump(stream, key):
+            for line in stream:
+                chunks[key].append(line)
+                if key == "out":
+                    on_line(line.rstrip("\n"))
+        threads = [threading.Thread(target=pump, args=a, daemon=True) for a in ((p.stdout, "out"), (p.stderr, "err"))]
+        for t in threads:
+            t.start()
+        try:
+            p.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            kill()
+            p.wait()
+        for t in threads:
+            t.join(timeout=10)
+        out, errs = "".join(chunks["out"]), "".join(chunks["err"])
     return {"cmd": " ".join(map(str, cmd)), "rc": p.returncode, "stdout": out or "", "stderr": errs or "",
             "seconds": round(time.perf_counter() - t0, 3), "timed_out": timed_out}
 
@@ -988,7 +1022,39 @@ def apply_quick(scfg):
     return s
 
 
+# --gpu-only: suites that time or compile on the CPU only, and the widest state QUMO's CPU
+# reference still checks (a few milliseconds at 20 qubits)
+CPU_SUITES = ("gpu_check", "sv_cpu", "baseline_polypus", "neutral", "qec")
+GPU_ONLY_CHECK_QUBITS = 20
+
+
+def gpu_only_config(cfg):
+    """A copy of a config without its CPU work: CPU suites disabled, CPU series of the GPU
+    suites removed. A suite left without a GPU device is disabled."""
+    cfg = copy.deepcopy(cfg)
+    for name, s in cfg["suites"].items():
+        if name in CPU_SUITES:
+            s["enabled"] = False
+        elif name == "sv_gpu":
+            s["cpu_max"] = min(int(s.get("cpu_max", 26)), GPU_ONLY_CHECK_QUBITS)
+        elif name == "baseline_cudaq":
+            s["cpu"] = False
+        elif name in ("baseline_aer", "baseline_lightning"):
+            s["devices"] = [d for d in s.get("devices", []) if d not in ("cpu", "lightning.qubit")]
+            if not s["devices"]:
+                s["enabled"] = False
+        elif name == "tests":
+            s["targets"] = [t for t in s.get("targets", []) if t == "test-gpu"]
+            if not s["targets"]:
+                s["enabled"] = False
+    return cfg
+
+
 # ----------------------------------------------------------------------------- run context
+
+CHECKPOINT_KEYS = ("series", "engine", "device", "precision", "family", "qubits", "gates", "seconds", "times",
+                   "launches", "fidelity", "sample10k_seconds", "expect_seconds")
+
 
 class Ctx:
     def __init__(self, args, cfg, env, out_json):
@@ -1011,6 +1077,17 @@ class Ctx:
 
     def log(self, msg):
         print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
+
+    def checkpoint(self, row):
+        """Keep one result row now: a full line in <result>_rows.jsonl, a short one in the log.
+        A failure to write it never stops the run."""
+        try:
+            with open(os.path.splitext(self.out_json)[0] + "_rows.jsonl", "a") as fh:
+                fh.write(scrub(json.dumps(row, default=str), os.path.dirname(self.out_json)) + "\n")
+        except OSError as e:
+            self.log(f"checkpoint not written: {e}")
+        print("CHECKPOINT " + json.dumps({k: row[k] for k in CHECKPOINT_KEYS if row.get(k) is not None}, default=str),
+              flush=True)
 
     def host_budget(self):
         total, avail = host_memory()
@@ -1574,6 +1651,7 @@ def suite_sv_gpu(ctx, s):
                     if use:
                         x["gpu_use"] = use["verdict"]
                     rows.append(x)
+                    checkpoint_row(ctx, x)
                     if x["precision"] != prec:  # e.g. a binary built with other flags than the policy says
                         notes.append({"precision": prec, "variant": label, "qubits": x["qubits"],
                                       "problem": err(E_GPU, f"requested {prec} but bench_gpu ran {x['precision']} "
@@ -1762,6 +1840,12 @@ def _probe_build_precision(ctx, s):
     return "fp32" if "fp32" in precs or not precs else precs[0]
 
 
+def checkpoint_row(ctx, row):
+    keep = getattr(ctx, "checkpoint", None)
+    if keep:
+        keep(row)
+
+
 def run_worker(ctx, name, python, params, timeout):
     """Run `python run_benchmarks.py --worker name params` -> (messages, run info)."""
     if not os.path.exists(python) and not which(python):
@@ -1770,14 +1854,18 @@ def run_worker(ctx, name, python, params, timeout):
     # a variant may set environment variables that must exist before the SDK is imported
     # (e.g. CUDAQ_FUSION_MAX_QUBITS=0 for a CUDA-Q run without gate fusion)
     extra_env = {k: str(v) for k, v in (params.get("env") or {}).items()}
-    r = run_cmd(cmd, timeout=timeout, env=dict(os.environ, **extra_env) if extra_env else None)
     msgs = []
-    for line in r["stdout"].splitlines():
+
+    def on_line(line):  # while the worker runs, so a row is kept even if the session ends in the next width
         if line.startswith(WORKER_TAG):
             try:
-                msgs.append(json.loads(line[len(WORKER_TAG):]))
+                msg = json.loads(line[len(WORKER_TAG):])
             except ValueError:
-                pass
+                return
+            msgs.append(msg)
+            if msg.get("type") == "row":
+                checkpoint_row(ctx, msg["row"])
+    r = run_cmd(cmd, timeout=timeout, env=dict(os.environ, **extra_env) if extra_env else None, on_line=on_line)
     prefix = " ".join(f"{k}={v}" for k, v in extra_env.items())
     info = {"command": (prefix + " " if prefix else "") + f"{python} bench/run_benchmarks.py --worker {name} '{json.dumps(params)}'",
             "rc": r["rc"], "seconds": r["seconds"], "timed_out": r["timed_out"]}
@@ -2781,6 +2869,9 @@ def main(argv=None):
     ap.add_argument("--gpu-precisions", default=None, metavar="LIST",
                     help="GPU precisions for every GPU engine, e.g. fp32 | fp64 | fp32,fp64 (overrides the preset's "
                          "gpu_precisions; default fp32)")
+    ap.add_argument("--gpu-only", action="store_true",
+                    help="time GPU engines only: no CPU suites and no CPU series of the baselines "
+                         f"(QUMO's CPU reference checks the GPU state up to {GPU_ONLY_CHECK_QUBITS} qubits)")
     ap.add_argument("--no-gpu-use-check", action="store_true",
                     help="do not sample nvidia-smi next to the GPU runs (the check that they allocate GPU memory)")
     ap.add_argument("--list", action="store_true", help="list suites, configs, detected GPUs and exit")
@@ -2831,13 +2922,15 @@ def main(argv=None):
         cfg_path = resolve_config_path(a.config, env["gpus"])
         cfg = load_config(cfg_path)
         cfg_name = cfg.get("name") or os.path.basename(cfg_path)[:-5]
+        if a.gpu_only:
+            cfg = gpu_only_config(cfg)
         enabled = [k for k in SUITES if k in cfg["suites"] and cfg["suites"][k].get("enabled", True)]
         if a.suites:
             req = [x.strip() for x in a.suites.split(",") if x.strip()]
             bad = [x for x in req if x not in SUITES]
             if bad:
                 raise BenchError(err(E_CONFIG, f"unknown suite(s) {bad}; known: {list(SUITES)}"))
-            enabled = [k for k in SUITES if k in req]
+            enabled = [k for k in SUITES if k in req and not (a.gpu_only and k in CPU_SUITES)]
         gpu_precision_policy(a, cfg)  # QM-E960 for an unknown precision before anything runs
     except BenchError as e:
         print(str(e), file=sys.stderr)
@@ -2852,7 +2945,8 @@ def main(argv=None):
         return build_only(ctx, enabled)
 
     doc = {"schema": SCHEMA, "label": a.label, "config": {"name": cfg_name, "path": os.path.relpath(cfg_path, ROOT),
-                                                          "quick": a.quick, "content": cfg},
+                                                          "quick": a.quick, "gpu_only": a.gpu_only,
+                                                          "content": cfg},
            "precision_policy": dict(ctx.precision_policy,
                                     note="GPU engines run in the listed precisions (fp32 by default, CUDA-Q's and "
                                          "QUMO's default); CPU references keep their own (QUMO CPU fp64, Aer CPU "
