@@ -456,7 +456,35 @@ to it holds all rows (columns `suite, kind, series, engine, device, precision, p
 gates, seconds, gates_per_sec, reps, ...`; dictionaries as JSON). The `neutral` suite also writes `<stem>_neutral.jsonl` with every
 compilation record.
 
-## 5. Status and limitations (October 2026)
+### Colab A100, 2026-12-28
+
+GPU-only run (`--gpu-only`, preset `colab_a100`) on an NVIDIA A100-SXM4-40GB with QUMO commit 5c79452 (tile engine),
+Mojo 1.3.0 / MAX 26.8.0. Layered circuit, fp32, median seconds of each engine's default settings:
+
+| Engine | 20 qubits | 22 | 24 | 26 | 28 | 30 |
+|---|---|---|---|---|---|---|
+| QUMO GPU | 0.00102 | 0.00274 | 0.0101 | 0.0428 | 0.180 | 0.778 |
+| CUDA-Q | 0.00546 | 0.00655 | 0.00898 | 0.0294 | 0.118 | 0.497 |
+| Aer GPU | 0.0187 | 0.0248 | 0.0449 | 0.121 | 0.449 | 1.84 |
+| Lightning GPU | 0.0293 | 0.0519 | 0.140 | 0.495 | 2.01 | 8.47 |
+
+* **CUDA-Q is the fastest from 24 qubits up**, 1.6x ahead of QUMO at 30 qubits. QUMO is 2.4x faster than Aer and 10.9x
+  faster than Lightning there. At 20 qubits and below, fixed per-call overhead dominates, so those times compare APIs.
+* **QUMO's time goes to the work inside the tiles, not to memory passes.** The probe measures 4.4x the time of the same
+  number of empty passes at 26 qubits.
+* **Checks:** the fp32 state matches QUMO's CPU state at 16-20 qubits (fidelity at least 0.9999996); wider states were
+  not compared. `nvidia-smi` confirmed GPU use for every timed GPU run. The three device test files pass; the other
+  three rows of the `tests` suite are CPU emulation.
+* **Limits:** one run on a shared cloud machine, one circuit family, no fp64, no CPU baseline. The engines time different
+  regions (listed in the report).
+
+Files: [report](../../bench/results/cloud/qumo_bench_colab_a100_nvidia-a100-sxm4-40gb_20261228-051818_report.md),
+[JSON](../../bench/results/cloud/qumo_bench_colab_a100_nvidia-a100-sxm4-40gb_20261228-051818.json) and
+[CSV](../../bench/results/cloud/qumo_bench_colab_a100_nvidia-a100-sxm4-40gb_20261228-051818.csv).
+
+![Time against qubits on the Colab A100](../../bench/results/cloud/qumo_bench_colab_a100_nvidia-a100-sxm4-40gb_20261228-051818_time_vs_qubits.png)
+
+## 5. Status and limitations (December 2026)
 
 * Verified on an Apple M5 (Metal, macOS 26.5) shared with other jobs (load average 13-70 on 10 cores during the
   latest checks, 80-270 during earlier ones), so none of its timings mean anything; only behaviour was checked:
@@ -479,19 +507,19 @@ compilation record.
     did not clone is never moved). `compare_results.py` on two runs; `run_on_any_gpu.sh` end to end on macOS
     (`--quick --suites sv_cpu,baseline_aer --no-baselines`, the build step compiles only `bench_sv`), `bash -n` and
     ShellCheck 0.11.
-* **One Colab T4 run so far** (2026-10-12, `bench/results/cloud/qumo_bench_colab_t4_tesla-t4_20261012-235508.json`),
+* **One Colab T4 run** (2026-10-12, `bench/results/cloud/qumo_bench_colab_t4_tesla-t4_20261012-235508.json`),
   with commit 1750a81: the older harness and the older QUMO GPU engine (see
-  [What changed on 2026-10-13](#what-changed-on-2026-10-13-timing-fairness)). The QUMO GPU tile engine has not run
-  on NVIDIA or AMD hardware yet; no AMD run exists.
+  [What changed on 2026-10-13](#what-changed-on-2026-10-13-timing-fairness)). No AMD run exists.
+* **One Colab A100 run** with the tile engine, fp32 only: see [Colab A100, 2026-12-28](#colab-a100-2026-12-28).
 * The timing-fairness changes of 2026-10-13 were checked on the M5 without GPU benchmarks: unit checks of the
   parsing, bandwidth model, variants, warm-up and suite logic (a stand-in `bench_gpu` and probe binary, a stand-in
   `cudaq` module for the CUDA-Q worker), the real output of a 16-18 qubit `bench_gpu` default run and of a 16-18
   qubit `bench_gpu ... probe` run on the M5 parsed by the runner and rendered by the report,
   `--config quick --suites sv_cpu,baseline_aer` end to end, an Aer CPU variant (`fusion_max_qubit=2`) and a failing
   variant (recorded under `variant_problems`, suite still `ok`), `compare_results.py` on the old and new result
-  files, and `nbformat` validation of both notebooks. The CUDA-Q variants, NVIDIA clock recording, Aer GPU variants,
-  the probe on NVIDIA and `count_gpu_kernels.py` with a real `nsys` have not run yet: the next Colab run is their
-  first test.
+  files, and `nbformat` validation of both notebooks. The CUDA-Q variants, NVIDIA clock recording, Aer GPU variants
+  and the probe on NVIDIA have since run on the A100 (2026-12-28); `count_gpu_kernels.py` with a real `nsys` has not run
+  yet.
 * `bench_gpu` always sweeps from 16 qubits, and it runs the Pauli-frame table in each of its builds (fp32, and fp64
   with `--fp64`) and in every build variant; the runner keeps only the default build's frames rows.
 * QUMO CPU has a process warm-up (one dropped smaller width), not a per-width one: `bench_sv.mojo` would need its own
