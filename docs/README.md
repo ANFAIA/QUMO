@@ -27,6 +27,7 @@ Read all of it in the browser, with search: `make docs`, then open http://127.0.
 | Run on quantum hardware (IBM Quantum, Quantinuum and others) | [Hardware plugins](guides/hardware-plugins.md) |
 | Run on NVIDIA, AMD or Apple GPUs | [GPU](guides/gpu.md) |
 | Use the AI agents that keep QUMO current | [QUMO agents](guides/agents.md) |
+| Work on QUMO with agents: features, issues, improvements, research, new agents | [Agentic workflow](guides/agentic-workflow.md) |
 
 ## Reference, by module
 
