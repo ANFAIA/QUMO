@@ -22,12 +22,16 @@ code in the repository, and no vendor gets a code path the others lack.
 >   (bit for bit against the emulator), plus the device suite again with the
 >   dynamic shared-memory layout NVIDIA / AMD use. All performance numbers in
 >   this file come from that machine (Low Power Mode on, shared machine).
-> * **NVIDIA (`sm_75`, `sm_80`, `sm_90`) and AMD (`gfx942`): cross-compiled
+> * **NVIDIA A100 (`sm_80`): run on 2026-12-28 in fp32** (Colab, commit
+>   5c79452): the three device test files pass and the layered circuit was
+>   timed at 16-30 qubits
+>   ([results](../benchmarks/cloud-gpus.md#colab-a100-2026-12-28)). fp64
+>   timings on NVIDIA do not exist yet.
+> * **Other NVIDIA (`sm_75`, `sm_90`) and AMD (`gfx942`): cross-compiled
 >   only.** Every kernel, fp32 and fp64, compiles for all of them
->   (`make gpu-check`). The only NVIDIA numbers that exist (Colab Tesla T4,
->   commit 1750a81, `bench/results/cloud/`) come from the *previous* engine,
->   which launched one kernel per plan op (378 launches at 26 qubits); the
->   engine described here has never run on NVIDIA or AMD. `bench_gpu N R
+>   (`make gpu-check`). The Colab Tesla T4 numbers (commit 1750a81,
+>   `bench/results/cloud/`) come from the *previous* engine, which launched
+>   one kernel per plan op (378 launches at 26 qubits). `bench_gpu N R
 >   probe` and the Colab notebooks (`examples/colab/`) are how to measure it
 >   there ([what to confirm](#what-a-colab-run-must-confirm)).
 > * The development machine is shared with other jobs (load averages 3-15
@@ -169,7 +173,7 @@ reasons:
 | Vendor (target) | State vector | Pauli frames | Default precision | fp64 | Run on hardware |
 |---|---|---|---|---|---|
 | Apple (`metal:4`) | fp32 kernels | yes | **fp32** | **no** (Metal has no double): `precision: "fp64"` raises `QM-E472` | **yes: M5, all tests + benchmarks** |
-| NVIDIA (`sm_75`, `sm_80`, `sm_90`, ...) | fp32 + fp64 kernels | yes | **fp32** | yes, on request (1/32-1/64 rate on T4 / L4 / RTX; 1/2 on A100 / H100) | no (cross-compiled only; the T4 numbers in `bench/results/cloud/` are the previous engine) |
+| NVIDIA (`sm_75`, `sm_80`, `sm_90`, ...) | fp32 + fp64 kernels | yes | **fp32** | yes, on request (1/32-1/64 rate on T4 / L4 / RTX; 1/2 on A100 / H100) | A100 (`sm_80`) in fp32 only; the others are cross-compiled, and the T4 numbers in `bench/results/cloud/` are the previous engine |
 | AMD (`gfx942`, ...) | fp32 + fp64 kernels | yes | **fp32** | yes, on request (full rate on MI300X; 1/32-1/64 on RDNA) | no (cross-compiled only) |
 
 How to select fp64 (or fp32), from the widest scope to the narrowest:
