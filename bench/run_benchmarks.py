@@ -1047,6 +1047,11 @@ def gpu_only_config(cfg):
             s["targets"] = [t for t in s.get("targets", []) if t == "test-gpu"]
             if not s["targets"]:
                 s["enabled"] = False
+            elif not s.get("files_gpu"):
+                # the device tests one by one; `make test-gpu` also rebuilds tests/test_gpu.mojo three times
+                # to run it in CPU emulation
+                s["files_gpu"] = sorted(os.path.relpath(f, ROOT) for f in
+                                        glob.glob(os.path.join(ROOT, "tests", "test_gpu*.mojo")))
     return cfg
 
 
@@ -2135,9 +2140,12 @@ def suite_tests(ctx, s):
         if files:  # explicit subset: same PASS rule as the Makefile (last line contains OK)
             for f in files:
                 cmd = [ctx.mojo, "run", "-I", ".", *(["-D", "QUMO_GPU"] if gpu else []), f]
-                r = run_cmd(cmd, timeout=s.get("file_timeout_s", 900))
+                ctx.log(f"tests: {f}")
+                r = run_cmd(cmd, timeout=s.get("file_timeout_s", 900),
+                            env=dict(os.environ, QUMO_GPU_REQUIRE_DEVICE="1") if gpu else None)
                 cmds.append(r["cmd"].replace(ROOT + os.sep, ""))
-                last = tail(r["stdout"] + r["stderr"], 1)
+                # as the Makefile does: a Crashpad notice after the summary is not the test's last line
+                last = tail("\n".join(ln for ln in (r["stdout"] + r["stderr"]).splitlines() if "Crashpad" not in ln), 1)
                 rows.append({"kind": "test", "target": target, "file": f,
                              "status": "PASS" if "OK" in last and not r["timed_out"] else "FAIL",
                              "detail": None if "OK" in last else ("timeout" if r["timed_out"] else last[-200:]),

@@ -194,6 +194,7 @@ def test_gpu_only_drops_the_cpu_work_of_every_preset():
         assert not on & set(rb.CPU_SUITES) and {"sv_gpu", "baseline_aer", "baseline_cudaq"} <= on
         assert out["baseline_aer"]["devices"] == ["gpu"] and out["baseline_lightning"]["devices"] == ["lightning.gpu"]
         assert out["sv_gpu"]["cpu_max"] == rb.GPU_ONLY_CHECK_QUBITS and not out["baseline_cudaq"]["cpu"]
+        assert "tests/test_gpu.mojo" in out["tests"]["files_gpu"]  # not `make test-gpu`: it adds CPU emulation runs
         assert json.dumps(cfg) == before  # the caller's config is not changed
 
 
