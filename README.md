@@ -89,7 +89,21 @@ def main() raises:
     print(sample_auto(c, 1000))
 ```
 
-**From an LLM client**: `claude mcp add qumo -- /abs/path/to/QUMO/build/qumo mcp`.
+**From an AI agent**, paste this into your coding agent:
+
+```text
+Set up QUMO from https://github.com/ANFAIA/QUMO and read its skill.
+```
+
+The skill is [skills/qumo/SKILL.md](skills/qumo/SKILL.md): how to install QUMO, which interface to pick, a table of what to write and what not to, every MCP tool, and recipes whose commands the checks run. To install it yourself:
+
+| Where | Command |
+|---|---|
+| Claude Code 2.1.275 or later | `/plugin install qumo --marketplace ANFAIA/QUMO` |
+| Any agent with a skills folder, from a clone | `make install-skills` (links it into `~/.claude/skills`; `SKILLS_DEST=dir` for another folder) |
+| MCP tools in the agent | `claude mcp add qumo -- /abs/path/to/QUMO/build/qumo mcp` |
+
+To work on QUMO itself with an agent, add the contributor skills: `/plugin install qumo-contrib --marketplace ANFAIA/QUMO`, or `make install-skills SKILLS_ARGS=--all`.
 
 Full install, update, GPU and hardware steps: [Getting started](docs/guides/getting-started.md).
 

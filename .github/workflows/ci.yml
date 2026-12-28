@@ -76,6 +76,12 @@ jobs:
       - name: Links between documents
         run: make check-docs
 
+      - name: Agent skills are valid and their generated blocks are current
+        run: make check-skills
+
+      - name: The commands of the user skill run on the built CLI
+        run: make check-skill-recipes
+
       - name: Example headers and generated indexes are current
         run: python3 examples/run_examples.py --check-index
 

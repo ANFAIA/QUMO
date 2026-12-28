@@ -1,6 +1,6 @@
 ---
 name: qumo-optimize
-description: Improve QUMO runtime, memory use, compiler output, or resource estimates while preserving semantics and accepting only reproducible measured gains.
+description: Improve QUMO runtime, memory use, compiler output, or resource estimates while preserving semantics and accepting only reproducible measured gains. Use when the goal is a speed, memory or output-quality gain (simulation throughput, gate count, depth, routing, synthesis cost, decoder throughput) and not a new capability.
 ---
 
 # QUMO optimisation

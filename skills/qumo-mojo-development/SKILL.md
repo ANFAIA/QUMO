@@ -1,6 +1,6 @@
 ---
 name: qumo-mojo-development
-description: Implement or review QUMO's Mojo core, compiler, simulators, GPU code, or Python binding while preserving layering, semantics, and focused validation.
+description: Implement or review QUMO's Mojo core, compiler, simulators, GPU code, or Python binding while preserving layering, semantics, and focused validation. Use when a change touches `qumo/`, `cli/`, `python/qumo_py.mojo` or their Mojo tests.
 ---
 
 # QUMO Mojo development

@@ -1,6 +1,6 @@
 ---
 name: qumo-sota-scout
-description: Research quantum-software state of the art, compare papers and framework changes against QUMO, and produce a ranked, evidence-backed adoption backlog without implementing it.
+description: Research quantum-software state of the art, compare papers and framework changes against QUMO, and produce a ranked, evidence-backed adoption backlog without implementing it. Use when asked what is new in papers or peer frameworks for a QUMO area, or for a research brief on a question.
 ---
 
 # QUMO SOTA scouting

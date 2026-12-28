@@ -6,6 +6,15 @@ QUMO is a research prototype. Its version string is `0.8.0` (`build/qumo version
 
 ## [Unreleased]
 
+### Added
+
+- An agent skill for using QUMO, `skills/qumo/SKILL.md`: set-up routes, a table of what to write and what not to, and the agent reference (interfaces, rules, MCP tools, recipes, simulator choice). Its reference part is generated from `docs/reference/agent-reference.md`. Install it with `make install-skills`, or in Claude Code with `/plugin install qumo --marketplace ANFAIA/QUMO` (`.claude-plugin/marketplace.json`; the plugin `qumo-contrib` holds the eight contributor skills). The README gives a one-line prompt for any agent.
+- `make check-skills` (`tools/skills.py`, also in the pull-request checks): fails when a skill breaks the Agent Skills format, when its description does not say when to use it, when a generated block is stale, or when a skill is missing from `AGENTS.md` or the marketplace file. The eight contributor skills now say when to use them in their descriptions. `make check-skill-recipes` runs every `build/qumo ...` command of the user skill on a Bell circuit and fails if one does not exit 0.
+
+### Fixed
+
+- Docs: the agent reference said `validate` reports every error at once. It lists every error the parser can reach when each statement is on its own line; a program written on one line stops at its first error, with `"errors_complete": false`.
+
 ### Removed
 
 - CI: the two nightly full-suite jobs (`macos-15` and `ubuntu-latest`), with their schedule and their runs on each push to `main`. CI now runs on pull requests only. It no longer runs the Mojo tests on macOS, `make test-gpu-fallback`, `make gpu-check`, `make test-rl-slow`, `make examples`, the examples runner and hardware plugin tests of `make test-py`, or `make test-agents`: run them locally. `CONTRIBUTING.md` lists them.

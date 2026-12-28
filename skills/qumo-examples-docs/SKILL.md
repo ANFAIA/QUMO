@@ -1,6 +1,6 @@
 ---
 name: qumo-examples-docs
-description: Add or update QUMO documentation, runnable examples, generated example indexes, or public error/pass catalogues with reproducible checks.
+description: Add or update QUMO documentation, runnable examples, generated example indexes, or public error/pass catalogues with reproducible checks. Use when a change touches `docs/`, `examples/`, `README.md`, `CHANGELOG.md` or a generated documentation catalogue.
 ---
 
 # QUMO examples and documentation
