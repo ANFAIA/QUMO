@@ -86,7 +86,7 @@ def _sanitize_ident(name: String, reserved: List[String], used: List[String]) ->
 def format_angle(v: Float64) -> String:
     """Readable exact angle: `pi/2`, `-3*pi/4`, ... when the parser re-evaluates
     the text to the identical Float64; otherwise shortest round-trip decimal
-    (`float_text`, which corrects Mojo's `String(Float64)` where it is one ulp off)."""
+    (`float_text`)."""
     if v == 0.0:
         return "0"
     if isnan(v) or isinf(v) or abs(v) > 1e6:
