@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -14,6 +15,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(REPO / "plugins" / "hardware"))
 
+import kernels as K  # noqa: E402
 import ws_qaoa_escalation as W  # noqa: E402
 
 HAVE = (REPO / "build" / "qumo_py.so").is_file() or (REPO / "build" / "gpu" / "qumo_py.so").is_file()
@@ -37,6 +39,50 @@ def test_gw_bound_and_local_search():
             b2 = b.copy()
             b2[i] ^= 1
             assert W.cut_value(b2, e) <= v + 1e-12
+
+
+def test_equal_restarts_are_chosen_by_order_not_by_round_off():
+    a, b = 22.3084, float(np.nextafter(22.3084, 23))
+    assert W.first_best([a, b, a], 1e-9) == W.first_best([b, a, b], 1e-9) == 0
+    assert W.first_best([a, b, a + 1e-6], 1e-9) == 2  # a real improvement still wins
+
+
+def test_warm_start_does_not_depend_on_round_off(monkeypatch):
+    # Graph 7: the five restarts reach the same SDP value, but restarts 1 and 3 round to 21.201 and the others to
+    # 21.739. Raise one value at a time by 1e-12, more than round-off, so that each restart has the largest one once.
+    first_best, e, raised, cuts = W.first_best, W.random_graph(12, 7), [], set()
+    for k in range(5):
+        def nudged(values, tol, k=k):
+            raised.append(k)
+            return first_best([v + 1e-12 * (i == k) for i, v in enumerate(values)], tol)
+
+        monkeypatch.setattr(W, "first_best", nudged)
+        cuts.add(W.goemans_williamson(12, e, 7)["cut"])
+    assert raised == [0, 1, 2, 3, 4] and len(cuts) == 1
+
+
+def test_warm_start_alone_misses_the_optimum_on_the_default_graph():
+    # The problem file holds the same graph; ai_gpu_qpu.py runs it with seed 7.
+    a = W.parse_args([])
+    e = W.random_graph(a.nodes, a.seed)
+    problem = json.loads((HERE.parent / "problems" / "maxcut_ws_escalation.json").read_text())
+    assert sorted(K.parse_edges(problem["data"]["graph"])) == e
+    opt, _ = W.brute_force(a.nodes, e)
+    for seed in (a.seed, 7):
+        _, polished = W.local_search(W.goemans_williamson(a.nodes, e, seed)["bits"], e)
+        assert polished < opt - 0.5
+
+
+def test_training_does_not_choose_between_mirrored_optima_by_round_off():
+    class Stub:  # E(x) = E(-x), as in QAOA, plus a tilt far below the optimiser's tolerance
+        def __init__(self, tilt):
+            self.tilt = tilt
+
+        def value_and_gradient(self, circ, obs, x, device):
+            return (x[0] ** 2 - 1) ** 2 + self.tilt * x[0], [4 * x[0] * (x[0] ** 2 - 1) + self.tilt], "stub", ""
+
+    for tilt in (-1e-8, 1e-8):
+        assert W.train(Stub(tilt), None, "", 1, "cpu", [[0.5], [-0.5]], 100)["x"][0] == pytest.approx(1, abs=1e-3)
 
 
 @needs_qumo
