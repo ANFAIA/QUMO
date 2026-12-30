@@ -33,10 +33,10 @@ struct CannedStream(ByteStream):
 
     def __init__(out self, text: String, piece: Int):
         self.data = List[UInt8]()
-        for b in text.as_bytes():
-            self.data.append(b)
         self.pos = 0
         self.piece = piece
+        for b in text.as_bytes():
+            self.data.append(b)
 
     def write_all(mut self, data: String, timeout_ms: Int) raises:
         pass

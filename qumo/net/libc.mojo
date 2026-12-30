@@ -224,6 +224,7 @@ struct CStrArray(Movable):
 
     def __init__(out self, items: List[String]):
         self.bufs = List[List[UInt8]](capacity=len(items))
+        self.ptrs = List[Int](capacity=len(items) + 1)
         for item in items:
             var bs = item.as_bytes()
             var b = List[UInt8](capacity=len(bs) + 1)
@@ -233,7 +234,6 @@ struct CStrArray(Movable):
             self.bufs.append(b^)
         # Heap buffers do not move when the outer list grows, so take the
         # addresses only once every buffer is in place.
-        self.ptrs = List[Int](capacity=len(items) + 1)
         for i in range(len(self.bufs)):
             self.ptrs.append(Int(self.bufs[i].unsafe_ptr()))
         self.ptrs.append(0)

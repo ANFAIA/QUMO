@@ -22,6 +22,9 @@ struct CannedStream(ByteStream):
 
     def __init__(out self, text: String, piece_size: Int, ragged: Bool):
         self.pieces = List[List[UInt8]]()
+        self.next = 0
+        self.ragged = ragged
+        self.reads = 0
         var bs = text.as_bytes()
         var i = 0
         while i < len(bs):
@@ -31,9 +34,6 @@ struct CannedStream(ByteStream):
                 p.append(bs[k])
             self.pieces.append(p^)
             i = end
-        self.next = 0
-        self.ragged = ragged
-        self.reads = 0
 
     def write_all(mut self, data: String, timeout_ms: Int) raises:
         pass

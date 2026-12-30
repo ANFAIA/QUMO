@@ -298,9 +298,9 @@ struct CutObjective(Objective, Movable):
     def __init__(out self, var g: Graph):
         self.g = g^
         self.cost = List[Float64](length=1 << self.g.n, fill=0.0)
+        self.nfev = 0
         for x in range(1 << self.g.n):
             self.cost[x] = cut_of_index(self.g, x)
-        self.nfev = 0
 
     def num_params(self) -> Int:
         return 2 * LAYERS
