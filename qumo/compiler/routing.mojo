@@ -434,7 +434,7 @@ struct RDag(Movable):
         self.mc = List[Int](length=n, fill=9)
         self.emit_start = List[Int](length=n + 1, fill=0)
         self.emit_ops = List[Int]()
-        # Mojo 1.3: every field is set before the first loop that writes through `self` (docs/guides/mojo-guide.md,
+        # Mojo 1.3: every field is set before the first loop that uses `self` (docs/guides/mojo-guide.md,
         # "Constructors"); the compiler destroys a not yet initialised field at that loop's exit otherwise.
         self.succ_start = List[Int]()
         self.succ = List[Int]()

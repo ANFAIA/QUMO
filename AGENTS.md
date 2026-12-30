@@ -83,7 +83,8 @@ Rules:
 
 ## Validation map
 
-- Core Mojo: focused `tests/test_*.mojo`; use `make test` for broad core changes.
+- Core Mojo: focused `tests/test_*.mojo`; use `make test` for broad core changes. After editing an
+  `__init__`, `make check-constructors` takes seconds.
 - Python binding/package: `make test-python`; use `make test-py` when examples or hardware plugins
   are affected.
 - RL / AI-transpiler: `make test-rl`; preserve the standalone `rl/` boundary with

@@ -9,6 +9,7 @@ QUMO is a research prototype. Its version string is `0.8.0` (`build/qumo version
 ### Added
 
 - [Agentic workflow](docs/guides/agentic-workflow.md): one loop with two human gates (work order, merge) for features, component improvements, research and paper to code; the work order format, the agents each step uses and the ones still missing, seven small components to add in build order, and topics to discuss. Documentation only.
+- `make check-constructors` (`tools/check_constructors.py`, part of `make test` and of the CI `checks` job) fails when a Mojo constructor has a loop that uses `self` before every field is set ([Mojo guide](docs/guides/mojo-guide.md), "Constructors"). The rule spoke of loops that write through `self`. With Mojo 1.3.0 on Linux x86-64, a loop inside a loop can destroy the unset fields when it only reads `self`, too, so the rule now covers every loop that uses `self`, comprehensions included. For loops with no loop inside this is a precaution: none was seen to fail. Issue #245.
 
 ### Removed
 

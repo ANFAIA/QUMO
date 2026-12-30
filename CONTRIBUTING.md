@@ -28,7 +28,7 @@ make help         # every documented target
 
 ## Mojo dialect
 
-QUMO pins one Mojo version (see `MOJO_VERSION` in the `Makefile`) because the language changes between releases. Read [Mojo guide](docs/guides/mojo-guide.md) before writing Mojo for this repository: it lists the constructs that compile on the pinned toolchain and the common traps. One trap you will meet on day one: `Circuit` is not implicitly copyable, so write `var out = r.circuit.copy()`.
+QUMO pins one Mojo version (see `MOJO_VERSION` in the `Makefile`) because the language changes between releases. Read [Mojo guide](docs/guides/mojo-guide.md) before writing Mojo for this repository: it lists the constructs that compile on the pinned toolchain and the common traps. One trap you will meet on day one: `Circuit` is not implicitly copyable, so write `var out = r.circuit.copy()`. Another one is checked for you: a constructor sets every field before its first loop that uses `self` (`make check-constructors`, part of `make test`).
 
 ### Naming
 
