@@ -628,7 +628,7 @@ def py_hamiltonian_circuit(labels: PythonObject, coeffs: PythonObject, time: Pyt
     return _wrap(hamiltonian_circuit_from_labels(ls, cs, Float64(py=time)))
 
 
-comptime QUMO_VERSION = "0.8.2"
+comptime QUMO_VERSION = "0.8.3"
 
 
 def py_version() raises -> PythonObject:
