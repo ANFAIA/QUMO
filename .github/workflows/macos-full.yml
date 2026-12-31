@@ -1,0 +1,94 @@
+# Weekly (and on-demand) full-suite run on macos-15 (Apple silicon).
+#
+# Pull-request CI (.github/workflows/ci.yml) runs the Mojo test shards and RL gate on ubuntu-latest
+# only, so PRs do not queue for macOS runners. This workflow restores automatic macOS coverage of the
+# full Mojo suite and the targets not run on pull requests:
+#   - make test (every Mojo test file on macOS + fast RL tests + static checks)
+#   - make test-gpu-fallback and make gpu-check
+#   - make test-rl-slow
+#   - make examples (fast tier, verified by CHECK lines)
+#   - make test-py (Python package, examples runner, heterogeneous examples, hardware plugins)
+#   - make test-agents and make test-agents-mojo
+#
+# It does not run on pull requests; trigger it manually before a release via workflow_dispatch.
+
+name: macOS full suite
+
+on:
+  schedule:
+    - cron: '17 3 * * 0'     # Sundays, 03:17 UTC (offset from Monday provider-watch)
+  workflow_dispatch:
+
+concurrency:
+  group: macos-full
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  macos-full:
+    name: full suite (macos-15)
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Cache the Mojo toolchain (.venv)
+        uses: actions/cache@v4
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile') }}
+
+      - name: make setup (pinned Mojo toolchain into .venv)
+        run: make setup
+
+      - name: make cli (build/qumo)
+        run: make cli
+
+      - name: make test (every Mojo test file and the fast RL tests)
+        run: make test
+
+      - name: make test-gpu-fallback (GPU test files on the CPU)
+        run: make test-gpu-fallback
+
+      - name: make test-rl-slow (statistical and end-to-end RL tests)
+        run: make test-rl-slow
+
+      - name: make gpu-check (cross-compile the GPU kernels, no device needed)
+        run: make gpu-check
+
+      - name: make examples (fast tier, verified by CHECK lines)
+        run: make examples PY=python3
+
+      # Every Python test: the qumo package, the examples runner, the heterogeneous examples,
+      # bench/test_gpu_use_check.py and the hardware plugins (local fake servers only; vendor SDK
+      # tests skip when the SDK is absent).
+      - name: Python 3.12 venv with NumPy, SciPy and pytest
+        run: |
+          uv venv build/ci-venv --python 3.12
+          uv pip install --python build/ci-venv/bin/python numpy scipy pytest
+
+      - name: make py, make py-hw and make test-py (Python package, examples runner, hardware plugins)
+        run: |
+          make py py-hw
+          make test-py PY=build/ci-venv/bin/python
+
+      - name: make setup-agents and make test-agents (Python agent layer, offline)
+        run: |
+          make setup-agents
+          make test-agents
+
+      - name: make test-agents-mojo (native Mojo agent harness, offline)
+        run: make test-agents-mojo
+
+      - name: Upload the examples report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: examples-report-macos
+          path: build/examples_report.json
+          if-no-files-found: ignore
