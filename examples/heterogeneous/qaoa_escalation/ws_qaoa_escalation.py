@@ -34,7 +34,7 @@ estimate of <cut> is no further from the ideal than the superconducting one
 submitted remotely.
 
 Run:  bench/.venv/bin/python examples/heterogeneous/qaoa_escalation/ws_qaoa_escalation.py
-example-meta: {"framework": "qumo", "tier": "fast", "timeout": 180, "requires": ["qumo_py", "scipy"], "args": ["--seed", "7"]}
+example-meta: {"framework": "qumo", "tier": "fast", "timeout": 180, "requires": ["qumo_py", "scipy"], "args": ["--seed", "57"]}
 """
 
 from __future__ import annotations
@@ -85,6 +85,13 @@ def brute_force(n: int, edges) -> tuple[float, int]:
     return float(cuts[k]), k
 
 
+def first_best(values, tol: float) -> int:
+    """Index of the first value within tol of the largest. Restarts often reach the same optimum, and then their
+    values differ only by round-off, which depends on the CPU and the BLAS library: it must not pick the winner."""
+    v = np.asarray(values, dtype=float)
+    return int(np.argmax(v >= v.max() - tol))
+
+
 def goemans_williamson(n: int, edges, seed: int, restarts: int = 5, iters: int = 4000,
                        hyperplanes: int = 10) -> dict:
     """Burer-Monteiro: max sum w (1 - v_i.v_j)/2 over unit v_i in R^r; then hyperplane rounding."""
@@ -93,7 +100,7 @@ def goemans_williamson(n: int, edges, seed: int, restarts: int = 5, iters: int =
     W = np.zeros((n, n))
     for i, j, w in edges:
         W[i, j] = W[j, i] = w
-    best = None
+    runs = []
     for _ in range(restarts):
         V = rng.normal(size=(n, r))
         V /= np.linalg.norm(V, axis=1, keepdims=True)
@@ -103,10 +110,9 @@ def goemans_williamson(n: int, edges, seed: int, restarts: int = 5, iters: int =
             G -= np.sum(G * V, axis=1, keepdims=True) * V  # tangent projection
             V = V + step * G
             V /= np.linalg.norm(V, axis=1, keepdims=True)
-        val = float(np.sum(np.triu(W, 1) * (1 - V @ V.T) / 2))
-        if best is None or val > best[0]:
-            best = (val, V)
-    sdp, V = best
+        runs.append((float(np.sum(np.triu(W, 1) * (1 - V @ V.T) / 2)), V))
+    # equal restarts differ by about 4e-15 here (round-off): 1e-9 is far above that
+    sdp, V = runs[first_best([val for val, _ in runs], 1e-9)]
     planes = rng.normal(size=(hyperplanes, V.shape[1]))
     bits = (V @ planes.T > 0).T.astype(np.int8)  # (hyperplanes, n)
     cuts = cut_value(bits, edges)
@@ -190,12 +196,11 @@ def train(q, circ, obs: str, p: int, device: str, starts: list[list[float]], max
 
     # fp32 GPU gradients carry ~1e-6 relative noise: a tighter tolerance only burns line searches
     gtol, ftol = (1e-4, 1e-7) if device == "gpu" else (1e-6, 2.2e-9)
-    best = None
-    for x0 in starts:
-        r = so.minimize(fg, np.array(x0, dtype=float), jac=True, method="L-BFGS-B",
-                        options={"maxiter": maxiter, "gtol": gtol, "ftol": ftol})
-        if best is None or r.fun < best.fun:
-            best = r
+    runs = [so.minimize(fg, np.array(x0, dtype=float), jac=True, method="L-BFGS-B",
+                        options={"maxiter": maxiter, "gtol": gtol, "ftol": ftol}) for x0 in starts]
+    # E(gamma, beta) = E(-gamma, -beta): mirrored starts end in mirrored optima of equal energy, which are different
+    # circuits for the QPUs. Measured on a GPU (fp32, 12 nodes, depth 1), those energies differ by at most 6.1e-6.
+    best = runs[first_best([-r.fun for r in runs], 1e-4)]
     return {"x": [float(t) for t in best.x], "energy": float(best.fun), "evaluations": calls["n"],
             "methods": sorted(calls["methods"]), "notes": sorted(calls["notes"])}
 
@@ -225,7 +230,8 @@ def parse_args(argv=None):
     ap.add_argument("--ion-qpu", default=ION_QPU)
     ap.add_argument("--gpu-device", choices=["auto", "gpu", "cpu"], default="gpu",
                     help="training device: gpu (default, CPU fallback when unusable), auto (threshold), cpu")
-    ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--seed", type=int, default=57,
+                    help="graph, warm start and sampler; 57 was picked because its warm start misses the optimum")
     ap.add_argument("--out", default=str(H.REPO / "build" / "hetero" / "qaoa_escalation"))
     ap.add_argument("--quiet", action="store_true")
     H.add_safety_args(ap)
