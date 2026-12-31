@@ -87,6 +87,7 @@ struct Fixture(Movable):
         var argv: List[String] = [bin, "--script", self.dir + "/script.json", "--port-file", self.dir + "/port",
                                   "--log", self.dir + "/log.jsonl"]
         self.child = spawn(SpawnSpec(bin, argv^, minimal_child_env(), "", STDIO_NULL, STDIO_INHERIT, STDIO_INHERIT, True))
+        self.port = 0
         var deadline = monotonic_ms() + 30000
         while not exists(self.dir + "/port"):
             if monotonic_ms() > deadline:

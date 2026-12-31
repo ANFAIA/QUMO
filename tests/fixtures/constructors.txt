@@ -1,0 +1,277 @@
+# Samples for tools/check_constructors.py (make check-constructors): Mojo source, named .txt so that the check of the
+# repository skips it. "BAD" marks a loop that the check must report, with the fields that are not set before it.
+# Every other loop here must pass.
+
+
+# ---- what counts as a loop that uses `self`
+struct Loops(Movable):
+    var xs: List[Int]
+    var n: Int
+    var name: String
+
+    def __init__(out self, k: Int, *, writes: Bool):
+        self.xs = List[Int]()
+        for i in range(k):  # BAD n name
+            self.xs.append(i)
+        self.n = k
+        self.name = String("")
+
+    def __init__(out self, k: Int, *, nested_read: Bool):
+        self.n = k
+        self.name = String("")
+        var total = 0
+        for i in range(k):  # BAD xs
+            if i > 3:
+                for j in range(i):
+                    total += self.n + j
+        self.xs = [total]
+
+    def __init__(out self, var xs: List[Int], *, for_header: Bool):
+        self.xs = xs^
+        self.name = String("")
+        var total = 0
+        for x in self.xs:  # BAD n
+            total += x
+        self.n = total
+
+    def __init__(out self, var xs: List[Int], *, while_header: Bool):
+        self.xs = xs^
+        self.name = String("")
+        var i = 0
+        while i < len(self.xs):  # BAD n
+            i += 1
+        self.n = i
+
+    def __init__[T: Intable](out self, k: T, *, one_line: Bool):
+        self.xs = List[Int](); self.name = String("")
+        for i in range(Int(k)): self.xs.append(i)  # BAD n
+        self.n = Int(k)
+
+    def __init__(out self, k: Int, *, comprehension: Bool):
+        self.xs = [i for i in range(k)]; self.n = k  # BAD n name
+        self.name = String("")
+
+    def __init__(out self, k: Int, *, t_string: Bool):
+        self.n = k
+        self.name = String("")
+        var size = 0
+        for i in range(k):  # BAD xs
+            size += String(t"{self.n}, {i}").byte_length()
+        self.xs = [size]
+
+    def __init__(out self, k: Int, *, no_self: Bool):
+        self.n = len([i for i in range(k)])  # the list is not built in a field
+        var xs = [i for i in range(k)]
+        var `a self ( #` = String(t"{{self}}: a self-loop at {k}")
+        for i in range(k):
+            for j in range(i):
+                xs.append(j + String("{self}").byte_length())  # not self
+                `a self ( #` += String(t"{{self}}: a self-loop at {j}")
+        self.xs = xs^
+        self.name = String("")
+
+    def __init__(out self, k: Int, *, all_set: Bool):
+        self.n = 0
+        self.name = String("")
+        self.xs = [i for i in range(k)]
+        for x in self.xs:
+            self.n += x
+
+
+# ---- what sets a field
+@fieldwise_init
+struct Sets(Copyable):
+    var a: Int
+    var b: Int
+    var xs: List[Int]
+    comptime WIDTH = 4  # not a field to set
+
+    def __init__(
+        out self,
+        k: Int,
+        *,
+        many_lines: Bool,
+    ):
+        self.a = max(
+            k,
+            Self.WIDTH,
+        )
+        self.xs = [k,
+                   1]
+        for i in range(  # BAD b
+            k
+        ):
+            self.xs.append(i)
+        self.b = k
+
+    def __init__(out self, k: Int, *, targets: Bool):
+        (self.a, self.b) = (k, k)
+        self.a = self.b = k
+        self.xs: List[Int] = List[Int]()
+        for i in range(k):
+            self.xs.append(i)
+
+    def __init__(out self, *, copy: Self):
+        self.a = copy.a
+        self.b = copy.b
+        self.xs = List[Int]()
+        for x in copy.xs:
+            self.xs.append(x)
+
+    def __init__(out self, k: Int, *, delegates: Bool):
+        self = Self(k, k, [])
+        for i in range(k):
+            self.xs.append(i)
+
+    def __init__(out self, k: Int, *, quoted: Bool):
+        # self.b = 0, and a comment's apostrophe or open bracket ( means nothing
+        """A docstring is not code: self.b = 0.
+
+        for x in xs:
+            self.xs.append(x)
+        """
+        self.a = k
+        var note = "self.b = 0"
+        var long = """
+self.b = 0
+""" + note
+        self.xs = List[Int]()
+        for i in range(long.byte_length()):  # BAD b
+            self.xs.append(i)  # self.b = 0
+        self.b = k
+
+
+# ---- branches: a field is set if every branch that goes on sets it
+struct Branches(Movable):
+    var xs: List[Int]; var n: Int
+
+    def __init__(out self, k: Int, *, every_branch: Bool):
+        self.xs = List[Int]()
+        if k > 3: self.n = 3
+        elif k > 2:
+            self.n = 2
+        else:
+            self.n = k
+        for i in range(k):
+            self.xs.append(i)
+
+    def __init__(out self, k: Int, *, loop_in_branch: Bool):
+        self.xs = List[Int]()
+        if k > 3:
+            self.n = 1
+        else:
+            for i in range(k):  # BAD n
+                self.xs.append(i)
+            self.n = k
+
+    def __init__(out self, k: Int, *, one_branch_missing: Bool):
+        if k > 3:
+            self.n = 0
+        elif k > 2:
+            pass
+        else:
+            self.n = 1
+        self.xs = ([i for i in range(k)])  # BAD n
+        self.n = k
+
+    def __init__(out self, k: Int, *, no_else: Bool):
+        self.xs = List[Int]()
+        if k > 3: self.n = 0
+        elif k > 2: self.n = 1
+        for i in range(k):  # BAD n
+            self.xs.append(i)
+        self.n = k
+
+    def __init__(out self, k: Int, *, leaves: Bool) raises:
+        self.xs = List[Int]()
+        if k > 0:
+            self.n = k
+        else:
+            raise Error("k = " + String(k))
+        for i in range(k):
+            self.xs.append(i)
+
+    def __init__(out self, k: Int, *, list_in_header: Bool):
+        var size: Int
+        if size := len([i for i in range(k)]): self.n = size
+        else:
+            self.n = k
+        self.xs = List[Int]()
+        for i in range(k):
+            self.xs.append(i)
+
+    def __init__(out self, var xs: List[Int], *, self_in_header: Bool):
+        self.xs = xs^
+        if len([x for x in self.xs if x > 0]) > 3:  # BAD n
+            pass
+        self.n = 0
+
+    def __init__(out self, text: String, *, tries: Bool):
+        var k: Int
+        try:
+            k = Int(text)
+        except:
+            self.xs = List[Int]()
+            k = 0
+        else:
+            self.xs = [1]
+        finally:
+            self.n = 0
+        for i in range(k):
+            self.xs.append(i)
+
+    def __init__(out self, text: String, *, except_missing: Bool):
+        self.xs = List[Int]()
+        try:
+            self.n = Int(text)
+        except:
+            pass
+        for i in range(3):  # BAD n
+            self.xs.append(i)
+        self.n = 3
+
+    def __init__(out self, path: String, *, opens: Bool) raises:
+        self.xs = List[Int]()
+        with open(path, "r") as f:
+            self.n = f.read().byte_length()
+        for i in range(3):
+            self.xs.append(i)
+
+    def __init__(out self, k: Int, *, guarded: Bool) raises:
+        self.xs = List[Int]()
+        guard k > 0 else:
+            raise Error("k = " + String(k))
+        for i in range(k):  # BAD n
+            self.xs.append(i)
+        self.n = k
+
+    def __init__(out self, k: Optional[Int], *, matched: Bool):
+        self.xs = List[Int]()
+        match k:
+            case .some(v):
+                self.n = v
+            case .none:
+                self.n = 0
+        for i in range(3):
+            self.xs.append(i)
+
+    def __init__(out self, k: List[Int], *, sliced: Bool):
+        self.xs = List[Int]()
+        match len(k[0:2]):
+            case 0:
+                self.n = 0
+            case _:
+                self.n = 1
+        for i in range(3):
+            self.xs.append(i)
+
+    def __init__(out self, k: Optional[Int], *, case_missing: Bool):
+        self.xs = List[Int]()
+        match k:
+            case .some(v):
+                self.n = v
+            case _:
+                pass
+        for i in range(3):  # BAD n
+            self.xs.append(i)
+        self.n = 3

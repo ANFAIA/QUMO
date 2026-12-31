@@ -164,7 +164,7 @@ struct QasmParser(Movable):
 
     def __init__(out self, src: String, name: String) raises:
         self.src = src
-        self.toks = tokenize_qasm(src)
+        var toks = tokenize_qasm(src)
         self.pos = 0
         self.version = 3
         self.circs = List[Circuit]()
@@ -173,9 +173,10 @@ struct QasmParser(Movable):
         # expands: reserving one slot per ';' keeps the instruction list of a long flat file from
         # growing by doubling (which holds two copies of it at each step).
         var semis = 0
-        for t in self.toks:
+        for t in toks:
             if t.kind == TokenKind.PUNCT and t.sub == Punct.SEMI:
                 semis += 1
+        self.toks = toks^
         self.circs[0].ops.reserve(semis)
         self.regs = List[Register]()
         self.reg_index = Dict[String, Int]()

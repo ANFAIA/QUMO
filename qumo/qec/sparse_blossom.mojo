@@ -198,6 +198,8 @@ struct SparseGraph(Movable):
         self.bw = _UVec[Int](n, -1)
         self.bobs = _UVec[UInt64](n, 0)
         self.off = _UVec[Int](n + 1, 0)
+        self.adj = _UVec[Int]()
+        self.aobs = _UVec[UInt64]()
         var deg = List[Int](length=n + 1, fill=0)
         for e in range(g.num_edges()):
             var u = g.eu[e]

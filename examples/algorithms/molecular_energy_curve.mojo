@@ -185,6 +185,7 @@ struct H2Integrals(Copyable):
         self.ju = 0.0
         self.jgu = 0.0
         self.kgu = 0.0
+        self.enuc = 1.0 / r
         for k in range(2):
             for l in range(2):
                 for m in range(2):
@@ -194,7 +195,6 @@ struct H2Integrals(Copyable):
                         self.ju += cuv[k] * cuv[l] * cuv[m] * cuv[n] * e
                         self.jgu += cgv[k] * cgv[l] * cuv[m] * cuv[n] * e
                         self.kgu += cgv[k] * cuv[l] * cgv[m] * cuv[n] * e
-        self.enuc = 1.0 / r
 
 
 def bit(q: Int) -> UInt64:

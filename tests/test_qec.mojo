@@ -365,8 +365,6 @@ struct RefUnionFind(Decoder):
         var nn = graph.num_nodes()
         var ne = graph.num_edges()
         self.elen = List[Int](capacity=ne)
-        for i in range(ne):
-            self.elen.append(max(1, Int(graph.ew[i] * UF_SCALE + 0.5)))
         self.g = graph^
         self.parent = List[Int](length=nn, fill=-1)
         self.csize = List[Int](length=nn, fill=0)
@@ -384,6 +382,8 @@ struct RefUnionFind(Decoder):
         self.seen = List[Int](length=nn, fill=0)
         self.stamp = 0
         self.failures = 0
+        for i in range(ne):
+            self.elen.append(max(1, Int(self.g.ew[i] * UF_SCALE + 0.5)))
 
     def name(self) -> String:
         return "union_find"
