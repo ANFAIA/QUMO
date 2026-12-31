@@ -191,6 +191,7 @@ struct FrameProgram(Copyable):
         self.num_detectors = circuit.num_detectors
         self.num_observables = circuit.num_observables
         self.num_circuit_ops = len(circuit.ops)
+        self.reference = List[UInt8]()  # placeholder: Mojo 1.3 can destroy a field not set before the loop (docs/guides/mojo-guide.md, "Constructors")
         var clbit_rec = List[Int](length=max(circuit.num_clbits, 1), fill=-1)
         for g in circuit.ops:
             var k = g.kind
