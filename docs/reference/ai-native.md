@@ -109,8 +109,8 @@ other QUMO modules plug their features into it.
   372,280,837-byte response; the server's peak RSS is about 830 MiB for one
   such request, and up to about 1.2 GiB over repeated requests in one session
   (freed memory is reused, so it does not grow with their number). Angle
-  literals denote the double bit for bit (LLVM's hex form where Mojo's
-  `String(Float64)` is one ulp off). The MCP result adds `profile`,
+  literals denote the double bit for bit (decimals, with LLVM's hex form as a
+  fallback that Mojo 1.3 does not need). The MCP result adds `profile`,
   `qir_version`, `num_qubits` and `num_results` (the module's required
   counts). `tests/test_qir_export.mojo` checks the contract (a scanner of the
   Base Profile rules, read-back by simulation, exact angles);
@@ -312,7 +312,8 @@ cannot drift from the implementation:
   input gives identical counts; this is tested at the tool level. The CLI's `run`
   and `emulate` draw a new seed unless given `--seed`.
 * JSON key order is fixed, maps (counts, op tallies) are sorted, and floats
-  use the shortest round-trip representation.
+  use the shortest round-trip representation (a tie takes the even last digit,
+  as Python's `repr` does).
 * The only nondeterministic field is `timing_ms`, which is clearly separated
   from the results.
 

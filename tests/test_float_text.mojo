@@ -246,6 +246,7 @@ def test_edges() raises:
     assert_equal(float_text(0.0), "0.0")
     assert_equal(float_text(-0.0), "-0.0")
     assert_equal(float_text(pi), "3.141592653589793")
+    assert_equal(float_text(2.8271560668945312), "2.8271560668945312")  # a tie: the even last digit (Mojo 1.2 wrote ...313)
     assert_equal(float_text(1e16), "1e+16")
     assert_equal(float_text(-1e16), "-1e+16")
     assert_equal(float_text(1.7976931348623157e308), "1.7976931348623157e+308")
