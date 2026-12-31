@@ -1,6 +1,6 @@
 ---
 name: qumo-research
-description: Investigate an approved quantum-software research direction and turn it into a narrow, reproducible QUMO prototype or implementation with independent validation.
+description: Investigate an approved quantum-software research direction and turn it into a narrow, reproducible QUMO prototype or implementation with independent validation. Use when a paper, a SOTA scan or a maintainer decision has named a concrete direction to prototype or implement.
 ---
 
 # QUMO research

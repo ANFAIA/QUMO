@@ -1,6 +1,6 @@
 ---
 name: qumo-pr-review
-description: Review, validate and merge a QUMO pull request - read the diff, build from source, test it against an independent oracle or the base branch, report what was and was not run, and keep main's version and changelog consistent when it lands.
+description: Review, validate and merge a QUMO pull request - read the diff, build from source, test it against an independent oracle or the base branch, report what was and was not run, and keep main's version and changelog consistent when it lands. Use when asked to review, check, validate or merge a pull request, or to find out why its CI is red.
 ---
 
 # QUMO pull request review

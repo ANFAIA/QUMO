@@ -1,6 +1,6 @@
 ---
 name: qumo-benchmarking
-description: Design, run, review, or report QUMO performance benchmarks with reproducible inputs, fair comparisons, and complete disclosure.
+description: Design, run, review, or report QUMO performance benchmarks with reproducible inputs, fair comparisons, and complete disclosure. Use when a change touches `bench/`, a benchmark report or chart, or a performance claim.
 ---
 
 # QUMO benchmarking

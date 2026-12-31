@@ -15,7 +15,7 @@ QUMO itself: [AGENTS.md](../../AGENTS.md). The deepagents harness: [QUMO agents]
 ```bash
 make cli                      # build/qumo: CLI + MCP server (CPU)
 make py && pip install -e .   # optional: Python package `qumo`
-build/qumo version            # qumo 0.8.1
+build/qumo version            # qumo 0.8.2
 ```
 
 MCP client config (stdio, MCP 2025-06-18):
@@ -25,6 +25,9 @@ MCP client config (stdio, MCP 2025-06-18):
 ```
 
 or `claude mcp add qumo -- /abs/path/QUMO/build/qumo mcp`.
+
+This page as an installable skill: [skills/qumo/SKILL.md](../../skills/qumo/SKILL.md)
+(`make install-skills`, or `/plugin install qumo --marketplace ANFAIA/QUMO` in Claude Code).
 
 ## 2. Pick an interface
 
@@ -93,7 +96,8 @@ Full arguments and an example: `build/qumo tool <name> --help`.
 
 ## 5. Recipes
 
-Validate before running; it reports every error at once.
+Validate before running. With one statement per line it lists every error the parser can reach;
+`errors_complete` says whether the list is whole (a program written on one line stops at its first error).
 
 ```bash
 build/qumo validate x.qasm --json

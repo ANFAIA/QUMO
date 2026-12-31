@@ -129,6 +129,24 @@ claude mcp add qumo -- /abs/path/to/QUMO/build/qumo mcp
 
 or `{"mcpServers":{"qumo":{"command":"/abs/path/to/QUMO/build/qumo","args":["mcp"]}}}`. Tools: run, statevector, expectation, validate, describe, circuit info, convert, transpile (any target), resource estimation, VQE, QAOA, QEC memory experiments, detector error models. See [AI-native interface](../reference/ai-native.md).
 
+### Agent skill
+
+A skill is a folder of instructions an agent loads when a task matches its description. QUMO ships
+one for using it, [skills/qumo/SKILL.md](../../skills/qumo/SKILL.md), and eight for working on QUMO
+itself (listed in [AGENTS.md](../../AGENTS.md)).
+
+```bash
+make install-skills                        # link skills/qumo into ~/.claude/skills
+make install-skills SKILLS_DEST=~/agent/skills SKILLS_ARGS="--all --copy"   # another folder, every skill, copies
+make check-skills                          # format, "Use when" in each description, generated blocks current
+make check-skill-recipes                   # runs every `build/qumo ...` command of the skill (needs make cli)
+```
+
+In Claude Code 2.1.275 or later, without a clone: `/plugin install qumo --marketplace ANFAIA/QUMO`
+(`qumo-contrib` for the contributor skills). The reference part of the skill is generated from
+[Agent reference](../reference/agent-reference.md) by `python3 tools/skills.py sync`, so the two
+cannot drift apart.
+
 ### Mojo
 
 The package root `qumo` re-exports the names a first program needs (`Circuit`, `parse_qasm`, `to_qasm`, `sample_auto`, `sample`, `statevector`, `expectation`, `parse_pauli_sum`, `Target`, `parse_target`, `transpile`), so one import is enough:

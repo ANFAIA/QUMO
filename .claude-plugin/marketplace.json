@@ -1,0 +1,36 @@
+{
+  "name": "qumo",
+  "owner": {
+    "name": "ANFAIA"
+  },
+  "metadata": {
+    "description": "Agent skills for QUMO, the hardware-neutral quantum software stack written in Mojo"
+  },
+  "plugins": [
+    {
+      "name": "qumo",
+      "description": "Use QUMO from an agent: build, simulate, compile and analyse quantum circuits through its CLI, MCP server, Python package or Mojo API",
+      "source": "./skills",
+      "strict": false,
+      "skills": [
+        "./qumo"
+      ]
+    },
+    {
+      "name": "qumo-contrib",
+      "description": "Work on QUMO itself: Mojo core, examples and docs, benchmarks, agent layer, research, optimisation, SOTA scouting and pull request review",
+      "source": "./skills",
+      "strict": false,
+      "skills": [
+        "./qumo-agent-layer",
+        "./qumo-benchmarking",
+        "./qumo-examples-docs",
+        "./qumo-mojo-development",
+        "./qumo-optimize",
+        "./qumo-pr-review",
+        "./qumo-research",
+        "./qumo-sota-scout"
+      ]
+    }
+  ]
+}

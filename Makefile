@@ -30,6 +30,8 @@ help:  ## list the documented targets (* = the ones a new user needs)
 
 # Mojo changes dialect between releases and QUMO pins the one it is written in
 # (docs/guides/mojo-guide.md); bump these together with the guide.
+SKILLS_DEST ?= ~/.claude/skills
+SKILLS_ARGS ?=
 MOJO_VERSION ?= 1.3.0
 MAX_VERSION ?= 26.8.0
 
@@ -235,6 +237,15 @@ check-layering:  ## fails if any qumo/ package violates the layering DAG of docs
 check-docs:  ## fails if a relative link in a tracked Markdown file or llms.txt points to a file or heading that does not exist (tools/check_doc_links.py)
 	@python3 tools/check_doc_links.py
 
+check-skills:  ## fails if a skill under skills/ breaks the Agent Skills format, has no "Use when" in its description, has a stale generated block, or is missing from AGENTS.md or .claude-plugin/marketplace.json (tools/skills.py)
+	@python3 tools/skills.py check
+
+check-skill-recipes:  ## run every `build/qumo ...` command of the user skill on a Bell circuit; each must exit 0 (needs make cli)
+	@python3 tools/skills.py recipes
+
+install-skills:  ## link the user skill `qumo` into ~/.claude/skills (SKILLS_DEST=dir for another agent, SKILLS_ARGS="--all" for the contributor skills, "--copy" to copy)
+	@python3 tools/skills.py install --dest $(SKILLS_DEST) $(SKILLS_ARGS)
+
 check-independence:  ## fails if anything under rl/qrl, rl/drivers or rl/tests imports qumo.* (rl/check_independence.sh)
 	@$(MAKE) $(RL_ARGS) check-independence
 
@@ -325,7 +336,7 @@ examples-all:  ## every example tier
 examples-gpu: cli-gpu py-gpu  ## fast tier with GPU builds
 	$(PY) examples/run_examples.py --tier fast --gpu
 
-.PHONY: docs check-docs
+.PHONY: docs check-docs check-skills check-skill-recipes install-skills
 docs:  ## landing page and all the documentation in the browser (http://127.0.0.1:8791)
 	python3 tools/serve_docs.py
 

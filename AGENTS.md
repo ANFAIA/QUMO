@@ -46,6 +46,9 @@ Read the matching skill before undertaking a substantial task:
 | Optimising correctness-preserving code, compilation output, or runtime behaviour | `skills/qumo-optimize/SKILL.md` |
 | Reviewing, validating or merging a pull request | `skills/qumo-pr-review/SKILL.md` |
 
+To use QUMO rather than change it, read `skills/qumo/SKILL.md`. `make check-skills` validates every
+skill; `python3 tools/skills.py sync` rewrites their generated blocks.
+
 ## Work lanes
 
 Several sessions work on this repository at once. Each one takes a lane, so that they do not

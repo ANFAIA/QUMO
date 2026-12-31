@@ -1,6 +1,6 @@
 ---
 name: qumo-agent-layer
-description: Modify or review QUMO's Python or native Mojo agent harness, prompts, tool permissions, sandboxing, and agent tests without weakening safety boundaries.
+description: Modify or review QUMO's Python or native Mojo agent harness, prompts, tool permissions, sandboxing, and agent tests without weakening safety boundaries. Use when a change touches `agents/`, `agents/mojo/`, agent prompts or configuration, or the agent-facing MCP tool surface.
 ---
 
 # QUMO agent layer
