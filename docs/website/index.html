@@ -21,6 +21,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;fl
 .logo img{display:block}
 .logo img.name{margin-top:4px;image-rendering:pixelated}
 .logo{display:flex;align-items:center;gap:6px;font:700 20px var(--display)}
+.logo .ver{font:600 12px/1 var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 7px;margin-left:4px;margin-top:2px}
 nav{display:flex;gap:20px;flex-wrap:wrap;font-size:15px}
 h1,h2,h3{font-family:var(--display);line-height:1.1;text-wrap:balance}
 h1{font-size:clamp(36px,6.5vw,66px);letter-spacing:-.02em;margin:0 0 20px}
@@ -130,7 +131,7 @@ picture{display:contents}
 </head>
 <body>
 <header class="wrap">
-  <span class="logo"><picture><source media="(prefers-color-scheme: dark)" srcset="logo-dark.svg"><img src="logo-light.svg" alt="" width="28" height="28"></picture><picture><source media="(prefers-color-scheme: dark)" srcset="icons/wordmark-dark.svg"><img class="name" src="icons/wordmark.svg" alt="QUMO" width="80" height="24"></picture></span>
+  <span class="logo"><picture><source media="(prefers-color-scheme: dark)" srcset="logo-dark.svg"><img src="logo-light.svg" alt="" width="28" height="28"></picture><picture><source media="(prefers-color-scheme: dark)" srcset="icons/wordmark-dark.svg"><img class="name" src="icons/wordmark.svg" alt="QUMO" width="80" height="24"></picture><span class="ver">v0.8.5</span></span>
   <nav>
     <a href="#start">Quick start</a><a href="#inside">Inside</a><a href="#whats-new">What's new</a><a href="#results">Results</a>
     <a href="../../read#d-docs-readme">Docs</a>

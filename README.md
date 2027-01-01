@@ -11,7 +11,7 @@
   <a href="examples/CATALOG.md">Examples</a>
 </p>
 
-# QUMO
+# QUMO v0.8.5
 
 A hardware-neutral, AI-native Quantum software stack written in [Mojo](https://mojolang.org) (**QU**ANTUM+**MO**JO). One language, one binary: circuits, compiler, simulators, GPU Compute kernels, Error-Correction/Fault-Tolerance and an MCP server for AI Agents as interface. It takes the best ideas of Qiskit, TKET, CUDA-Q, PennyLane, Cirq, Q#, Amazon Braket and Qibo ([analysis](docs/research/frameworks.md)).
 
