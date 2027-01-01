@@ -498,7 +498,8 @@ function list() {
 
 async function load() {
   const get = async path => {
-    const r = await fetch(url(path));
+    // A browser keeps a 301 for a long time: when a file cannot be fetched, ask again past the cache.
+    const r = await fetch(url(path)).catch(() => fetch(url(path), {cache: 'reload'}));
     if (!r.ok) throw new Error(path + ': HTTP ' + r.status);
     return r;
   };
