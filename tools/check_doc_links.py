@@ -114,6 +114,9 @@ def check_frontmatter(name, text):
     st = meta.get("status", "")
     if st and st not in VALID_STATUSES:
         errs.append(f"{name}:1: invalid status '{st}'")
+    for alias in meta.get("aliases", []):
+        if (ROOT / alias).exists():
+            errs.append(f"{name}:1: alias '{alias}' is an existing file: its redirect would hide it or loop")
     return errs
 
 

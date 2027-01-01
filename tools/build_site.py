@@ -12,6 +12,7 @@ import re
 import shutil
 
 import docs_meta
+import check_site
 import papers
 from serve_docs import ROOT, served_files
 
@@ -53,6 +54,8 @@ def main():
         redirects.append(f"/{old_path} /{new_path} 301")
     (OUT / "_redirects").write_text("\n".join(redirects) + "\n", encoding="utf-8")
     print(f"{OUT}: {len(files)} files, {len(aliases)} redirects")
+    if check_site.main():
+        raise SystemExit("not deployable: fix the problems above")
 
 
 if __name__ == "__main__":

@@ -172,7 +172,8 @@ const NAV = [
   ['For AI agents', [
     ['docs/reference/agent-reference.md', 'Agent reference (one page)'], ['docs/reference/ai-native.md', 'AI-native interface: MCP and CLI'],
     ['llms.txt', 'llms.txt (index)'], ['qumo/llms.txt', 'Writing QUMO code (llms.txt)'],
-    ['docs/guides/agents.md', 'QUMO agents: how to use them'], ['agents/README.md', 'Agent layer'],
+    ['docs/guides/agents.md', 'QUMO agents: how to use them'], ['skills/qumo/SKILL.md', 'Skill: using QUMO'],
+    ['docs/guides/agentic-workflow.md', 'Agentic workflow'], ['agents/README.md', 'Agent layer'],
     ['agents/mojo/README.md', 'Agents in Mojo'], ['agents/spec/README.md', 'Agent guard rules'],
     ['examples/heterogeneous/AGENT_PLAYBOOK.md', 'Agent playbook: heterogeneous flow'],
   ]],
@@ -234,6 +235,7 @@ const NAV = [
     ['skills/qumo-agent-layer/SKILL.md', 'Skill: agent layer'],
     ['skills/qumo-research/SKILL.md', 'Skill: research'],
     ['skills/qumo-sota-scout/SKILL.md', 'Skill: SOTA scouting'],
+    ['skills/qumo-pr-review/SKILL.md', 'Skill: pull request review'],
   ]],
 ];
 const NAV_INDEX = new Map();
@@ -506,14 +508,15 @@ async function load() {
     get('aliases.json').then(r => r.json()).catch(() => ({})),
   ]);
   const paths = files.filter(p => (p.endsWith('.md') || p === 'llms.txt' || p.endsWith('/llms.txt')) && !SKIP.test(p));
-  D.docs = await Promise.all(paths.map(async path => {
-    const md = await (await get(path)).text();
+  D.docs = (await Promise.all(paths.map(async path => {
+    let md;
+    try { md = await (await get(path)).text(); } catch (e) { console.error(e); return null; }
     const heading = md.match(/^#\s+(.+)$/m);
     const nav = NAV_INDEX.get(path);
     const title = (nav && nav.title) || (heading ? heading[1].replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*]/g, '').trim() : path);
     const id = docId(path);
     return {path, id, title, md, group: nav ? nav.group : OTHER, order: nav ? nav.order : 0};
-  }));
+  }))).filter(Boolean);
   D.docs.sort((a, b) => a.group - b.group || a.order - b.order || a.path.localeCompare(b.path));
   for (const d of D.docs) { byPath.set(d.path, d); byId.set(d.id, d); }
   for (const [oldPath, newPath] of Object.entries(aliases)) {

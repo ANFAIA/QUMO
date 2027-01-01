@@ -2,7 +2,6 @@
 title: Error and warning codes
 section: reference
 status: generated
-aliases: [docs/reference/errors.md]
 ---
 
 # QUMO error and warning codes

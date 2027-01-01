@@ -2,7 +2,6 @@
 title: Compiler passes
 section: reference
 status: generated
-aliases: [docs/reference/passes.md]
 ---
 
 # QUMO pipeline passes: names, aliases and arguments

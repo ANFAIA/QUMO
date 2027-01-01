@@ -32,7 +32,7 @@ from qumo.compiler.pass_manager import PassId, pass_decl, pass_description, arg_
 from std.os import getenv
 from std.os.path import exists
 
-comptime QUMO_VERSION = "0.8.2"
+comptime QUMO_VERSION = "0.8.3"
 
 
 # ---------------------------------------------------------------------------
@@ -268,7 +268,7 @@ def describe_errors_markdown() -> String:
     `Diagnostic.docs` links (`docs/reference/errors.md#qm-e510`) resolve."""
     var ranges = error_ranges()
     var cat = error_catalog()
-    var s = String("---\ntitle: Error and warning codes\nsection: reference\nstatus: generated\naliases: [docs/reference/errors.md]\n---\n\n# QUMO error and warning codes\n\n")
+    var s = String("---\ntitle: Error and warning codes\nsection: reference\nstatus: generated\n---\n\n# QUMO error and warning codes\n\n")
     s += "<!-- GENERATED FILE, do not edit by hand. Source of truth: error_catalog() and\n"
     s += "     error_ranges() in qumo/ai/diagnostics.mojo. Regenerate with\n"
     s += "     QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo\n"
@@ -500,7 +500,7 @@ def describe_passes_markdown() -> String:
     qumo/compiler/pass_manager.mojo): every pass with its aliases and
     arguments. tests/test_mcp.mojo compares it with the checked-in file and
     rewrites the file when QUMO_UPDATE_DOCS=1."""
-    var s = String("---\ntitle: Compiler passes\nsection: reference\nstatus: generated\naliases: [docs/reference/passes.md]\n---\n\n# QUMO pipeline passes: names, aliases and arguments\n\n")
+    var s = String("---\ntitle: Compiler passes\nsection: reference\nstatus: generated\n---\n\n# QUMO pipeline passes: names, aliases and arguments\n\n")
     s += "<!-- GENERATED FILE, do not edit by hand. Source of truth: pass_decl() in\n"
     s += "     qumo/compiler/pass_manager.mojo. Regenerate with\n"
     s += "     QUMO_UPDATE_DOCS=1 .venv/bin/mojo run -I . tests/test_mcp.mojo -->\n\n"
