@@ -132,7 +132,7 @@ other QUMO modules plug their features into it.
   `id`/`i`, and `gphase`. `u2` and `u3` follow Qiskit semantics: `u3` is exactly
   `U`, with no implicit global phase.
 * Constant expressions, including `pi`/`π`, `tau`, `euler`, `+ - * / % **`,
-  `sin cos tan arcsin arccos arctan exp ln sqrt abs floor ceil pow mod`.
+  `sin cos tan arcsin arccos arctan exp log sqrt abs floor ceiling pow mod` (`ln` and `ceil` are accepted aliases).
 * `input float theta;` / `input angle[32] t;` declare symbolic parameters. A
   gate angle may be any expression that is *affine in one input*, such as
   `2*theta + pi/2` or `-theta/2`. It maps to QUMO's allocation-free
@@ -682,9 +682,8 @@ file is stale.
 * In a `Circuit`, conditions test one bit, a whole register or an `&&` chain of bits.
   Anything else is QM-E541 in `parse_qasm`, and a `Program` takes it.
 * Programs do not run on hardware or on the GPU yet ([Control flow and classical variables](control-flow.md#limits)).
-* `ctrl @` covers the gates that the IR's `controlled()` functor supports
-  (everything needed for QPE and Hadamard tests). `ctrl @ ccx` and
-  `ctrl @ U` with symbolic angles raise QM-E202, located at the QASM line.
+* `ctrl @` takes every unitary gate. Only `ctrl @ U` whose phi and lambda are
+  different symbols raises QM-E202, located at the QASM line.
 * Parameters are affine in a single input (by design: binding is
   allocation-free).
 * OpenQASM 2 export needs bound parameters and cannot express single-bit

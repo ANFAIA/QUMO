@@ -6,8 +6,9 @@ it stops at 24 qubits. Noisy counts only populate a few strings, so M3 keeps tho
 as a basis: the assignment matrix restricted to them (and to strings within
 Hamming distance `hamming`, the rest being negligible) has at most
 shots^2 entries, its columns are renormalised for the weight that left the
-subspace, and A x = p is solved iteratively. Memory goes with the number of
-distinct strings, never with 2^n.
+subspace, and A x = p is solved iteratively, or by elimination when that breaks
+down and there are at most 2048 strings. Memory goes with the number of distinct
+strings, never with 2^n.
 """
 
 from std.bit import pop_count
@@ -26,6 +27,10 @@ def _pack(key: String, n: Int, words: Int) raises -> List[UInt64]:
             var q = L - 1 - i
             out[q // 64] |= UInt64(1) << UInt64(q % 64)
     return out^
+
+
+comptime _MAX_DENSE = 2048
+comptime _SINGULAR = "QM-E709: M3 linear solve did not converge. Hint: the readout matrix is close to singular; recalibrate, or lower 'hamming'."
 
 
 struct _Sparse(Movable):
@@ -59,8 +64,57 @@ def _dot(a: List[Float64], b: List[Float64]) -> Float64:
     return s
 
 
-def _solve_bicgstab(a: _Sparse, b: List[Float64], tol: Float64, max_iter: Int) raises -> List[Float64]:
-    """Jacobi-preconditioned BiCGSTAB; M3's matrix is close to the identity."""
+def _solve_dense(a: _Sparse, b: List[Float64]) raises -> List[Float64]:
+    """Gaussian elimination with partial pivoting, for what BiCGSTAB cannot solve."""
+    var m = len(b)
+    var w = m + 1
+    var d = List[Float64](length=m * w, fill=0.0)
+    for j in range(m):
+        for k in range(a.start[j], a.start[j + 1]):
+            d[a.row[k] * w + j] += a.val[k]
+    for i in range(m):
+        d[i * w + m] = b[i]
+    for c in range(m):
+        var piv = c
+        for i in range(c + 1, m):
+            if abs(d[i * w + c]) > abs(d[piv * w + c]):
+                piv = i
+        if not (abs(d[piv * w + c]) > 1e-12):  # columns sum to 1, so entries are of order 1
+            raise Error(_SINGULAR)
+        if piv != c:
+            for k in range(c, w):
+                var tmp = d[c * w + k]
+                d[c * w + k] = d[piv * w + k]
+                d[piv * w + k] = tmp
+        for i in range(c + 1, m):
+            var f = d[i * w + c] / d[c * w + c]
+            if f != 0.0:
+                for k in range(c, w):
+                    d[i * w + k] -= f * d[c * w + k]
+    var x = List[Float64](length=m, fill=0.0)
+    for r in range(m):
+        var i = m - 1 - r
+        var s = d[i * w + m]
+        for k in range(i + 1, m):
+            s -= d[i * w + k] * x[k]
+        x[i] = s / d[i * w + i]
+    return x^
+
+
+def _solve(a: _Sparse, b: List[Float64]) raises -> List[Float64]:
+    var ok = False
+    var x = _solve_bicgstab(a, b, 1e-13, 2000, ok)
+    if ok:
+        return x^
+    if len(b) > _MAX_DENSE:
+        raise Error(_SINGULAR)
+    return _solve_dense(a, b)
+
+
+def _solve_bicgstab(a: _Sparse, b: List[Float64], tol: Float64, max_iter: Int, mut ok: Bool) -> List[Float64]:
+    """Jacobi-preconditioned BiCGSTAB; M3's matrix is close to the identity.
+
+    `ok` is False when it broke down or did not converge: the result is then of no use."""
     var m = len(b)
     var x = List[Float64](capacity=m)
     for i in range(m):
@@ -82,7 +136,7 @@ def _solve_bicgstab(a: _Sparse, b: List[Float64], tol: Float64, max_iter: Int) r
     var bnorm = _dot(b, b)
     for _ in range(max_iter):
         if _dot(r, r) <= tol * tol * bnorm:
-            return x^
+            break
         var rho_new = _dot(r0, r)
         if rho_new == 0.0:
             break
@@ -92,7 +146,10 @@ def _solve_bicgstab(a: _Sparse, b: List[Float64], tol: Float64, max_iter: Int) r
             p[i] = r[i] + beta * (p[i] - omega * v[i])
             y[i] = p[i] / a.diag[i]
         a.mul(y, v)
-        alpha = rho / _dot(r0, v)
+        var r0v = _dot(r0, v)
+        if r0v == 0.0:
+            break
+        alpha = rho / r0v
         for i in range(m):
             s[i] = r[i] - alpha * v[i]
             z[i] = s[i] / a.diag[i]
@@ -102,8 +159,13 @@ def _solve_bicgstab(a: _Sparse, b: List[Float64], tol: Float64, max_iter: Int) r
         for i in range(m):
             x[i] += alpha * y[i] + omega * z[i]
             r[i] = s[i] - omega * t[i]
-    if _dot(r, r) > 1e-16 * bnorm:
-        raise Error("QM-E709: M3 linear solve did not converge. Hint: the readout matrix is close to singular; recalibrate, or lower 'hamming'.")
+        if omega == 0.0:
+            break
+    # the true residual: the updated one can drift, and is NaN after a breakdown
+    a.mul(x, r)
+    for i in range(m):
+        r[i] = b[i] - r[i]
+    ok = _dot(r, r) <= 1e-16 * bnorm
     return x^
 
 
@@ -114,6 +176,7 @@ def mitigate_counts_m3(counts: Dict[String, Int], cal: ReadoutCalibration,
     Keys are Qiskit-style bitstrings. `hamming`: largest error weight kept in the
     matrix, -1 picks 3 (M3's default level of accuracy needs about 2 to 3 for
     readout errors of a few percent)."""
+    cal.validate()
     var n = cal.num_qubits
     var words = (n + 63) // 64
     var d = 3 if hamming < 0 else hamming
@@ -140,6 +203,11 @@ def mitigate_counts_m3(counts: Dict[String, Int], cal: ReadoutCalibration,
         stay.append(1.0 - cal.p10[q])
         flip.append(cal.p01[q])
         flip.append(cal.p10[q])
+    # a factor of 0 cannot be divided out of the column's product below
+    var no_zero = True
+    for v in stay:
+        if v < 1e-100:
+            no_zero = False
     var a = _Sparse(m)
     # one chunk per column block, assembled in order afterwards
     var col_rows = List[List[Int]]()
@@ -151,7 +219,7 @@ def mitigate_counts_m3(counts: Dict[String, Int], cal: ReadoutCalibration,
     var rp = col_rows.unsafe_ptr()
     var vp = col_vals.unsafe_ptr()
 
-    def body(lo: Int, hi: Int) {imm bp, imm rp, imm vp, imm stay, imm flip, imm m, imm n, imm words, imm d}:
+    def body(lo: Int, hi: Int) {imm bp, imm rp, imm vp, imm stay, imm flip, imm no_zero, imm m, imm n, imm words, imm d}:
         for j in range(lo, hi):
             var base = 1.0
             for q in range(n):
@@ -165,7 +233,13 @@ def mitigate_counts_m3(counts: Dict[String, Int], cal: ReadoutCalibration,
                 if dist > d:
                     continue
                 var v = base
-                for w in range(words):
+                if not no_zero:
+                    v = 1.0
+                    for q in range(n):
+                        var tb = Int((bp[unsafe_offset=j * words + q // 64] >> UInt64(q % 64)) & 1)
+                        var rb = Int((bp[unsafe_offset=i * words + q // 64] >> UInt64(q % 64)) & 1)
+                        v *= stay[2 * q + tb] if rb == tb else flip[2 * q + tb]
+                for w in range(words if no_zero else 0):
                     var diff = bp[unsafe_offset=i * words + w] ^ bp[unsafe_offset=j * words + w]
                     var pos = 0
                     while diff != 0:
@@ -178,7 +252,7 @@ def mitigate_counts_m3(counts: Dict[String, Int], cal: ReadoutCalibration,
                 rp[unsafe_offset=j].append(i)
                 vp[unsafe_offset=j].append(v)
                 norm += v
-            for k in range(len(vp[unsafe_offset=j])):
+            for k in range(len(vp[unsafe_offset=j]) if norm > 0.0 else 0):
                 vp[unsafe_offset=j][k] /= norm
 
     run_chunks(body, m)
@@ -188,10 +262,10 @@ def mitigate_counts_m3(counts: Dict[String, Int], cal: ReadoutCalibration,
         for k in range(len(col_rows[j])):
             a.row.append(col_rows[j][k])
             a.val.append(col_vals[j][k])
-            if col_rows[j][k] == j:
+            if col_rows[j][k] == j and col_vals[j][k] > 0.0:
                 a.diag[j] = col_vals[j][k]
     a.start[m] = len(a.row)
-    var x = _solve_bicgstab(a, b, 1e-13, 2000)
+    var x = _solve(a, b)
     var out = Dict[String, Float64]()
     var sum = 0.0
     for i in range(m):

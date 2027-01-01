@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import numpy as np
 import pytest
 from conftest import BELL, EXAMPLES as EXAMPLES_DIR, RANDOMISH, ROUTED, ghz, needs_ibm, needs_pytket, x_on
 
-from qumo_hardware.compile import compile_for_target, select_region
+from qumo_hardware.compile import SIMULATION_ONLY, compile_for_target, select_region
 from qumo_hardware.errors import E_COMPILE, HardwareError
 from qumo_hardware.local import parse_sim_backend
 
@@ -220,6 +223,27 @@ def test_simulation_only_instructions_refused():
     with pytest.raises(HardwareError) as ei:
         compile_for_target(noisy, parse_sim_backend("qumo-sim"))
     assert ei.value.code == E_COMPILE and "depolarize" in ei.value.message
+
+
+@pytest.mark.parametrize("pragma", [
+    "pauli_channel_2(0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) q[0], q[1]",
+    'kraus1 "damping" (1, 0, 0, 0, 0, 0, 0.8, 0, 0, 0, 0.6, 0, 0, 0, 0, 0) q[0]',
+    "correlated_error(0.1) x q[0], z q[1]",
+])
+def test_every_noise_instruction_is_refused(pragma):
+    """OpenQASM 2 export writes these as comments, so they reached the provider as no noise at all."""
+    text = f'OPENQASM 3.0;\ninclude "stdgates.inc";\nqubit[2] q;\nbit[2] c;\nh q[0];\n#pragma qumo {pragma};\nc = measure q;\n'
+    with pytest.raises(HardwareError) as ei:
+        compile_for_target(text, parse_sim_backend("qumo-sim"))
+    assert ei.value.code == E_COMPILE and pragma.split("(")[0].split()[0] in ei.value.message
+
+
+def test_simulation_only_lists_every_noise_opcode():
+    gates = (Path(__file__).resolve().parents[3] / "qumo" / "ir" / "gates.mojo").read_text()
+    kinds = {n: int(k) for n, k in re.findall(r"comptime (\w+) = (\d+)", gates)}
+    names = dict(re.findall(r'if k == Op\.(\w+): return "(\w+)"', gates))
+    noise = {names[n] for n, k in kinds.items() if kinds["DEPOLARIZE1"] <= k < kinds["NUM_OPS"]}
+    assert noise and noise <= SIMULATION_ONLY
 
 
 def test_register_conditioned_dynamic_circuit_runs_locally():

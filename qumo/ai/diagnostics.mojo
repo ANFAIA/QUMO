@@ -263,7 +263,7 @@ def error_ranges() -> List[ErrorRange]:
        "See [GPU](../guides/gpu.md). Only GPU entry points raise these codes. The MCP tool `qumo_run_device` and `qumo.gpu.dispatch.sample_on(..., \"gpu\")` never fail because the GPU is missing: they run on the CPU and report warning QM-W020. They do fail with QM-E472 when precision 'fp64' is requested on an Apple GPU, which has no fp64.")
     _r(r, "QM-E5xx", "qasm", "OpenQASM", "OpenQASM 2/3 parsing and export (qumo.ir.qasm, qumo.ir.qasm2)", 500, 599)
     _r(r, "QM-E59x", "qir", "QIR export", "QIR export, Base Profile (qumo.ir.qir)", 590, 599,
-       "Raised by `qumo.ir.qir.to_qir` (CLI `qumo convert --to qir`, MCP `qumo_convert` with `to: \"qir\"`). The checks run before any text is written, in this order: `Circuit.validate()` (QM-E001 to QM-E003), unbound parameters (QM-E102), register sizes (QM-E592), a non-finite global phase (QM-E591), then the first offending instruction in program order, then clbits that no measurement writes, then the global phase comment against the line limit. QM-E593 is an internal error. The contract is in the docstring of qumo/ir/qir.mojo.")
+       "Raised by `qumo.ir.qir.to_qir` (CLI `qumo convert --to qir`, MCP `qumo_convert` with `to: \"qir\"`). The checks run before any text is written, in this order: `Circuit.validate()` (QM-E001 to QM-E003, QM-E006), unbound parameters (QM-E102), register sizes (QM-E592), a non-finite global phase (QM-E591), then the first offending instruction in program order, then clbits that no measurement writes, then the global phase comment against the line limit. QM-E593 is an internal error. The contract is in the docstring of qumo/ir/qir.mojo.")
     _r(r, "QM-E6xx", "compiler", "Compiler", "Compiler passes, pass pipelines and targets (qumo.compiler)", 600, 699)
     _r(r, "QM-E64x", "training", "AI-transpiler training", "Native training stack of the AI-transpiler models (rl/: qrl and qumo_bridge)", 640, 649,
        "Raised by the training tools (`train_synth`, `train_all`, `train_route`, `export_synth`, `export_route`, `eval_synth`, `route_tool`, `models_verify`) and by the `qrl` library (rl/). They never occur while compiling or running a model. See [AI transpiler](ai-transpiler.md) and rl/docs/TRAINING.md.")
@@ -299,7 +299,8 @@ def error_catalog() -> List[ErrorInfo]:
     # circuit structure
     _e(c, "QM-E001", "circuit", "An instruction uses a qubit index outside the circuit.", "Valid qubits are 0..num_qubits-1; enlarge the register or fix the index.")
     _e(c, "QM-E002", "circuit", "A multi-qubit gate repeats the same qubit.", "Each operand of a gate must be a distinct qubit.")
-    _e(c, "QM-E003", "circuit", "A condition refers to a classical bit beyond the classical register, or a DETECTOR/OBSERVABLE refers to an out-of-range index or measurement record.", "Declare enough classical bits or fix the condition/detector/observable index.")
+    _e(c, "QM-E003", "circuit", "A measurement or condition refers to a classical bit beyond the classical register, or a DETECTOR/OBSERVABLE refers to an out-of-range index or measurement record.", "Declare enough classical bits or fix the condition/detector/observable index.")
+    _e(c, "QM-E006", "circuit", "An instruction has an unknown opcode, or an index outside the circuit's Kraus, noise, Pauli, condition or parameter tables.", "Build instructions with the Circuit methods, which fill these tables.")
     _e(c, "QM-E005", "circuit", "Unknown circuit drawing style.", "Use 'ascii' or 'unicode'.")
     _e(c, "QM-E004", "circuit", "A register condition (Circuit.c_if_register, OpenQASM 2 'if(c==N)') needs matching non-empty bit and value lists.", "Pass one value (0 or 1) per condition bit.")
     # parameters
@@ -311,7 +312,7 @@ def error_catalog() -> List[ErrorInfo]:
     _e(c, "QM-E203", "functors", "The requested control qubit is already used by the circuit.", "Pick a fresh control qubit.")
     _e(c, "QM-E204", "functors", "A multi-controlled gate uses a qubit twice among its controls, target and ancillas.", "Controls, target and ancillas must all be distinct.")
     _e(c, "QM-E205", "functors", "Unknown multi-controlled synthesis mode.", "Use auto, noaux, clean, dirty or split.")
-    _e(c, "QM-E206", "functors", "The multi-controlled synthesis mode needs more ancillas than were given.", "Pass more ancillas, or use mode 'auto'.")
+    _e(c, "QM-E206", "functors", "The multi-controlled synthesis mode needs more ancillas than were given, or clean ones and `clean` is False.", "Pass more ancillas (with clean=True if they start in |0>), or use mode 'auto'.")
     # pauli
     _e(c, "QM-E301", "pauli", "Malformed Pauli expression.", "Write e.g. '0.5*Z0 Z1 - 1.2*X0' or dense labels '0.5*ZZI'.")
     _e(c, "QM-E302", "pauli", "Pauli index >= 64.", "QUMO Pauli strings are bit-packed into 64 qubits.")
@@ -383,7 +384,7 @@ def error_catalog() -> List[ErrorInfo]:
     _e(c, "QM-E531", "qasm", "Parameter expression is not affine (product/quotient of inputs).", "QUMO parameters are coeff*input + offset; bind values or restructure.")
     _e(c, "QM-E532", "qasm", "Parameter expression mixes two different inputs.", "Use one input per gate angle (split into two gates if needed).")
     _e(c, "QM-E533", "qasm", "Math domain error (division by zero, log/sqrt of invalid value).", "Check the expression.")
-    _e(c, "QM-E534", "qasm", "Unknown function or wrong arity in an expression.", "Supported: sin cos tan arcsin arccos arctan exp ln sqrt abs floor ceil pow mod.")
+    _e(c, "QM-E534", "qasm", "Unknown function or wrong arity in an expression.", "Supported: sin cos tan arcsin arccos arctan exp log sqrt abs floor ceiling pow mod.")
     _e(c, "QM-E540", "qasm", "Measurement maps a different number of qubits and bits.", "Qubit and bit operands must have equal size.")
     _e(c, "QM-E541", "qasm", "Unsupported condition: nested if, '||', 'else' after a register or '&&' test, a body that writes a bit it still tests, or a switch on a copy of bits measured since.", "Conditions test a bit, a whole register or an '&&' chain of bits; keep writes to tested bits at the end of the body.")
     _e(c, "QM-E550", "qasm", "Invalid gate modifier (non-integer pow, bad ctrl count).", "Use inv @, ctrl(n) @, negctrl @ or pow(k) @ with integer k.")
@@ -451,7 +452,7 @@ def error_catalog() -> List[ErrorInfo]:
     _e(c, "QM-E706", "qec", "Invalid QEC code parameters.", "Check code name, distance, rounds and basis.")
     _e(c, "QM-E707", "qec", "Unknown decoder name.", "Use 'mwpm' (exact matching by sparse blossom, the default; aliases 'matching', 'pymatching'), 'sparse_blossom' (same decoder; aliases 'sparse-blossom', 'sparseblossom', 'sb'), 'mwpm_correlated' (two-pass correlated matching, opt-in; aliases 'correlated', 'pymatching-correlated'), 'mwpm_dense' (dense-blossom MWPM, small codes; aliases 'mwpm-dense', 'dense_mwpm', 'dense'), 'uf' (union-find; aliases 'union_find', 'unionfind') or 'lookup' (aliases 'lut', 'table'), or pass your own Decoder to sample_and_decode().")
     _e(c, "QM-E708", "qec", "Decoding failure (reserved; decoders currently count isolated defects in a failures field).", "Check the detector error model / syndrome size.")
-    _e(c, "QM-E709", "noise", "Invalid calibration data or noise model.", "Check T2 <= 2*T1 (T1 <= 0 or T2 <= 0 means no decay in that channel), readout and one-qubit gate errors in [0, 0.5], the two-qubit gate error in [0, 0.75], a model as wide as the circuit, and non-empty calibration counts.")
+    _e(c, "QM-E709", "noise", "Invalid calibration data or noise model.", "Check T2 <= 2*T1 (T1 <= 0 or T2 <= 0 means no decay in that channel), readout and one-qubit gate errors in [0, 0.5], the two-qubit gate error in [0, 0.75], a model as wide as the circuit, non-empty calibration counts, and for readout mitigation p01 and p10 that are probabilities with p01 + p10 != 1.")
     _e(c, "QM-E710", "noise", "Exponential/decay fit failed.", "Use more sequence lengths or shots; check the data decays.")
     _e(c, "QM-E711", "qec", "Invalid noise probabilities.", "Probabilities must lie in [0, 1].")
     _e(c, "QM-E712", "qec", "Internal invariant violation in the sparse-blossom decoder (never raised per shot; counted in SparseBlossomDecoder.anomalies, which must stay 0).", "Report the syndrome; decode it with 'mwpm_dense' meanwhile.")

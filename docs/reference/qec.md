@@ -514,7 +514,14 @@ callers, the algorithms and the execution layer): import `qumo.noise.characteriz
 * `NoiseModel` (per-qubit T1, T2, readout P(1|0)/P(0|1), 1q gate error; 2q
   error; gate/measure/reset durations). `apply_noise_model(circuit, model)`:
   * relaxation during gates and idling (ASAP schedule) as the Pauli twirl of
-    amplitude+phase damping: px = py = (1−e^{−t/T1})/4, pz = (1−e^{−t/T2})/2 − px;
+    amplitude+phase damping: px = py = (1−e^{−t/T1})/4, pz = (1−e^{−t/T2})/2 − px.
+    A qubit idles while it waits for the other qubits of a gate, for every qubit at
+    a barrier, and, before a conditioned operation, for the end of the measurements
+    whose bits the condition reads (`Target.estimate_duration_ns` waits the same
+    way; no controller latency is added). A qubit still in |0>, before its first
+    gate or after a reset, gets no idle noise, since relaxation leaves it there.
+    Noise after a conditioned gate is added on every shot, also when the gate is
+    skipped: an upper bound;
   * the remaining gate infidelity e as DEPOLARIZE1(3e/2) / DEPOLARIZE2(5e/4)
     (thermal part subtracted, like Aer's `from_backend`);
   * readout as X_ERROR((p01+p10)/2) before measurement (the asymmetric part

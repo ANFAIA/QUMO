@@ -1793,7 +1793,7 @@ def py_fermi_hubbard(num_sites: PythonObject, edges: PythonObject, t: PythonObje
 
 def py_maxcut_hamiltonian(num_nodes: PythonObject, edges: PythonObject, include_offset: PythonObject) raises -> PythonObject:
     var g = _graph(num_nodes, edges)
-    return _py_pauli(maxcut(g, Bool(py=include_offset)), len(g))
+    return _py_pauli(maxcut(g, Bool(py=include_offset)), g.num_nodes)
 
 
 def py_ground_energy(observable: PythonObject, num_qubits: PythonObject) raises -> PythonObject:

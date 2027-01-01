@@ -284,13 +284,13 @@ def test_structure_errors() raises:
     d.body.detector(recs)
     with assert_raises(contains="QM-E586"):
         _ = d.finish()
-    # an opcode a block does not know
+    # an opcode that does not exist: Circuit.validate refuses it first
     var cc = Circuit(1, 1)
     cc.h(0)
     cc.measure(0, 0)
     cc.ops[0].kind = 200
     var p = Program.from_circuit(cc)
-    with assert_raises(contains="QM-E484"):
+    with assert_raises(contains="QM-E006"):
         _ = check_program(p)
 
 

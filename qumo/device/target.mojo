@@ -593,8 +593,12 @@ struct Target(Copyable, Writable):
         return f
 
     def estimate_duration_ns(self, c: Circuit) -> Float64:
-        """Critical-path duration using per-opcode durations."""
+        """Critical-path duration using per-opcode durations.
+
+        Barriers synchronise every qubit, and a conditioned operation waits for
+        the measurements that write the bits it reads (no controller latency)."""
         var t = List[Float64](length=max(c.num_qubits, self.num_qubits), fill=0.0)
+        var ready = List[Float64](length=c.num_clbits, fill=0.0)
         var total = 0.0
         for g in c.ops:
             if g.kind == Op.BARRIER:
@@ -610,7 +614,12 @@ struct Target(Copyable, Writable):
             var start = 0.0
             for j in range(a):
                 start = max(start, t[g.qubit(j)])
+            if g.cond >= 0:
+                for b in c.condition_bits(g):
+                    start = max(start, ready[b])
             var end = start + self.duration_ns[g.kind]
+            if g.kind == Op.MEASURE and g.clbit >= 0:
+                ready[g.clbit] = end
             for j in range(a):
                 t[g.qubit(j)] = end
             total = max(total, end)

@@ -939,7 +939,7 @@ def test_errors() raises:
     var o = Circuit(1, 1)
     o.measure(0, 0)
     o.ops[0].clbit = 5
-    _ = expect_error(o, "QM-E591", "clbit 5")
+    _ = expect_error(o, "QM-E003", "clbit 5")
     var o2 = Circuit(1, 1)
     o2.measure(0, 0)
     o2.ops[0].clbit = -1
@@ -956,7 +956,7 @@ def test_errors() raises:
     for kind in [34, 39, 43, 63, 99, -1, -7]:
         var bad = Circuit(1)
         bad.add(kind, 0)
-        _ = expect_error(bad, "QM-E591", "opcode " + String(kind))
+        _ = expect_error(bad, "QM-E006", "opcode " + String(kind))
     # first failing check wins
     var w1 = Circuit(1)
     var tw = w1.parameter("t")
@@ -1507,13 +1507,14 @@ def test_lower_gate_refuses_conditions() raises:
 
 
 def test_symbolic_angle_of_another_circuit() raises:
-    """A parameter of another circuit: num_params() is 0, the instruction is still symbolic."""
+    """A parameter of another circuit: num_params() is 0, the instruction is still symbolic
+    and names nothing, so Circuit.validate refuses it."""
     var other = Circuit(1)
     var t = other.parameter("t")
     var c = Circuit(1)
     c.rx(t, 0)
     assert_equal(c.num_params(), 0)
-    _ = expect_error(c, "QM-E102", "#0 'rx' has a symbolic angle")
+    _ = expect_error(c, "QM-E006", "#0 'rx' has an index outside the circuit's parameter list")
 
 
 def test_export_counts() raises:

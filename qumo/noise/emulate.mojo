@@ -27,6 +27,9 @@ def active_qubits(c: Circuit) -> List[Int]:
         if op_is_unitary(g.kind) or g.kind == Op.MEASURE or g.kind == Op.RESET or op_is_noise(g.kind):
             for j in range(op_arity(g.kind)):
                 used[g.qubit(j)] = True
+        if g.kind == Op.CORRELATED_ERROR:
+            for j in range(g.q1):
+                used[c.pauli_table[g.q0 + 2 * j]] = True
     var out = List[Int]()
     for q in range(c.num_qubits):
         if used[q]:

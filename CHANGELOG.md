@@ -8,10 +8,22 @@ QUMO is a research prototype. Its version string is `0.8.4` (`build/qumo version
 
 ### Fixed
 
+- Nine defects found by comparing QUMO with independent references on more than 120,000 random circuits. The compiler, the simulators and the decoders gave no wrong result there; these did, most of them without an error (`tests/test_defect_regressions.mojo`):
+  - M3 readout mitigation returned NaN for a singular readout matrix and accepted rates outside [0, 1]. Both are QM-E709 now, in `mitigate_counts` too. The solver checks the true residual and falls back to elimination (up to 2048 strings) when BiCGSTAB breaks down, so p01 = p10 = 1 works.
+  - `apply_noise_model` and `emulate` gave no idle noise to a qubit that waits at a barrier or for the measurement of a conditioned gate. On a superconducting preset that hid the whole measurement time. `Target.estimate_duration_ns` ignored the second wait as well. A qubit still in |0> no longer gets idle noise: relaxation does not change it, but the twirled channel excited it. **Noisy results of circuits with barriers, feed-forward or late-starting qubits change.**
+  - `Circuit.validate` accepted opcodes that do not exist, which every simulator skipped, and measurements into a clbit outside the register, which gave other counts. They are QM-E006 (new) and QM-E003. It also checks every index into the Kraus, noise, Pauli, condition and parameter tables.
+  - `append_mcx(mode="clean", clean=False)` gave a wrong gate when the ancilla was in |1>. It is QM-E206 now.
+  - `qumo.maxcut_hamiltonian` wrote labels with one letter per edge instead of one per node.
+  - `qpe` refused 12 of the 34 gates (QM-E202). It takes them all.
+  - `emulate` failed with "uses qubit -1" when a correlated error touched a qubit that nothing else used.
+  - The hardware plugin did not refuse `kraus1`, `kraus2`, `pauli_channel_2` and `correlated_error`, which OpenQASM 2 export drops as comments.
+  - OpenQASM 3 `ceiling` was unknown: only `ceil` was. Programs are now written with the standard names `ceiling` and `log`; `ceil` and `ln` are still read.
+- `compose` with a clbit offset moved a record-only measurement (clbit -1) into a clbit.
 - https://qumostack.com/read showed no documents: `errors.md` and `passes.md` listed their own path in `aliases`, so the site redirected each to itself, and the reader stopped at the first file it could not fetch. The aliases are gone (also from the generator), `make check-docs` refuses an alias that is an existing file, and a document that cannot be fetched is now skipped. `tools/check_site.py` checks redirects, local links, document links and sidebar entries of the built site, and `tools/build_site.py` fails on any problem, so a broken site is not deployed. A browser that had cached one of the self-redirects now gets the document: the reader asks again past the cache.
 
 ### Added
 
+- `make fuzz` (`bench/crosscheck/fuzz.py`): random circuits through QUMO and through an exact numpy simulator that shares no code with it (state, density matrix per register value, shots, `transpile` on 12 target families, expectation and gradient). It reduces a failure to the smallest circuit and prints the seed. About 180 circuits per second on one core.
 - CI: weekly (Sundays 03:17 UTC) and manual (`workflow_dispatch`) macOS full-suite workflow (`.github/workflows/macos-full.yml` on `macos-15`) running `make test`, `make test-gpu-fallback`, `make test-rl-slow`, `make gpu-check`, `make examples`, `make test-py`, `make test-agents`, and `make test-agents-mojo`, without adding macOS runner wait to pull requests. Issue #244.
 - An agent skill for using QUMO, `skills/qumo/SKILL.md`: set-up routes, a table of what to write and what not to, and the agent reference (interfaces, rules, MCP tools, recipes, simulator choice). Its reference part is generated from `docs/reference/agent-reference.md`. Install it with `make install-skills`, or in Claude Code with `/plugin install qumo --marketplace ANFAIA/QUMO` (`.claude-plugin/marketplace.json`; the plugin `qumo-contrib` holds the eight contributor skills). The README gives a one-line prompt for any agent.
 - `make check-skills` (`tools/skills.py`, also in the pull-request checks): fails when a skill breaks the Agent Skills format, when its description does not say when to use it, when a generated block is stale, or when a skill is missing from `AGENTS.md` or the marketplace file. The eight contributor skills now say when to use them in their descriptions. `make check-skill-recipes` runs every `build/qumo ...` command of the user skill on a Bell circuit and fails if one does not exit 0.
@@ -25,6 +37,7 @@ QUMO is a research prototype. Its version string is `0.8.4` (`build/qumo version
 
 ### Changed
 
+- Controlled gates cost less: a controlled `crz` takes 4 two-qubit gates instead of 8 after `transpile` at level 3 on {u, cx}, a controlled `cp` 6 instead of 8. Both take symbolic angles now. `controlled_by` builds a controlled `u` in two ways and keeps the cheaper.
 - Docs: benchmark documents start with `BENCHMARK_`, reviews with `REVIEW_` and plans with `PLAN_`, links between documents use the document's title as text, and `docs/README.md` lists each group. `make check-docs` (also in the pull-request checks) fails on a link to a file or heading that does not exist. Old names, all in `docs/`:
 
   | Old | New |

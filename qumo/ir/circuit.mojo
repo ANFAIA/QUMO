@@ -19,6 +19,7 @@ from qumo.ir.gates import (
     Op,
     op_name,
     op_arity,
+    op_exists,
     op_num_params,
     op_is_unitary,
     op_is_noise,
@@ -273,6 +274,8 @@ struct Circuit(Copyable, Writable, Sized):
         (OpenQASM 2 `if(c==N)`): runs only if every bits[i] == values[i]."""
         if len(bits) == 0 or len(bits) != len(values):
             raise Error("QM-E004: register condition needs matching non-empty bit/value lists.")
+        if len(self.ops) == 0:
+            raise Error("QM-E004: a register condition applies to the most recent instruction, and the circuit has none. Hint: add the gate first.")
         var off = len(self.cond_table)
         self.cond_table.append(len(bits))
         for i in range(len(bits)):
@@ -284,6 +287,16 @@ struct Circuit(Copyable, Writable, Sized):
         g.cond = bits[0]
         g.cond_val = values[0]
         g.cond_reg = off
+
+    def condition_bits(self, g: Instruction) -> List[Int]:
+        """Classical bits that `g`'s condition reads; empty when it has none."""
+        var out = List[Int]()
+        if g.cond >= 0 and g.cond_reg < 0:
+            out.append(g.cond)
+        elif g.cond >= 0:
+            for i in range(self.cond_table[g.cond_reg]):
+                out.append(self.cond_table[g.cond_reg + 1 + 2 * i])
+        return out^
 
     def condition_holds(self, g: Instruction, creg: Int) -> Bool:
         """Evaluate g's classical condition against a register value (bit c = clbit c)."""
@@ -411,7 +424,8 @@ struct Circuit(Copyable, Writable, Sized):
             if n.kind == Op.MEASURE:
                 n.q1 = self.num_measurements
                 self.num_measurements += 1
-                n.clbit += clbit_offset
+                if n.clbit >= 0:
+                    n.clbit += clbit_offset
                 if n.clbit >= self.num_clbits:
                     self.num_clbits = n.clbit + 1
             if n.cond >= 0:
@@ -533,24 +547,31 @@ struct Circuit(Copyable, Writable, Sized):
                 out.s(g.q1)
             elif k == Op.SWAP: out.cswap(control, g.q0, g.q1)
             elif k == Op.CP or k == Op.CRZ:
-                if g.p0.is_symbolic():
-                    raise Error("QM-E202: controlled(" + op_name(k) + ") needs bound parameters.")
-                var l = g.p0.value()
                 var a = g.q0
                 var b = g.q1
-                # doubly-controlled diagonal via angle identity a + c - (a xor c) = 2ac
+                var q = g.p0 * 0.25
                 if k == Op.CRZ:
-                    out.crz(l / 2, a, b)
-                    out.cx(control, a)
-                    out.crz(-l / 2, a, b)
-                    out.cx(control, a)
-                    out.crz(l / 2, control, b)
+                    # X RZ(-q) X' RZ(q), twice: 4 CX, and RZ(theta) only with both controls on
+                    for _ in range(2):
+                        out.cx(control, b)
+                        out.rz(-q, b)
+                        out.cx(a, b)
+                        out.rz(q, b)
                 else:
-                    out.cp(l / 2, a, b)
+                    # phase polynomial of x y z: each of the 7 parities once, 6 CX
+                    out.p(q, control)
+                    out.p(q, a)
                     out.cx(control, a)
-                    out.cp(-l / 2, a, b)
+                    out.p(-q, a)
                     out.cx(control, a)
-                    out.cp(l / 2, control, b)
+                    out.p(q, b)
+                    out.cx(control, b)
+                    out.p(-q, b)
+                    out.cx(a, b)
+                    out.p(q, b)
+                    out.cx(control, b)
+                    out.p(-q, b)
+                    out.cx(a, b)
             else:
                 raise Error("QM-E202: controlled() does not support gate '" + op_name(k) + "'. Hint: use qumo.ir.mc.controlled_by, which takes any unitary gate and any number of controls.")
         return out^
@@ -691,6 +712,8 @@ struct Circuit(Copyable, Writable, Sized):
         var seen_meas = 0
         for i in range(len(self.ops)):
             var g = self.ops[i]
+            if not op_exists(g.kind):
+                raise Error("QM-E006: instruction #" + String(i) + " has the unknown opcode " + String(g.kind) + ". Hint: use an opcode of qumo.ir.gates.Op.")
             var a = op_arity(g.kind)
             for j in range(a):
                 var q = g.qubit(j)
@@ -702,6 +725,10 @@ struct Circuit(Copyable, Writable, Sized):
                 raise Error("QM-E002: instruction #" + String(i) + " '" + op_name(g.kind) + "' repeats a qubit. Hint: Each operand of a gate must be a distinct qubit.")
             if g.kind == Op.MEASURE:
                 seen_meas += 1
+                # -1 keeps the outcome in the measurement record only
+                if g.clbit < -1 or g.clbit >= self.num_clbits:
+                    raise Error("QM-E003: instruction #" + String(i) + " measures into clbit " + String(g.clbit) + " but the circuit has " + String(self.num_clbits) + " clbits. Hint: Declare enough classical bits, or use Circuit.measure, which grows the register.")
+            self._check_tables(i, g)
             if g.kind == Op.CORRELATED_ERROR:
                 for j in range(g.q1):
                     var q = self.pauli_table[g.q0 + 2 * j]
@@ -719,6 +746,37 @@ struct Circuit(Copyable, Writable, Sized):
                         raise Error("QM-E003: instruction #" + String(i) + " '" + op_name(g.kind) + "' references measurement record " + String(rec) + " outside 0.." + String(seen_meas - 1) + ". Hint: Reference only prior measurement records.")
             if g.cond >= self.num_clbits:
                 raise Error("QM-E003: instruction #" + String(i) + " conditions on clbit " + String(g.cond) + " beyond creg size " + String(self.num_clbits) + ". Hint: Declare enough classical bits or fix the condition bit.")
+
+    def _check_tables(self, i: Int, g: Instruction) raises:
+        """Every index of `g` into the circuit's side tables is inside the table."""
+        var bad = String()
+        if g.kind == Op.KRAUS1 or g.kind == Op.KRAUS2:
+            var v = -1.0 if g.p0.is_symbolic() else g.p0.value()
+            if not (v >= 0.0 and v < Float64(len(self.kraus))):
+                bad = "Kraus channel list"
+            elif self.kraus[Int(v)].num_qubits != op_arity(g.kind):
+                raise Error("QM-E414: instruction #" + String(i) + " '" + op_name(g.kind) + "' uses a channel on " + String(self.kraus[Int(v)].num_qubits) + " qubit(s). Hint: add channels with Circuit.apply_channel.")
+        elif g.kind == Op.PAULI_CHANNEL_2:
+            var v = -1.0 if g.p0.is_symbolic() else g.p0.value()
+            if not (v >= 0.0 and v + 15.0 <= Float64(len(self.noise_table))):
+                bad = "noise table"
+        elif g.kind == Op.CORRELATED_ERROR:
+            if g.q0 < 0 or g.q1 < 1 or g.q0 + 2 * g.q1 > len(self.pauli_table):
+                bad = "Pauli table"
+        for p in [g.p0, g.p1, g.p2]:
+            if p.index >= len(self.param_names):
+                bad = "parameter list"
+        if g.cond >= 0 and g.cond_reg >= 0:
+            var n = self.cond_table[g.cond_reg] if g.cond_reg < len(self.cond_table) else 0
+            if n < 1 or g.cond_reg + 1 + 2 * n > len(self.cond_table):
+                bad = "condition table"
+            else:
+                for j in range(n):
+                    var b = self.cond_table[g.cond_reg + 1 + 2 * j]
+                    if b < 0 or b >= self.num_clbits:
+                        raise Error("QM-E003: instruction #" + String(i) + " conditions on clbit " + String(b) + " but the circuit has " + String(self.num_clbits) + " clbits. Hint: Declare enough classical bits or fix the condition bit.")
+        if bad.byte_length() > 0:
+            raise Error("QM-E006: instruction #" + String(i) + " '" + op_name(g.kind) + "' has an index outside the circuit's " + bad + ". Hint: build instructions with the Circuit methods, which fill these tables.")
 
     def draw(self, width: Int = 80, style: String = "ascii") raises -> String:
         """Text drawing of the circuit (see qumo.ir.draw)."""

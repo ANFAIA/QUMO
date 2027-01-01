@@ -70,7 +70,7 @@ Run the tests and examples from the repo root:
 | `grover_optimal_iterations(n, M)`, `grover_success_probability(n, M, k)` | - | - | sin^2((2k+1) theta) |
 | `bernstein_vazirani(n, secret, measure=False)` | 0..n-1 (phase-oracle form, no ancilla) | none | |
 | `deutsch_jozsa(n, balanced_mask=0, constant_value=0, measure=False)` | inputs 0..n-1, ancilla n in \|-> | none | f(x) = mask.x XOR c |
-| `qpe(unitary, n_eval, state_prep=None, measure=False)` | eval 0..n_eval-1 (little-endian, value ~ phi 2^n_eval), system n_eval.. | those of `unitary` | built from IR functors `power(2^j)` + `controlled()` (Q#/Cirq), then `iqft` |
+| `qpe(unitary, n_eval, state_prep=None, measure=False)` | eval 0..n_eval-1 (little-endian, value ~ phi 2^n_eval), system n_eval.. | those of `unitary` | built from `power(2^j)` + `controlled_by` (every unitary gate), then `iqft` |
 | `qpe_phase(value, n_eval)` | - | - | value / 2^n_eval |
 | `append_pauli_rotation(mut c, x, z, theta)` | Pauli string from symplectic masks | theta (one gate: RZ/RZZ/ladder+RZ) | basis change + CX ladder + RZ (TKET `PauliExpBox`, Qiskit `PauliEvolutionGate`) |
 | `append_pauli_exponential(mut c, term, t)` | | `exp(-i t c P)` (angle `2 c t`) | |
@@ -312,7 +312,21 @@ Without ancillas it ties v24 at 3 controls and beats it above (a Gray-code phase
 polynomial up to 5 controls), and Qiskit's hp24 wins from 7 controls on; hp24 and the `sp22` of
 Qiskit 2.6 are not ported. At 3 controls Qiskit's i15 falls back to its 14-CX gate,
 as `auto` does here through the no-ancilla path. The 1-clean construction follows Khattar and Gidney's conditionally clean
-ancillas. Multi-gate `sub` circuits are controlled gate by gate.
+ancillas; it needs an ancilla in |0>, so `mode="clean"` without `clean=True` is QM-E206.
+Multi-gate `sub` circuits are controlled gate by gate.
+
+`controlled_by` builds a controlled `u` two ways, with two controlled X (A X B X C) and with
+three controlled rotations, and keeps the one with fewer two-qubit gates. With one control no
+gate costs more than with `Circuit.controlled`, before or after `transpile` at level 3
+(measured for all 34 gates on {u, cx} and on {rz, ry, rzz}), and `qpe` uses it. Two-qubit
+gates after level 3 on {u, cx}, one added control:
+
+| gate | before 2027-01-01 | now |
+|---|---|---|
+| `crz` | 8 | 4 |
+| `cp` | 8 | 6 |
+| `crx`, `cry` in `qpe` | refused (QM-E202) | 4 |
+| `iswap` in `qpe` | refused (QM-E202) | 8 |
 
 `conjugate(compute, action)` builds V U V^dag (Q# `within ... apply`), and
 `controlled_conjugate(compute, action, controls)` controls the action alone, since V and

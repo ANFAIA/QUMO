@@ -38,7 +38,7 @@ def _reserved_words() -> List[String]:
         "bool", "complex", "duration", "stretch", "true", "false", "ctrl", "negctrl", "inv",
         "pow", "gphase", "delay", "box", "opaque", "extern", "array", "void", "sin", "cos",
         "tan", "arcsin", "arccos", "arctan", "exp", "ln", "log", "sqrt", "mod", "abs",
-        "floor", "ceil", "pragma", "end", "break", "continue", "switch", "case", "default",
+        "floor", "ceiling", "ceil", "pragma", "end", "break", "continue", "switch", "case", "default",
         "cal", "defcal", "defcalgrammar", "readonly", "mutable", "dt", "ns", "us", "ms", "s",
         "popcount", "rotl", "rotr", "sizeof", "durationof",
     ]
@@ -388,11 +388,11 @@ def _fn_text(f: Int) -> String:
     if f == CFunc.ACOS: return "arccos"
     if f == CFunc.ATAN: return "arctan"
     if f == CFunc.EXP: return "exp"
-    if f == CFunc.LOG: return "ln"
+    if f == CFunc.LOG: return "log"
     if f == CFunc.SQRT: return "sqrt"
     if f == CFunc.ABS: return "abs"
     if f == CFunc.FLOOR: return "floor"
-    if f == CFunc.CEIL: return "ceil"
+    if f == CFunc.CEIL: return "ceiling"
     if f == CFunc.MOD: return "mod"
     return "popcount"
 
