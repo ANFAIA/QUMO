@@ -54,6 +54,7 @@ Read all of it in the browser, with search: `make docs`, then open http://127.0.
 - [Project review](research/project-review.md): review of architecture, ease of use and performance (2026-11-12).
 - [QuEra / Bloqade review](research/quera-review.md): review of QuEra's Bloqade stack and what QUMO can learn from it.
 - [Plan: hardware layer](research/plans/hardware-layer.md): plan to merge the two hardware layers into one (not implemented).
+- [Plan: quantum channels as circuit instructions](research/plans/quantum-channels.md): exploratory SOTA proposal for first-class CPTP channel instructions and compiler lowering (not implemented).
 
 ## Benchmarks
 
