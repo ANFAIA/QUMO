@@ -1,4 +1,4 @@
-"""The nine QUMO agents: prompt, tools, MCP tools and the agents each one may delegate to."""
+"""The QUMO agents: prompt, tools, MCP tools and the agents each one may delegate to."""
 
 from __future__ import annotations
 
@@ -57,8 +57,10 @@ AGENTS: dict[str, AgentSpec] = {a.name: a for a in [
         "autoresearch",
         "Improves one QUMO module step by step in a sandbox branch: hypothesis, baseline, change, measurement, review.",
         prompts.AUTORESEARCH, ("read", "check", "report", "sandbox"), QUMO_SIM,
-        subagents=("research-watch", "code-review", "algorithm-research", "qec-research", "compiler-research"),
-        untrusted_subagents=("research-watch", "algorithm-research", "qec-research", "compiler-research"),
+        subagents=("research-watch", "code-review", "algorithm-research", "qec-research", "compiler-research",
+                   "ir-research", "heterogeneous-research"),
+        untrusted_subagents=("research-watch", "algorithm-research", "qec-research", "compiler-research",
+                             "ir-research", "heterogeneous-research"),
         writes_code=True, generated_tools=ALL_GENERATED),
     AgentSpec(
         "qumo-operator",
@@ -91,13 +93,50 @@ AGENTS: dict[str, AgentSpec] = {a.name: a for a in [
         ("qumo_describe", "qumo_validate_qasm", "qumo_circuit_info", "qumo_convert", "qumo_run_qasm",
          "qumo_statevector", "qumo_expectation", "qumo_transpile", "qumo_density", "qumo_emulate")),
     AgentSpec(
+        "ir-research",
+        "Researches quantum IRs (OpenQASM 2/3, QIR, control flow, analog IR) and compares them with QUMO's IR layer.",
+        prompts.IR_RESEARCH, ("research", "read", "report"),
+        ("qumo_describe", "qumo_validate_qasm", "qumo_convert", "qumo_circuit_info", "qumo_draw")),
+    AgentSpec(
+        "heterogeneous-research",
+        "Researches hybrid CPU/GPU/QPU orchestration, scheduling, and vendor-neutral GPU kernels against qumo/exec and qumo/gpu.",
+        prompts.HETEROGENEOUS_RESEARCH, ("research", "read", "report"),
+        ("qumo_describe", "qumo_gpu_info", "qumo_estimate_resources", "qumo_run_device", "qumo_emulate",
+         "qumo_run_qasm")),
+    AgentSpec(
+        "feature-builder",
+        "Implements a new QUMO feature from a manual spec or GitHub issue in a sandbox branch with tests and independent review.",
+        prompts.FEATURE_BUILDER, ("read", "check", "report", "sandbox"), QUMO_SIM,
+        subagents=("code-review", "ir-research", "compiler-research", "algorithm-research", "qec-research",
+                   "heterogeneous-research"),
+        untrusted_subagents=("ir-research", "compiler-research", "algorithm-research", "qec-research",
+                             "heterogeneous-research"),
+        writes_code=True, generated_tools=ALL_GENERATED),
+    AgentSpec(
+        "component-improver",
+        "Improves an existing QUMO module (performance, quality, readability, or security) in a sandbox branch with baseline checks and independent review.",
+        prompts.COMPONENT_IMPROVER, ("read", "check", "report", "sandbox"), QUMO_SIM,
+        subagents=("code-review",),
+        writes_code=True, generated_tools=ALL_GENERATED),
+    AgentSpec(
+        "paper-to-code",
+        "Reproduces a research paper as a runnable, machine-checked QUMO example in a sandbox branch with independent review.",
+        prompts.PAPER_TO_CODE, ("read", "check", "report", "sandbox"), ALL_MCP,
+        subagents=("research-watch", "algorithm-research", "qec-research", "compiler-research", "ir-research",
+                   "heterogeneous-research", "code-review"),
+        untrusted_subagents=("research-watch", "algorithm-research", "qec-research", "compiler-research",
+                             "ir-research", "heterogeneous-research"),
+        writes_code=True, generated_tools=ALL_GENERATED),
+    AgentSpec(
         "orchestrator",
-        "Splits a problem between classical, AI and quantum stages and delegates to every research and execution agent.",
+        "Splits a problem between classical, AI and quantum stages and delegates to every research, build, review, and execution agent.",
         prompts.ORCHESTRATOR, ("read", "report"), ("qumo_estimate_resources", "qumo_describe"),
         subagents=("qumo-operator", "execution", "sdk-migration", "algorithm-research", "qec-research",
-                   "compiler-research", "research-watch", "code-review", "autoresearch"),
-        untrusted_subagents=("algorithm-research", "qec-research", "compiler-research", "research-watch",
-                             "autoresearch")),
+                   "compiler-research", "ir-research", "heterogeneous-research", "research-watch",
+                   "code-review", "autoresearch", "feature-builder", "component-improver", "paper-to-code"),
+        untrusted_subagents=("algorithm-research", "qec-research", "compiler-research", "ir-research",
+                             "heterogeneous-research", "research-watch", "autoresearch", "feature-builder",
+                             "paper-to-code")),
 ]}
 
 

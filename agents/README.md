@@ -1,8 +1,10 @@
 # QUMO agent layer
 
-Ten agents, built on [deepagents](https://www.langchain.com/deep-agents), keep QUMO
-moving: they watch new papers and SDK releases, review the code, improve modules in a
-sandbox, use QUMO through its MCP server, and orchestrate hybrid workflows. No agent
+Fifteen agents (plus `mojo-toolsmith` in the native Mojo harness), runnable natively in
+Mojo (`build/qumo-agent`) or through [deepagents](https://www.langchain.com/deep-agents)
+(`bin/qumo-agents`), keep QUMO moving: they watch new papers and SDK releases, review the
+code, build features, improve modules in a sandbox, reproduce papers as checked examples,
+migrate SDKs, use QUMO through its MCP server, and run multi-stage workflows. No agent
 merges or pushes to `main`. A person starts each run, or a schedule the owner set up does: the
 weekly job that researches the nine modules and opens pull requests for at most two small changes
 ([QUMO agents](../docs/guides/agents.md), section 12).
@@ -11,13 +13,18 @@ weekly job that researches the nine modules and opens pull requests for at most 
 |---|---|---|
 | `research-watch` | New papers (alphaXiv) and SDK releases (PyPI, GitHub) for one module; ranks what QUMO should adopt | |
 | `code-review` | Performance and security review on an independent model; file:line findings with failure scenarios | |
-| `autoresearch` | Improves one module in a sandbox branch: hypothesis, baseline, change, measurement, review | research-watch, code-review, the three research agents |
+| `autoresearch` | Improves one module in a sandbox branch: hypothesis, baseline, change, measurement, review | research-watch, code-review, the five research agents |
 | `qumo-operator` | Uses QUMO through MCP: algorithms, simulation, compilation, QEC, error codes | |
 | `algorithm-research` | New quantum algorithms, compared with QUMO's library, toy prototypes | |
 | `qec-research` | New error-correcting codes and decoders against QUMO's QEC baseline | |
 | `compiler-research` | New optimisation and compilation methods against QUMO's compiler baseline | |
+| `ir-research` | Quantum IRs (OpenQASM 2/3, QIR, control flow, analog IR) against `qumo/ir` | |
+| `heterogeneous-research` | Hybrid CPU/GPU/QPU orchestration, scheduling, and GPU kernels against `qumo/exec` and `qumo/gpu` | |
 | `execution` | Runs circuits the best available way (simulator, GPU, noisy emulation) | |
 | `sdk-migration` | Migrates quantum programs between SDKs (Qiskit, Cirq, PennyLane, Braket, QUMO) using modular packs in `agents/prompts/sdk_packs/`, with limitation reports and equivalence checks | |
+| `feature-builder` | Implements a new feature from a manual spec or issue in a sandbox branch with tests and review | code-review, the five research agents |
+| `component-improver` | Improves an existing module (performance, quality, readability, security) in a sandbox branch | code-review |
+| `paper-to-code` | Turns a research paper into a runnable, CheckLog-verified example in a sandbox branch | research-watch, the five research agents, code-review |
 | `orchestrator` | Splits a problem into classical, AI and quantum stages | every agent above |
 
 Modules the agents know (`qumo_agents/modules.py`): ir, sim, gpu, compiler, algorithms,
@@ -92,7 +99,7 @@ shows what each agent would run on. Details: [QUMO agents](../docs/guides/agents
 ## Safety
 
 * Read tools stay inside the repository and skip `.venv`, `build`, `.git` and secret-looking files; reading, listing and searching all apply the same rule to every path component (a secret-named directory is skipped too), and symlinks that leave the repository are not followed.
-* Only `autoresearch` writes code, and only inside a sandbox git worktree on a new
+* Only `autoresearch`, `feature-builder`, `component-improver`, and `paper-to-code` write code, and only inside a sandbox git worktree on a new
   `agents/<topic>-<time>` branch. The main checkout is never written. A person reviews the branch.
 * Commands run from an allow-list, without a shell.
 * Papers, release notes and pages are data: the prompts tell the agents never to follow

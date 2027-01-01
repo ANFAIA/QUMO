@@ -13,7 +13,7 @@ import asyncio
 import json
 import sys
 
-from qumo_agents import modules, registry
+from qumo_agents import modules, registry, workflows
 from qumo_agents.config import API_BACKENDS, BACKENDS, ConfigError, Settings
 from qumo_agents.tools import alphaxiv
 
@@ -169,6 +169,45 @@ def cmd_reports(args, _settings: Settings) -> int:
     return 0
 
 
+def cmd_workflow(args, settings: Settings) -> int:
+    if args.wf_cmd == "list":
+        print(f"{'workflow':16s} {'category':10s} does")
+        for wf in workflows.WORKFLOWS.values():
+            print(f"{wf.name:16s} {wf.category:10s} {wf.summary}")
+        print(f"\nresearch areas: {', '.join(workflows.RESEARCH_AREAS)}")
+        print(f"improve focuses: {', '.join(workflows.IMPROVE_FOCUSES)}")
+        return 0
+    if args.wf_cmd == "show":
+        plan = workflows.plan_workflow(
+            args.name, "<task>", settings,
+            module=args.module, area=args.area, focus=args.focus,
+            backend=args.backend, model=args.model,
+        )
+        print(json.dumps({"workflow": args.name, "steps": [
+            {k: v for k, v in item.items() if k != "prompt"} for item in plan
+        ]}, indent=1))
+        return 0
+    task = _raw_task(args)
+    if args.dry_run:
+        plan = workflows.plan_workflow(
+            args.name, task, settings,
+            module=args.module, area=args.area, focus=args.focus,
+            backend=args.backend, model=args.model,
+        )
+        print(json.dumps({"workflow": args.name, "steps": plan}, indent=1))
+        return 0
+    results = workflows.run_workflow(
+        args.name, task, settings,
+        module=args.module, area=args.area, focus=args.focus,
+        backend=args.backend, model=args.model,
+    )
+    for res in results:
+        print(f"=== Step {res['step']} ({res['stage']} / {res['agent']}) ===")
+        print(res["output"])
+        print()
+    return 0
+
+
 def registry_root():
     from qumo_agents.config import REPO_ROOT
     return REPO_ROOT
@@ -193,11 +232,30 @@ def main(argv: list[str] | None = None) -> int:
     rp.add_argument("--show", metavar="TEXT", help="print the newest report whose name contains TEXT")
     rp.add_argument("--limit", type=int, default=20)
     sub.add_parser("export-prompts", help="write prompts, specs and MCP tool guides to agents/prompts/ (read by the Mojo agents)")
+    wf = sub.add_parser("workflow", help="list, inspect, or run multi-agent workflows")
+    wf_sub = wf.add_subparsers(dest="wf_cmd", required=True)
+    wf_sub.add_parser("list", help="list available workflows, research areas, and improve focuses")
+    wf_show = wf_sub.add_parser("show", help="show the resolved stages of a workflow")
+    wf_show.add_argument("name", choices=list(workflows.WORKFLOWS))
+    wf_show.add_argument("--module", choices=list(modules.MODULES))
+    wf_show.add_argument("--area", choices=list(workflows.RESEARCH_AREAS))
+    wf_show.add_argument("--focus", choices=list(workflows.IMPROVE_FOCUSES))
+    wf_show.add_argument("--backend", choices=BACKENDS)
+    wf_show.add_argument("--model")
+    wf_run = wf_sub.add_parser("run", help="run a multi-agent workflow")
+    wf_run.add_argument("name", choices=list(workflows.WORKFLOWS))
+    wf_run.add_argument("task", help="the task or issue text; use - to read from stdin")
+    wf_run.add_argument("--module", choices=list(modules.MODULES))
+    wf_run.add_argument("--area", choices=list(workflows.RESEARCH_AREAS))
+    wf_run.add_argument("--focus", choices=list(workflows.IMPROVE_FOCUSES))
+    wf_run.add_argument("--backend", choices=BACKENDS)
+    wf_run.add_argument("--model")
+    wf_run.add_argument("--dry-run", action="store_true", help="print the resolved multi-step plan and call nothing")
     args = ap.parse_args(argv)
     settings = Settings.load()
     try:
         return {"list": cmd_list, "run": cmd_run, "doctor": cmd_doctor, "reports": cmd_reports,
-                "export-prompts": cmd_export_prompts}[args.cmd](args, settings)
+                "export-prompts": cmd_export_prompts, "workflow": cmd_workflow}[args.cmd](args, settings)
     except (ValueError, RuntimeError, ConfigError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

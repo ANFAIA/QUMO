@@ -50,7 +50,9 @@
     "code-review",
     "algorithm-research",
     "qec-research",
-    "compiler-research"
+    "compiler-research",
+    "ir-research",
+    "heterogeneous-research"
    ],
    "writes_code": true,
    "generated_tools": "all",
@@ -58,7 +60,9 @@
     "research-watch",
     "algorithm-research",
     "qec-research",
-    "compiler-research"
+    "compiler-research",
+    "ir-research",
+    "heterogeneous-research"
    ]
   },
   "qumo-operator": {
@@ -178,8 +182,137 @@
    "generated_tools": [],
    "untrusted_subagents": []
   },
+  "ir-research": {
+   "description": "Researches quantum IRs (OpenQASM 2/3, QIR, control flow, analog IR) and compares them with QUMO's IR layer.",
+   "tool_groups": [
+    "research",
+    "read",
+    "report"
+   ],
+   "mcp_tools": [
+    "qumo_describe",
+    "qumo_validate_qasm",
+    "qumo_convert",
+    "qumo_circuit_info",
+    "qumo_draw"
+   ],
+   "subagents": [],
+   "writes_code": false,
+   "generated_tools": [],
+   "untrusted_subagents": []
+  },
+  "heterogeneous-research": {
+   "description": "Researches hybrid CPU/GPU/QPU orchestration, scheduling, and vendor-neutral GPU kernels against qumo/exec and qumo/gpu.",
+   "tool_groups": [
+    "research",
+    "read",
+    "report"
+   ],
+   "mcp_tools": [
+    "qumo_describe",
+    "qumo_gpu_info",
+    "qumo_estimate_resources",
+    "qumo_run_device",
+    "qumo_emulate",
+    "qumo_run_qasm"
+   ],
+   "subagents": [],
+   "writes_code": false,
+   "generated_tools": [],
+   "untrusted_subagents": []
+  },
+  "feature-builder": {
+   "description": "Implements a new QUMO feature from a manual spec or GitHub issue in a sandbox branch with tests and independent review.",
+   "tool_groups": [
+    "read",
+    "check",
+    "report",
+    "sandbox"
+   ],
+   "mcp_tools": [
+    "qumo_describe",
+    "qumo_build_circuit",
+    "qumo_validate_qasm",
+    "qumo_circuit_info",
+    "qumo_estimate_resources",
+    "qumo_run_qasm",
+    "qumo_statevector",
+    "qumo_expectation"
+   ],
+   "subagents": [
+    "code-review",
+    "ir-research",
+    "compiler-research",
+    "algorithm-research",
+    "qec-research",
+    "heterogeneous-research"
+   ],
+   "writes_code": true,
+   "generated_tools": "all",
+   "untrusted_subagents": [
+    "ir-research",
+    "compiler-research",
+    "algorithm-research",
+    "qec-research",
+    "heterogeneous-research"
+   ]
+  },
+  "component-improver": {
+   "description": "Improves an existing QUMO module (performance, quality, readability, or security) in a sandbox branch with baseline checks and independent review.",
+   "tool_groups": [
+    "read",
+    "check",
+    "report",
+    "sandbox"
+   ],
+   "mcp_tools": [
+    "qumo_describe",
+    "qumo_build_circuit",
+    "qumo_validate_qasm",
+    "qumo_circuit_info",
+    "qumo_estimate_resources",
+    "qumo_run_qasm",
+    "qumo_statevector",
+    "qumo_expectation"
+   ],
+   "subagents": [
+    "code-review"
+   ],
+   "writes_code": true,
+   "generated_tools": "all",
+   "untrusted_subagents": []
+  },
+  "paper-to-code": {
+   "description": "Reproduces a research paper as a runnable, machine-checked QUMO example in a sandbox branch with independent review.",
+   "tool_groups": [
+    "read",
+    "check",
+    "report",
+    "sandbox"
+   ],
+   "mcp_tools": "all",
+   "subagents": [
+    "research-watch",
+    "algorithm-research",
+    "qec-research",
+    "compiler-research",
+    "ir-research",
+    "heterogeneous-research",
+    "code-review"
+   ],
+   "writes_code": true,
+   "generated_tools": "all",
+   "untrusted_subagents": [
+    "research-watch",
+    "algorithm-research",
+    "qec-research",
+    "compiler-research",
+    "ir-research",
+    "heterogeneous-research"
+   ]
+  },
   "orchestrator": {
-   "description": "Splits a problem between classical, AI and quantum stages and delegates to every research and execution agent.",
+   "description": "Splits a problem between classical, AI and quantum stages and delegates to every research, build, review, and execution agent.",
    "tool_groups": [
     "read",
     "report"
@@ -195,9 +328,14 @@
     "algorithm-research",
     "qec-research",
     "compiler-research",
+    "ir-research",
+    "heterogeneous-research",
     "research-watch",
     "code-review",
-    "autoresearch"
+    "autoresearch",
+    "feature-builder",
+    "component-improver",
+    "paper-to-code"
    ],
    "writes_code": false,
    "generated_tools": [],
@@ -205,8 +343,12 @@
     "algorithm-research",
     "qec-research",
     "compiler-research",
+    "ir-research",
+    "heterogeneous-research",
     "research-watch",
-    "autoresearch"
+    "autoresearch",
+    "feature-builder",
+    "paper-to-code"
    ]
   }
  }

@@ -112,9 +112,12 @@ def test_list() raises:
                 or l.startswith("qumo-operator ") or l.startswith("algorithm-research ") \
                 or l.startswith("qec-research ") or l.startswith("compiler-research ") \
                 or l.startswith("execution ") or l.startswith("sdk-migration ") \
-                or l.startswith("orchestrator ") or l.startswith("mojo-toolsmith "):
+                or l.startswith("ir-research ") or l.startswith("heterogeneous-research ") \
+                or l.startswith("feature-builder ") or l.startswith("component-improver ") \
+                or l.startswith("paper-to-code ") or l.startswith("orchestrator ") \
+                or l.startswith("mojo-toolsmith "):
             agents += 1
-    assert_equal(agents, 11)
+    assert_equal(agents, 16)
     assert_true("mojo-toolsmith" in r.stdout)
     assert_true("[mojo-only]" in r.stdout)
     assert_true("-> research-watch, code-review" in r.stdout)
@@ -128,9 +131,9 @@ def test_list() raises:
     r = run_app(["list", "--json"], env, "", 20000)
     assert_equal(r.exit_code, 0, r.stderr)
     var doc = parse_json(r.stdout)
-    assert_equal(len(doc.get("agents")), 11)
-    assert_equal(doc.get("agents").at(10).get_string("name", ""), "mojo-toolsmith")
-    assert_true(doc.get("agents").at(10).get_bool("mojo_only", False))
+    assert_equal(len(doc.get("agents")), 16)
+    assert_equal(doc.get("agents").at(15).get_string("name", ""), "mojo-toolsmith")
+    assert_true(doc.get("agents").at(15).get_bool("mojo_only", False))
     assert_equal(doc.get("generated_tools").get_int("total", -1), 0)
 
     # The model column honours QUMO_AGENTS_MODEL.
@@ -170,7 +173,7 @@ def test_dry_run_all_agents() raises:
         for k in range(len(want)):
             assert_equal(wire[k], want[k], name + " wire tool " + String(k))
         checked += 1
-    assert_equal(checked, 10)
+    assert_equal(checked, 15)
 
     # The Mojo-only toolsmith: toolsmith tools, no run_check (K5).
     var r = run_app(["run", "mojo-toolsmith", "task", "--dry-run"], env, "", 60000)

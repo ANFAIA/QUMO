@@ -124,26 +124,32 @@ def test_stale_export() raises:
 def test_real_export() raises:
     var r = Registry(".")
     var names = r.names()
-    var python: List[String] = ["research-watch", "code-review", "autoresearch", "qumo-operator", "algorithm-research",
-                                "qec-research", "compiler-research", "execution", "sdk-migration", "orchestrator"]
-    assert_true(len(names) >= 10)
-    for i in range(10):
+    var python: List[String] = [
+        "research-watch", "code-review", "autoresearch", "qumo-operator", "algorithm-research",
+        "qec-research", "compiler-research", "execution", "sdk-migration", "ir-research",
+        "heterogeneous-research", "feature-builder", "component-improver", "paper-to-code",
+        "orchestrator",
+    ]
+    assert_true(len(names) >= 15)
+    for i in range(15):
         assert_equal(names[i], python[i])
         var s = r.get(python[i])
         assert_false(s.mojo_only)
         assert_equal(s.prompt, read_text("agents/prompts/" + python[i] + ".md"))
     assert_true(r.get("qumo-operator").generated_all and r.get("autoresearch").generated_all)
+    assert_true(r.get("feature-builder").generated_all and r.get("component-improver").generated_all)
+    assert_true(r.get("paper-to-code").generated_all)
     assert_false(r.get("orchestrator").generated_all)
     assert_equal(len(r.get("orchestrator").generated_tools), 0)
     assert_true(r.get("qumo-operator").mcp_all)
     assert_equal(len(r.get("execution").mcp_tools), 11)
     var orch = r.agent_def("orchestrator", List[String](), "", 200)
-    assert_equal(len(orch.subagents), 9)
+    assert_equal(len(orch.subagents), 14)
     var anc: List[String] = ["orchestrator"]
     var auto = r.agent_def("autoresearch", anc, "", 9999)
-    assert_equal(len(auto.subagents), 5)
-    # Mojo-only agents, when present (agents/mojo/specs), come after the ten.
-    for i in range(10, len(names)):
+    assert_equal(len(auto.subagents), 7)
+    # Mojo-only agents, when present (agents/mojo/specs), come after the fifteen.
+    for i in range(15, len(names)):
         assert_true(r.get(names[i]).mojo_only)
 
     var m = Modules(".")

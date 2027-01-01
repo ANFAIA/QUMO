@@ -21,17 +21,19 @@ def test_module_paths_docs_and_tests_exist():
 
 
 def test_registry_is_consistent():
-    assert len(registry.AGENTS) == 10
+    assert len(registry.AGENTS) == 15
     for spec in registry.AGENTS.values():
         for s in spec.subagents:
             assert s in registry.AGENTS and s != spec.name
         for name in spec.mcp_tools or ():
             assert name in qumo_mcp.TOOL_GUIDE, f"{spec.name}: unknown MCP tool {name}"
         assert registry.local_tools(spec) or spec.uses_mcp
-    assert set(registry.get("orchestrator").subagents) >= {"execution", "qumo-operator", "algorithm-research",
-                                                            "qec-research", "compiler-research"}
-    assert registry.get("autoresearch").writes_code
-    assert not any(s.writes_code for s in registry.AGENTS.values() if s.name != "autoresearch")
+    assert set(registry.get("orchestrator").subagents) >= {
+        "execution", "qumo-operator", "algorithm-research", "qec-research", "compiler-research",
+        "ir-research", "heterogeneous-research", "feature-builder", "component-improver", "paper-to-code",
+    }
+    writers = {s.name for s in registry.AGENTS.values() if s.writes_code}
+    assert writers == {"autoresearch", "feature-builder", "component-improver", "paper-to-code"}
 
 
 def test_settings_models_cover_every_agent(monkeypatch):
@@ -431,7 +433,8 @@ def test_generated_tools_values():
     assert registry.get("qumo-operator").generated_tools is None
     assert registry.get("autoresearch").generated_tools is None
     for name, spec in registry.AGENTS.items():
-        want = "all" if name in ("qumo-operator", "autoresearch") else []
+        want = "all" if name in ("qumo-operator", "autoresearch", "feature-builder",
+                                 "component-improver", "paper-to-code") else []
         assert specs[name]["generated_tools"] == want, name
         assert list(specs[name]) == ["description", "tool_groups", "mcp_tools", "subagents", "writes_code",
                                      "generated_tools", "untrusted_subagents"]
