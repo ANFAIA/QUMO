@@ -167,6 +167,14 @@ def op_num_params(k: Int) -> Int:
     return 0
 
 
+def op_exists(k: Int) -> Bool:
+    """True for the opcodes of `Op`; the numbers between its groups are unused."""
+    return (
+        (k >= 0 and k <= Op.CCZ) or (k >= Op.MEASURE and k <= Op.BARRIER)
+        or (k >= Op.DEPOLARIZE1 and k < Op.NUM_OPS)
+    )
+
+
 def op_is_unitary(k: Int) -> Bool:
     return k <= Op.CCZ
 

@@ -306,6 +306,7 @@ class CompiledCircuit:
 
 
 SIMULATION_ONLY = {"depolarize1", "depolarize2", "x_error", "y_error", "z_error", "pauli_channel_1",
+                   "pauli_channel_2", "kraus1", "kraus2", "correlated_error",
                    "detector", "observable", "tick"}
 _RE_INPUT = re.compile(r"^\s*input\s+(?:float|angle)(?:\s*\[\s*\d+\s*\])?\s+(\w+)\s*;", re.M)
 

@@ -240,7 +240,7 @@ def test_non_unitary_and_errors() raises:
     except e:
         code = String(e)
     assert_true(code.startswith("QM-E552:") and code.find("Hint:").or_else(-1) > 0, code)
-    # measure into missing clbits -> QM-E552
+    # measure into missing clbits -> QM-E003
     var bad = Circuit(1, 0)
     bad.measure(0, 0)
     bad.num_clbits = 0
@@ -249,7 +249,7 @@ def test_non_unitary_and_errors() raises:
         _ = to_qasm2(bad)
     except e:
         code = String(e)
-    assert_true(code.startswith("QM-E552:") and code.find("Hint:").or_else(-1) > 0, code)
+    assert_true(code.startswith("QM-E003:") and code.find("Hint:").or_else(-1) > 0, code)
 
 
 def main() raises:

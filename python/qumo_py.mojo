@@ -628,7 +628,7 @@ def py_hamiltonian_circuit(labels: PythonObject, coeffs: PythonObject, time: Pyt
     return _wrap(hamiltonian_circuit_from_labels(ls, cs, Float64(py=time)))
 
 
-comptime QUMO_VERSION = "0.8.4"
+comptime QUMO_VERSION = "0.8.5"
 
 
 def py_version() raises -> PythonObject:
@@ -1793,7 +1793,7 @@ def py_fermi_hubbard(num_sites: PythonObject, edges: PythonObject, t: PythonObje
 
 def py_maxcut_hamiltonian(num_nodes: PythonObject, edges: PythonObject, include_offset: PythonObject) raises -> PythonObject:
     var g = _graph(num_nodes, edges)
-    return _py_pauli(maxcut(g, Bool(py=include_offset)), len(g))
+    return _py_pauli(maxcut(g, Bool(py=include_offset)), g.num_nodes)
 
 
 def py_ground_energy(observable: PythonObject, num_qubits: PythonObject) raises -> PythonObject:

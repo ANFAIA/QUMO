@@ -86,6 +86,9 @@ def test_hamiltonian_builders():
     mc = dict(qumo.maxcut_hamiltonian([(0, 1), (1, 2)]))
     assert mc == {"IZZ": 0.5, "ZZI": 0.5, "III": -1.0}
     assert "III" not in dict(qumo.maxcut_hamiltonian([(0, 1), (1, 2)], include_offset=False))
+    # one letter per node, not per edge
+    assert dict(qumo.maxcut_hamiltonian([(0, 1), (1, 2), (2, 0), (0, 3), (1, 3)]))["IIZZ"] == 0.5
+    assert dict(qumo.maxcut_hamiltonian([(0, 1)], num_nodes=3)) == {"IZZ": 0.5, "III": -0.5}
     hub = qumo.fermi_hubbard([(0, 1)], t=1.0, u=4.0)
     assert all(len(label) == 4 for label, _ in hub)
     # the lists work everywhere an observable does

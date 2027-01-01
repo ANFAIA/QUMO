@@ -31,6 +31,7 @@ from std.collections import Optional
 from qumo.core.error_text import quote_text
 from qumo.ir.circuit import Circuit
 from qumo.ir.gates import Op
+from qumo.ir.mc import controlled_by
 from qumo.ir.param import Param
 from qumo.ir.pauli import PauliTerm, PauliSum
 from qumo.algorithms.hamiltonians import Graph, maxcut
@@ -460,10 +461,10 @@ def qpe(unitary: Circuit, n_eval: Int, state_prep: Optional[Circuit] = None, mea
     k ~ phi * 2^n_eval), system register n_eval..n_eval+m-1 where
     m = unitary.num_qubits. `state_prep` (on <= m qubits) prepares |psi> on the
     system register. Construction: H on eval qubits, controlled-U^(2^j) from
-    eval qubit j built with the IR functors `power(2^j)` and `controlled()`,
-    then the inverse QFT. measure=True measures eval qubit j into clbit j.
+    eval qubit j built with `power(2^j)` and `controlled_by`, which takes
+    every unitary gate, then the inverse QFT. measure=True measures eval qubit j into clbit j.
     Gate count grows as (2^n_eval - 1) * |U|: keep n_eval <= ~12.
-    Params: those of `unitary` (must be bound for controlled CP/CRZ/U).
+    Params: those of `unitary` (a `u` with two different symbolic phases must be bound).
     """
     if n_eval < 1 or n_eval > 16:
         raise Error("QM-E810: qpe() needs 1 <= n_eval <= 16, got " + String(n_eval) + ". Hint: precision is 2^-n_eval; U is repeated 2^n_eval - 1 times.")
@@ -480,7 +481,7 @@ def qpe(unitary: Circuit, n_eval: Int, state_prep: Optional[Circuit] = None, mea
     for j in range(n_eval):
         c.h(j)
     for j in range(n_eval):
-        var cu = unitary.power(1 << j).controlled(m)
+        var cu = controlled_by(unitary.power(1 << j), [m])
         var qmap = sys_map.copy()
         qmap.append(j)
         c.compose_mapped(cu, qmap)

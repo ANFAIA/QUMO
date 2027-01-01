@@ -132,7 +132,7 @@ other QUMO modules plug their features into it.
   `id`/`i`, and `gphase`. `u2` and `u3` follow Qiskit semantics: `u3` is exactly
   `U`, with no implicit global phase.
 * Constant expressions, including `pi`/`π`, `tau`, `euler`, `+ - * / % **`,
-  `sin cos tan arcsin arccos arctan exp ln sqrt abs floor ceil pow mod`.
+  `sin cos tan arcsin arccos arctan exp log sqrt abs floor ceiling pow mod` (`ln` and `ceil` are accepted aliases).
 * `input float theta;` / `input angle[32] t;` declare symbolic parameters. A
   gate angle may be any expression that is *affine in one input*, such as
   `2*theta + pi/2` or `-theta/2`. It maps to QUMO's allocation-free
@@ -492,7 +492,7 @@ or in `.mcp.json` / Claude Desktop / any MCP client:
 
 ```
 -> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"x","version":"1"}}}
-<- {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"qumo","title":"QUMO quantum toolkit","version":"0.8.4"},"instructions":"..."}}
+<- {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"qumo","title":"QUMO quantum toolkit","version":"0.8.5"},"instructions":"..."}}
 -> {"jsonrpc":"2.0","method":"notifications/initialized"}
 -> {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"qumo_run_qasm","arguments":{"qasm":"OPENQASM 3.0; include \"stdgates.inc\"; qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;","shots":1000,"seed":7}}}
 <- {"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"counts\":{\"00\":484,\"11\":516},...}"}],"structuredContent":{"counts":{"00":484,"11":516},"shots":1000,"seed":7,"method":"statevector:static",...},"isError":false}}
@@ -682,9 +682,8 @@ file is stale.
 * In a `Circuit`, conditions test one bit, a whole register or an `&&` chain of bits.
   Anything else is QM-E541 in `parse_qasm`, and a `Program` takes it.
 * Programs do not run on hardware or on the GPU yet ([Control flow and classical variables](control-flow.md#limits)).
-* `ctrl @` covers the gates that the IR's `controlled()` functor supports
-  (everything needed for QPE and Hadamard tests). `ctrl @ ccx` and
-  `ctrl @ U` with symbolic angles raise QM-E202, located at the QASM line.
+* `ctrl @` takes every unitary gate. Only `ctrl @ U` whose phi and lambda are
+  different symbols raises QM-E202, located at the QASM line.
 * Parameters are affine in a single input (by design: binding is
   allocation-free).
 * OpenQASM 2 export needs bound parameters and cannot express single-bit

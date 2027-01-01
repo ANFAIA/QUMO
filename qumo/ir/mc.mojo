@@ -383,7 +383,8 @@ def append_mcx(mut c: Circuit, controls: List[Int], target: Int,
 
     `mode`: auto (cheapest the ancillas allow), noaux, clean (1 clean ancilla),
     dirty (k - 2 dirty ancillas), split (1 dirty ancilla). `clean` says whether
-    `ancillas` start in |0>; False is always safe, they are restored either way.
+    `ancillas` start in |0>. With False they may hold anything and are restored, and
+    mode clean is refused (QM-E206), because it is wrong on an ancilla in |1>.
     """
     _check_distinct(controls, target, ancillas)
     var k = len(controls)
@@ -401,7 +402,7 @@ def append_mcx(mut c: Circuit, controls: List[Int], target: Int,
     var m = mode
     if m == "auto":
         m = "noaux"
-        var best = _two_qubit_cost(_scratch_mcx(c, controls, target, ancillas, m))
+        var best = _two_qubit_cost(_scratch_mcx(c, controls, target, ancillas, m, clean))
         var options = List[String]()
         if clean and len(ancillas) >= 1:
             options.append("clean")
@@ -411,7 +412,7 @@ def append_mcx(mut c: Circuit, controls: List[Int], target: Int,
             if len(ancillas) >= 1:
                 options.append("split")
         for o in options:
-            var cost = _two_qubit_cost(_scratch_mcx(c, controls, target, ancillas, o))
+            var cost = _two_qubit_cost(_scratch_mcx(c, controls, target, ancillas, o, clean))
             if cost < best:
                 best = cost
                 m = o
@@ -420,6 +421,8 @@ def append_mcx(mut c: Circuit, controls: List[Int], target: Int,
     elif m == "clean":
         if len(ancillas) < 1:
             raise Error("QM-E206: mcx mode 'clean' needs 1 clean ancilla, got 0. Hint: pass ancillas, or use mode 'auto'.")
+        if not clean:
+            raise Error("QM-E206: mcx mode 'clean' needs ancillas that start in |0>, and clean is False. Hint: pass clean=True if they do, or use mode 'auto', 'dirty' or 'split'.")
         _mcx_clean(c, controls, target, ancillas)
     elif m == "dirty":
         if len(ancillas) < k - 2:
@@ -431,9 +434,9 @@ def append_mcx(mut c: Circuit, controls: List[Int], target: Int,
         _mcx_split(c, controls, target, ancillas)
 
 
-def _scratch_mcx(c: Circuit, controls: List[Int], target: Int, ancillas: List[Int], mode: String) raises -> Circuit:
+def _scratch_mcx(c: Circuit, controls: List[Int], target: Int, ancillas: List[Int], mode: String, clean: Bool) raises -> Circuit:
     var s = Circuit(c.num_qubits)
-    append_mcx(s, controls, target, ancillas, mode, False)
+    append_mcx(s, controls, target, ancillas, mode, clean)
     return s^
 
 
@@ -532,9 +535,22 @@ def _controlled_gate(mut out: Circuit, m: _Mc, kind: Int, a: Int, b: Int, d: Int
         var sum = p1.try_add(p2, ok)
         if not ok:
             raise Error("QM-E202: controlled u with two different symbolic angles has no affine phase. Hint: bind the parameters first.")
-        m.rz(out, p2, cs, a)
-        m.ry(out, p0, cs, a)
-        m.rz(out, p1, cs, a)
+        var diff = p2.try_add(-p1, ok)
+        # two candidates: A X B X C with the X controlled (two X), or three controlled rotations
+        var abc = Circuit(out.num_qubits)
+        if ok:
+            abc.p(diff * 0.5, a)
+            m.x(abc, cs, a)
+            abc.u(-p0 * 0.5, 0.0, -sum * 0.5, a)
+            m.x(abc, cs, a)
+            abc.u(p0 * 0.5, p1, 0.0, a)
+        var zyz = Circuit(out.num_qubits)
+        m.rz(zyz, p2, cs, a)
+        m.ry(zyz, p0, cs, a)
+        m.rz(zyz, p1, cs, a)
+        var best = abc.ops.copy() if ok and _two_qubit_cost(abc) <= _two_qubit_cost(zyz) else zyz.ops.copy()
+        for g in best:
+            out.append(g)
         m.phase(out, sum * 0.5, cs)
     elif kind == Op.CX:
         m.x(out, m.with_ctrl(a), b)

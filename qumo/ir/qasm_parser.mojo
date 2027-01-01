@@ -634,7 +634,7 @@ struct QasmParser(Movable):
                 raise self.err("QM-E533", "modulo by zero", f, "check the right operand")
             return Param(float_mod(x, y))
         if len(args) != 1:
-            raise self.err("QM-E534", "function '" + nm + "' called with " + String(len(args)) + " arguments", f, "supported: sin cos tan arcsin arccos arctan exp ln log sqrt abs floor ceil int float (1 arg), pow mod (2 args)")
+            raise self.err("QM-E534", "function '" + nm + "' called with " + String(len(args)) + " arguments", f, "supported: sin cos tan arcsin arccos arctan exp log sqrt abs floor ceiling int float (1 arg), pow mod (2 args)")
         var x = self.need_const(args[0], f, "argument of " + nm + "()")
         if nm == "sin": return Param(sin(x))
         if nm == "cos": return Param(cos(x))
@@ -653,16 +653,16 @@ struct QasmParser(Movable):
             return Param(sqrt(x))
         if nm == "abs": return Param(abs(x))
         if nm == "floor": return Param(floor(x))
-        if nm == "ceil": return Param(ceil(x))
+        if nm == "ceiling" or nm == "ceil": return Param(ceil(x))
         if nm == "int" or nm == "uint":
             if isnan(x) or isinf(x):
                 raise self.err("QM-E533", "cannot convert non-finite number to integer", f, "check the argument")
             if x < -9223372036854775808.0 or x >= 9223372036854775808.0:
                 raise self.err("QM-E580", "value is too large to convert to integer", f, "use a smaller value")
             return Param(Float64(Int(x)))
-        var cands: List[String] = ["sin", "cos", "tan", "arcsin", "arccos", "arctan", "exp", "ln", "log", "sqrt", "abs", "floor", "ceil", "int", "float", "pow", "mod"]
+        var cands: List[String] = ["sin", "cos", "tan", "arcsin", "arccos", "arctan", "exp", "ln", "log", "sqrt", "abs", "floor", "ceiling", "ceil", "int", "float", "pow", "mod"]
         var sug = suggest_names(nm, cands)
-        var hint = String("supported functions: sin cos tan arcsin arccos arctan exp ln sqrt abs floor ceil pow mod")
+        var hint = String("supported functions: sin cos tan arcsin arccos arctan exp log sqrt abs floor ceiling pow mod")
         if len(sug) > 0:
             var hint_next = "did you mean " + _quote_list(sug) + "? " + hint
             hint = hint_next^
@@ -3173,7 +3173,7 @@ struct QasmParser(Movable):
         elif nm == "sqrt": func = CFunc.SQRT
         elif nm == "abs": func = CFunc.ABS
         elif nm == "floor": func = CFunc.FLOOR
-        elif nm == "ceil": func = CFunc.CEIL
+        elif nm == "ceiling" or nm == "ceil": func = CFunc.CEIL
         elif nm == "popcount": func = CFunc.POPCOUNT
         try:
             if nm == "mod" and len(args) == 2:
@@ -3184,7 +3184,7 @@ struct QasmParser(Movable):
                 return ce_function(func, args[0])
         except e:
             raise self.relocate(String(e), f)
-        raise self.err("QM-E534", "unknown function '" + nm + "' or wrong number of arguments (" + String(len(args)) + ")", f, "supported: sin cos tan arcsin arccos arctan exp ln sqrt abs floor ceil popcount (1 arg), pow mod (2 args)")
+        raise self.err("QM-E534", "unknown function '" + nm + "' or wrong number of arguments (" + String(len(args)) + ")", f, "supported: sin cos tan arcsin arccos arctan exp log sqrt abs floor ceiling popcount (1 arg), pow mod (2 args)")
 
     def parse_decl_program(mut self, is_const: Bool, is_output: Bool) raises:
         var tt = self.peek()

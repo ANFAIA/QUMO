@@ -123,8 +123,13 @@ Fix: Each operand of a gate must be a distinct qubit.
 
 ### QM-E003
 
-**A condition refers to a classical bit beyond the classical register, or a DETECTOR/OBSERVABLE refers to an out-of-range index or measurement record.**  
+**A measurement or condition refers to a classical bit beyond the classical register, or a DETECTOR/OBSERVABLE refers to an out-of-range index or measurement record.**  
 Fix: Declare enough classical bits or fix the condition/detector/observable index.
+
+### QM-E006
+
+**An instruction has an unknown opcode, or an index outside the circuit's Kraus, noise, Pauli, condition or parameter tables.**  
+Fix: Build instructions with the Circuit methods, which fill these tables.
 
 ### QM-E005
 
@@ -177,8 +182,8 @@ Fix: Use auto, noaux, clean, dirty or split.
 
 ### QM-E206
 
-**The multi-controlled synthesis mode needs more ancillas than were given.**  
-Fix: Pass more ancillas, or use mode 'auto'.
+**The multi-controlled synthesis mode needs more ancillas than were given, or clean ones and `clean` is False.**  
+Fix: Pass more ancillas (with clean=True if they start in |0>), or use mode 'auto'.
 
 ## QM-E3xx — Pauli observables
 
@@ -528,7 +533,7 @@ Fix: Check the expression.
 ### QM-E534
 
 **Unknown function or wrong arity in an expression.**  
-Fix: Supported: sin cos tan arcsin arccos arctan exp ln sqrt abs floor ceil pow mod.
+Fix: Supported: sin cos tan arcsin arccos arctan exp log sqrt abs floor ceiling pow mod.
 
 ### QM-E540
 
@@ -607,7 +612,7 @@ Fix: Use constant inclusive ranges [a:b] / [a:step:b] or sets {a, b}.
 
 ## QM-E59x — QIR export
 
-Raised by `qumo.ir.qir.to_qir` (CLI `qumo convert --to qir`, MCP `qumo_convert` with `to: "qir"`). The checks run before any text is written, in this order: `Circuit.validate()` (QM-E001 to QM-E003), unbound parameters (QM-E102), register sizes (QM-E592), a non-finite global phase (QM-E591), then the first offending instruction in program order, then clbits that no measurement writes, then the global phase comment against the line limit. QM-E593 is an internal error. The contract is in the docstring of qumo/ir/qir.mojo.
+Raised by `qumo.ir.qir.to_qir` (CLI `qumo convert --to qir`, MCP `qumo_convert` with `to: "qir"`). The checks run before any text is written, in this order: `Circuit.validate()` (QM-E001 to QM-E003, QM-E006), unbound parameters (QM-E102), register sizes (QM-E592), a non-finite global phase (QM-E591), then the first offending instruction in program order, then clbits that no measurement writes, then the global phase comment against the line limit. QM-E593 is an internal error. The contract is in the docstring of qumo/ir/qir.mojo.
 
 ### QM-E590
 
@@ -862,7 +867,7 @@ Fix: Check the detector error model / syndrome size.
 ### QM-E709
 
 **Invalid calibration data or noise model.**  
-Fix: Check T2 <= 2*T1 (T1 <= 0 or T2 <= 0 means no decay in that channel), readout and one-qubit gate errors in [0, 0.5], the two-qubit gate error in [0, 0.75], a model as wide as the circuit, and non-empty calibration counts.
+Fix: Check T2 <= 2*T1 (T1 <= 0 or T2 <= 0 means no decay in that channel), readout and one-qubit gate errors in [0, 0.5], the two-qubit gate error in [0, 0.75], a model as wide as the circuit, non-empty calibration counts, and for readout mitigation p01 and p10 that are probabilities with p01 + p10 != 1.
 
 ### QM-E710
 

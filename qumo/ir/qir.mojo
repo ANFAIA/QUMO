@@ -64,11 +64,11 @@ Contract.
   initialize, the one-qubit gates, `cx cz swap`, `ccx`, `rx ry rz`, `mz`, the records.
 
 Errors, in this order (the first failing check wins; messages name instruction #i, its op and
-the qubit or clbit): `Circuit.validate()` (QM-E001, QM-E002, QM-E003); an unbound parameter
+the qubit or clbit): `Circuit.validate()` (QM-E001, QM-E002, QM-E003, QM-E006); an unbound parameter
 (QM-E102: bind it, or export OpenQASM 3); register sizes (QM-E592); a NaN or infinite
 `c.global_phase` (QM-E591); the first offending instruction in program order: an operation
 after the qubit's measurement (a second `measure` included), a reset after first use or any
-condition (QM-E590), a measurement into a clbit outside the register, a NaN or infinite angle
+condition (QM-E590), a measurement without a clbit (-1), a NaN or infinite angle
 or an opcode with no QIR form (QM-E591), the line that takes the module past the limit
 (QM-E592); then a clbit that no measurement writes (QM-E591: every clbit is recorded, and its
 value would be undefined; QDK 1.34's own OpenQASM compiler rejects such a bit, "unsupported
