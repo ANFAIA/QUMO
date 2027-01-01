@@ -84,6 +84,7 @@ pre code{background:none}
 .brand img{display:block}
 .brand a{gap:4px}
 .brand img.name{margin-top:3px;image-rendering:pixelated}
+.brand .ver{font:600 11px/1 var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
 #index a{margin-inline:-8px}
 #menu{margin-top:10px}
 /* index: one box per section, with its icon and page count */
@@ -130,7 +131,7 @@ picture{display:contents}
 <body>
 <div class="shell">
   <aside id="side">
-    <p class="brand"><a href="docs/website/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/website/logo-dark.svg"><img src="docs/website/logo-light.svg" alt="" width="22" height="22"></picture><picture><source media="(prefers-color-scheme: dark)" srcset="docs/website/icons/wordmark-dark.svg"><img class="name" src="docs/website/icons/wordmark.svg" alt="QUMO" width="60" height="18"></picture></a> docs</p>
+    <p class="brand"><a href="docs/website/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/website/logo-dark.svg"><img src="docs/website/logo-light.svg" alt="" width="22" height="22"></picture><picture><source media="(prefers-color-scheme: dark)" srcset="docs/website/icons/wordmark-dark.svg"><img class="name" src="docs/website/icons/wordmark.svg" alt="QUMO" width="60" height="18"></picture></a> docs <span class="ver">v0.8.5</span></p>
     <input id="q" type="search" placeholder="Search all documents" aria-label="Search all documents">
     <button id="menu" type="button">All documents</button>
     <div id="index"></div>
