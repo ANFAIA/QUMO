@@ -13,10 +13,11 @@
 # runners, GitHub gives few of them at a time, and with several pull requests open the jobs were cancelled
 # before a runner took them.
 #
-# Not run by CI, run them locally when a change touches them: the Mojo tests on macOS (make test), the GPU
-# test files on the CPU (make test-gpu-fallback), GPU cross-compilation (make gpu-check), the slow RL tests
-# (make test-rl-slow), the examples (make examples), the Python tests of the examples runner and the hardware
-# plugins (make test-py) and the agent layer tests (make test-agents).
+# Not run on pull requests (covered weekly and on manual dispatch by .github/workflows/macos-full.yml;
+# run locally when a change touches them): the Mojo tests on macOS (make test), the GPU test files on
+# the CPU (make test-gpu-fallback), GPU cross-compilation (make gpu-check), the slow RL tests
+# (make test-rl-slow), the examples (make examples), the Python tests of the examples runner and the
+# hardware plugins (make test-py) and the Python agent layer tests (make test-agents).
 
 name: CI
 
