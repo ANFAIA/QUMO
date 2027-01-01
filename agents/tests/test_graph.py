@@ -37,7 +37,7 @@ def test_every_agent_compiles_with_its_subagents():
     assert {"qumo_run_qasm", "qumo_describe", "write_report"} <= names
     assert not any(n.startswith("qumo_") for n in (t.name for t in graph.tools_for(registry.get("code-review"), shared)))
     assert [a.name for a in graph.tree(registry.get("orchestrator"))][0] == "orchestrator"
-    assert len(graph.tree(registry.get("orchestrator"))) == 9
+    assert sorted(a.name for a in graph.tree(registry.get("orchestrator"))) == sorted(registry.AGENTS)  # every agent, once
 
 
 def test_operator_runs_a_circuit_through_qumo_mcp():
