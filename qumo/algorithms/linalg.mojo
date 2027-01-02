@@ -225,6 +225,7 @@ def tridiag_lowest(alpha: List[Float64], beta: List[Float64], m: Int) -> Float64
             r += abs(beta[i])
         lo = min(lo, alpha[i] - r)
         hi = max(hi, alpha[i] + r)
+    var width = hi - lo
     for _ in range(200):
         var mid = 0.5 * (lo + hi)
         if mid == lo or mid == hi:
@@ -233,7 +234,7 @@ def tridiag_lowest(alpha: List[Float64], beta: List[Float64], m: Int) -> Float64
             hi = mid
         else:
             lo = mid
-        if hi - lo <= 1e-15 * max(1.0, abs(lo)):
+        if hi - lo <= 1e-15 * max(min(1.0, width), abs(lo)):
             break
     return 0.5 * (lo + hi)
 
@@ -339,10 +340,12 @@ def lanczos[Op: HermitianOperator](op: Op, var x0r: List[Float64], var x0i: List
     """Lanczos with full re-orthogonalisation (two passes, Kahan/Parlett) from
     the unit vector x0, at most `max_steps` steps.
 
-    Stops early when the next residual norm is below `breakdown` (an invariant
+    Stops early when the next residual norm is below `breakdown * u` (an invariant
     subspace was found) or, if `conv_tol > 0`, when the lowest Ritz value moved
-    by less than `conv_tol * max(1, |theta|)` between two checks, made every
-    `check_every` steps. Memory: `steps` vectors plus one work vector.
+    by less than `conv_tol * max(u, |theta|)` between two checks, made every
+    `check_every` steps. u = min(1, largest entry of T so far), so an operator
+    in small units converges as well as one of order 1. Memory: `steps` vectors
+    plus one work vector.
     """
     var run = LanczosRun()
     var n = len(x0r)
@@ -351,6 +354,7 @@ def lanczos[Op: HermitianOperator](op: Op, var x0r: List[Float64], var x0i: List
     run.vr.append(x0r^)
     run.vi.append(x0i^)
     var theta_old = 1e300
+    var largest = 0.0
     var k = 0
     while k < max_steps:
         op.apply_vec(run.vr[k], run.vi[k], wr, wi)
@@ -365,10 +369,12 @@ def lanczos[Op: HermitianOperator](op: Op, var x0r: List[Float64], var x0i: List
                 vec_axpy(wr, wi, -c[0], -c[1], run.vr[j], run.vi[j])
         var b = vec_norm(wr, wi)
         k += 1
-        var done = b < breakdown or k >= max_steps
+        largest = max(largest, max(abs(a), b))
+        var unit = min(1.0, largest)
+        var done = b == 0.0 or b < breakdown * unit or k >= max_steps
         if not done and conv_tol > 0.0 and (k % check_every == 0):
             var th = tridiag_lowest(run.alpha, run.beta, k)
-            if abs(th - theta_old) < conv_tol * max(1.0, abs(th)):
+            if abs(th - theta_old) < conv_tol * max(unit, abs(th)):
                 done = True
             theta_old = th
         if done:

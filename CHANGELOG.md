@@ -8,6 +8,20 @@ QUMO is a research prototype. Its version string is `0.8.5` (`build/qumo version
 
 ### Fixed
 
+- Seventeen defects found by a second audit: fault tolerance, algorithms, calibrated targets and noise. The compiler, the simulators and the fault-tolerant encodings gave no wrong result on more than 100,000 random circuits; these did, or stopped the process (`tests/test_defect_regressions_2.mojo`):
+  - `CVaRObjective` did not reset its state, so every evaluation after the first continued from the last one. **Results of `vqe(alpha=)` and `qaoa_maxcut(alpha=)` with alpha < 1 change**: in `examples/optimization/qaoa_cvar.mojo`, P(optimal) at alpha = 0.5 goes from 0.0002 to 0.48.
+  - `ground_energy`, `subspace_ground_energy` and `subspace_ground_state` compared with absolute tolerances, so a Hamiltonian with small coefficients gave a wrong energy (TFIM on 4 sites times 1e-12: -0.22 instead of -4.76, in units of 1e-12). `exact_spectrum` dropped a small imaginary part the same way.
+  - `mpf_coefficients(method="approx")` never tried a zero coefficient, so it refused bounds that can be met (QM-E817) or gave a worse answer.
+  - SPSA divided by a sampled slope of rounding-error size and ended at 1e163. It keeps its plain step there.
+  - `qaoa_maxcut` with only negative weights reported an empty bitstring with cut -1.
+  - A target calibrated without durations (`Target.line(n)` and `set_calibration`) took every gate as free: `estimate_fidelity`, `emulate` and the layout search ignored the one-qubit errors, and `emulate` the two-qubit errors too.
+  - `set_calibration` ignored `edge_errors` on an all-to-all target and took errors outside [0, 1]. Both are QM-E621.
+  - `sample`, `sample_stabilizer`, `sample_branching` and `sample_ptsbe` took noise probabilities outside [0, 1] without a word. They are QM-E414, as on the density matrix.
+  - The fault-tolerance emulator skipped Kraus channels when it ran on the state vector, and `error_rate_point` counted every shot as an error when the program wrote a clbit twice.
+  - A conditioned magic-state injection lost its condition in `logical_to_circuit`. It is QM-E726.
+  - A workflow placed an estimate of more than 32 qubits on the stabilizer device, where it failed with QM-E404. It runs by Pauli propagation now, up to 64 qubits.
+  - A record-only measurement (clbit -1) stopped `encode`, was written as `c[-1]` in OpenQASM 3, could not be read back from JSON, and became a rotation in `to_pbc`. The last is QM-E623.
+  - These stopped the process or gave a meaningless number, and are errors now: `recover_configurations` with more electrons than orbitals (QM-E802), `maxcut` on more than 64 nodes (QM-E802), `svc_fit` with one class (QM-E831), an IQP generator with a repeated qubit (QM-E818), and a `base` of the wrong length in `parameter_sweep` and `landscape_2d` (QM-E804).
 - Nine defects found by comparing QUMO with independent references on more than 120,000 random circuits. The compiler, the simulators and the decoders gave no wrong result there; these did, most of them without an error (`tests/test_defect_regressions.mojo`):
   - M3 readout mitigation returned NaN for a singular readout matrix and accepted rates outside [0, 1]. Both are QM-E709 now, in `mitigate_counts` too. The solver checks the true residual and falls back to elimination (up to 2048 strings) when BiCGSTAB breaks down, so p01 = p10 = 1 works.
   - `apply_noise_model` and `emulate` gave no idle noise to a qubit that waits at a barrier or for the measurement of a conditioned gate. On a superconducting preset that hid the whole measurement time. `Target.estimate_duration_ns` ignored the second wait as well. A qubit still in |0> no longer gets idle noise: relaxation does not change it, but the twirled channel excited it. **Noisy results of circuits with barriers, feed-forward or late-starting qubits change.**

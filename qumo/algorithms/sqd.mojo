@@ -13,7 +13,7 @@ occupations of the current ground-state estimate):
   parallel over rows with O(m * groups * log m) lookups - no 2^n work;
 * thick-restart-free restarted Lanczos: blocks of `krylov` steps with full
   re-orthogonalisation, restarted from the Ritz vector until the residual
-  ||H x - theta x|| <= tol * max(1, |theta|); memory = krylov + 3 vectors of
+  ||H x - theta x|| <= tol * max(u, |theta|), u = min(1, sum |coeff|); memory = krylov + 3 vectors of
   the subspace size, matrix-vector products parallel over rows;
 * `occupations` = <n_q> = sum_k |c_k|^2 bit_q(b_k) of the Ritz vector.
 
@@ -277,6 +277,10 @@ def subspace_ground_state(h: PauliSum, basis_states: List[Int], num_qubits: Int,
     var wi = List[Float64](length=m, fill=0.0)
     var K = min(krylov, m)
     var theta = 0.0
+    var unit = 0.0
+    for t in h.terms:
+        unit += abs(t.coeff)
+    unit = min(1.0, unit)
     for restart in range(max_restarts):
         res.restarts = restart + 1
         var run = lanczos(A, xr.copy(), xi.copy(), K, 1e-12)
@@ -297,8 +301,8 @@ def subspace_ground_state(h: PauliSum, basis_states: List[Int], num_qubits: Int,
             var di = wi[t] - rq * xi[t]
             r2 += dr * dr + di * di
         res.residual = sqrt(r2)
-        if res.residual <= tol * max(1.0, abs(theta)) or kk == m:
-            res.converged = res.residual <= max(tol * max(1.0, abs(theta)), 1e-8)
+        if res.residual <= tol * max(unit, abs(theta)) or kk == m:
+            res.converged = res.residual <= max(tol * max(unit, abs(theta)), 1e-8 * unit)
             break
     res.energy = theta
     for t in range(m):
@@ -401,9 +405,16 @@ def recover_configurations(configs: List[Int], num_orbitals: Int, n_alpha: Int, 
     sector. `occupations` per qubit, alpha orbitals first (`SubspaceGroundState.occupations`)."""
     if len(occupations) != 2 * num_orbitals:
         raise Error("QM-E802: recover_configurations needs " + String(2 * num_orbitals) + " occupations, got " + String(len(occupations)) + ". Hint: one per spin orbital.")
+    if num_orbitals < 1 or num_orbitals > 31:
+        raise Error("QM-E802: recover_configurations needs 1 to 31 orbitals, got " + String(num_orbitals) + ". Hint: a configuration is one integer with 2 bits per orbital.")
+    for n in [n_alpha, n_beta]:
+        if n < 0 or n > num_orbitals:
+            raise Error("QM-E802: recover_configurations cannot put " + String(n) + " electrons of one spin in " + String(num_orbitals) + " orbitals. Hint: n_alpha and n_beta are between 0 and num_orbitals.")
     var mask = (1 << num_orbitals) - 1
     var out = List[Int](capacity=len(configs))
     for x in configs:
+        if x < 0 or x >> (2 * num_orbitals) != 0:
+            raise Error("QM-E802: configuration " + String(x) + " is outside [0, 2^" + String(2 * num_orbitals) + "). Hint: 2 bits per orbital, alpha orbitals in the low half.")
         var a = recover_half(x & mask, n_alpha, occupations, 0, num_orbitals, rng)
         var b = recover_half(x >> num_orbitals, n_beta, occupations, num_orbitals, num_orbitals, rng)
         out.append(a | (b << num_orbitals))

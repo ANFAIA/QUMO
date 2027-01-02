@@ -388,6 +388,7 @@ struct SPSA(Optimizer, Copyable):
         if a <= 0.0:
             var avg = 0.0
             var samples = 10
+            var largest = 0.0
             for _ in range(samples):
                 for i in range(n):
                     delta[i] = 1.0 if rng.below(2) == 1 else -1.0
@@ -397,8 +398,12 @@ struct SPSA(Optimizer, Copyable):
                 var fm = obj.value(xm)
                 res.nfev += 2
                 avg += abs(fp - fm) / (2.0 * self.c)
+                largest = max(largest, max(abs(fp), abs(fm)))
             avg /= Float64(samples)
-            a = self.target_step * ((1.0 + self.stability) ** self.alpha) / max(avg, 1e-12)
+            # a slope at the rounding error of the objective says nothing about the step:
+            # dividing by it made the first step 1e14 wide
+            var slope = avg if avg > 1e-12 * largest / self.c else 1.0
+            a = self.target_step * ((1.0 + self.stability) ** self.alpha) / slope
         for k in range(self.maxiter):
             var ak = a / ((Float64(k) + 1.0 + self.stability) ** self.alpha)
             var ck = self.c / ((Float64(k) + 1.0) ** self.gamma)

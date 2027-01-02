@@ -35,7 +35,7 @@ from qumo.ir.circuit import Circuit, Instruction, QUARTER_TURN_LIMIT, check_shot
 from qumo.ir.param import Param
 from qumo.ir.pauli import PauliTerm
 from qumo.core.rng import Rng
-from qumo.ir.pauli_noise import draw_pauli_noise, draw_pauli_channel_2, correlated_error_fires
+from qumo.ir.pauli_noise import check_noise_probabilities, draw_pauli_noise, draw_pauli_channel_2, correlated_error_fires
 from qumo.sim.runner import SampleResult
 
 comptime WPtr = MutPointer[UInt64, MutAnyOrigin]
@@ -774,6 +774,7 @@ def sample_stabilizer(circuit: Circuit, shots: Int, seed: UInt64 = 1234) raises 
     QEC circuits use `qumo.sim.frame.FrameSimulator` instead.
     """
     circuit.validate()
+    check_noise_probabilities(circuit)
     if circuit.num_clbits > 62:
         raise Error("QM-E705: sample_stabilizer() returns integer-keyed counts and supports <= 62 clbits (got " + String(circuit.num_clbits) + "). Hint: use TableauSimulator.run() records or FrameSimulator.sample_measurements().")
     if not circuit.is_clifford():

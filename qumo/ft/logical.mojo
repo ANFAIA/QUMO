@@ -319,6 +319,8 @@ struct LogicalProgram(Copyable, Writable, Sized):
             if g.kind == LogicalOpKind.MEASURE or g.kind == LogicalOpKind.FREE:
                 state[g.q0] = 2
             if g.kind == LogicalOpKind.INJECT_T or g.kind == LogicalOpKind.INJECT_TDG:
+                if g.cond >= 0:
+                    raise Error("QM-E726: logical instruction #" + String(i) + " is a classically-conditioned magic-state injection, which is not supported. Hint: inject unconditionally.")
                 state[g.q1] = 2
 
     def summary_json(self, mut w: JsonWriter):

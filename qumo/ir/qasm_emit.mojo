@@ -266,7 +266,10 @@ def _ops_text(circuit: Circuit, lo: Int, hi: Int, names: List[String], mut out: 
             out.write("barrier q;\n" if circuit.num_qubits > 0 else "barrier;\n")
             continue
         if k == Op.MEASURE:
-            out.write(cond, "c[", g.clbit, "] = measure q[", g.q0, "];\n")
+            out.write(cond)
+            if g.clbit >= 0:  # else the outcome stays in the measurement record
+                out.write("c[", g.clbit, "] = ")
+            out.write("measure q[", g.q0, "];\n")
             continue
         if k == Op.RESET:
             out.write(cond, "reset q[", g.q0, "];\n")

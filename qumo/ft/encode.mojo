@@ -458,6 +458,11 @@ def compile(arch: Architecture, circuit: Circuit) raises -> LogicalProgram:
     var src = circuit.copy()
     if arch.kind == "steane" and arch.rz_mode == "comparator":
         src = _expand_comparator_rotations(arch, circuit)
+    # a record-only measurement gets a private bit: a later gate re-creates the qubit from it
+    for ref g in src.ops:
+        if g.kind == Op.MEASURE and g.clbit < 0:
+            g.clbit = src.num_clbits
+            src.num_clbits += 1
     var cmp = _Compiler(arch, src)
     cmp.classical = _classical_qubits(src)
     cmp.lp.num_clbits = src.num_clbits
@@ -533,6 +538,11 @@ def compile(arch: Architecture, circuit: Circuit) raises -> LogicalProgram:
 
 
 def encode(arch: Architecture, circuit: Circuit) raises -> EncodedProgram:
-    """compile + implement_ops (Guppy FT `SteaneInstance.encode`)."""
+    """compile + implement_ops (Guppy FT `SteaneInstance.encode`).
+
+    The outputs are the clbits of `circuit`; the bits that `compile` adds for its own
+    use stay in the physical circuit and out of the outcome."""
     var lp = compile(arch, circuit)
-    return implement_ops(arch, lp)
+    var prog = implement_ops(arch, lp)
+    prog.outputs.resize(min(len(prog.outputs), circuit.num_clbits), 0)
+    return prog^

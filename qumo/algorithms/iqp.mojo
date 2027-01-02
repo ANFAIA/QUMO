@@ -45,7 +45,10 @@ struct IqpModel(Copyable, Writable):
         for q in qubits:
             if q < 0 or q >= self.num_qubits:
                 raise Error("QM-E818: generator qubit " + String(q) + " is outside 0.." + String(self.num_qubits - 1) + ". Hint: enlarge the model.")
-            row[q >> 6] ^= UInt64(1) << UInt64(q & 63)
+            var bit = UInt64(1) << UInt64(q & 63)
+            if (row[q >> 6] & bit) != 0:
+                raise Error("QM-E818: generator qubit " + String(q) + " appears twice. Hint: X_q X_q is the identity; list each qubit once.")
+            row[q >> 6] |= bit
         for w in row:
             self.generators.append(w)
         var g = group if group >= 0 else self.num_groups

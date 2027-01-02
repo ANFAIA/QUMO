@@ -26,7 +26,7 @@ probabilities they use are checked against these draws in
 tests/test_pauli_noise_semantics.mojo.
 """
 
-from qumo.ir.gates import Op
+from qumo.ir.gates import Op, op_name
 from qumo.ir.circuit import Circuit, Instruction
 from qumo.ir.param import Param
 from qumo.core.rng import Rng
@@ -76,6 +76,36 @@ def draw_pauli_noise(g: Instruction, mut rng: Rng, params: List[Float64] = List[
             return 1 + rng.below(15)
         return 0
     return 0
+
+
+def check_noise_probabilities(c: Circuit, params: List[Float64] = List[Float64]()) raises:
+    """QM-E414 for a Pauli noise instruction whose probability, or sum of probabilities, is
+    outside [0, 1]. A draw compares a uniform number with it and would show no sign of it."""
+    for i in range(len(c.ops)):
+        ref g = c.ops[i]
+        var k = g.kind
+        var lowest: Float64
+        var total: Float64
+        if k == Op.X_ERROR or k == Op.Y_ERROR or k == Op.Z_ERROR or k == Op.DEPOLARIZE1 or k == Op.DEPOLARIZE2 or k == Op.CORRELATED_ERROR:
+            total = _prob(g.p0, params)
+            lowest = total
+        elif k == Op.PAULI_CHANNEL_1:
+            var px = _prob(g.p0, params)
+            var py = _prob(g.p1, params)
+            var pz = _prob(g.p2, params)
+            total = px + py + pz
+            lowest = min(px, py, pz)
+        elif k == Op.PAULI_CHANNEL_2:
+            var off = Int(g.p0.value())
+            total = 0.0
+            lowest = 0.0
+            for j in range(15):
+                total += c.noise_table[off + j]
+                lowest = min(lowest, c.noise_table[off + j])
+        else:
+            continue
+        if not (lowest >= 0.0 and total <= 1.0 + 1e-9):  # NaN fails too
+            raise Error("QM-E414: instruction #" + String(i) + " '" + op_name(k) + "' has a probability (or a sum of probabilities) outside [0, 1]. Hint: probabilities must lie in [0, 1].")
 
 
 def pauli_channel_2_code(i: Int) -> Int:

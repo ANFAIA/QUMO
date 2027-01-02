@@ -34,7 +34,7 @@ from qumo.ir.circuit import Circuit, Instruction
 from qumo.ir.gates import Op, op_arity, op_is_unitary, op_is_noise, op_is_annotation, matrix_1q
 from qumo.sim.stabilizer import TableauSimulator
 from qumo.sim.statevector import StateVector
-from qumo.sim.runner import apply_instruction, sample
+from qumo.sim.runner import _apply_kraus, apply_instruction, sample
 from qumo.core.rng import Rng
 from qumo.ir.pauli_noise import draw_pauli_noise, draw_pauli_channel_2, correlated_error_fires
 from qumo.sim.branching import BranchingSimulator
@@ -224,9 +224,11 @@ def _pauli_code_sv(mut sv: StateVector, code: Int, q0: Int, q1: Int):
 
 
 def _noise_sv(c: Circuit, mut sv: StateVector, g: Instruction, mut rng: Rng, mut fired: Bool):
-    # semantics and draw order: qumo.ir.pauli_noise (Kraus channels are not Pauli noise and stay ignored here)
+    # semantics and draw order: qumo.ir.pauli_noise
     var k = g.kind
-    if k == Op.PAULI_CHANNEL_2:
+    if k == Op.KRAUS1 or k == Op.KRAUS2:
+        _apply_kraus(sv, c.kraus[Int(g.p0.value())], g.q0, g.q1, rng)
+    elif k == Op.PAULI_CHANNEL_2:
         _pauli_code_sv(sv, draw_pauli_channel_2(c, g, rng), g.q0, g.q1)
     elif k == Op.CORRELATED_ERROR:
         if correlated_error_fires(g, rng, fired):
@@ -270,7 +272,7 @@ def run_physical(c: Circuit, outputs: List[Int], postselect: List[Int], shots: I
         raise Error("QM-E729: shots must be >= 1. Hint: e.g. 1000.")
     var m = method
     if m == "auto":
-        if c.is_clifford():
+        if c.is_clifford() and not c.has_non_pauli_noise():
             m = String("tableau")
         else:
             m = String("statevector") if c.num_qubits <= 26 else String("branching")

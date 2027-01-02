@@ -49,6 +49,7 @@ from max.algorithm import parallelize
 from qumo.core.error_text import quote_text
 from qumo.ir.circuit import Circuit
 from qumo.ir.pauli import PauliSum
+from qumo.sim.pauli_prop import PP_MAX_QUBITS, propagate_pauli
 from qumo.sim.runner import sample, expectation, SampleResult
 from qumo.gpu.dispatch import sample_auto, gpu_sample_route, sample_frame_gpu
 from qumo.gpu.device import gpu_available, parse_gpu_precision, resolve_gpu_precision, check_gpu_precision
@@ -180,6 +181,10 @@ def _run_job_cpu(job: Job, mut r: JobResult) raises:
     if job.kind == JobKind.SAMPLE:
         r.samples = sample_auto(job.circuit, job.shots, job.seed, job.params)
         r.backend = r.samples.method
+    elif job.circuit.num_qubits > 32 and job.circuit.is_clifford() and not job.circuit.has_noise():
+        # past the state vector: a Clifford circuit maps each Pauli string to one string
+        r.expectation = propagate_pauli(job.circuit, job.observable, params=job.params).expectation
+        r.backend = "pauli-propagation:exact"
     else:
         r.expectation = expectation(job.circuit, job.observable, job.params)
         r.backend = "statevector:exact"
@@ -269,6 +274,8 @@ def estimate_job_seconds(job: Job, dev: Device) -> Float64:
         return INF
     if dev.clifford_only and not c.is_clifford():
         return INF
+    if dev.kind == DeviceKind.STABILIZER and job.kind == JobKind.ESTIMATE and n > PP_MAX_QUBITS:
+        return INF  # Pauli strings hold 64 qubits
     var gates = Float64(max(c.num_unitary_gates(), 1))
     if dev.kind == DeviceKind.QPU:
         var shots = Float64(max(job.shots, 1000 if job.kind == JobKind.ESTIMATE else 1))

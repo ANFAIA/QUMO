@@ -207,13 +207,15 @@ def _bit(q: Int) -> UInt64:
     return UInt64(1) << UInt64(q)
 
 
-def maxcut(graph: Graph, include_offset: Bool = True) -> PauliSum:
+def maxcut(graph: Graph, include_offset: Bool = True) raises -> PauliSum:
     """MaxCut cost as an Ising Hamiltonian to MINIMISE.
 
     H = sum_{(u,v,w)} w/2 (Z_u Z_v - 1)   =>   <z|H|z> = -cut(z).
     Ground energy = -maxcut. With include_offset=False only the ZZ part is
     returned (offset = -total_weight/2).
     """
+    if graph.num_nodes > 64:
+        raise Error("QM-E802: maxcut() needs at most 64 nodes, got " + String(graph.num_nodes) + ". Hint: a Pauli string holds 64 qubits.")
     var h = PauliSum()
     for e in graph.edges:
         h.add(0.5 * e.w, 0, _bit(e.u) | _bit(e.v))
@@ -607,6 +609,17 @@ def dense_matrix(h: PauliSum, num_qubits: Int) raises -> Tuple[List[Float64], Li
     return (re^, im^)
 
 
+def _is_real(re: List[Float64], im: List[Float64]) -> Bool:
+    """True when the imaginary part of a matrix is rounding error at most."""
+    var largest = 0.0
+    for v in re:
+        largest = max(largest, abs(v))
+    for v in im:
+        if abs(v) > 1e-15 * min(1.0, largest):
+            return False
+    return True
+
+
 def exact_spectrum(h: PauliSum, num_qubits: Int) raises -> List[Float64]:
     """All eigenvalues (ascending) by dense Jacobi diagonalisation (n <= 7).
 
@@ -618,12 +631,7 @@ def exact_spectrum(h: PauliSum, num_qubits: Int) raises -> List[Float64]:
         raise Error("QM-E807: exact_spectrum() limited to 7 qubits, got " + String(num_qubits) + ". Hint: use ground_state() (Lanczos) for the lowest eigenvalue.")
     var mats = dense_matrix(h, num_qubits)
     var dim = 1 << num_qubits
-    var is_real = True
-    for v in mats[1]:
-        if abs(v) > 1e-15:
-            is_real = False
-            break
-    if is_real:
+    if _is_real(mats[0], mats[1]):
         return jacobi_eigh(mats[0], dim).values.copy()
     var m = 2 * dim
     var big = List[Float64](length=m * m, fill=0.0)
@@ -780,12 +788,7 @@ def projected_hamiltonian(h: PauliSum, basis_states: List[Int], num_qubits: Int)
 
 
 def _dense_lowest(re: List[Float64], im: List[Float64], m: Int) -> Float64:
-    var is_real = True
-    for v in im:
-        if abs(v) > 1e-15:
-            is_real = False
-            break
-    if is_real:
+    if _is_real(re, im):
         return jacobi_eigh(re, m).values[0]
     var mm = 2 * m
     var big = List[Float64](length=mm * mm, fill=0.0)

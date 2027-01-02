@@ -183,7 +183,10 @@ unchanged (a snapshot test in tests/test_ai_transpiler.mojo pins them).
 
 A `Target` holds per-qubit and per-edge errors. `set_calibration(error_1q,
 edge_errors, readout, t1_us, t2_us)` and `set_edge_error(a, b, e)` fill them, and
-`is_calibrated()` says whether they differ between qubits or edges. Presets only
+`is_calibrated()` says whether they differ between qubits or edges. Errors must lie in
+[0, 1], and an all-to-all target takes no `edge_errors` (QM-E621). A gate of duration 0 is
+done in software, without time or error; on a target with no durations at all, those are
+the identity and the Z rotations (`virtual_ops()`). Presets only
 change for such a target, so uniform targets keep their output byte for byte:
 
 | Target has | Preset adds, before `check` | Pass |

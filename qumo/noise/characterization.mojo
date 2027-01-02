@@ -100,6 +100,7 @@ struct NoiseModel(Copyable, Writable):
     var idle_noise: Bool
     var edge_error_2q: Dict[Int, Float64]  # min(a, b) * num_qubits + max(a, b); others use gate_error_2q
     var op_time: List[Float64]  # per opcode when set: replaces time_1q / time_2q, 0 = virtual gate, no noise
+    var op_virtual: List[Bool]  # per opcode when set: says which gates are virtual instead of op_time
 
     def __init__(out self, num_qubits: Int):
         self.num_qubits = num_qubits
@@ -116,12 +117,13 @@ struct NoiseModel(Copyable, Writable):
         self.idle_noise = True
         self.edge_error_2q = Dict[Int, Float64]()
         self.op_time = List[Float64]()
+        self.op_virtual = List[Bool]()
 
     @staticmethod
     def from_target(t: Target) raises -> NoiseModel:
         """Noise of a device description, in microseconds: per-qubit T1, T2 and 1q
         and readout errors, per-edge 2q errors, per-opcode durations. A virtual
-        gate (duration 0) adds no noise. T2 is clipped to its physical bound 2 T1,
+        gate (`Target.virtual_ops`) adds no noise. T2 is clipped to its physical bound 2 T1,
         and readout stays symmetric: `Target` has one number per qubit."""
         var n = t.num_qubits
         var m = NoiseModel(n)
@@ -137,6 +139,7 @@ struct NoiseModel(Copyable, Writable):
         m.op_time = List[Float64](length=Op.NUM_OPS, fill=0.0)
         for k in range(Op.NUM_OPS):
             m.op_time[k] = t.duration_ns[k] / 1000.0
+        m.op_virtual = t.virtual_ops()
         m.time_measure = t.duration_ns[Op.MEASURE] / 1000.0
         m.time_reset = t.duration_ns[Op.RESET] / 1000.0
         m.validate()
@@ -165,6 +168,7 @@ struct NoiseModel(Copyable, Writable):
         m.time_reset = self.time_reset
         m.idle_noise = self.idle_noise
         m.op_time = self.op_time.copy()
+        m.op_virtual = self.op_virtual.copy()
         return m^
 
     @staticmethod
@@ -315,7 +319,7 @@ def apply_noise_model(circuit: Circuit, model: NoiseModel) raises -> Circuit:
             out.ops[len(out.ops) - 1].cond_reg = g.cond_reg
         else:
             out.append(g)
-        var is_virtual = len(model.op_time) > 0 and dur == 0.0
+        var is_virtual = model.op_virtual[k] if len(model.op_virtual) > 0 else (len(model.op_time) > 0 and dur == 0.0)
         if op_is_unitary(k) and k != Op.I and not is_virtual:
             if a >= 3 and model.has_gate_error():
                 raise Error("QM-E739: " + op_name(k) + " acts on " + String(a) + " qubits and the noise model has gate errors, but a gate of arity 3 has no gate-error rule. Hint: decompose " + op_name(k) + " into 1- and 2-qubit gates first (qumo.compiler.basis.unroll_3q, or transpile to a target without CCX), then add noise.")

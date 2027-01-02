@@ -11,7 +11,7 @@ with expectation values, at no extra circuit depth beyond the largest k.
 with step 2 for symmetric formulas, whose error expansion has even powers only.
 The exact solution can have a large L1 norm, which amplifies shot noise, so
 `method="approx"` (Zhuk et al., PRR 6, 033309) minimises the residual of the same
-system with sum x = 1 and ||x||_1 <= max_l1, by trying each sign pattern of x.
+system with sum x = 1 and ||x||_1 <= max_l1, by solving it on each face of that polytope.
 """
 
 from qumo.ir.pauli import PauliSum
@@ -74,14 +74,14 @@ def _residual(a: List[List[Float64]], x: List[Float64]) -> Float64:
 
 
 def _approx(a: List[List[Float64]], max_l1: Float64) raises -> List[Float64]:
-    """min ||A x - b||^2 with sum x = 1, ||x||_1 <= max_l1: a quadratic over a polytope,
-    solved on each face x_j s_j >= 0 by the equality-constrained KKT system."""
+    """min ||A x - b||^2 with sum x = 1, ||x||_1 <= max_l1: a convex quadratic over a polytope.
+    The minimum lies inside one face, which is a set of non-zero x_j and, when the L1 bound is
+    active, their signs; each face gives one equality-constrained KKT system."""
     var n = len(a[0])
     if n > 12:
         raise Error("QM-E817: method 'approx' takes at most 12 formulas, got " + String(n) + ". Hint: use 'exact'.")
     var best = List[Float64]()
     var best_cost = 1e300
-    # A^T A and A^T b
     var ata = List[List[Float64]]()
     for i in range(n):
         var row = List[Float64](length=n, fill=0.0)
@@ -89,41 +89,45 @@ def _approx(a: List[List[Float64]], max_l1: Float64) raises -> List[Float64]:
             for k in range(len(a)):
                 row[j] += a[k][i] * a[k][j]
         ata.append(row^)
-    for mask in range(1 << n):
-        for use_l1 in range(2):
-            var m = n + 1 + use_l1
-            var kkt = List[List[Float64]]()
+    for support in range(1, 1 << n):
+        var idx = List[Int]()
+        for i in range(n):
+            if (support >> i) & 1 == 1:
+                idx.append(i)
+        var s = len(idx)
+        # signs = -1: the L1 bound is not active; else bit i is the sign of x_idx[i].
+        # All signs positive have L1 norm 1, which the first case covers.
+        for signs in range(-1, (1 << s) - 1):
+            var bound = signs >= 0
+            var m = s + (2 if bound else 1)
+            var kkt = List[List[Float64]](capacity=m)
             for _ in range(m):
                 kkt.append(List[Float64](length=m, fill=0.0))
             var rhs = List[Float64](length=m, fill=0.0)
-            for i in range(n):
-                var s = 1.0 if (mask >> i) & 1 == 1 else -1.0
-                for j in range(n):
-                    kkt[i][j] = ata[i][j]
-                kkt[i][n] = 1.0
-                kkt[n][i] = 1.0
-                if use_l1 == 1:
-                    kkt[i][n + 1] = s
-                    kkt[n + 1][i] = s
-                rhs[i] = a[0][i]  # b = e_0
-            rhs[n] = 1.0
-            if use_l1 == 1:
-                rhs[n + 1] = max_l1
+            for i in range(s):
+                for j in range(s):
+                    kkt[i][j] = ata[idx[i]][idx[j]]
+                kkt[i][s] = 1.0
+                kkt[s][i] = 1.0
+                if bound:
+                    var sign = 1.0 if (signs >> i) & 1 == 1 else -1.0
+                    kkt[i][s + 1] = sign
+                    kkt[s + 1][i] = sign
+                rhs[i] = a[0][idx[i]]  # A^T b with b = e_0
+            rhs[s] = 1.0
+            if bound:
+                rhs[s + 1] = max_l1
             var sol: List[Float64]
             try:
                 sol = _solve(kkt^, rhs^)
             except:
                 continue
-            var x = List[Float64](capacity=n)
+            var x = List[Float64](length=n, fill=0.0)
             var l1 = 0.0
-            var feasible = True
-            for i in range(n):
-                var s = 1.0 if (mask >> i) & 1 == 1 else -1.0
-                x.append(sol[i])
+            for i in range(s):
+                x[idx[i]] = sol[i]
                 l1 += abs(sol[i])
-                if sol[i] * s < -1e-10:
-                    feasible = False
-            if not feasible or l1 > max_l1 + 1e-9:
+            if not l1 <= max_l1 + 1e-9:
                 continue
             var cost = _residual(a, x)
             if cost < best_cost:
