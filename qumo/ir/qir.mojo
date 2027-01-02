@@ -24,12 +24,15 @@ the QDK and `pyqir.qis` all have (`sdg` and `tdg` are `s__adj` and `t__adj`; `cx
 `__quantum__qis__cx__body`, as in the QDK, which rejects `cnot`). They are the gate rows of
 one table of callees (`_qis_table`), from which the calls, the declarations and the gate set
 are made. `qir_lower_gate` rewrites every other unitary opcode into that set, exactly, with
-the global phase it returns (g = e^{i phase} * out): multi-qubit gates with `expand_rule` of
-qumo/ir/gateset.mojo, applied until only gates of the set remain (no second copy of the
-rules); one-qubit gates with `sx = h s h`, `sxdg = h sdg h`, `p(l) = e^{i l/2} rz(l)`,
-`u(t, f, l) = e^{i (f+l)/2} rz(l) ry(t) rz(f)` (time order) and `id` = no call. Calls per
-opcode: 1 for the 15 gates of the set and `p`, 0 for `id`, 3 for `sx sxdg u cy rzz cswap`,
-4 for `cry crz`, 5 for `cp`, 6 for `iswap iswapdg ecr crx`, 7 for `ch rxx ryy`, 13 for `ccz`.
+the global phase it returns (g = e^{i phase} * out): multi-qubit gates other than `ccz` with
+`expand_rule` of qumo/ir/gateset.mojo, applied until only gates of the set remain (no second
+copy of those rules); `ccz` and the one-qubit gates with rules of the exporter: `sx = h s h`,
+`sxdg = h sdg h`, `p(l) = e^{i l/2} rz(l)`, `u(t, f, l) = e^{i (f+l)/2} rz(l) ry(t) rz(f)`
+(time order), `id` = no call and `ccz(a, b, c) = h(c) ccx(a, b, c) h(c)` (H X H = Z, so no
+phase; basis translation in qumo/compiler/basis.mojo still uses the 13-gate Clifford+T form
+of `expand_rule`). Calls per opcode: 1 for the 15 gates of the set and `p`, 0 for `id`, 3 for
+`sx sxdg u cy rzz cswap ccz`, 4 for `cry crz`, 5 for `cp`, 6 for `iswap iswapdg ecr crx`,
+7 for `ch rxx ryy`.
 
 Contract.
 
@@ -252,6 +255,11 @@ def _lower(g: Instruction, gs: GateSet, mut out: List[Instruction],
             seq.append(rule_gate(Op.RY, q, p0=h.p0))
             seq.append(rule_gate(Op.RZ, q, p0=h.p1))
             phase += h.p1.value() / 2 + h.p2.value() / 2
+        elif k == Op.CCZ and gs.has(Op.CCX) and gs.has(Op.H):
+            # ccz = h ccx h, H on the last operand: H X H = Z exactly, no phase
+            seq.append(rule_gate(Op.H, h.q2))
+            seq.append(rule_gate(Op.CCX, h.q0, h.q1, h.q2))
+            seq.append(rule_gate(Op.H, h.q2))
         elif op_arity(k) >= 2:
             var dropped = False
             phase += expand_rule(h, gs, seq, dropped)

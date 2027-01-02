@@ -95,8 +95,8 @@ other QUMO modules plug their features into it.
   pointers, static qubit and result ids, four blocks (initialize, gates, `mz`
   measurements, output records). Gates are written with `x y z h s sdg t tdg
   rx ry rz cx cz swap ccx`; every other gate is rewritten into them exactly
-  (multi-qubit gates by `expand_rule`), and the global phase and noise
-  channels become comments.
+  (multi-qubit gates by `expand_rule`, `ccz` as `h ccx h`), and the global
+  phase and noise channels become comments.
   Clbit b is recorded as label `c<b>` with the last measurement into it, so a
   QUMO bitstring is the output array read right to left. The Base Profile has
   no mid-circuit measurement, reset after use or condition (QM-E590); every
