@@ -29,7 +29,7 @@ from qumo.ir.pauli import PauliSum
 from qumo.sim.runner import sample, evolve_into, SampleResult, check_statevector_size
 from qumo.sim.statevector import StateVector, PAR_MIN_QUBITS
 from qumo.core.rng import Rng
-from qumo.algorithms.gradients import ExpectationEngine, Grad, grad_method_name, batch_expectation
+from qumo.algorithms.gradients import ExpectationEngine, Grad, grad_method_name, batch_expectation, check_finite_inputs
 from qumo.algorithms.optimizers import Objective, Optimizer, OptimizeResult, minimize
 from qumo.algorithms.hamiltonians import Graph, maxcut, check_fits
 from qumo.algorithms.library import qaoa_maxcut_ansatz, bitstring_to_int
@@ -441,6 +441,7 @@ def vqe_with[Opt: Optimizer](ansatz: Circuit, h: PauliSum, optimizer: Opt, x0: L
     var t0 = perf_counter_ns()
     var obj = VQEObjective(ansatz, h, grad_method)
     var start = x0.copy() if len(x0) > 0 else default_initial_point(obj.num_params())
+    check_finite_inputs(ansatz, start)  # the start point, given or seeded; the optimiser's steps are its own
     var opt = optimizer.minimize(obj, start)
     return _finish(opt^, ansatz, obj.engine.nfev, t0, grad_method)
 
@@ -449,6 +450,7 @@ def _vqe_cvar(ansatz: Circuit, h: PauliSum, method: String, x0: List[Float64], m
     var t0 = perf_counter_ns()
     var obj = CVaRObjective(ansatz, h, alpha)
     var start = x0.copy() if len(x0) > 0 else default_initial_point(obj.num_params(), seed)
+    check_finite_inputs(ansatz, start)  # the start point, given or seeded; the optimiser's steps are its own
     var opt = minimize(obj, start, method, maxiter, tol, 0.05, seed)
     var r = _finish(opt^, ansatz, obj.nfev, t0, Grad.FINITE_DIFF)
     return r^
@@ -473,6 +475,7 @@ def vqe(ansatz: Circuit, h: PauliSum, method: String = "bfgs", x0: List[Float64]
     var t0 = perf_counter_ns()
     var obj = VQEObjective(ansatz, h, grad_method)
     var start = x0.copy() if len(x0) > 0 else default_initial_point(obj.num_params(), seed)
+    check_finite_inputs(ansatz, start)  # the start point, given or seeded; the optimiser's steps are its own
     var opt = minimize(obj, start, method, maxiter, tol, 0.05, seed)
     return _finish(opt^, ansatz, obj.engine.nfev, t0, grad_method)
 

@@ -44,14 +44,14 @@ from std.math import sqrt
 from std.bit import pop_count
 from std.sys.defines import is_defined
 
-from qumo.ir.circuit import Circuit, Instruction
+from qumo.ir.circuit import Circuit, Instruction, check_finite_values
 from qumo.ir.gates import Op, op_name, op_num_params, op_is_unitary, op_is_diagonal, op_arity, op_inverse_kind
 from qumo.ir.param import Param
 from qumo.ir.pauli import PauliSum
 from qumo.sim.statevector import StateVector
 from qumo.sim.runner import evolve
 from qumo.algorithms.hamiltonians import PauliOperator, check_fits
-from qumo.algorithms.gradients import ExpectationEngine, Grad, check_differentiable
+from qumo.algorithms.gradients import ExpectationEngine, Grad, check_differentiable, check_finite_inputs
 from qumo.gpu.device import (
     GPU_COMPILED, GPU_FP64_RUNTIME, GPU_MIN_QUBITS, gpu_available, parse_gpu_precision, resolve_gpu_precision,
     check_gpu_precision, gpu_fp64_error,
@@ -390,8 +390,10 @@ def value_and_gradient_on(circuit: Circuit, h: PauliSum, params: List[Float64], 
     _check_device(device)
     _ = parse_gpu_precision(precision)
     if _gpu_route(circuit.num_qubits, device, note):
+        check_finite_values(params)  # the angles: GpuStateVector.evolve
         return gpu_value_and_gradient_runtime(circuit, h, params, precision)
     var eng = ExpectationEngine(circuit, h)
+    check_finite_inputs(circuit, params)
     var res = DeviceGradient()
     res.grad = List[Float64](length=circuit.num_params(), fill=0.0)
     res.value = eng.value_and_gradient(params, res.grad, Grad.ADJOINT)

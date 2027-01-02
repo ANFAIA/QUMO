@@ -658,6 +658,7 @@ def density_evolve(c: Circuit, params: List[Float64] = List[Float64]()) raises -
     check_density_size(c.num_qubits)
     if len(params) != c.num_params():
         raise Error("QM-E101: circuit has " + String(c.num_params()) + " parameters " + c.param_names_str() + " but " + String(len(params)) + " values were given.")
+    c.check_finite_angles(params)
     var n = c.num_qubits
     var rho = DensityMatrix(n)
     for g in c.ops:

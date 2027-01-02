@@ -6,7 +6,7 @@ vector trajectories and the density-matrix simulator take them; stabilizer and
 Pauli-frame simulators need Pauli noise and report that with QM-E414.
 """
 
-from std.math import sqrt, exp
+from std.math import sqrt, exp, isfinite
 from qumo.core.error_text import quote_text
 
 
@@ -47,6 +47,9 @@ struct KrausChannel(Copyable, Writable):
         for k in range(self.count()):
             if len(self.re[k]) != d * d or len(self.im[k]) != d * d:
                 raise Error("QM-E414: Kraus operator " + String(k) + " of " + quote_text(self.name) + " needs " + String(d * d) + " entries. Hint: matrices are row-major with dimension 2^num_qubits.")
+            for e in range(d * d):
+                if not (isfinite(self.re[k][e]) and isfinite(self.im[k][e])):
+                    raise Error("QM-E414: Kraus operator " + String(k) + " of " + quote_text(self.name) + " has a NaN or infinite entry in row " + String(e // d) + ", column " + String(e % d) + ". Hint: every matrix entry must be a finite number.")
         for r in range(d):
             for c in range(d):
                 var sr = 0.0
@@ -69,7 +72,7 @@ struct KrausChannel(Copyable, Writable):
 
 def amplitude_damping(gamma: Float64) raises -> KrausChannel:
     """Relaxation to |0> with probability gamma."""
-    if gamma < 0.0 or gamma > 1.0:
+    if not (gamma >= 0.0 and gamma <= 1.0):  # NaN too
         raise Error("QM-E414: amplitude damping gamma " + String(gamma) + " is outside [0, 1]. Hint: gamma = 1 - exp(-t/T1).")
     var ch = KrausChannel("amplitude_damping", 1)
     ch.add_real([1.0, 0.0, 0.0, sqrt(1.0 - gamma)])
@@ -79,7 +82,7 @@ def amplitude_damping(gamma: Float64) raises -> KrausChannel:
 
 def phase_damping(lam: Float64) raises -> KrausChannel:
     """Pure dephasing: the off-diagonal of rho shrinks by sqrt(1 - lam)."""
-    if lam < 0.0 or lam > 1.0:
+    if not (lam >= 0.0 and lam <= 1.0):  # NaN too
         raise Error("QM-E414: phase damping lambda " + String(lam) + " is outside [0, 1]. Hint: it is a probability.")
     var ch = KrausChannel("phase_damping", 1)
     ch.add_real([1.0, 0.0, 0.0, sqrt(1.0 - lam)])
@@ -93,7 +96,7 @@ def thermal_relaxation(t: Float64, t1: Float64, t2: Float64) raises -> KrausChan
     rho_11 -> e^{-t/T1} rho_11, rho_01 -> e^{-t/T2} rho_01. The composition of
     amplitude damping with pure dephasing; the Pauli twirl of this channel is
     `qumo.noise.characterization.thermal_pauli_channel`."""
-    if t < 0.0 or t1 <= 0.0 or t2 <= 0.0 or t2 > 2.0 * t1 + 1e-12:
+    if not (t >= 0.0 and t1 > 0.0 and t2 > 0.0 and t2 <= 2.0 * t1 + 1e-12):  # NaN too
         raise Error("QM-E414: thermal relaxation needs t >= 0, T1 > 0 and 0 < T2 <= 2 T1. Hint: got t=" + String(t) + ", T1=" + String(t1) + ", T2=" + String(t2) + ".")
     var gamma = 1.0 - exp(-t / t1)
     # off-diagonal: sqrt(1 - gamma) sqrt(1 - lam) = exp(-t/T2)

@@ -9,6 +9,8 @@ problem once and receives the result. Hamiltonians are plain lists of
 
 from __future__ import annotations
 
+from math import isfinite as _isfinite
+
 from ._native import native as _q
 from .circuit import Circuit, _call, _native_of
 from .errors import QumoError, QumoTypeError
@@ -226,6 +228,10 @@ def trotter(hamiltonian, time: float, steps: int = 1, order: int = 1, num_qubits
 
     ``scheme="mo8_q21"`` (with ``order=8``) uses the 21-step order-8 formula of
     Maležič and Ostmeyer, arXiv:2611.27896, Table 3, instead of Suzuki's 125 steps.
+    A NaN or infinite `time` is QM-E482.
     """
-    return Circuit.from_native(_call(_q.trotter, _observable(hamiltonian), float(time), steps, order,
+    t = float(time)
+    if not _isfinite(t):
+        raise QumoError(f"trotter(): the time is {t}, not a finite number", "QM-E482", "pass a finite number.")
+    return Circuit.from_native(_call(_q.trotter, _observable(hamiltonian), t, steps, order,
                                      0 if num_qubits is None else num_qubits, scheme))

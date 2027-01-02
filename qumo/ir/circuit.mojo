@@ -13,7 +13,7 @@ Design (best-of synthesis):
   * Explicit `global_phase` so compiler rewrites stay exactly unitary-equivalent.
 """
 
-from std.math import isinf, isnan, pi
+from std.math import isfinite, isinf, isnan, pi
 from qumo.core.error_text import quote_list, quote_text
 from qumo.ir.gates import (
     Op,
@@ -50,6 +50,10 @@ def check_finite_values(values: List[Float64]) raises:
     for i in range(len(values)):
         if isnan(values[i]) or isinf(values[i]):
             raise Error("QM-E482: input value " + String(i) + " is " + String(values[i]) + ". Hint: pass a finite number.")
+
+
+def _non_finite_angle(kind: Int, i: Int, v: Float64) -> Error:
+    return Error("QM-E482: gate '" + op_name(kind) + "' (instruction #" + String(i) + ") has angle " + String(v) + ". Hint: gate angles must be finite numbers; a NaN would run on as a NaN state.")
 
 
 def check_shots(shots: Int) raises:
@@ -777,6 +781,39 @@ struct Circuit(Copyable, Writable, Sized):
                         raise Error("QM-E003: instruction #" + String(i) + " conditions on clbit " + String(b) + " but the circuit has " + String(self.num_clbits) + " clbits. Hint: Declare enough classical bits or fix the condition bit.")
         if bad.byte_length() > 0:
             raise Error("QM-E006: instruction #" + String(i) + " '" + op_name(g.kind) + "' has an index outside the circuit's " + bad + ". Hint: build instructions with the Circuit methods, which fill these tables.")
+
+    def check_finite_angles(self, params: List[Float64]) raises:
+        """QM-E482 for a gate angle that is NaN or infinite once `params` are bound (a
+        product `coeff * value` that overflowed too), or a global phase that is: a
+        simulator would run on as a NaN state and return plausible counts.
+
+        `params` holds one value per parameter (QM-E101 otherwise), or is empty: then
+        only the constant angles are checked, and the caller reports the symbolic ones
+        as unbound (the branching sampler, QM-E413). The simulators call it on entry, and
+        so do the estimator primitive and the gradient and VQE entry points;
+        `evolve_into`, `build_plan` and `ExpectationEngine`'s per-step methods do not.
+        Not part of `validate()`: the exporters report such an angle with their own code
+        (QIR QM-E591), and a Program with the source line, at the gate that reads it."""
+        var bound = len(params) > 0
+        if bound and len(params) != self.num_params():
+            raise Error("QM-E101: circuit has " + String(self.num_params()) + " parameters " + self.param_names_str() + " but " + String(len(params)) + " values were given.")
+        if not isfinite(self.global_phase):
+            raise Error("QM-E482: the circuit's global phase is " + String(self.global_phase) + ". Hint: a global phase must be a finite number.")
+        for i in range(len(self.ops)):
+            ref g = self.ops[i]
+            var n = op_num_params(g.kind)
+            if n == 0 or not op_is_unitary(g.kind):
+                continue
+            var v = g.p0.resolve(params) if bound or g.p0.index < 0 else 0.0
+            if not isfinite(v):
+                raise _non_finite_angle(g.kind, i, v)
+            if n > 1:  # U: three angles
+                v = g.p1.resolve(params) if bound or g.p1.index < 0 else 0.0
+                if not isfinite(v):
+                    raise _non_finite_angle(g.kind, i, v)
+                v = g.p2.resolve(params) if bound or g.p2.index < 0 else 0.0
+                if not isfinite(v):
+                    raise _non_finite_angle(g.kind, i, v)
 
     def draw(self, width: Int = 80, style: String = "ascii") raises -> String:
         """Text drawing of the circuit (see qumo.ir.draw)."""

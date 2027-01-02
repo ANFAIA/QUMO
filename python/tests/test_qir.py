@@ -179,7 +179,9 @@ ERRORS = {
                   ["#2 'x' is classically conditioned (on clbit 0)"], ""),
     "unwritten-clbit": (lambda: qumo.Circuit(2).measure(0, 0).measure(1, 2), "QM-E591",
                         ["clbit 1 is never written"], ""),
-    "nan-angle": (lambda: qumo.Circuit(1).rx(float("nan"), 0).measure_all(), "QM-E591", ["#0 'rx'"], ""),
+    # the builder refuses a NaN or infinite angle (QM-E482); bind() can still make one, by overflow
+    "inf-angle": (lambda: qumo.Circuit(1).rx(qumo.Parameter("t") * 1e300, 0).measure_all().bind({"t": 1e300}),
+                  "QM-E591", ["#0 'rx'", "angle inf"], ""),
     "too-many-qubits": (lambda: qumo.Circuit(2**20 + 1), "QM-E592", ["1048577"], ""),
 }
 

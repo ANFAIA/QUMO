@@ -58,7 +58,7 @@ D = 128, 1.6 s at D = 256), plus up to
 2 |q0 - q1| - 2 more for the swaps of a non-adjacent gate.
 """
 
-from std.math import sqrt, cos, sin, isnan, isinf
+from std.math import sqrt, cos, sin
 from std.collections import Dict
 from max.algorithm import parallelize
 from qumo.core.rng import Rng
@@ -1004,16 +1004,7 @@ def mps_evolve(circuit: Circuit, max_bond: Int = 64, cutoff: Float64 = 1e-14,
     if len(params) != circuit.num_params():
         raise Error("QM-E101: circuit has " + String(circuit.num_params()) + " parameters " + circuit.param_names_str() + " but " + String(len(params)) + " values were given.")
     check_finite_values(params)
-    if isnan(circuit.global_phase) or isinf(circuit.global_phase):
-        raise Error("QM-E482: the circuit's global phase is " + String(circuit.global_phase) + ". Hint: a global phase must be a finite number.")
-    for i in range(len(circuit.ops)):
-        ref g = circuit.ops[i]
-        if not op_is_unitary(g.kind):
-            continue
-        for j in range(op_num_params(g.kind)):
-            var v = g.p0.resolve(params) if j == 0 else (g.p1.resolve(params) if j == 1 else g.p2.resolve(params))
-            if isnan(v) or isinf(v):
-                raise Error("QM-E482: gate '" + op_name(g.kind) + "' (instruction #" + String(i) + ") has angle " + String(v) + ". Hint: gate angles must be finite numbers; a NaN would run on as a NaN state.")
+    circuit.check_finite_angles(params)
     var st = MPS(circuit.num_qubits, max_bond, cutoff)
     for g in circuit.ops:
         if op_is_unitary(g.kind):

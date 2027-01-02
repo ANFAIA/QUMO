@@ -376,7 +376,7 @@ struct Cfg(Copyable):
     var blocks: List[BasicBlock]
     var sw_keys: List[Int]  # SWITCH case values
     var sw_bb: List[Int]  # the block of each key; one more entry holds the default
-    var slot_ops: List[List[Int]]  # by tape index: the ops of an OPS block with runtime angles
+    var slot_ops: List[List[Int]]  # by tape index: the ops of an OPS block whose angles read a variable or an `input`
 
     def __init__(out self):
         self.blocks = List[BasicBlock]()
@@ -400,10 +400,6 @@ def cfg_of(p: Program) -> Cfg:
     var latch = List[Int](length=n + 1, fill=-1)
     var scale = n + 2
     var lo = 0
-    var mirrored = List[Bool](length=p.body.num_params(), fill=False)
-    for v in p.vars:
-        if v.slot >= 0:
-            mirrored[v.slot] = True
     for i in range(n):
         var s = p.tape[i]
         var k = s.kind
@@ -411,7 +407,7 @@ def cfg_of(p: Program) -> Cfg:
         if k == StmtKind.OPS:
             for j in range(s.a, s.b):
                 ref g = p.body.ops[j]
-                if (g.p0.index >= 0 and mirrored[g.p0.index]) or (g.p1.index >= 0 and mirrored[g.p1.index]) or (g.p2.index >= 0 and mirrored[g.p2.index]):
+                if g.p0.index >= 0 or g.p1.index >= 0 or g.p2.index >= 0:  # a variable or an `input`
                     reads.append(j)
         cfg.slot_ops.append(reads^)
         if k == StmtKind.OPS or k == StmtKind.ASSIGN:

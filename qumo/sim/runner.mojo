@@ -1195,6 +1195,7 @@ def evolve(circuit: Circuit, params: List[Float64] = List[Float64]()) raises -> 
     if len(params) != circuit.num_params():
         raise Error("QM-E101: circuit has " + String(circuit.num_params()) + " parameters " + circuit.param_names_str() + " but " + String(len(params)) + " values were given.")
     check_finite_values(params)
+    circuit.check_finite_angles(params)
     var sv = StateVector(circuit.num_qubits)
     evolve_into(sv, circuit, params)
     return sv^
@@ -1376,6 +1377,7 @@ def sample(circuit: Circuit, shots: Int, seed: UInt64 = 1234,
     check_statevector_size(circuit.num_qubits)
     if len(params) != circuit.num_params():
         raise Error("QM-E101: circuit has " + String(circuit.num_params()) + " parameters " + circuit.param_names_str() + " but " + String(len(params)) + " values were given.")
+    circuit.check_finite_angles(params)
     var rng = Rng(seed)
     if circuit.num_clbits > 62:
         raise Error("QM-E406: the sampler packs classical registers into 62 bits; circuit has " + String(circuit.num_clbits) + " clbits. Hint: measure fewer bits or split the register.")
@@ -1436,6 +1438,7 @@ def sample_split(circuit: Circuit, shot_batches: List[Int], seed: UInt64 = 1234,
     check_statevector_size(circuit.num_qubits)
     if len(params) != circuit.num_params():
         raise Error("QM-E101: circuit has " + String(circuit.num_params()) + " parameters " + circuit.param_names_str() + " but " + String(len(params)) + " values were given.")
+    circuit.check_finite_angles(params)
     if circuit.num_clbits > 62:
         raise Error("QM-E406: the sampler packs classical registers into 62 bits; circuit has " + String(circuit.num_clbits) + " clbits. Hint: measure fewer bits or split the register.")
     if circuit.num_measurements == 0:
