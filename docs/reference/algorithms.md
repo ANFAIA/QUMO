@@ -260,7 +260,7 @@ value and takes the unchanged code path, so existing results are bit-identical.
   the starting state already puts on optimal strings, the objective is flat at its
   minimum and the optimiser has nothing to follow. On the 5-node ring at p = 1 the
   uniform state holds 10 optimal strings of 32, so `alpha = 0.2` ends with
-  P(optimal) = 0.28 against 0.88 for the plain mean (`tests/test_algorithms.mojo`).
+  P(optimal) = 0.23 against 0.88 for the plain mean (`tests/test_algorithms.mojo`).
 
 Runnable example with its checks: `examples/optimization/qaoa_cvar.mojo` (14 checks: the sampled and
 exact forms against hand-computed and reference values, the monotonicity in alpha, and the ring limit).

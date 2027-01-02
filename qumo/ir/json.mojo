@@ -340,8 +340,8 @@ def circuit_from_json(v: JsonValue) raises -> Circuit:
             c.apply_channel(ch, qs[0], qs[1] if a == 2 else -1)
         elif k == Op.MEASURE:
             var cb = g.get_int("clbit", qs[0])
-            if cb < 0 or cb >= room:
-                raise _path_err(path + ".clbit", "clbit " + String(cb) + " is not a classical bit", "use 0 or more, below " + String(room))
+            if cb < -1 or cb >= room:
+                raise _path_err(path + ".clbit", "clbit " + String(cb) + " is not a classical bit", "use 0 or more, below " + String(room) + ", or -1 to keep the outcome in the measurement record only")
             c.measure(qs[0], cb)
         else:
             var pv = g.get("params")

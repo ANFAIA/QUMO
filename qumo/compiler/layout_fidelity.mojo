@@ -153,6 +153,7 @@ def post_layout(mut c: Circuit, target: Target, mut wire_map: List[Int], call_li
     var n_meas = List[Int](length=N, fill=0)
     var pairs = List[Int](length=N * N, fill=0)
     var touched = List[Bool](length=N, fill=False)
+    var software = target.virtual_ops()
     for g in c.ops:
         if g.kind == Op.MEASURE:
             n_meas[g.q0] += 1
@@ -170,7 +171,7 @@ def post_layout(mut c: Circuit, target: Target, mut wire_map: List[Int], call_li
             touched[g.q1] = True
             pairs[g.q0 * N + g.q1] += 1
             pairs[g.q1 * N + g.q0] += 1
-        elif target.duration_ns[g.kind] > 0.0:
+        elif not software[g.kind]:
             n1[g.q0] += 1.0
     var s = _Search(N, call_limit)
     # visit order: BFS by interaction, highest degree first

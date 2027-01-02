@@ -375,9 +375,14 @@ def svc_fit(K: List[Float64], y: List[Float64], C: Float64 = 1.0, tol: Float64 =
     var n = _square_n(K, "svc_fit")
     if len(y) != n:
         raise Error("QM-E831: svc_fit(): " + String(len(y)) + " labels for a " + String(n) + " x " + String(n) + " kernel.")
+    var positive = 0
     for v in y:
         if v != 1.0 and v != -1.0:
             raise Error("QM-E831: svc_fit() needs labels +1/-1, got " + String(v) + ".")
+        if v == 1.0:
+            positive += 1
+    if positive == 0 or positive == n:
+        raise Error("QM-E831: svc_fit() needs both labels, got only " + ("-1" if positive == 0 else "+1") + ". Hint: a classifier separates two classes.")
     if not (C > 0.0):
         raise Error("QM-E831: svc_fit() needs C > 0.")
     comptime TAU = 1e-12

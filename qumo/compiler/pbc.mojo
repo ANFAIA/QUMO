@@ -221,6 +221,8 @@ def to_pbc(c: Circuit, fix_clifford: Bool = True) raises -> PauliProgram:
         if g.cond >= 0:
             raise Error("QM-E623: to_pbc does not take classically conditioned gates. Hint: Pauli-based form is defined here for feed-forward-free circuits.")
         if g.kind == Op.MEASURE:
+            if g.clbit < 0:
+                raise Error("QM-E623: to_pbc needs a clbit for every measurement, and qubit " + String(g.q0) + " is measured into none. Hint: measure it into a clbit.")
             var before = ex.gad.count()
             ex.rotation(g.q0, 3, -1, 0, 1.0)
             while len(clbit_of) < before:

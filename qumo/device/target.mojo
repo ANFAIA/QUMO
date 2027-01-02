@@ -467,14 +467,19 @@ struct Target(Copyable, Writable):
         if len(error_1q) > 0:
             if len(error_1q) != n:
                 raise Error("QM-E621: error_1q has " + String(len(error_1q)) + " values for " + String(n) + " qubits. Hint: one value per qubit.")
+            _check_errors(error_1q, "error_1q")
             self.error_1q = error_1q.copy()
         if len(edge_errors) > 0:
+            if self.full:
+                raise Error("QM-E621: an all-to-all target has one error for all its pairs, so it takes no edge_errors. Hint: build it with Target.from_edges, which lists the pairs.")
             if len(edge_errors) != self.num_edges():
                 raise Error("QM-E621: edge_errors has " + String(len(edge_errors)) + " values for " + String(self.num_edges()) + " edges. Hint: one value per edge, or use set_edge_error(a, b, e).")
+            _check_errors(edge_errors, "edge_errors")
             self.error_2q = edge_errors.copy()
         if len(readout) > 0:
             if len(readout) != n:
                 raise Error("QM-E621: readout has " + String(len(readout)) + " values for " + String(n) + " qubits. Hint: one value per qubit.")
+            _check_errors(readout, "readout")
             self.readout_error = readout.copy()
         if len(t1_us) > 0:
             if len(t1_us) != n:
@@ -491,6 +496,7 @@ struct Target(Copyable, Writable):
         var i = self.edge_index.get(key, -1)
         if i < 0:
             raise Error("QM-E621: no coupling between qubits " + String(a) + " and " + String(b) + ". Hint: calibration edges must be edges of the target.")
+        _check_errors([e], "edge_errors")
         self.error_2q[i] = e
 
     def is_calibrated(self) -> Bool:
@@ -570,9 +576,27 @@ struct Target(Copyable, Writable):
             return self.default_error_2q
         return self.error_2q[i]
 
+    def virtual_ops(self) -> List[Bool]:
+        """Per opcode: done in software, so without time or error. Those are the gates of
+        duration 0. A target with no durations at all (built from edges, with or without a
+        calibration) says nothing about them: there, the Z rotations and the identity."""
+        var timed = False
+        for d in self.duration_ns:
+            if d > 0.0:
+                timed = True
+        var out = List[Bool](length=Op.NUM_OPS, fill=False)
+        for k in range(Op.NUM_OPS):
+            if timed:
+                out[k] = self.duration_ns[k] <= 0.0
+        if not timed:
+            for k in [Op.I, Op.Z, Op.S, Op.SDG, Op.T, Op.TDG, Op.RZ, Op.P]:
+                out[k] = True
+        return out^
+
     def estimate_fidelity(self, c: Circuit) -> Float64:
         """Product of (1 - error) over gates and measurements (virtual gates free)."""
         var f = 1.0
+        var free = self.virtual_ops()
         for g in c.ops:
             var k = g.kind
             if k == Op.MEASURE:
@@ -583,7 +607,7 @@ struct Target(Copyable, Writable):
                 continue
             var a = op_arity(k)
             if a == 1:
-                if self.duration_ns[k] > 0.0 and g.q0 < self.num_qubits:
+                if not free[k] and g.q0 < self.num_qubits:
                     f *= 1.0 - self.error_1q[g.q0]
             elif a == 2:
                 f *= 1.0 - self.edge_error(g.q0, g.q1)
@@ -681,6 +705,12 @@ struct Target(Copyable, Writable):
 
     def write_to(self, mut w: Some[Writer]):
         w.write(self.describe())
+
+
+def _check_errors(values: List[Float64], what: String) raises:
+    for v in values:
+        if not (v >= 0.0 and v <= 1.0):
+            raise Error("QM-E621: " + what + " has the value " + String(v) + ". Hint: an error is a probability between 0 and 1.")
 
 
 def _parse_dims(s: String, mut a: Int, mut b: Int) raises:

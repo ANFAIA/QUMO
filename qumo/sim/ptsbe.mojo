@@ -20,6 +20,7 @@ from std.math import log
 from std.collections import Dict
 from qumo.ir.gates import Op, op_arity, op_is_noise, op_is_pauli_noise, op_is_annotation, op_is_unitary
 from qumo.ir.circuit import Circuit, Instruction, check_finite_values, check_shots
+from qumo.ir.pauli_noise import check_noise_probabilities
 from qumo.sim.statevector import StateVector
 from qumo.core.rng import Rng
 from qumo.sim.runner import (
@@ -240,6 +241,7 @@ def _static_checks(c: Circuit, shots: Int, params: List[Float64]) raises:
     check_statevector_size(c.num_qubits)
     if len(params) != c.num_params():
         raise Error("QM-E101: circuit has " + String(c.num_params()) + " parameters " + c.param_names_str() + " but " + String(len(params)) + " values were given.")
+    check_noise_probabilities(c, params)
     if c.num_measurements == 0:
         raise Error("QM-E402: circuit has no measurements. Hint: call measure_all() or use evolve()/expectation().")
     if c.num_clbits > 62:

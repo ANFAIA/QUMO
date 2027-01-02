@@ -303,6 +303,7 @@ struct CVaRObjective(Objective, Movable):
         return self.ansatz.num_params()
 
     def value(mut self, x: List[Float64]) raises -> Float64:
+        self.sv.reset_to_zero()  # the buffer holds the state of the last call
         evolve_into(self.sv, self.ansatz, x)
         self.nfev += 1
         var remaining = self.alpha
@@ -318,6 +319,8 @@ struct CVaRObjective(Objective, Movable):
 
     def value_and_gradient(mut self, x: List[Float64], mut grad: List[Float64]) raises -> Float64:
         var f = self.value(x)
+        if len(grad) != len(x):
+            grad = List[Float64](length=len(x), fill=0.0)
         var xs = x.copy()
         for i in range(len(x)):
             xs[i] = x[i] + self.step
@@ -707,13 +710,21 @@ def _qaoa_starts(p: Int, restarts: Int, seed: UInt64) -> List[List[Float64]]:
     return out^
 
 
+def _cut_ratio(cut: Float64, best: Float64) -> Float64:
+    """cut / best. The best cut is 0 when no cut has positive weight; the ratio is then
+    1 for that cut and 0 for any other."""
+    if best > 0.0:
+        return cut / best
+    return 1.0 if cut >= -1e-9 else 0.0
+
+
 def _qaoa_report(graph: Graph, p: Int, ansatz: Circuit, best_f: Float64, mean_e: Float64, best_x: List[Float64], var best_hist: List[Float64], nfev: Int, method: String, shots: Int, seed: UInt64, evals: Int, t0: Int) raises -> QAOAResult:
     var res = QAOAResult(p)
     res.energy = best_f
     res.expected_cut = -mean_e
     var mc = graph.max_cut()
     res.max_cut = mc[0]
-    res.approx_ratio = res.expected_cut / mc[0] if mc[0] > 0 else 1.0
+    res.approx_ratio = _cut_ratio(res.expected_cut, mc[0])
     for l in range(p):
         res.gammas.append(best_x[l])
         res.betas.append(best_x[p + l])
@@ -734,14 +745,14 @@ def _qaoa_report(graph: Graph, p: Int, ansatz: Circuit, best_f: Float64, mean_e:
     var counts = sample(bound, shots, seed)
     res.shots = shots
     res.most_frequent = counts.most_frequent()
-    var best_cut = -1.0
+    var best_cut = -1e300  # cuts of negative weight are below any small constant
     for k in counts.sorted_keys():
         var cv = graph.cut_value(bitstring_to_int(k))
         if cv > best_cut:
             best_cut = cv
             res.best_bitstring = k
     res.best_cut = best_cut
-    res.sampled_ratio = best_cut / mc[0] if mc[0] > 0 else 1.0
+    res.sampled_ratio = _cut_ratio(best_cut, mc[0])
     res.circuit_evals = evals
     res.wall_time_s = Float64(perf_counter_ns() - t0) * 1e-9
     return res^
@@ -758,10 +769,16 @@ def linspace(a: Float64, b: Float64, n: Int) -> List[Float64]:
     return out^
 
 
+def _check_base(circuit: Circuit, base: List[Float64]) raises:
+    if len(base) != circuit.num_params():
+        raise Error("QM-E804: base has " + String(len(base)) + " values for the " + String(circuit.num_params()) + " parameters " + circuit.param_names_str() + ". Hint: pass one value per parameter.")
+
+
 def parameter_sweep(circuit: Circuit, h: PauliSum, index: Int, values: List[Float64], base: List[Float64]) raises -> List[Float64]:
     """E(theta) along parameter `index` (other parameters fixed at `base`)."""
     if index < 0 or index >= circuit.num_params():
         raise Error("QM-E804: parameter index " + String(index) + " out of range for " + circuit.param_names_str() + ".")
+    _check_base(circuit, base)
     var sets = List[List[Float64]](capacity=len(values))
     for v in values:
         var x = base.copy()
@@ -775,6 +792,7 @@ def landscape_2d(circuit: Circuit, h: PauliSum, i: Int, j: Int, values_i: List[F
     var np = circuit.num_params()
     if i < 0 or i >= np or j < 0 or j >= np:
         raise Error("QM-E804: landscape_2d() parameter indices out of range for " + circuit.param_names_str() + ".")
+    _check_base(circuit, base)
     var sets = List[List[Float64]](capacity=len(values_i) * len(values_j))
     for a in values_i:
         for b in values_j:

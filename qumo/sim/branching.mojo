@@ -25,6 +25,7 @@ from qumo.core.rng import Rng
 from qumo.sim.stabilizer import TableauSimulator, bound_instruction
 from qumo.sim.runner import SampleResult
 from qumo.ir.gateset import GateSet
+from qumo.ir.pauli_noise import check_noise_probabilities
 from qumo.ir.gateset import expand_rule
 from max.algorithm import parallelize
 
@@ -632,6 +633,7 @@ def sample_branching(c: Circuit, shots: Int, seed: UInt64 = 1234) raises -> Samp
     """Shot-by-shot sampling on the branching simulator (any qubit count up to 512)."""
     check_shots(shots)
     c.validate()
+    check_noise_probabilities(c)
     if c.num_measurements == 0:
         raise Error("QM-E402: circuit has no measurements. Hint: call measure_all() or use evolve()/expectation().")
     if c.num_clbits > 62:

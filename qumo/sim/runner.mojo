@@ -25,7 +25,7 @@ from qumo.sim.statevector import (
     kcphase_range, krzz_range, kswap_range, k2_range, kscale_range, PAR_MIN_QUBITS,
 )
 from qumo.core.rng import Rng
-from qumo.ir.pauli_noise import draw_pauli_noise, draw_pauli_channel_2, correlated_error_fires
+from qumo.ir.pauli_noise import check_noise_probabilities, draw_pauli_noise, draw_pauli_channel_2, correlated_error_fires
 from max.algorithm import parallelize
 
 
@@ -1376,6 +1376,7 @@ def sample(circuit: Circuit, shots: Int, seed: UInt64 = 1234,
     check_statevector_size(circuit.num_qubits)
     if len(params) != circuit.num_params():
         raise Error("QM-E101: circuit has " + String(circuit.num_params()) + " parameters " + circuit.param_names_str() + " but " + String(len(params)) + " values were given.")
+    check_noise_probabilities(circuit, params)
     var rng = Rng(seed)
     if circuit.num_clbits > 62:
         raise Error("QM-E406: the sampler packs classical registers into 62 bits; circuit has " + String(circuit.num_clbits) + " clbits. Hint: measure fewer bits or split the register.")
