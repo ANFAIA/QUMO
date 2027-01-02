@@ -30,11 +30,34 @@ def test_hints_are_written_for_python():
         "QM-E410: a density matrix on 16 qubits needs 4^16 x 16 bytes; the limit is 15 qubits (16 GiB). Hint: sample_ptsbe() or sample() take Pauli noise on more qubits.":
             ("QM-E410", "qumo.sample()"),
         "QM-E101: circuit has 1 parameters [t] but 0 values were given.": ("QM-E101", "params="),
+        "QM-E404: state vector for 40 qubits needs 2^40 x 16 bytes; limit is 32 qubits. Hint: Clifford circuits "
+        "run on the stabilizer simulator; otherwise reduce qubits or use hardware.": ("QM-E404", "62 classical bits"),
+        "QM-E705: sample_stabilizer() returns integer-keyed counts and supports <= 62 clbits (got 63). Hint: use "
+        "TableauSimulator.run() records or FrameSimulator.sample_measurements().": ("QM-E705", "circuit.measure(q, c)"),
+        "QM-E406: the sampler packs classical registers into 62 bits; circuit has 71 clbits. Hint: measure fewer "
+        "bits or split the register.": ("QM-E406", "circuit.measure(q, c)"),
     }
     for text, (code, needle) in samples.items():
         err = from_native(Exception(text))
         assert err.code == code and needle in err.hint, err.hint
         assert "evolve()" not in err.hint and "sample_ptsbe()" not in err.hint
+        assert "TableauSimulator" not in err.hint and "split the register" not in err.hint
+    # the other messages of QM-E705 and QM-E406 keep their hint
+    for text, hint in (
+        ("QM-E406: reusing a measured qubit or a classical value after clbit 3 is overwritten needs a private copy "
+         "of the bit, and the sampler packs classical registers into 62 bits (the program would need 63). Hint: write "
+         "the later measurements to fresh clbits, or measure fewer bits.",
+         "write the later measurements to fresh clbits, or measure fewer bits."),
+        ("QM-E705: LookupTableDecoder supports <= 64 detectors (got 336). Hint: use 'uf' or 'mwpm' for larger codes.",
+         "use 'uf' or 'mwpm' for larger codes."),
+        ("QM-E705: mitigate_counts() is dense in 2^n; n=30 > 24. Hint: mitigate marginals or expectation values instead.",
+         "mitigate marginals or expectation values instead."),
+        ("QM-E705: at most 64 logical observables are supported (got 65).", ""),
+    ):
+        assert from_native(Exception(text)).hint == hint, text
+    with pytest.raises(qumo.QumoError) as e:  # reached from Python
+        qumo.qec.memory_experiment(distance=5, shots=10, decoder="lookup")
+    assert e.value.code == "QM-E705" and e.value.hint == "use 'uf' or 'mwpm' for larger codes.", str(e.value)
     plain = from_native(Exception("something odd"))
     assert plain.code == "" and plain.hint == "" and str(plain) == "something odd"
 
