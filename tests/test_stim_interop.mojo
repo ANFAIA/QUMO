@@ -9,7 +9,7 @@ from qumo.qec.dem import detector_error_model
 from qumo.qec.decoders import MatchingGraph, count_logical_errors, UnionFindDecoder, graphlike_dem
 from qumo.qec.sparse_blossom import SparseBlossomDecoder
 from qumo.qec.correlated import CorrelatedMatchingDecoder
-from qumo.qec.stim_text import from_stim, parse_dem, sample_dem
+from qumo.qec.stim_text import from_stim, parse_dem, sample_dem, _Parser, _Builder, _run_block, _count_unrolled
 from qumo.qec.lint import missing_detectors, count_determined_measurements
 from qumo.qec.window import plan_windows, detector_rounds, SlidingWindowDecoder
 from qumo.sim.frame import FrameSimulator
@@ -364,6 +364,67 @@ def _dem_error_of(text: String) -> String:
     return ""
 
 
+def _over(line: Int) -> String:
+    return "QM-E734: Stim circuit line " + String(line) + ": more than 50000000 instructions after unrolling. Hint: lower the REPEAT counts."
+
+
+def _unrolled(text: String, budget: Int, mut total: Int) raises -> Int:
+    """`_count_unrolled` over all of `text`: 0, the line at which it passes `budget`, or -1."""
+    var p = _Parser(text, False)
+    total = 0
+    return _count_unrolled(p, 0, len(p.lines), 0, total, budget)
+
+
+def _run_count(text: String) raises -> Int:
+    """What `_run_block` charges for `text`, which must import, read from its builder."""
+    var p = _Parser(text, False)
+    var b = _Builder(4)
+    _run_block(p, 0, len(p.lines), b, 0)
+    return b.count
+
+
+def test_unrolled_count() raises:
+    """`from_stim` counts the unrolled lines before it builds any. The count is the one
+    _run_block charges: each line it runs (a REPEAT line too) and each pass of a REPEAT;
+    the closing } is not run, nor is the body of a REPEAT 0."""
+    var texts: List[String] = [
+        "H 0\n",
+        "REPEAT 0 {\n  H 0\n}\n",
+        "REPEAT 3 {\n}\n",
+        "REPEAT 3 {\n  H 0\n}\n",
+        "REPEAT 2 {\n  REPEAT 3 {\n    H 0\n    X 0\n  }\n}\nM 0\n",
+        "REPEAT 2 {\n  REPEAT 0 {\n    FOO 0\n  }\n}\n",
+        "repeat 0002 {\n  H 0\n}\n",
+        "R 0 1\nREPEAT 3 {\n  H 0\n  CX 0 1\n  TICK\n  MR 1\n  DETECTOR(1, 0) rec[-1]\n  SHIFT_COORDS(0, 1)\n}\nM 0\nOBSERVABLE_INCLUDE(0) rec[-1]\n",
+        _nest("REPEAT 1", "H 0\n", MAX_NESTING),
+    ]
+    var want: List[Int] = [1, 1, 4, 7, 24, 5, 5, 25, 2 * MAX_NESTING + 1]
+    var total = 0
+    for k in range(len(texts)):
+        assert_equal(_unrolled(texts[k], 50_000_000, total), 0, texts[k])
+        assert_equal(total, want[k], "count of " + texts[k])
+        assert_equal(_run_count(texts[k]), want[k], "_run_block charges the same for " + texts[k])
+    # every budget below the size: the line of the charge that passes it, in _run_block's order
+    var nested = String("REPEAT 2 {\n  REPEAT 2 {\n  }\n  H 0\n}\n")
+    var order: List[Int] = [1, 1, 2, 2, 2, 4, 1, 2, 2, 2, 4]
+    for k in range(len(order)):
+        assert_equal(_unrolled(nested, k, total), order[k], "line of charge " + String(k + 1))
+    assert_equal(_unrolled(nested, len(order), total), 0, "fits at exactly its size")
+    assert_equal(total, len(order))
+    assert_equal(_run_count(nested), len(order))
+    # past the budget: exact while it fits in the given budget, refused without overflow beyond
+    assert_equal(_unrolled(_nest("REPEAT 2", "H 0\n", 25), 999_999_999_999_999_999, total), 0)
+    assert_equal(total, 4 * (1 << 25) - 3, "25 nested REPEAT 2: 4 * 2^25 - 3")
+    assert_true(_unrolled(_nest("REPEAT 999999999999999999", "H 0\n", MAX_NESTING), 999_999_999_999_999_999, total) > 0, "saturates")
+    # a structural error that comes first is left to _run_block (-1), one that comes later is not reached
+    assert_equal(_unrolled("REPEAT 2 {\nH 0\n", 50_000_000, total), -1, "unclosed")
+    assert_equal(_unrolled("H 0\n}\n", 50_000_000, total), -1, "stray }")
+    assert_equal(_unrolled("REPEAT x {\nH 0\n}\n", 50_000_000, total), -1, "bad count")
+    assert_equal(_unrolled(_nest("REPEAT 1", "H 0\n", MAX_NESTING + 1), 50_000_000, total), -1, "too deep")
+    assert_equal(_unrolled("REPEAT 3 {\nH 0\n}\n}\n", 4, total), 2, "the budget is passed before the stray }")
+    print("  unrolled size counted as _run_block charges it")
+
+
 def test_nesting_and_budget() raises:
     # nesting: MAX_NESTING levels parse, one more is QM-E734 / QM-E735
     var c = from_stim(_nest("REPEAT 1", "H 0\n", MAX_NESTING)).circuit.copy()
@@ -378,7 +439,36 @@ def test_nesting_and_budget() raises:
     var big = _dem_error_of("repeat 1000000000 {\nerror(0.1) D0\n}\n")
     assert_true(big.startswith("QM-E735") and "instructions after unrolling" in big, "DEM budget: " + big)
     var empty = _circuit_error("REPEAT 1000000000 {\n}\nH 0\n")
-    assert_true(empty.startswith("QM-E734"), "empty REPEAT bodies are charged too: " + empty)
+    assert_equal(empty, _over(1), "empty REPEAT bodies are charged too")
+    # the unrolled size is counted before a line runs: each body below fails on its first run,
+    # so only the count can give the budget error (main ran it and gave the X_ERROR error)
+    assert_equal(_circuit_error("REPEAT 1000000000 {\nX_ERROR(2) 0\n}\n"), _over(2), "counted before it runs")
+    assert_equal(_circuit_error(_nest("REPEAT 2", "X_ERROR(2) 0\n", 25)), _over(26), "nested, counted before it runs")
+    assert_equal(_circuit_error("X_ERROR(2) 0\nREPEAT 1000000000 {\nH 0\n}\n"), _over(2), "the size comes before errors of lines that run")
+    # the name rule of _split_instruction: arguments and any case make a REPEAT, a tag does not;
+    # a line named } that is not exactly } closes nothing and is a stray }
+    assert_equal(_circuit_error("REPEAT(1) 1000000000 {\nX_ERROR(2) 0\n}\n"), _over(2), "a REPEAT with arguments is counted")
+    assert_equal(_circuit_error("Repeat 1000000000 {\nX_ERROR(2) 0\n}\n"), _over(2), "a REPEAT in any case is counted")
+    assert_true("line 1: '{' is not a qubit target" in _circuit_error("REPEAT[t] 1000000000 {\nH 0\n}\n"), "a tagged REPEAT is not a REPEAT")
+    assert_true("line 2: unexpected '}'" in _circuit_error("H 0\n} 3\nREPEAT 1000000000 {\nH 0\n}\n"), "} 3 is a stray }")
+    # the same message and line as when the counter crossed while building (seconds and gigabytes each on main)
+    assert_equal(_circuit_error("REPEAT 1000000000 {\nH 0\n}\n"), _over(2), "REPEAT 1000000000 { H 0 }")
+    assert_equal(_circuit_error("REPEAT 25000000 {\nH 0\n}\n"), _over(2), "one past the budget")
+    assert_equal(_circuit_error(_nest("REPEAT 2", "H 0\n", 25)), _over(26), "25 nested REPEAT 2")
+    assert_equal(_circuit_error(_nest("REPEAT 2", "H 0\n", 24)), _over(23), "24 nested REPEAT 2")
+    assert_equal(_circuit_error(_nest("REPEAT 999999999999999999", "H 0\n", MAX_NESTING)), _over(MAX_NESTING + 1), "counts multiply past Int")
+    assert_equal(_circuit_error("REPEAT 999999999999999999 {\nREPEAT 999999999999999999 {\nH 0\n}\n}\n"), _over(3), "two huge counts")
+    assert_equal(_circuit_error("REPEAT 1000000000 {\nH 0\n}\n}\n"), _over(2), "the budget is passed before the stray }")
+    # a structural error that comes before the budget is passed keeps its message
+    var deep = _circuit_error(_nest("REPEAT 1000000000", "H 0\n", MAX_NESTING + 1))
+    assert_true(deep.startswith("QM-E734: Stim circuit line " + String(MAX_NESTING + 1) + ": REPEAT nested deeper"), deep)
+    assert_true("line 2: unexpected '}'" in _circuit_error("H 0\n}\nREPEAT 1000000000 {\nH 0\n}\n"), "stray } first")
+    assert_true("line 2: REPEAT block is not closed" in _circuit_error("REPEAT 1000000000 {\nREPEAT 3\n}\n"), "unclosed inner block first")
+    # at the budget: empty bodies build nothing, so these run in _run_block too (about 0.2 s each)
+    assert_equal(_circuit_error("REPEAT 49999999 {\n}\n"), "", "exactly 50000000 lines import")
+    assert_equal(_circuit_error("REPEAT 50000000 {\n}\n"), _over(1), "50000001 lines do not")
+    assert_equal(_circuit_error("REPEAT 2 {\nREPEAT 24999997 {\n}\n}\n"), "", "49999999 lines, nested, import")
+    assert_equal(_circuit_error("REPEAT 2 {\nREPEAT 24999998 {\n}\n}\n"), _over(2), "50000001 lines, nested, do not")
     # normal repeated circuits are unaffected
     var rep = from_stim("H 0\nREPEAT 2000 {\n  X 0\n  TICK\n}\nH 0\n").circuit.copy()
     assert_equal(rep.count(Op.X), 2000, "REPEAT 2000 unrolled")
@@ -559,6 +649,7 @@ def main() raises:
     test_window_approaches_plain()
     test_dem_piece_without_detectors()
     test_dem_piece_with_three_detectors()
+    test_unrolled_count()
     test_nesting_and_budget()
     test_tags_and_bad_arguments_are_coded()
     test_non_ascii_and_bad_numbers_are_coded()

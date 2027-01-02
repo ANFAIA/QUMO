@@ -555,12 +555,18 @@ does, so no simulator needed a new opcode. `M(p)` flips the record and not the q
 which `X_ERROR` cannot do, so it measures a copy on one spare qubit. `to_stim` gives
 Stim text back, with MPP lowered.
 
-Limits, enforced by the parsers before they allocate (QM-E734 for circuits, QM-E735 for
-detector error models): `REPEAT` blocks nest at most 256 levels, the same as the OpenQASM
+Limits, enforced by the parsers (QM-E734 for circuits, QM-E735 for detector error
+models): `REPEAT` blocks nest at most 256 levels, the same as the OpenQASM
 parser's `MAX_NESTING` (deeper text used to overflow the stack and crash the process);
 a circuit unrolls to at most 50,000,000 lines and a detector error model to at most
 2,000,000 lines, counted per pass of every `REPEAT`, so an empty body is charged too.
 The detector error model limit is about 1 GB of memory at a million mechanisms.
+`from_stim` counts the unrolled lines before it builds any, so a circuit past the limit
+is refused before anything is built, and before the error of any instruction that would run first; a
+`REPEAT` nested too deeply, a bad count, an unclosed block or a stray `}` that comes
+before the limit is reached is still the error. `parse_dem` counts as it builds. The
+limit counts lines, not operations: `H 0 1 2` is one line and three operations, so a
+circuit within the limit can still need many gigabytes.
 
 Text outside `#` comments is ASCII. Stim also allows other text in tags, but QUMO
 refuses every tag. The parsers cut lines by bytes, and a non-ASCII character used to

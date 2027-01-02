@@ -318,6 +318,93 @@ def _records(c: Circuit, targets: List[String], where_: Int) raises -> List[Int]
     return out^
 
 
+def _stim_budget_error(line: Int) -> Error:
+    return _stim_error(line, "more than " + String(_MAX_INSTRUCTIONS) + " instructions after unrolling. Hint: lower the REPEAT counts")
+
+
+def _block_end(p: _Parser, i: Int, stop: Int) -> Int:
+    """The index after the `}` that closes the REPEAT block whose body starts at entry `i` of
+    `p.lines`, or -1 when no entry of lines[i:stop] closes it. Every line that ends with `{`
+    opens a block."""
+    var depth = 1
+    var j = i
+    while j < stop and depth > 0:
+        if p.lines[j].endswith("{"):
+            depth += 1
+        elif p.lines[j] == "}":
+            depth -= 1
+        j += 1
+    return j if depth == 0 else -1
+
+
+def _name_is(line: String, word: StringSpan) -> Bool:
+    """Whether `_split_instruction` reads the name of `line` as `word`, which is upper case:
+    the name ends at a space, a `(` or the end of the line, and a tag (`[`) makes it another."""
+    var bs = line.as_bytes()
+    var ws = word.as_bytes()
+    var n = len(ws)
+    if len(bs) < n or (len(bs) > n and Int(bs[n]) != ord(" ") and Int(bs[n]) != ord("(")):
+        return False
+    for k in range(n):
+        var c = Int(bs[k])
+        if c >= ord("a") and c <= ord("z"):
+            c -= 32
+        if c != Int(ws[k]):
+            return False
+    return True
+
+
+def _count_unrolled(p: _Parser, start: Int, stop: Int, level: Int, mut total: Int, budget: Int) raises -> Int:
+    """Adds to `total` what `_run_block(p, start, stop, b, level)` adds to `b.count`, without
+    running a line: one for each line it runs (a REPEAT line too) and one for each pass of a
+    REPEAT. The first pass is walked and the others are multiplied out, so the time does not
+    grow with the counts. Returns 0 when `total` stays within `budget` (at most 2^62), the
+    source line at which `_run_block` would pass it, or -1 when a REPEAT nested too deeply, a
+    bad count, an unclosed block or a stray `}` comes first, which `_run_block` then reports.
+    The body of a REPEAT 0 is not read, as `_run_block` does not run it. `from_stim` calls it
+    after `_max_qubit`, which has split every line, so `_split_instruction` cannot raise here."""
+    var name = String("")
+    var args = List[Float64]()
+    var targets = List[String]()
+    var i = start
+    while i < stop:
+        ref line = p.lines[i]
+        var where_ = p.numbers[i]
+        i += 1
+        total += 1
+        if total > budget:
+            return where_
+        if _name_is(line, "}"):
+            return -1
+        if not _name_is(line, "REPEAT"):
+            continue
+        _split_instruction(line, name, args, targets, where_)
+        var count = _digits(targets[0]) if len(targets) > 0 else -1
+        var j = _block_end(p, i, stop)
+        if level >= MAX_NESTING or count < 0 or j < 0:
+            return -1
+        if count > 0:
+            total += 1  # the first pass, walked
+            if total > budget:
+                return where_
+            var before = total
+            var inner = _count_unrolled(p, i, j - 1, level + 1, total, budget)
+            if inner != 0:
+                return inner
+            var per_pass = 1 + total - before
+            var room = budget - total
+            if count - 1 > room // per_pass:
+                # a later pass crosses, at its own charge (this line) or at a line of its body
+                var into = room % per_pass
+                if into == 0:
+                    return where_
+                var rest = 0
+                return _count_unrolled(p, i, j - 1, level + 1, rest, into - 1)
+            total += (count - 1) * per_pass
+        i = j
+    return 0
+
+
 def _run_block(p: _Parser, start: Int, stop: Int, mut b: _Builder, level: Int) raises:
     """Execute lines[start:stop] (REPEAT recursion, targets resolved as we go).
     `level` is the number of REPEAT blocks around this one; the recursion is bounded by MAX_NESTING."""
@@ -327,8 +414,8 @@ def _run_block(p: _Parser, start: Int, stop: Int, mut b: _Builder, level: Int) r
         var where_ = p.numbers[i]
         i += 1
         b.count += 1
-        if b.count > _MAX_INSTRUCTIONS:
-            raise _stim_error(where_, "more than " + String(_MAX_INSTRUCTIONS) + " instructions after unrolling. Hint: lower the REPEAT counts")
+        if b.count > _MAX_INSTRUCTIONS:  # from_stim's _count_unrolled refuses such text first
+            raise _stim_budget_error(where_)
         var name = String("")
         var args = List[Float64]()
         var targets = List[String]()
@@ -339,21 +426,14 @@ def _run_block(p: _Parser, start: Int, stop: Int, mut b: _Builder, level: Int) r
             var count = _digits(targets[0]) if len(targets) > 0 else -1
             if count < 0:
                 raise _stim_error(where_, "REPEAT needs a count from 0 to " + String(_MAX_ID) + ". Hint: REPEAT 3 { opens a block")
-            var depth = 1
-            var j = i
-            while j < stop and depth > 0:
-                if p.lines[j].endswith("{"):
-                    depth += 1
-                elif p.lines[j] == "}":
-                    depth -= 1
-                j += 1
-            if depth != 0:
+            var j = _block_end(p, i, stop)
+            if j < 0:
                 raise _stim_error(where_, "REPEAT block is not closed")
             for _ in range(count):
                 # charge each pass, so an empty body cannot spin for a billion iterations
                 b.count += 1
                 if b.count > _MAX_INSTRUCTIONS:
-                    raise _stim_error(where_, "more than " + String(_MAX_INSTRUCTIONS) + " instructions after unrolling. Hint: lower the REPEAT counts")
+                    raise _stim_budget_error(where_)
                 _run_block(p, i, j - 1, b, level + 1)
             i = j
             continue
@@ -540,6 +620,11 @@ def from_stim(text: String) raises -> CodeCircuit:
     var n = _max_qubit(p, spare) + 1
     if spare:
         n += 1
+    # count the unrolled lines first, so that text past the budget builds nothing
+    var total = 0
+    var over = _count_unrolled(p, 0, len(p.lines), 0, total, _MAX_INSTRUCTIONS)
+    if over > 0:
+        raise _stim_budget_error(over)
     var b = _Builder(max(n, 1))
     _run_block(p, 0, len(p.lines), b, 0)
     b.c.num_clbits = max(b.c.num_clbits, 0)
