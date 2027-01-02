@@ -21,7 +21,7 @@ new behaviour is added as keyword arguments or new functions.
 
 from std.python import PythonObject, Python
 from std.python.bindings import PythonModuleBuilder
-from std.os import abort, setenv, unsetenv
+from std.os import abort, unsetenv
 from std.time import perf_counter_ns
 
 from qumo.core.error_text import escape_text
@@ -99,10 +99,36 @@ def _type_name(x: PythonObject) raises -> String:
     return escape_text(String(py=Python.import_module("builtins").type(x).__name__))
 
 
-def _py_str(x: PythonObject) raises -> String:
+def _refuse_lone_surrogate(x: PythonObject) raises -> PythonObject:
+    """`str(x)`, or QM-E913 when it holds a lone surrogate (U+D800 to U+DFFF), which has no UTF-8
+    form: `String(py=)` stops the interpreter on one (SIGILL) instead of raising. Python makes one of
+    each byte that errors="surrogateescape" cannot decode (os.fsdecode, os.listdir, sys.argv). The
+    caller converts the returned exact str (str.__str__ of str(x): an exact str is returned as it is,
+    a str subclass becomes an exact copy), so `str()` runs once and the text checked is the text
+    converted. isascii() is O(1) in CPython: ASCII text is not scanned, other text is encoded once
+    more (the conversion encodes it again)."""
+    var b = Python.import_module("builtins")
+    var t = b.getattr(b.str, "__str__")(b.str(x))  # str.__str__: always an exact str
+    if Bool(py=b.str.isascii(t)):
+        return t
+    try:
+        _ = b.str.encode(t, "utf-8")
+    except e:
+        # the first lone surrogate; the end of the text if encode failed for another reason
+        var m = Python.import_module("re").search("[\\ud800-\\udfff]|\\Z", t)
+        var at = Int(py=m.start())
+        if at == Int(py=b.len(t)):
+            raise Error(String(e))  # not a surrogate (a MemoryError): the caught error, unchanged
+        var cp = String(py=b.format(b.ord(m.group()), "04X"))
+        raise Error("QM-E913: a string argument holds a lone surrogate (U+" + cp + " at index " + String(at) + "), which has no UTF-8 form. Hint: remove it; os.fsdecode, os.listdir and sys.argv turn each byte that is not UTF-8 into one (errors='surrogateescape'), so decode such bytes with errors='replace', or rename a file whose name is not UTF-8.")
+    return t
+
+
+def _py_str(var x: PythonObject) raises -> String:
     """`x` as a String; a NUL character is refused (QM-E913). CPython ends an error text at its
     first NUL, so a message that repeats an argument holding one would lose the hint QUMO wrote
     after it, and the argument's own text could pass for one."""
+    x = _refuse_lone_surrogate(x)
     var s = String(py=x)
     var at = s.find("\x00").or_else(-1)
     if at >= 0:
@@ -1925,11 +1951,13 @@ def _restore_host_environment():
     the user's original values: restore each one, or unset it if the user had
     not set it. Errors are ignored: the module must still import."""
     try:
-        var environ = Python.import_module("os").environ
+        var py_os = Python.import_module("os")
+        var environ = py_os.environ
         var keys: List[String] = ["PYTHONEXECUTABLE", "PYTHONPATH", "PYTHONHOME", "MOJO_PYTHON_LIBRARY"]
         for key in keys:
             if Bool(environ.__contains__(key)):
-                _ = setenv(key, _py_str(environ[key]), True)
+                # os.putenv writes the bytes os.environ decoded, also those that are not UTF-8
+                _ = py_os.putenv(key, environ[key])
             else:
                 _ = unsetenv(key)
     except:

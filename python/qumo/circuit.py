@@ -28,6 +28,29 @@ _MEASURE = _OPS["measure"][0]
 _NativeCircuit = (_q.Circuit,)  # a tuple: doctest cannot introspect the extension type as a module global
 
 
+def _refuse_unsendable_name(name: str) -> None:
+    """QM-E913 for a new parameter name the extension refuses (`_py_str` in qumo_py): a NUL character, or
+    a lone surrogate (U+D800 to U+DFFF), which has no UTF-8 form. Checked here, by the call that names
+    the parameter, so a refused name leaves the circuit as it was; the extension would only see it at
+    the next flush, after the pending gates were taken off. str's own methods: a subclass cannot hide
+    either. The name is not echoed."""
+    at = str.find(name, "\x00")
+    if at >= 0:
+        raise QumoError(f"a parameter name holds a NUL character (at index {at})", "QM-E913",
+                        "remove it; QUMO takes text without NUL characters.")
+    if str.isascii(name):
+        return
+    try:
+        str.encode(name, "utf-8")
+    except UnicodeEncodeError as exc:
+        raise QumoError(
+            f"a parameter name holds a lone surrogate (U+{ord(name[exc.start]):04X} at index {exc.start}), "
+            "which has no UTF-8 form", "QM-E913",
+            "remove it; os.fsdecode, os.listdir and sys.argv turn each byte that is not UTF-8 into one "
+            "(errors='surrogateescape'), so decode such bytes with errors='replace', or rename a file whose "
+            "name is not UTF-8.") from None
+
+
 class Parameter:
     """A named symbolic angle, optionally scaled and shifted: ``coeff * name + offset``.
 
@@ -362,6 +385,7 @@ class Circuit:
         if index is None:
             if not name:
                 raise QumoError("a parameter name cannot be empty", "QM-E913", "e.g. 'theta'.")
+            _refuse_unsendable_name(name)
             index = len(self._pindex)
             self._pindex[name] = index
             self._new.append(name)
